@@ -12,10 +12,10 @@ import ParseToolbar from './ParseToolbar';
 import { theme } from '../../theme';
 import { mockFetch } from '../../test/setup';
 import { useParsingStore } from '../../stores/parsing';
-import type { BookMeta } from '../../api/axiom';
+import type { BookMeta, ParseJob } from '../../api/axiom';
 
-const json = (body: unknown) =>
-  new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const mkBook = (extra: Record<string, unknown> = {}): BookMeta =>
   ({
@@ -39,7 +39,7 @@ function mount(bk: BookMeta = mkBook(), pageNo = 1, blockCount = 4) {
 }
 
 /** 动作确认后的网络链路：POST /parse-jobs 捕获 + 轮询终态 + 页刷新回读 */
-function mockJobRoutes(capture: { body?: unknown }) {
+function mockJobRoutes(capture: { body?: unknown }, states?: unknown) {
   mockFetch.mockImplementation((url: string, init?: RequestInit) => {
     const m = (init?.method ?? 'GET').toUpperCase();
     if (m === 'POST' && url.includes('/parse-jobs')) {
@@ -48,12 +48,26 @@ function mockJobRoutes(capture: { body?: unknown }) {
     }
     if (url.includes('/parse-jobs/j1')) return Promise.resolve(json({ id: 'j1', book_id: 'b1', status: 'completed', progress: { parsed: 1, total: 1 } }));
     if (url.includes('/books/b1/ingest')) return Promise.resolve(json({ book_id: 'b1', page_count: 20, ingest_status: 'ingested' }));
+    if (/\/books\/b1\/pages(\?|$)/.test(url) && states !== undefined) {
+      return Promise.resolve(states instanceof Response ? states : json(states));
+    }
     if (url.includes('/pages/1/edits')) return Promise.resolve(json([]));
     if (url.includes('/pages/1')) return Promise.resolve(json({ page_no: 1, blocks: [] }));
     if (/\/books\/b1(\?|$)/.test(url)) return Promise.resolve(json(mkBook()));
     return Promise.reject(new TypeError(`no route: ${m} ${url}`));
   });
 }
+
+/** 逐页状态清单的 20 页载荷：前 done 页可读，其余按失败/未解析给定 */
+const statesWith = (done: number, failed: number[] = []) => ({
+  book_id: 'b1', job_id: 'jv', scope: 'active', total: 20,
+  pages: Array.from({ length: 20 }, (_, i) => {
+    const pageNo = i + 1;
+    return pageNo <= done
+      ? { page_no: pageNo, status: 'parsed', has_artifact: true, error: '', edit_count: 0 }
+      : { page_no: pageNo, status: failed.includes(pageNo) ? 'failed' : 'pending', has_artifact: false, error: '', edit_count: 0 };
+  }),
+});
 
 async function clickConfirm(user: ReturnType<typeof userEvent.setup>) {
   const ok = await screen.findByRole('button', { name: /确\s*认/ });
@@ -67,7 +81,7 @@ describe('ParseToolbar 四行重排（§8 蓝图 D4）', () => {
       selectedBlock: -1, editMode: false, editPane: 'box', boxSelection: [],
       regionDraft: { added: [], deleted: [], merged: [] }, drawMode: false,
       scrollMode: 'single', renderMode: 'stream', syncScroll: true,
-      activeJob: null, jobError: null, jobSubmitting: false, ingestBusy: {}, edits: {},
+      activeJob: null, lastFullJob: null, jobError: null, jobSubmitting: false, ingestBusy: {}, edits: {},
     });
   });
 
@@ -156,11 +170,56 @@ describe('ParseToolbar 四行重排（§8 蓝图 D4）', () => {
     await waitFor(() => expect(mockFetch.mock.calls.some((c) => String(c[0]).includes('/ingest'))).toBe(true));
   });
 
-  it('部分完成（0<pages_done<总）→「解析全部未完成页」禁用（待 R6）+「重新全部解析」并列', () => {
+  it('部分完成（0<pages_done<总）→「解析全部未完成页」可点，按逐页状态只提交未解析/失败页', async () => {
+    const capture: { body?: unknown } = {};
+    mockJobRoutes(capture, statesWith(7, [8, 9]));
     mount(mkBook({ pages_done: 7 }));
-    expect(screen.getByRole('button', { name: '解析全部未完成页' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '重新全部解析' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '全本解析' })).toBeNull();
+    const btn = screen.getByRole('button', { name: '解析全部未完成页' });
+    expect(btn).toBeEnabled();
+    const user = userEvent.setup();
+    await user.click(btn);
+    expect(await screen.findByText(/将解析 13 个未解析\/失败页（当前可读 7 \/ 共 20 页）/)).toBeInTheDocument();
+    expect(capture.body).toBeUndefined(); // 未确认不发任务
+    await clickConfirm(user);
+    await waitFor(() =>
+      expect(capture.body).toEqual({ book_id: 'b1', pages: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] }),
+    );
+  });
+
+  it('最近全本 failed_pages 与现状缺页取交集：已由子集任务补齐的失败页不再提交', async () => {
+    const capture: { body?: unknown } = {};
+    mockJobRoutes(capture, statesWith(18, [19]));
+    useParsingStore.setState({
+      lastFullJob: {
+        id: 'jf', book_id: 'b1', pages: null, status: 'partial',
+        progress: { parsed: 15, total: 20, failed: 5 }, failed_pages: [17, 18, 19, 20],
+      } as ParseJob,
+    });
+    mount(mkBook({ pages_done: 18 }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '解析全部未完成页' }));
+    expect(await screen.findByText(/将解析 2 个未解析\/失败页/)).toBeInTheDocument();
+    await clickConfirm(user);
+    await waitFor(() => expect(capture.body).toEqual({ book_id: 'b1', pages: [19, 20] }));
+  });
+
+  it('逐页状态接口不可用（8902 离线）→ 退回最近全本 failed_pages', async () => {
+    const capture: { body?: unknown } = {};
+    mockJobRoutes(capture, new Response('{"detail":"不可达"}', { status: 503, headers: { 'Content-Type': 'application/json' } }));
+    useParsingStore.setState({
+      lastFullJob: {
+        id: 'jf', book_id: 'b1', pages: null, status: 'partial',
+        progress: { parsed: 12, total: 20, failed: 3 }, failed_pages: [18, 19, 20],
+      } as ParseJob,
+    });
+    mount(mkBook({ pages_done: 12 }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '解析全部未完成页' }));
+    expect(await screen.findByText(/将解析 3 个未解析\/失败页/)).toBeInTheDocument();
+    await clickConfirm(user);
+    await waitFor(() => expect(capture.body).toEqual({ book_id: 'b1', pages: [18, 19, 20] }));
   });
 
   it('全部完成（pages_done≥总）→「重新全部解析」确认后才 POST（pages 缺省）', async () => {
@@ -180,5 +239,107 @@ describe('ParseToolbar 四行重排（§8 蓝图 D4）', () => {
     mount(mkBook({ ingest_status: 'none', pages_done: undefined }));
     expect(screen.getByRole('button', { name: '书页入库' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '解析本页' })).toBeDisabled();
+  });
+});
+
+/**
+ * 行2 三色进度条（2026-11-07 用户令）：开启解析后常驻展示「已完成 X / 总 Y 页」，
+ * 绿＝已解析、黄＝失败、灰＝未完成；宽度与在飞进度条同（140px）。
+ * 在飞全本任务按轮询实时读数；终态按已解析覆盖（书级 pages_done 与最近全本 parsed 取大），
+ * 补满后不再出黄段——单页任务不冒充全本。
+ */
+describe('ParseToolbar 三色进度条（已完成/失败/未完成）', () => {
+  beforeEach(() => {
+    useParsingStore.setState({
+      compareBookId: 'b1', compareBook: mkBook(), comparePageNo: 1, pages: mkPages(false),
+      selectedBlock: -1, editMode: false, editPane: 'box', boxSelection: [],
+      regionDraft: { added: [], deleted: [], merged: [] }, drawMode: false,
+      scrollMode: 'single', renderMode: 'stream', syncScroll: true,
+      activeJob: null, lastFullJob: null, jobError: null, jobSubmitting: false, ingestBusy: {}, edits: {},
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    mockFetch.mockReset();
+  });
+
+  const fullJob = (extra: Partial<ParseJob>): ParseJob =>
+    ({ id: 'jf', book_id: 'b1', pages: null, status: 'completed', progress: { parsed: 0, total: 20 }, ...extra }) as ParseJob;
+
+  const seg = (name: string) =>
+    screen.getByTestId('parse-progress-bar').querySelector(`[data-testid="${name}"]`) as HTMLElement;
+
+  it('不全则三色：绿=已解析、黄=失败、灰=未完成，文案「已完成 X / 总 Y 页 · 失败 N」', () => {
+    useParsingStore.setState({ lastFullJob: fullJob({ status: 'partial', progress: { parsed: 12, total: 20, failed: 5 } }) });
+    mount(mkBook({ pages_done: 12 }));
+    expect(screen.getByText('已完成 12 / 总 20 页 · 失败 5')).toBeInTheDocument();
+    expect(screen.getByTestId('parse-progress-bar').style.width).toBe('140px');
+    expect(seg('parse-progress-done').style.width).toBe('60%');
+    expect(seg('parse-progress-failed').style.width).toBe('25%');
+  });
+
+  it('完成态全绿且不再出「失败」字样', () => {
+    useParsingStore.setState({ lastFullJob: fullJob({ progress: { parsed: 20, total: 20, failed: 0 } }) });
+    mount(mkBook({ pages_done: 20 }));
+    expect(screen.getByText('已完成 20 / 总 20 页')).toBeInTheDocument();
+    expect(seg('parse-progress-done').style.width).toBe('100%');
+    expect(seg('parse-progress-failed').style.width).toBe('0%');
+  });
+
+  it('在飞全本任务实时跟进度（原蓝条撤除，同一枚三色条刷新）', () => {
+    const running = fullJob({ status: 'running', progress: { parsed: 3, total: 20, failed: 1 } });
+    useParsingStore.setState({ activeJob: running, lastFullJob: running });
+    mount(mkBook({ pages_done: 0 }));
+    expect(screen.getByText('已完成 3 / 总 20 页 · 失败 1')).toBeInTheDocument();
+    expect(seg('parse-progress-done').style.width).toBe('15%');
+    expect(seg('parse-progress-failed').style.width).toBe('5%');
+    expect(document.querySelector('.ant-progress')).toBeNull();
+  });
+
+  it('页子集任务不冒充全本：总页数仍取全书，绿段按书级覆盖计', () => {
+    useParsingStore.setState({
+      lastFullJob: fullJob({ status: 'partial', progress: { parsed: 12, total: 20, failed: 5 } }),
+      activeJob: { id: 'js', book_id: 'b1', pages: [1], status: 'completed', progress: { parsed: 1, total: 1, failed: 0 } } as ParseJob,
+    });
+    mount(mkBook({ pages_done: 13 }));
+    expect(screen.getByText('已完成 13 / 总 20 页 · 失败 5')).toBeInTheDocument();
+  });
+
+  it('旧全本任务残留在 partial、后续子集已补齐（b07 型）→ 全绿、不出黄段与旧错误', () => {
+    useParsingStore.setState({
+      lastFullJob: fullJob({
+        status: 'partial',
+        progress: { parsed: 270, total: 439, failed: 169 },
+        error: '模型服务不可用：请经 8900 /models/{slot} 启停模型后重试',
+      }),
+    });
+    mount(mkBook({ page_count: 439, pages_done: 439 }));
+    expect(screen.getByText('已完成 439 / 总 439 页')).toBeInTheDocument();
+    expect(seg('parse-progress-done').style.width).toBe('100%');
+    expect(seg('parse-progress-failed').style.width).toBe('0%');
+    expect(screen.getByTestId('parse-progress-bar').title).toBe('');
+  });
+
+  it('终态刚完成、书级读数尚未回填 → 取任务 parsed 与书级覆盖的较大值', () => {
+    useParsingStore.setState({
+      lastFullJob: fullJob({ status: 'completed', progress: { parsed: 20, total: 20, failed: 0 } }),
+    });
+    mount(mkBook({ pages_done: 12 }));
+    expect(screen.getByText('已完成 20 / 总 20 页')).toBeInTheDocument();
+    expect(seg('parse-progress-done').style.width).toBe('100%');
+  });
+
+  it('无全本任务（只做过单页/未跑过）→ 按书级 pages_done 与全书页数展示，无黄段', () => {
+    mount(mkBook({ pages_done: 5 }));
+    expect(screen.getByText('已完成 5 / 总 20 页')).toBeInTheDocument();
+    expect(seg('parse-progress-done').style.width).toBe('25%');
+    expect(seg('parse-progress-failed').style.width).toBe('0%');
+  });
+
+  it('从未解析（无任务、pages_done=0）→ 不出进度条', () => {
+    mount();
+    expect(screen.queryByTestId('parse-progress-bar')).toBeNull();
+    expect(screen.queryByText(/已完成 \d+ \/ 总 \d+ 页/)).toBeNull();
   });
 });

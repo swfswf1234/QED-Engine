@@ -3,9 +3,9 @@
 状态：Accepted
 任务类型：B
 最后更新：2026-08-16
-关联 ADR：[ADR 0003](../../../history/adr/v0.1/0003-shared-qed-database-independence.md)（qed_* 共享表族修订，工作区已改）、
-[ADR 0009](../../../history/adr/v0.1/0009-shared-qed-tables.md)（qed_* 共享表族）、[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、
-[ADR 0008](../../../history/adr/v0.1/0008-frontend-react-refactor.md)
+关联 ADR：[ADR 0003](../../adr/v0.1/0003-shared-qed-database-independence.md)（qed_* 共享表族修订，工作区已改）、
+[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（qed_* 共享表族）、[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)、
+[ADR 0008](../../adr/v0.1/0008-frontend-react-refactor.md)
 关联设计：[backend-domain-split.md](../../../architecture/backend-architecture.md)（三域已实施）、
 [../architecture/api-contracts.md](../../../architecture/api-contracts.md)、[service-control.md](../../../design/service-hosting.md)、
 [service-contracts.md](../../../design/cross-project-contracts.md)、[dataset-conventions.md](../../../design/dataset-conventions.md)、

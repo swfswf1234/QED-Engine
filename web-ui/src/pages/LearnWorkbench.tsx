@@ -14,7 +14,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Button, Card, Drawer, Layout, Space, Spin, Typography,
+  Alert, Button, Card, Collapse, Drawer, Layout, Space, Spin, Typography,
 } from 'antd';
 import { LeftOutlined, QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -28,7 +28,9 @@ import ChapterNotePane from '../components/learning/ChapterNotePane';
 import AnnotationPane from '../components/learning/AnnotationPane';
 import AdvancePane from '../components/learning/AdvancePane';
 import AnnotationForm from '../components/learning/AnnotationForm';
-import type { LearnCourse, OutlineRow, PointChapter, PointUnit } from '../api/learn';
+import type {
+  KpSyncBook, LearnCourse, OutlineRow, PointChapter, PointUnit,
+} from '../api/learn';
 import {
   POINT_KEY_PREFIX, flowPages, isCovered, pointsOfChapter, useLearnWorkbenchStore, withinBook,
 } from '../stores/learnWorkbench';
@@ -95,6 +97,42 @@ export function workbenchModeFor(width: number): WorkbenchMode {
 /** 页头标题＝课程正式名称（名称只在共享 `qed_course`，R5 引用不复制；读不到课程行为空串） */
 export function workbenchTitleOf(course: LearnCourse | null): string {
   return course?.name ?? '';
+}
+
+/** 同步读数里的时间：ISO 截到秒并按空格展示；没有落笔记录＝「无记录」 */
+function syncStamp(value: string | null | undefined): string {
+  return value ? value.slice(0, 19).replace('T', ' ') : '无记录';
+}
+
+/** 逐本对账读数的一行文字（REQ-150 W2：只报数，不改写任何主表状态） */
+export function syncBookLine(book: KpSyncBook): string {
+  if (book.skipped_role) return `非教材，整本未提升 · 最近提升 ${syncStamp(book.last_promoted_at)}`;
+  if (!book.ok) return `未提升：梳理侧返回 ${book.status ?? '未知状态'}`;
+  const source = book.source;
+  const excluded = book.excluded;
+  const parts = [
+    book.skipped_empty
+      ? '本册没有纯净章：整本跳过'
+      : `提升：章 新建 ${book.chapters.created}／合并 ${book.chapters.hit}，点 新建 ${book.points.created}／合并 ${book.points.hit}／复用 ${book.points.reused}`,
+    source
+      ? `源 ${source.total} 行（在册 ${source.live}）：章 ${source.by_type.chapter}／点 ${source.by_type.point}／习题 ${source.by_type.exercise}／其他 ${source.by_type.other}`
+      : '',
+    excluded
+      ? `未纳入：已排除 ${excluded.rejected}／非知识点 ${excluded.reference}／习题 ${excluded.exercise}／旧条目 ${excluded.point_rows}`
+      : '',
+    typeof book.detached === 'number' ? `游离 ${book.detached}` : '',
+    book.page_window_mismatch
+      ? `页码范围已更新：章 ${book.page_window_mismatch.chapters}／点 ${book.page_window_mismatch.points}`
+      : '',
+    `最近提升 ${syncStamp(book.last_promoted_at)}`,
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** 逐本读数的书名：课程素材里的标签优先，缺位回落书 id */
+export function syncBookLabel(course: LearnCourse | null, ref: string): string {
+  const row = (course?.resources ?? []).find((item) => item.kind === 'book' && item.ref_id === ref);
+  return row?.label || ref;
 }
 
 /** 左栏两级行：一章 + 章下已整理好的知识点 */
@@ -189,6 +227,7 @@ export default function LearnWorkbench() {
   const loading = useLearnWorkbenchStore((s) => s.loading);
   const error = useLearnWorkbenchStore((s) => s.error);
   const syncError = useLearnWorkbenchStore((s) => s.syncError);
+  const syncReport = useLearnWorkbenchStore((s) => s.syncReport);
   const fetchCourse = useLearnWorkbenchStore((s) => s.fetchCourse);
   const refresh = useLearnWorkbenchStore((s) => s.refresh);
   const selectPoint = useLearnWorkbenchStore((s) => s.selectPoint);
@@ -267,6 +306,30 @@ export default function LearnWorkbench() {
             </Button>
           </Space>
         </div>
+        {syncReport && (
+          <div data-testid="sync-report" style={{ padding: '0 16px' }}>
+            <Collapse
+              ghost
+              size="small"
+              items={[{
+                key: 'report',
+                label: <Text type="secondary">对账读数</Text>,
+                children: (
+                  <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                    {syncReport.books.map((book) => (
+                      <div key={book.book_ref} data-testid={`sync-report-${book.book_ref}`}>
+                        <Text strong>{syncBookLabel(learnCourse, book.book_ref)}</Text>
+                        <div>
+                          <Text type="secondary" style={{ fontSize: 12 }}>{syncBookLine(book)}</Text>
+                        </div>
+                      </div>
+                    ))}
+                  </Space>
+                ),
+              }]}
+            />
+          </div>
+        )}
         {(!inlineOutline || !inlineAnnotation) && (
           <Space size={8} style={{ padding: '8px 16px 0' }}>
             {!inlineOutline && <Button size="small" onClick={() => setOutlineOpen(true)}>打开目录</Button>}

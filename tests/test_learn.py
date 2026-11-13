@@ -569,7 +569,9 @@ def test_point_projection_orders_by_chapter_sequence_then_hint(monkeypatch):
     ]
     assert [u["sort_order"] for u in units] == sorted(u["sort_order"] for u in units)
     assert "未归档点" not in {u["title"] for u in units}
-    assert body["total"] == 6  # 主数据面照出未归档池，只有推进序列排除它
+    # 主数据面读课程层：本章节下挂的点都落书目层，课程层只剩这条未归档点
+    assert body["total"] == 1
+    assert [p["name"] for p in body["points"]] == ["未归档点"]
 
 
 def test_kp_path_reorders_the_projection_sequence(monkeypatch):

@@ -1,9 +1,8 @@
 /**
- * 章级批注两段（§6 段①／段②）：本章总结＝章行 `summary` 直读；本章学习导读＝章的导读长文。
- * 两段都是**只读成品位**，缺位整段不渲染（零占位句、零生成入口——本面零生成，§8）。
- * 段②的门与取数键同为章行提升锚 `from_detail_id`：锚空即不发请求；正文不落库（ADR 0026 D5），
- * 走 8900 的梳理透传读腿 `GET /api/v1/kp/nodes/{node_id}/narrative`，`exists=false` 或读腿失败
- * 同样整段不渲染（§10：本面不因导读缺位而解释）。
+ * 章级批注两段（§6 段①／段②）：本章总结＝章行 `summary`；本章学习导读＝章的导读长文。
+ * 本面**只展示**：成品缺位时整段不渲染（零占位句、零生成钮），生成与修改全归知识点梳理屏详情面。
+ * 段② 的取数键与门同为章行提升锚 `from_detail_id`——锚空即整段不出现；读腿回 `exists=false`
+ * 或失败只藏正文，不白屏（§8）。
  */
 import { useEffect, useState } from 'react';
 import { Space, Typography } from 'antd';
@@ -39,20 +38,22 @@ export default function ChapterNotePane() {
   }, [anchor]);
 
   if (!chapter) return null;
+  const summary = chapter.summary?.trim() ?? '';
+  if (!summary && !intro) return null;
 
   return (
     <Space direction="vertical" size={10} style={{ width: '100%' }} data-testid="chapter-note-pane">
-      {chapter.summary && (
+      {summary && (
         <>
           <Text strong style={{ fontSize: 13 }}>本章总结</Text>
           <div
             data-testid="chapter-summary"
             style={{ fontSize: 12, lineHeight: 1.7 }}
-            dangerouslySetInnerHTML={{ __html: renderInlineMath(chapter.summary) }}
+            dangerouslySetInnerHTML={{ __html: renderInlineMath(summary) }}
           />
         </>
       )}
-      {anchor && intro && (
+      {intro && (
         <>
           <Text strong style={{ fontSize: 13 }}>本章学习导读</Text>
           <div

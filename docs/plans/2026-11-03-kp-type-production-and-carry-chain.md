@@ -13,13 +13,13 @@
 [cross-project-contracts.md](../design/cross-project-contracts.md) §6 提升腿口径、
 [learning-course-ui.md](../design/frontend/learning-course-ui.md)（门的消费面）
 关联 Tracker：docs/trackers/todo.md（REQ-152 任务行登记在普通任务轮（ARCH-035）节的知识点梳理模块
-子分组；分线归属＝ARCH-025-L2；模块总任务行＝REQ-151）
+子分组；归属＝知识点梳理段（2026-11-06 起不入 ARCH-025 轮）；模块总任务行＝REQ-151）
 归档判定：Retain（「`type` 无生产者」这一断链的取证与两侧改法的取舍，是任何后续掌握度判据工作的
 前置事实；质性门为何对现网 82 枚点行永不生效的读数不可再生）
 
 > **用户 2026-11-03 裁决（本行立项出处）**：知识点梳理全链审计的 F1-2 项「`type` 四分类断链」，
 > 令文＝**「F1-2 允许修改」**。审计发现原文与文件行号见
-> [REQ-151 模块总任务壳](2026-11-03-kp-curation-module-master-task.md) 的「现网取证」表 F1-2 行。
+> [REQ-151 模块总任务壳](../history/plans/2026-11/2026-11-03-kp-curation-module-master-task.md) 的「现网取证」表 F1-2 行。
 > 本行的**唯一目的**＝让「知识点属于哪一类」这件事在库里有值、并让已经写好的质性门真的能被读到。
 
 ## 目标与成功标准
@@ -71,6 +71,11 @@ S4→W5、S5→W1（demo 门）＋门禁。
    `_sync_book_knowledge` 的字段集构造段，改动须串行、逐字段对拍。
 5. **重启窗口**＝8900 不热重载，新字段要重启才出；与 REQ-147／148 的 `truncated`／`kp_total` 共窗，
    重启归人工批准。
+6. **AF 腿授权（用户 2026-11-03 排期令原文「REQ-152 的 AF 腿授权给」）**＝授权范围到此为止：
+   仅覆盖 W2（`content_only` 分支保留 `type` 并回填在册行）与其回归用例、`KA` 条文；**不外延**到
+   提示词教育、点行新建腿、`narrative_ref` 或任何其他 AF 改动；该仓 git 提交／推送仍归对方窗口。
+   排期＝REQ-143 门／REQ-141 门 F／REQ-144 W11 之后启动，与 REQ-150 W3 的 b05 内容批**不共段**——
+   W5 的现网对拍等 W3 那批回包带 `type` 之后才有读数。
 
 ## 工作项
 
@@ -89,6 +94,12 @@ S4→W5、S5→W1（demo 门）＋门禁。
   REQ-152 行的成功标准列，本壳只承接拆解。归属随 [ADR 0029](../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)
   L2 落默认承载轮（普通任务轮节），并回指模块总任务行 REQ-151。
 - 2026-11-03｜（待执行）W2／W3 两侧改法的逐文件清单、先红输出与门禁数字在此追加。
+
+- 2026-11-03｜用户排期令「REQ-152 的 AF 腿授权给」（原文同 REQ-144 壳「裁决回填」末行）：授权范围
+  落「前置条件 6」；排期定在 REQ-143 门／REQ-141 门 F／REQ-144 W11 之后。同日复读确认两处不变＝
+  `Axiom-Flow/src/axiom_flow/orchestrator/knowledge.py:1471-1472` 的 `content_only: continue` 仍在
+  原位（本行 W2 的唯一改点），根侧提升字段集 `backend/qed_engine/api/learn.py:1362-1368` 仍无 `type`。
+  并行窗口正在改 REQ-148 的 `confirm_state`，与本行同段字段集，W3 落码前须先对拍其最终形状。
 
 ## 验证与验收
 

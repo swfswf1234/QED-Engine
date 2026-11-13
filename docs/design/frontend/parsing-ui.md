@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-10-26
+最后更新：2026-11-07
 确认状态：已确认
 关联代码：`web-ui/src/pages/Parsing.tsx`、`web-ui/src/stores/parsing.ts`、`web-ui/src/api/axiom.ts`、
 `web-ui/src/components/parsing/`（BookTree/ParseToolbar/CompareView/PageImagePane/BlockList/BlockEditor/
@@ -171,9 +171,11 @@ interface ParsingStore {
   任务轮询令牌；
 - **防重复建任务（三重闸门）**：`jobSubmitting`（POST 在途禁用「解析本页/全本」，与书页入库
   `ingestBusy` 同口径）+ store 内非终态 `activeJob` 直接拒绝再次提交 + **重开工作台恢复**：
-  `openWorkbench` 经 `GET /parse-jobs?book_id=&status=queued&status=running` 查服务端在飞任务，
-  有则回填 `activeJob` 并续轮询（列表端点不可用时保守降级为不回填）；
-- 运行中任务轮询 `GET /parse-jobs/{id}`，终态自动刷新当前书 + 当前页（进度回显于顶栏）；
+  `openWorkbench` 经 `GET /parse-jobs?book_id=` 一次取回该书任务（默认倒序），在飞任务回填
+  `activeJob` 并续轮询，同时把**最近一次全本任务**（`pages` 缺省/null）回填 `lastFullJob`
+  供三色条读数；列表端点不可用时两项都保守降级为不回填；
+- 运行中任务轮询 `GET /parse-jobs/{id}`，**四终态**（`completed`/`partial`/`failed`/`interrupted`，
+  ADR 0007 决定 1）即停轮询并自动刷新当前书 + 当前页（进度回显于顶栏三色条）；
 - 编辑提交后以响应合并回 `edits`（不整页重拉），保证回显；
 - **解析动作全量前置确认**：行2 四个动作（书页入库/重新、解析本页/重新、全本族）一律走
   `modal.confirm`，正文写明覆盖范围与风险，取消不产生任何请求；
@@ -200,8 +202,9 @@ interface ParsingStore {
 | 书目树数据 | `GET /parsing/tree` | 信封 `{nodes, sources}`：`sources.axiom_flow=offline` → 仅领域→课程、`sources.shared_tables=empty` → 全空，两种空态分话术（§12 降级行） |
 | 书页入库（ingest） | `POST /books/{id}/ingest` | 页图渲染分钟级 → 请求超时 8903/8900→8902 均 300s |
 | 载入页 / 原页图 | `GET /books/{id}/pages/{no}`（+ `/image`） | 404=未解析（非错误）；页图经 8900 代理，浏览器只连 8900 |
-| 解析本页/全本/失败页 | `POST /parse-jobs` | 单页 `pages:[n]`、全本省略；提交期探活失败 503 **不建任务**（§12） |
-| 轮询任务 / 重开恢复在飞 | `GET /parse-jobs/{id}`、`GET /parse-jobs?status=…` | 受理后轮询进度；重开工作台按在飞状态回填续轮询（§5 三重闸门） |
+| 解析本页/全本/未完成页 | `POST /parse-jobs` | 单页 `pages:[n]`、全本省略、未完成页 `pages`＝逐页状态算出的缺页集合（下表行）；提交期探活失败 503 **不建任务**（§12） |
+| 未完成页清单（补页前拉一次） | `GET /books/{id}/pages` | 逐页状态 `PageListOut`：取 `!(status==='parsed' && has_artifact)` 的页；与最近全本 `failed_pages` 取交集（已由页子集补齐的失败页不重解析）；接口不可用退回 `failed_pages` |
+| 轮询任务 / 重开回填 | `GET /parse-jobs/{id}`、`GET /parse-jobs?book_id=` | 受理后轮询进度；重开工作台一次列表调用回填在飞任务（续轮询）与最近全本任务（三色条读数，§5/§8） |
 | 保存编辑 / 页内编辑列表 | `PUT …/blocks/{index}/edit`、`GET …/edits` | 提交后以响应合并回显；edits 列表用于独立刷新编辑态 |
 | 显存水位 / 模型健康（告警） | `GET /monitor/gpu`、`GET /models/vision` | ResourceWatch 10s 轮询（§12 两行判据） |
 
@@ -233,7 +236,7 @@ interface ParsingStore {
 | 行 | 内容（左→右） |
 | --- | --- |
 | 1 | 书名（§7 `parsingBookLabel` 口径，带卷标识）独行 |
-| 2 | 解析动作族（书页入库／解析本页／全本族，**均先弹窗确认**）｜在飞任务进度 `parsed/total` 与错误文本｜页码导航（尾部靠右） |
+| 2 | 解析动作族（书页入库／解析本页／全本族，**均先弹窗确认**）｜三色进度条（宽 140px）＋「已完成 X / 总 Y 页 · 失败 N」与任务错误文本｜页码导航（尾部靠右） |
 | 3 | 编辑模式开关｜滚动模式（`单页`／`连续`）｜滚动同步｜渲染模式（`流式`／`版式`）——**无缩放控件、无「排版」入口**（页图与纸面尺寸口径见 §3） |
 | 4 | 编辑口径 Segmented（`框图修改`｜`解析修正`）＋该口径动作＋审阅统计「已判定 x / 共 y 块」（当前页） |
 
@@ -243,14 +246,24 @@ interface ParsingStore {
 | --- | --- | --- |
 | 书页入库／重新书页入库 | `ingest_status=ingested` → 重新 | 未入库＝逐页渲染书页图并登记页数（不调模型）；已入库＝重渲染并覆盖全部页图，已解析页的页图与块 bbox 基准可能错位 |
 | 解析本页／重新解析本页 | 当前页已解析 → 重新 | 未解析＝识别第 n 页并生成块；已解析＝覆盖第 n 页现有解析结果 |
-| 全本族 | `pages_done=0` → 「全本解析」；`0<pages_done<page_count` → 「解析全部未完成页」＋「重新全部解析」；`pages_done=page_count` → 「重新全部解析」 | 全本＝解析全部 N 页并生成解析产物；重新全部＝覆盖全部 N 页现有解析结果并生成新版本 |
+| 全本族 | 按三色条同一读数：`已完成=0` → 「全本解析」；`0<已完成<总页数` → 「解析全部未完成页」＋「重新全部解析」；`已完成=总页数` → 「重新全部解析」 | 全本＝解析全部 N 页并生成解析产物；重新全部＝覆盖全部 N 页现有解析结果并生成新版本；未完成页＝只补缺页（不整本重来） |
 
-- 「解析全部未完成页」在 REQ-099 **R6 承接前禁用** + tooltip（响应面只有 `pages_done` 计数，
-  无未完成页清单 / `skip_parsed`，见 §12）；
+- **「解析全部未完成页」**（2026-11-07 用户令）：**只在 `已完成 < 总页数` 且非 0 时出现，不置灰**
+  （在飞任务期间随其余动作钮一并禁用防重复提交；全 0 走「全本解析」）；点击先
+  `GET /books/{id}/pages` 取逐页状态，提交 `pages`＝「无产物或未解析」的页集合，再与最近全本任务的
+  `failed_pages` 取交集（后续页子集任务已补齐的失败页不重解析）；逐页状态接口不可用时退回
+  `failed_pages`，两者都没有才退回整本；补页前弹确认并写明「将解析 N 个未解析/失败页」；
 - **页码导航**：输入框「n / 总页数」（数字 + Enter 跳页）＋上一页/下一页按钮；键盘 `←`/`→` 翻页
   （编辑弹层打开时禁用）；连续滚动模式下页码随视口联动显示；
-- 提交后轮询 `GET /parse-jobs/{id}` 显示进度条，完成自动刷新当前页；运行中禁用重复提交
+- 提交后轮询 `GET /parse-jobs/{id}` 刷新三色条，任四终态自动刷新当前页；运行中禁用重复提交
   （`jobSubmitting` 在飞闸门）；失败显示错误文本；
+- **三色进度条**（2026-11-07 用户令）：宽 140px（与在飞进度条同长），绿＝已解析、黄＝失败、
+  灰＝未完成；**在飞全本任务**（`pages` 缺省/null 且 `queued/running`）按 `progress.{parsed,failed,total}`
+  随轮询实时刷新；**终态/无任务**按已解析覆盖计——绿＝书级 `pages_done` 与最近全本任务 `parsed` 取大，
+  黄只计「当前仍缺的页」中归因于最近全本 `failed` 的页，补齐后不出黄段与旧错误文本（全本任务失败后
+  可用页子集任务逐段补齐，如 b07＝439/439 全可读而旧全本任务仍停在 270/169）；无全本任务时退回
+  书级 `pages_done / page_count`——单页任务的 `total` 只是页子集大小，不冒充「总页数」；黄段 > 0 时
+  以条上的 `title` 呈现任务错误文本；
 - **滚动同步** Switch 仅单页模式可用（连续模式整体一个滚动面）；
 - **渲染模式** `版式` 只有 `流式`／`版式` 两档，**行内不再出现「排版」按钮**（2026-10-25 用户裁甲＝连面板一起撤）：
   版式样式面板 TypographyPanel 与其 `setTypography` 写腿、`saveTypographyPrefs` 持久腿一并删除，
@@ -402,13 +415,13 @@ interface ParsingStore {
 | 8901 离线 | `POST /books/sync` 503 | 同步失败提示（不阻塞查看已同步书目） |
 | 未入库（ingest） | `ingest_status != ingested` | 对照区 `iframe` 直显源 PDF、解析栏隐藏（§9）；顶栏「书页入库」按钮 |
 | 未解析页 | `pageParsed=false`（页数据 404 / blocks 空） | **解析栏整体隐藏**，原页图占满，无错误横幅；解析入口在顶栏 |
-| 解析任务进行中 | `activeJob.status ∈ queued/running` | 顶栏进度条 + 「已判定/页数据」完成后自动刷新；禁用重复提交 |
-| 解析失败 | `pageError` / `job.status=failed` | 顶栏错误提示 + 重试入口 |
+| 解析任务进行中 | `activeJob.status ∈ queued/running` | 顶栏三色进度条（绿/黄/灰）随轮询实时刷新；完成后自动刷新当前页；禁用重复提交 |
+| 解析失败/部分完成 | `pageError` / `job.status ∈ failed/partial/interrupted` | 顶栏错误提示 + 三色条黄段（失败页数）+ 重试入口 |
 | 模型服务离线 | 提交期 8902 探活失败返回 503 | **不创建任务**（前端显示提交失败提示）；受理后故障才逐页失败、job 记 failed |
 | 显存 ≥95% | `/monitor/gpu` 算得占比 | 右上角常驻警告弹窗「显存占用过高（NN%）」（<90% 自动撤下并复位，防抖） |
 | 模型服务中断 | `/models/vision` `health_state=down` **且属新近事故或有解析任务在飞**（发界见下「资源告警」段） | 右上角常驻错误弹窗「本地模型服务中断」+ 原因与 `last_flip`；同一事故每个浏览会话至多弹一次（按 `last_flip` 会话级记忆，重挂不重播），恢复即撤下 |
 | 框结构操作落库（删/合/新框） | 8902 无块结构编辑 API（REQ-099 R2 未承接） | 操作仅在页图上本地预览呈现（右键删除/恢复、合并、画框模式）；顶栏「清空草稿」+ 降级说明「框图修改暂未生效（本地预览，落库等待引擎承接）」 |
-| 「解析全部未完成页」 | 响应面只有 `pages_done` 计数，无未完成页清单 / `skip_parsed`（REQ-099 R6 未承接） | 混合态（`0<pages_done<page_count`）时按钮**禁用** + tooltip 指向 R6 承接；前端不猜测式枚举页 |
+| 「解析全部未完成页」的缺页清单 | `GET /books/{id}/pages`（AF `PageListOut`，按当前读面作用域） | 取 `!(status==='parsed' && has_artifact)` 的页；与最近全本 `failed_pages` 取交集（子集任务已补齐的失败页不重解析）；接口不可用退回 `failed_pages`。 |
 | 区域驱动重解析 | REQ-099 R1 未承接 | 「解析本页」按既有全块解析执行；任务完成结果横幅提示「框图修改暂未生效」 |
 | 版式重排版 | 纯前端能力，无新增后端依赖 | 正常可用；8902 离线时对照面本身不可用（随既有降级行） |
 

@@ -3,9 +3,9 @@
 状态：Completed
 任务类型：A
 最后更新：2026-09-29
-关联 ADR：[ADR 0011](../../../history/adr/v0.1/0011-pending-design-location.md)（待评审设计随本壳承载）、
+关联 ADR：[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计随本壳承载）、
 [ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属）、
-[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、
+[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、
 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（晋升目标文档结构契约）
 关联设计：[parsing-ui.md](../../../design/frontend/parsing-ui.md)（本任务评审通过后的大幅改写对象）、

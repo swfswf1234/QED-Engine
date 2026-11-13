@@ -5,7 +5,7 @@
 （任务类型注记：B 确定性实现——整理判据来自 doc-governance 既有条款，范围与去向已由用户
 2026-09-21 四问四裁确认，无 C 类实验内容）
 最后更新：2026-09-21
-关联 ADR：[ADR 0011](../../../history/adr/v0.1/0011-pending-design-location.md)（待评审设计留 plans/——W4 迁移依据）、[ADR 0010](../../../history/adr/v0.1/0010-documentation-versioning.md)（文档三层与版本机制）
+关联 ADR：[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计留 plans/——W4 迁移依据）、[ADR 0010](../../adr/v0.1/0010-documentation-versioning.md)（文档三层与版本机制）
 关联设计：本计划即对 [design/ 目录](../../../design/index.md) 各文档的整理，判据正文见 [doc-governance](../../../standards/doc-governance.md)（唯一事实源、归档条款）与 [design/index](../../../design/index.md)「时效性编排不在 design/」注记
 关联 Tracker：docs/trackers/todo.md（PLAN-047 登记；REQ-002/REQ-050 文档治理长期任务口径承接）
 归档判定：Retain（重写原则与逐文档剥离清单有追溯价值，关闭后壳归档 history/plans/2026-09/）

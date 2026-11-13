@@ -1,17 +1,19 @@
 /**
  * 对照区顶栏（parsing-ui §7/§8 + §4.6 四行重排，REQ-098 W8）：
- * 行1 书名独行｜行2 动作（书页入库/解析本页/全本族，**均先弹窗确认**）+ 任务进度 + 页码导航（尾部）｜
+ * 行1 书名独行｜行2 动作（书页入库/解析本页/全本族，**均先弹窗确认**）
+ *     + 三色进度条（已完成绿/失败黄/未完成灰，与在飞进度条同宽 140px）+ 页码导航（尾部）｜
  * 行3 视图（编辑模式开关｜单页/连续｜滚动同步｜流式/版式；不设缩放控件，§4.6 追改；
  *     版式态的「排版」样式面板按 2026-10-25 用户裁甲一并撤除，偏好只走默认与 localStorage 读回）｜
  * 行4 编辑行（口径=框图修改／解析修正；框图：新增（画框模式）+ 合并，删除与修改走框右键菜单；
  *     解析修正：整页确认 + 审阅统计，单块确认在右栏块上）。
- * 动作按钮文案按状态三态选择（壳 §4.6 判定表）；「解析全部未完成页」在引擎侧 R6 承接前禁用 + tooltip。
+ * 动作按钮文案按状态三态选择（壳 §4.6 判定表）；「解析全部未完成页」只在未解析完全时出现，
+ * 点击先取逐页状态清单（可读作用域内无产物的页）再提交，不整本重来。
  * 框图口径的新框/删除/合并落库沿 §4.5 降级（本地预览）；拉伸/移动落库走既有 corrected_bbox `/edit` 链。
  * 无「返回列表」（单屏无列表态）；无 engine 选择（服务端默认引擎）。
  * 键盘 ←/→ 翻页由页面容器处理（弹层/输入聚焦时禁用）。
  */
 import { useState } from 'react';
-import { App, Button, InputNumber, Progress, Segmented, Space, Switch, Tag, Tooltip, Typography } from 'antd';
+import { App, Button, InputNumber, Segmented, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { editKey, useParsingStore } from '../../stores/parsing';
 import type { BookMeta } from '../../api/axiom';
@@ -35,6 +37,7 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
   const boxSelection = useParsingStore((s) => s.boxSelection);
   const regionDraft = useParsingStore((s) => s.regionDraft);
   const activeJob = useParsingStore((s) => s.activeJob);
+  const lastFullJob = useParsingStore((s) => s.lastFullJob);
   const jobError = useParsingStore((s) => s.jobError);
   const jobSubmitting = useParsingStore((s) => s.jobSubmitting);
   const edits = useParsingStore((s) => s.edits);
@@ -52,12 +55,14 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
   const loadPage = useParsingStore((s) => s.loadPage);
   const gotoPage = useParsingStore((s) => s.gotoPage);
   const createParseJob = useParsingStore((s) => s.createParseJob);
+  const fetchPendingPages = useParsingStore((s) => s.fetchPendingPages);
   const ingestBook = useParsingStore((s) => s.ingestBook);
   const ingestBusy = useParsingStore((s) => s.ingestBusy);
   const confirmPageBlocks = useParsingStore((s) => s.confirmPageBlocks);
 
   const { modal, message } = App.useApp();
   const [pageInput, setPageInput] = useState<number | null>(null);
+  const [pendingBusy, setPendingBusy] = useState(false);
 
   const total = Math.max(book.page_count ?? 1, 1);
   const done = book.pages_done ?? 0;
@@ -65,6 +70,19 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
   const pageParsed = Boolean(pages[pageNo]?.parsed);
   const running = Boolean(activeJob && (activeJob.status === 'queued' || activeJob.status === 'running'));
   const busy = running || jobSubmitting;
+  // 行2 三色进度条（2026-11-07 用户令）：在飞全本任务按轮询实时读数；终态/无任务按
+  // **已解析覆盖**（书级 pages_done 与最近全本 parsed 取大）。只认任务进度会误报未完成：
+  // 全本任务失败后可用页子集任务逐段补齐（b07＝439/439 全可读，旧全本任务仍停在 270/169）。
+  // 黄段只计「当前仍缺的页」中归因于最近全本失败的页；补齐后不出黄段与旧错误。
+  // 单页任务不冒充全本——它的 total 只是页子集大小，不是「总页数」。
+  const liveFull = running && activeJob && (!activeJob.pages || activeJob.pages.length === 0) ? activeJob : null;
+  const barJob = liveFull ?? lastFullJob;
+  const barTotal = Math.max(barJob ? barJob.progress.total || total : total, 1);
+  const covered = Math.max(done, lastFullJob?.progress.parsed ?? 0);
+  const barDone = Math.max(0, Math.min(liveFull ? liveFull.progress.parsed : covered, barTotal));
+  const barFailed = Math.max(0, Math.min(barJob?.progress.failed ?? 0, barTotal - barDone));
+  const showBar = Boolean(barJob) || done > 0;
+  const barMessage = barFailed > 0 ? barJob?.error || barJob?.progress.error || '' : '';
   const judged = compareBookId
     ? Array.from({ length: blockCount }, (_, i) => edits[editKey(compareBookId, pageNo, i)]).filter((e) => e?.verdict).length
     : 0;
@@ -111,6 +129,25 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
     () => createParseJob(undefined),
   );
 
+  const onParsePending = async () => {
+    setPendingBusy(true);
+    let pages: number[] = [];
+    try {
+      pages = await fetchPendingPages(book.book_id);
+    } finally {
+      setPendingBusy(false);
+    }
+    if (!pages.length) {
+      message.info('没有未解析或失败的页');
+      return;
+    }
+    ask(
+      '解析全部未完成页',
+      `将解析 ${pages.length} 个未解析/失败页（当前可读 ${barDone} / 共 ${barTotal} 页），确认？`,
+      () => createParseJob(pages),
+    );
+  };
+
   const onConfirmPage = () => ask(
     '整页确认',
     `将确认本页 ${blockCount} 块（未逐块复核，判定=一致），确认？`,
@@ -138,28 +175,40 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
         <Button size="small" type="primary" disabled={busy || !ingested} onClick={onParsePage}>
           {parsePageLabel}
         </Button>
-        {done === 0 ? (
+        {barDone === 0 ? (
           <Button size="small" disabled={busy || !ingested || !book.file_path} onClick={onFirstParseAll}>
             全本解析
           </Button>
         ) : (
           <>
-            {done < total && (
-              <Tooltip title="等待解析引擎侧承接（REQ-099 R6：未完成页清单 / skip_parsed），承接后可只补未完成页">
-                <Button size="small" disabled>解析全部未完成页</Button>
-              </Tooltip>
+            {barDone < barTotal && (
+              <Button
+                size="small" loading={pendingBusy}
+                disabled={busy || !ingested || !book.file_path}
+                onClick={() => void onParsePending()}
+              >
+                解析全部未完成页
+              </Button>
             )}
             <Button size="small" disabled={busy || !ingested || !book.file_path} onClick={onParseAll}>
               重新全部解析
             </Button>
           </>
         )}
-        {running && activeJob && (
-          <Progress
-            size="small" type="line" style={{ width: 140 }}
-            percent={activeJob.progress.total ? Math.round((activeJob.progress.parsed / activeJob.progress.total) * 100) : 0}
-            format={() => `${activeJob.progress.parsed}/${activeJob.progress.total}`}
-          />
+        {showBar && (
+          <Space size={6}>
+            <div
+              data-testid="parse-progress-bar"
+              title={barMessage || undefined}
+              style={{ display: 'flex', width: 140, height: 8, borderRadius: 4, overflow: 'hidden', background: '#f0f0f0', flexShrink: 0 }}
+            >
+              <div data-testid="parse-progress-done" style={{ width: `${(barDone / barTotal) * 100}%`, background: '#52c41a' }} />
+              <div data-testid="parse-progress-failed" style={{ width: `${(barFailed / barTotal) * 100}%`, background: '#faad14' }} />
+            </div>
+            <span data-testid="parse-progress-text" style={{ fontSize: 12, color: 'rgba(0, 0, 0, 0.65)' }}>
+              {`已完成 ${barDone} / 总 ${barTotal} 页${barFailed > 0 ? ` · 失败 ${barFailed}` : ''}`}
+            </span>
+          </Space>
         )}
         {jobError && <Text type="danger" style={{ fontSize: 12 }}>{jobError}</Text>}
         <Space size={4} style={{ marginLeft: 'auto' }}>

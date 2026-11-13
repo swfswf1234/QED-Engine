@@ -61,8 +61,8 @@ class Settings(BaseSettings):
     qed_model_start_grace_seconds: float = 180.0
     # LLM 网关地址（子项目 qed-engine 模式读取；api/local 模式忽略）
     qed_llm_gateway_url: str = "http://127.0.0.1:8900"
-    # LLM 上游调用超时秒数（QED_LLM_TIMEOUT 可覆盖；REQ-061：原 60s 硬编码导致长生成 ReadTimeout）
-    qed_llm_timeout: float = 300.0
+    # LLM 上游调用超时秒数（QED_LLM_TIMEOUT 可覆盖；REQ-061 60s→300s，章级实测贴 300s 再放宽到 600s）
+    qed_llm_timeout: float = 600.0
     # 本地模型适配层开关（ARCH-027-M3：能力表/response_format 注入/剥参数重试/运行时拉黑；
     # false = 全部旁路回退现行为）
     qed_llm_local_adapt: bool = True

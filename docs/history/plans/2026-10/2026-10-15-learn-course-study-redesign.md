@@ -5,7 +5,7 @@
 任务类型：B
 最后更新：2026-10-18
 关联 ADR：[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计先入 plans/，定稿后晋升 design/）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（晋升稿骨架与事实源唯一铁律）、[ADR 0022](../../../adr/0022-task-chain-clarifications.md)（成功标准冻结与不扩载）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门 + 范围锁死）
-关联设计：[前端总设计](../../../design/frontend/frontend-overview.md) §3/§4/§5/§6（学习中心零过程性与全流程 ③→④ 分工）、[文档分析处理设计稿](../../../plans/2026-10-15-doc-analysis-processing.md)（REQ-116，三职责归属方）、[知识点探索界面](../../../design/frontend/knowledge-point-exploration-ui.md)（REQ-104/110/113/114 合一份，其 §边界声明把知识点写操作归工作台）、[课后练习界面](../../../design/frontend/learning-practice-ui.md)（REQ-106，面间零跳转）、[课程学习 v1 稿](2026-10-11-learn-ui-course-study.md)（REQ-105 现形态，本轮改判对象）、[parsing-ui.md](../../../design/frontend/parsing-ui.md) §9/§9.1（中栏渲染复用源）
+关联设计：[前端总设计](../../../design/frontend/frontend-overview.md) §3/§4/§5/§6（学习中心零过程性与全流程 ③→④ 分工）、[文档分析处理设计稿](../2026-11/2026-10-15-doc-analysis-processing.md)（REQ-116，三职责归属方）、[知识点探索界面](../../../design/frontend/knowledge-point-exploration-ui.md)（REQ-104/110/113/114 合一份，其 §边界声明把知识点写操作归工作台）、[课后练习界面](../../../design/frontend/learning-practice-ui.md)（REQ-106，面间零跳转）、[课程学习 v1 稿](2026-10-11-learn-ui-course-study.md)（REQ-105 现形态，本轮改判对象）、[parsing-ui.md](../../../design/frontend/parsing-ui.md) §9/§9.1（中栏渲染复用源）
 关联 Tracker：docs/trackers/completed.md（REQ-117 行，2026-10-18 Achieved 关闭并移出 todo；同批关闭其 W10 承载的 DEFECT-016 与上游 REQ-070-LEARN）
 归档判定：Retain（边界改判与迁移表属不可替代过程证据）
 

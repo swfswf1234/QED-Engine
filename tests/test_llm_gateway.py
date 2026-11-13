@@ -387,7 +387,7 @@ def test_call_text_default_timeout_from_settings(monkeypatch):
     monkeypatch.setattr(gateway.call_log, "record_call", fake_record)
     result = gateway.call_text(_settings(qed_api_select="api", api_key="sk-x"), prompt="hi")
     assert result["success"] is True
-    assert captured["timeout"] == 300.0
+    assert captured["timeout"] == 600.0
 
 
 def test_call_vision_passes_timeout_and_max_tokens(monkeypatch):

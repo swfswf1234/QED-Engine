@@ -7,7 +7,7 @@
 关联设计：[api-contracts.md](../../../architecture/api-contracts.md)（练习域端点契约承接位，§⑥ 练习域 8 端点已登记）、
 [database-design.md](../../../architecture/database-design.md)（`qed_learn_*` 学习表族节，练习域三表承接位）、
 [llm-gateway.md](../../../design/llm-gateway.md)（M3 适配层：结构化 JSON 调用与一次 repair 的地基，v2 生成形态用）、
-[M6 壳（已归档）](../2026-10/2026-10-01-toc-knowledge-tree-and-learn-workbench.md)（知识点两表 v2、`tocParse` 判例与三栏工作台＝本模块的输入面与 UI 落点）
+[M6 壳（已归档）](2026-10-01-toc-knowledge-tree-and-learn-workbench.md)（知识点两表 v2、`tocParse` 判例与三栏工作台＝本模块的输入面与 UI 落点）
 关联 Tracker：docs/trackers/todo.md（ARCH-027-M2 任务行；判分与掌握门状态机见 [学习设计轮主链壳](../../../plans/2026-09-22-learning-design-mainline.md) M-3）
 归档判定：Retain（滚动记录，模块收口时按当时里程碑归档 history/plans/）
 

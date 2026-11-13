@@ -42,6 +42,10 @@ export interface BookMeta {
   last_parse_result?: string;
   /** 生效解析版本（af_books.active_job_id，「哪一版可读」唯一事实源；null=未激活） */
   active_job_id?: string | null;
+  /** 书种（AF `af_books.doc_kind`）：`textbook`／`exercise`；空串=未声明，选书行两框都不列 */
+  doc_kind?: string;
+  /** 最近一次梳理批次的结局回包（AF 原样；本屏只作书目行的附加值，不解释） */
+  last_curation_result?: Record<string, unknown> | null;
   [key: string]: unknown;
 }
 
@@ -56,12 +60,34 @@ export interface ParseJobProgress {
 export interface ParseJob {
   id: string;
   book_id?: string;
-  pages?: number[];
+  /** 目标页；**null/缺省＝全本任务**（AF 全本回包为 null，非空数组才是页子集） */
+  pages?: number[] | null;
   engine?: string;
-  status: 'queued' | 'running' | 'completed' | 'failed';
+  /** AF 六态原值透传（ADR 0007 决定 1：completed/partial/failed/interrupted 四终态） */
+  status: 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'interrupted';
   progress: ParseJobProgress;
   error?: string;
+  /** 失败页清单（AF 原生，不截断）：未完成页只补失败页时直接复用 */
+  failed_pages?: number[];
   [key: string]: unknown;
+}
+
+/** 逐页状态（AF PageStateOut：作用域随 active_job_id；无页行＝pending） */
+export interface PageState {
+  page_no: number;
+  status: 'parsed' | 'failed' | 'pending' | string;
+  /** 产物是否在生效目录内；status=parsed 而此值为 false 只可能是产物被外部删除 */
+  has_artifact: boolean;
+  error?: string;
+  edit_count?: number;
+}
+
+export interface PageStatesOut {
+  book_id: string;
+  job_id?: string;
+  scope?: 'active' | 'legacy' | string;
+  total: number;
+  pages: PageState[];
 }
 
 /** 结构化块（Axiom-Flow schemas.py Block，type 判别 + 必需字段） */
@@ -238,6 +264,11 @@ export function putBlockEdit(
 /** GET /api/v1/books/{id}/pages/{no}/edits：页级块编辑记录列表 */
 export function getPageEdits(bookId: string, pageNo: number, opts?: ApiRequestOptions): Promise<BlockEdit[]> {
   return api.get<BlockEdit[]>(`/books/${bookId}/pages/${pageNo}/edits`, opts);
+}
+
+/** GET /api/v1/books/{id}/pages：逐页状态清单（未解析/失败页集合，不分页） */
+export function listPageStates(bookId: string, opts?: ApiRequestOptions): Promise<PageStatesOut> {
+  return api.get<PageStatesOut>(`/books/${bookId}/pages`, opts);
 }
 
 /** POST /api/v1/parse-jobs：提交解析任务（engine 默认 mineru；缺省 pages 由上游生成） */

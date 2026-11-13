@@ -157,3 +157,30 @@
   flex-direction: column;
   min-height: 100%;
 }
+
+/* 课程层关系图例（REQ-165 W6）：纯文本一行，线样与图元同源（先修实线、其余虚线） */
+.kn-rel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  margin-top: 0;
+}
+
+.kn-rel-line {
+  display: inline-block;
+  width: 26px;
+  height: 0;
+  border-top: 1.5px solid rgba(143, 211, 255, 0.75);
+}
+
+.kn-rel-dashed {
+  border-top-style: dashed;
+  border-top-color: rgba(169, 189, 227, 0.55);
+}
+
+.kn-rel-gap {
+  margin: 0 6px;
+  opacity: 0.6;
+}

@@ -40,7 +40,7 @@ QED-068 的 068-5（S4 任务化端点扩展 scope 参数）与新增子任务 0
 「不自动下载」「默认测试零公网」「TLS 默认开启」约束；不改 assess 三项评分契约
 （goal_fit/foundational_value/readability）；068-1/2/3 既有范围不重开；
 根侧 8900 透传与 8903 展示行实现不在本请求内（归
-[REQ-102 壳](../../../history/plans/2026-10/2026-09-30-req102-paper-display-row-root-impl.md)）。
+[REQ-102 壳](2026-09-30-req102-paper-display-row-root-impl.md)）。
 
 **改判说明**：本请求推翻 QED-071 D2/D14「发现论文不进 `qt_books`」口径（对方 2026-09-26
 裁决），改由本会话 2026-09-30 用户裁决承接——同一裁决人、同本期计划内的改判，
@@ -87,7 +87,7 @@ QED-068 的 068-5（S4 任务化端点扩展 scope 参数）与新增子任务 0
   课程归属由书行 refs 表达，不开课程级 papers 目录、免 dataset 布局破坏性变更）；
   ③ 排期=**并入本期计划（v1.0）QED-068 任务**，对方不另开承接 ID。
 - **2026-09-30 立项**：根 todo 登记 REQ-101（请求行）与
-  [REQ-102（根侧实现行）](../../../history/plans/2026-10/2026-09-30-req102-paper-display-row-root-impl.md)，
+  [REQ-102（根侧实现行）](2026-09-30-req102-paper-display-row-root-impl.md)，
   ARCH-024 滚动壳线 2 登记首批条目（此前为「（待登记）」占位）。
 - **2026-09-30 移交**：需求稿写入对方
   `docs/plans/2026-09-14-paper-pipeline-alignment.md`「根侧需求扩展」节
@@ -195,7 +195,7 @@ QED-068 的 068-5（S4 任务化端点扩展 scope 参数）与新增子任务 0
   `README.md` 论文命令段 + `api.md` 新增「⑥ 论文探索」节（含索引四行与 404 错误码）+
   `code-map.md`（`paper_recipes.py` 新行 + 七行改写）。
   正本=对方 068 壳「B 步交付（2026-10-01，本仓执行）」节。
-- **2026-10-09 联调通过（以 REQ-102 W5 端到端为据；本行只余 R4 回执未收）**：真机一次跑通全链＝领域级 `sel-20261009T031317Z-8a886b24`（21 候选 / 4 推荐）与课程级 `sel-20261009T033359Z-62ac54a4`（30 候选 / recs 1-10）均 `plan_source=llm`（对方围栏抽取 `llm_json.loads_model_json` 与网关客户端 `trust_env=False` 两处修复同批验证生效）→ adopt 建 `mathadvanced-b19`~`b22`（`b21` 由 8903 探索弹窗发起、落位 `probability`；`b22` 由 API 落位 `partial_differential_equations`）→ 显式 `books fetch` 落盘两 PDF 带 sha256 → `b19` 经 8903 书目详情「验证通过」至 `verified`。R1/R2/R3 与四条实现细节在消费侧（8900 透传 + 8903 两级展示行）全部取得落地证据，全文见 [REQ-102 归档壳](../../../history/plans/2026-10/2026-09-30-req102-paper-display-row-root-impl.md)「过程与证据」2026-10-09 两条。**本行仍开放**＝S5（R4 存量回填口径回执：`_general/papers/` 历史论文补登记或声明只读）未收，按本壳关闭条件（R4 可转只读口径后单独关闭）与 W3「R4 待 D 步人工窗口」留对方窗口；负样本留档＝越界 rank 采纳 422 且不落任务不落盘（提交前全量校验成立）。
+- **2026-10-09 联调通过（以 REQ-102 W5 端到端为据；本行只余 R4 回执未收）**：真机一次跑通全链＝领域级 `sel-20261009T031317Z-8a886b24`（21 候选 / 4 推荐）与课程级 `sel-20261009T033359Z-62ac54a4`（30 候选 / recs 1-10）均 `plan_source=llm`（对方围栏抽取 `llm_json.loads_model_json` 与网关客户端 `trust_env=False` 两处修复同批验证生效）→ adopt 建 `mathadvanced-b19`~`b22`（`b21` 由 8903 探索弹窗发起、落位 `probability`；`b22` 由 API 落位 `partial_differential_equations`）→ 显式 `books fetch` 落盘两 PDF 带 sha256 → `b19` 经 8903 书目详情「验证通过」至 `verified`。R1/R2/R3 与四条实现细节在消费侧（8900 透传 + 8903 两级展示行）全部取得落地证据，全文见 [REQ-102 归档壳](2026-09-30-req102-paper-display-row-root-impl.md)「过程与证据」2026-10-09 两条。**本行仍开放**＝S5（R4 存量回填口径回执：`_general/papers/` 历史论文补登记或声明只读）未收，按本壳关闭条件（R4 可转只读口径后单独关闭）与 W3「R4 待 D 步人工窗口」留对方窗口；负样本留档＝越界 rank 采纳 422 且不落任务不落盘（提交前全量校验成立）。
 - **2026-10-24 收口批（整行 `Achieved`；本批零代码、零 DDL、零库内写、零 git）**：上一条所记「本行仍开放＝S5（R4 回执）未收」，其关闭事实**已在对方台账存在九日而根侧未跟读**——QED-Tracker 的 068 归档计划
   [`docs/history/baselines/2026-09-14-paper-pipeline-alignment.md`](../../../../QED-Tracker/docs/history/baselines/2026-09-14-paper-pipeline-alignment.md)
   「D 步裁决：存量不回填（2026-10-15，用户裁决）」节给出 R4 所要求的**二选一答卷**＝按「**声明只读、不再展示**」分支关闭，

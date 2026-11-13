@@ -5,13 +5,13 @@
 任务类型：B
 最后更新：2026-10-15
 关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死纪律适用本轮）；本轮为 `design/` 结构重组，按 AGENTS.md 分级走 REQ + 计划壳，不新立 ADR
-关联设计：[design/index.md](../../../design/index.md)、[frontend-architecture.md](../../../architecture/frontend-architecture.md)；迁入 `design/frontend/` 的五份 UI 文档（admin-console / admin-dashboard / downloads-ui / parsing-ui / learning-practice-ui）与本轮新增前端总设计（文档分析处理详设拆出为 [REQ-116](../../../plans/2026-10-15-doc-analysis-processing.md)）
+关联设计：[design/index.md](../../../design/index.md)、[frontend-architecture.md](../../../architecture/frontend-architecture.md)；迁入 `design/frontend/` 的五份 UI 文档（admin-console / admin-dashboard / downloads-ui / parsing-ui / learning-practice-ui）与本轮新增前端总设计（文档分析处理详设拆出为 [REQ-116](../2026-11/2026-10-15-doc-analysis-processing.md)）
 关联 Tracker：docs/trackers/todo.md（REQ-115 登记，普通任务轮节；2026-10-15 收口原子移出入 completed.md）
 归档判定：Retain（结构重组 + 五份文档迁移 + 31 份 history 冻结归档链接改道 + 守护递归改造，属不可替代过程证据）
 
 ## 目标与成功标准
 
-以前端与 UI 为核心重组 `design/` 的前端设计文档：新建 `design/frontend/` 子目录，落一份**前端总设计文档**（视觉 / 文案 / 全流程 / 模块划分 / 分工 / 边界，视觉规范单一正本自 `frontend-architecture.md` 迁入）（**文档分析处理模块详设已拆出为 [REQ-116](../../../plans/2026-10-15-doc-analysis-processing.md)**），并把既有五份 UI 文档迁入子目录、同步全仓引用与守护。目标 = 前端设计有统一总纲 + 一模块一详设 + 单一事实源；学习中心（只展示已成品、辅助学习、零过程性内容）与后台管理（专业、管下载→解析→分析→问题定位全过程链路、不辅助学习）分工明确。
+以前端与 UI 为核心重组 `design/` 的前端设计文档：新建 `design/frontend/` 子目录，落一份**前端总设计文档**（视觉 / 文案 / 全流程 / 模块划分 / 分工 / 边界，视觉规范单一正本自 `frontend-architecture.md` 迁入）（**文档分析处理模块详设已拆出为 [REQ-116](../2026-11/2026-10-15-doc-analysis-processing.md)**），并把既有五份 UI 文档迁入子目录、同步全仓引用与守护。目标 = 前端设计有统一总纲 + 一模块一详设 + 单一事实源；学习中心（只展示已成品、辅助学习、零过程性内容）与后台管理（专业、管下载→解析→分析→问题定位全过程链路、不辅助学习）分工明确。
 
 成功标准正本在 todo REQ-115 行 S1~S6（写定不改）。
 
@@ -19,7 +19,7 @@
 
 **范围**：① `design/frontend/` 子目录建立；② 前端总设计文档（新）；③ 文档分析处理模块的**流程定位 + 边界**（详设拆出为 REQ-116）；④ `frontend-architecture.md` 收敛为纯技术架构（视觉规范迁出、信息架构改指针）；⑤ 既有五份 UI 文档迁入子目录；⑥ 全仓引用同步（31 份 history 冻结归档 + ~15 处 web-ui 源码 DesignRef 注释 + architecture / adr / standards / trackers / plans / AGENTS + design/index 结构）；⑦ 守护改造（`test_design_documents.py` 递归扫描 + `CURRENT_DOCUMENTS` 子路径 + `test_web.py` token + 链接门禁）；⑧ 全量门禁不回归。
 
-**非目标**：① 不整合学习中心「知识探索 / 课程学习」两面详设——它们仍在 `plans/` 待晋升，且今日（2026-10-15）有并行会话在动（`learn-outline-summary-channel`、`learn-ui-course-kp-boxmap`），本轮总文档只写其**流程定位 + 边界**，详设指针引 `plans/` 稿（用户裁决 2026-10-15）；② 不改前端运行代码行为——`web-ui/src` 只改 DesignRef 注释里的文档路径，不动逻辑；③ 不改后台管理各模块的既有设计口径——只迁位置、不改内容；④ 不新立 ADR；⑤ 不承载文档分析处理详设——已拆出为 [REQ-116](../../../plans/2026-10-15-doc-analysis-processing.md)（`plans/` 待晋升、细节移交 Axiom-Flow）。
+**非目标**：① 不整合学习中心「知识探索 / 课程学习」两面详设——它们仍在 `plans/` 待晋升，且今日（2026-10-15）有并行会话在动（`learn-outline-summary-channel`、`learn-ui-course-kp-boxmap`），本轮总文档只写其**流程定位 + 边界**，详设指针引 `plans/` 稿（用户裁决 2026-10-15）；② 不改前端运行代码行为——`web-ui/src` 只改 DesignRef 注释里的文档路径，不动逻辑；③ 不改后台管理各模块的既有设计口径——只迁位置、不改内容；④ 不新立 ADR；⑤ 不承载文档分析处理详设——已拆出为 [REQ-116](../2026-11/2026-10-15-doc-analysis-processing.md)（`plans/` 待晋升、细节移交 Axiom-Flow）。
 
 ## 前置条件
 

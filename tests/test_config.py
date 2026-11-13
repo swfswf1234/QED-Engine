@@ -182,10 +182,10 @@ def test_env_file_binds_to_repo_root_absolute_path():
 
 
 def test_llm_timeout_default_and_override(monkeypatch):
-    """LLM 网关上游调用超时：默认 300s，QED_LLM_TIMEOUT 可覆盖（REQ-061：60s 硬编码导致长生成 ReadTimeout）。"""
+    """LLM 网关上游调用超时：默认 600s，QED_LLM_TIMEOUT 可覆盖（REQ-061：60s→300s；章级实测贴 300s 后再放宽）。"""
     monkeypatch.delenv("QED_LLM_TIMEOUT", raising=False)
     settings = Settings(_env_file=None)
-    assert settings.qed_llm_timeout == 300.0
+    assert settings.qed_llm_timeout == 600.0
     monkeypatch.setenv("QED_LLM_TIMEOUT", "120")
     settings = Settings(_env_file=None)
     assert settings.qed_llm_timeout == 120.0

@@ -85,6 +85,26 @@ describe('课程层级星图视图 CourseKnowledge（REQ-110 同页内视图 + R
     expect(document.querySelectorAll('.tree-link')).toHaveLength(0);
   });
 
+  it('关系边存在时出一行图例（实线＝先修、虚线＝其他）；无关系关系行不出', async () => {
+    const withRel = [
+      { ...OUTLINE_ROWS[0], norm_key: '第1章 函数', meta: { unit_id: 'U1' } },
+      { ...OUTLINE_ROWS[1] },
+      { ...OUTLINE_ROWS[2], meta: { relations: [{ target: '第1章 函数', kind: 'parallel' }] } },
+    ];
+    routeReads(overviewOf({}, withRel));
+    const first = renderView();
+    await screen.findByLabelText('层级星图');
+    const legend = screen.getByText(/先修/);
+    expect(legend.textContent).toContain('实线');
+    expect(legend.textContent).toContain('虚线');
+    first.unmount();
+
+    routeReads();
+    renderView();
+    await screen.findByLabelText('层级星图');
+    expect(screen.queryByText(/先修/)).not.toBeInTheDocument();
+  });
+
   it('画布宽＝内容区实测宽（由 Knowledge.tsx 的 ResizeObserver 传入，扣掉两侧留白）', async () => {
     routeReads();
     renderView('ma', 1400);

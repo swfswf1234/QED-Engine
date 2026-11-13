@@ -262,8 +262,9 @@ backend/qed_engine/services/llm/
 | `GET /monitor/{slot}` | 槽位化探测：text 按槽位渠道探对应端点、vision 探 MinerU `/health`、embedding 无本地 runtime（报明确状态）；旧名 `/monitor/qwen`、`/monitor/mineru` 为别名（deprecated，过渡期保留） |
 
 **上游调用超时**：网关向所有文字/视觉上游客户端透传 `Settings.qed_llm_timeout`
-（env `QED_LLM_TIMEOUT`，默认 **300 秒**），覆盖长生成场景；`clients.DEFAULT_TIMEOUT`
-仅为直连 client 函数时的兜底默认。
+（env `QED_LLM_TIMEOUT`，默认 **600 秒**；章级生成实测贴 300s，2026-11-05 放宽）；`clients.DEFAULT_TIMEOUT`
+仅为直连 client 函数时的兜底默认。**全链同档（2026-11-05 用户令）**：同步生成腿的外层等待与它同值——
+AF `AXIOM_KP_TIMEOUT`、8900 `_KP_SYNC_TIMEOUT`、前端三枚常量均 600s，原 660s 的「600＋60 余量」两段式撤销。
 
 - 网关内部按**槽位来源**路由（运行态 `manifest.source` > 全局 `QED_API_SELECT` 默认）；密钥只在
   请求头，绝不下发、不入响应体。

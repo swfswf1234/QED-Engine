@@ -1,9 +1,10 @@
 /**
- * 课程层级星图布局纯函数单测（REQ-113 W2，设计稿 A §9 七审改判 2026-10-15）
+ * 课程层级星图布局纯函数单测（REQ-113 W2，设计稿 A §9 七审改判 2026-10-15；REQ-165 W6 关系边）
  * 口径：两级粒度＝章节虚框（outline depth1）纵向堆叠 + 框内条目（outline depth2 与归入的 point）
- * 行优先网格；归属由虚框几何承载（**无边集、无 ownership**）；定序＝order_hint 升序 → 来源锚最小页码
+ * 行优先网格；归属由虚框几何承载（**无归属边集、无 ownership**）；知识点间关系按 `meta.relations`
+ * 画有向边（先修＝target→本行，其余 kind＝本行→target）；定序＝order_hint 升序 → 来源锚最小页码
  * → 名称码点 → 行 id；`parent_kp_id` 空／悬空的 point 不进图（学习面不出现「未归档」）；
- * 节点只带名称＋摘要＋几何（编辑侧 type／锚数／下辖数不进布局）。
+ * 节点只带名称＋摘要＋单元编号＋关系（编辑侧 type／锚数／下辖数不进布局）。
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -137,9 +138,63 @@ describe('kpTreeLayout（课程层级星图：章节虚框堆叠＋框内条目�
       expect(n).not.toHaveProperty('childCount');
       expect(n).not.toHaveProperty('kind');
     }
-    // 归属不再产生边集与归属文案
-    expect(layout).not.toHaveProperty('links');
+    // 归属不产生边集与归属文案：无边数据时 links 为空，且任何图元都不带 ownership
+    expect(layout.links).toEqual([]);
     expect(JSON.stringify(layout)).not.toContain('ownership');
+  });
+
+  it('关系边按 meta.relations 解算：先修边 target→本行，其余 kind 本行→target；悬空与自指不出边', () => {
+    const U1 = row({
+      kp_id: 'u1', name: '实数系与完备性', node_kind: 'outline', depth: 1, order_hint: 1,
+      norm_key: '实数系与完备性', meta: { unit_id: 'U1' },
+    });
+    const U2 = row({
+      kp_id: 'u2', name: '数列极限', node_kind: 'outline', depth: 1, order_hint: 2,
+      norm_key: '数列极限',
+      meta: { unit_id: 'U2', relations: [{ target: '实数系与完备性', kind: 'parallel' }] },
+    });
+    const A = row({ kp_id: 'a', name: '确界原理', parent_kp_id: 'u1', order_hint: 1, norm_key: '确界原理' });
+    const B = row({
+      kp_id: 'b', name: 'Cauchy 收敛准则', parent_kp_id: 'u1', order_hint: 2, norm_key: 'cauchy 收敛准则',
+      meta: { relations: [{ target: '确界原理', kind: 'prerequisite' }] },
+    });
+    const C = row({
+      kp_id: 'c', name: '子列', parent_kp_id: 'u2', order_hint: 1, norm_key: '子列',
+      meta: {
+        relations: [
+          { target: 'cauchy 收敛准则', kind: 'prerequisite' },
+          { target: '不存在的点', kind: 'prerequisite' },
+          { target: '子列', kind: 'parallel' },
+          { target: '确界原理', kind: 'bogus' },
+        ],
+      },
+    });
+    const layout = kpTreeLayout([C, B, A, U2, U1], W);
+    expect(layout.links).toEqual([
+      { source: 'a', target: 'b', kind: 'prerequisite' },
+      { source: 'b', target: 'c', kind: 'prerequisite' },
+      { source: 'u2', target: 'u1', kind: 'parallel' },
+    ]);
+    // 悬停用：关系按目标名落在节点上（先修＝本行的先修点）
+    expect(itemOf(layout, 'b').relations).toEqual([{ label: '确界原理', kind: 'prerequisite' }]);
+    expect(boxOf(layout, 'u2').relations).toEqual([{ label: '实数系与完备性', kind: 'parallel' }]);
+    expect(itemOf(layout, 'a').relations).toEqual([]);
+    expect(boxOf(layout, 'u1').relations).toEqual([]);
+    // 悬空目标与自指都不进提示，未知 kind 不进图
+    expect(itemOf(layout, 'c').relations).toEqual([{ label: 'Cauchy 收敛准则', kind: 'prerequisite' }]);
+  });
+
+  it('单元编号随 meta.unit_id 出（课程层标准答案的 U1…U12）；无该键的书目层目录不带编号', () => {
+    const U1 = row({
+      kp_id: 'u1', name: '实数系与完备性', node_kind: 'outline', depth: 1, order_hint: 1,
+      norm_key: '实数系与完备性', meta: { unit_id: 'U1' },
+    });
+    const layout = kpTreeLayout([U1, ...ALL], W);
+    expect(layout.boxes.map((b) => [b.name, b.badge])).toEqual([
+      ['实数系与完备性', 'U1'],
+      ['第1章 函数与极限', ''],
+      ['第9章 级数', ''],
+    ]);
   });
 
   it('内容区未测得（首帧／jsdom 宽度 0）→ 用兜底框宽出图，不留白屏', () => {

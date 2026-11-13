@@ -25,14 +25,25 @@ from qed_engine.services.learn.knowledge import (
     CONFIRM_STATES,
     CONFIRM_UNCONFIRMED,
     KP_TYPES,
+    PLANE_BOOK,
+    PLANE_COURSE,
+    PLANES,
     WRITER,
+    covered_books,
     flatten_outline,
+    merge_anchors,
+    merge_key,
+    merge_sources,
     norm_key,
 )
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _plane(row: dict[str, Any]) -> str:
+    return str(row.get("plane") or PLANE_COURSE)
 
 
 class InMemoryKnowledgeStore:
@@ -61,12 +72,16 @@ class InMemoryKnowledgeStore:
         order_hint: int | None = None,
         from_detail_id: str = "",
         source_ref: dict[str, Any] | None = None,
+        meta: dict[str, Any] | None = None,
         confirm_state: str = CONFIRM_CONFIRMED,
+        plane: str = PLANE_COURSE,
+        book_ref: str | None = None,
     ) -> dict[str, Any]:
         """直登记一条 point 行＝候选池退役后主表的唯一产面（与 MySQL 实现同校验口径）。
 
         `source_ref`＝机器腿专用页窗（提升同步腿写；请求侧 `PointCreateBody` 未声明该键）；
         `confirm_state` 同为机器腿可显式传入的键，缺省＝人工直登记落 `confirmed`。
+        `plane`／`book_ref`＝承载面（ADR 0030）：书目层带 `book_ref`，课程层恒 NULL。
         """
         if not str(course_id or "").strip():
             raise LearnConflict("course_id 不可为空")
@@ -76,6 +91,12 @@ class InMemoryKnowledgeStore:
             raise LearnConflict(f"type 必须是 {KP_TYPES} 之一")
         if confirm_state not in CONFIRM_STATES:
             raise LearnConflict(f"confirm_state 必须是 {CONFIRM_STATES} 之一")
+        if plane not in PLANES:
+            raise LearnConflict(f"plane 必须是 {PLANES} 之一")
+        if plane == PLANE_BOOK and not str(book_ref or "").strip():
+            raise LearnConflict("书目层 point 行必须带 book_ref")
+        if plane == PLANE_COURSE:
+            book_ref = None
         key = norm_key(name)
         with self._lock:
             if parent_kp_id:
@@ -84,10 +105,16 @@ class InMemoryKnowledgeStore:
                     raise LearnNotFound(f"父级知识点不存在：{parent_kp_id}")
                 if parent["node_kind"] != "outline" or parent["course_id"] != course_id:
                     raise LearnConflict("point 行的父级必须是同课程下的 outline 行")
-            if any(
+                if _plane(parent) != plane or (
+                    plane == PLANE_BOOK and parent.get("book_ref") != book_ref
+                ):
+                    raise LearnConflict("point 行的父级必须与自身同平面、同书")
+            if (plane == PLANE_COURSE or not from_detail_id) and any(
                 point["course_id"] == course_id
                 and point["norm_key"] == key
                 and point["node_kind"] == "point"
+                and _plane(point) == plane
+                and point.get("book_ref") == book_ref
                 for point in self.points.values()
             ):
                 raise LearnConflict(f"该课程下同名知识点已存在（norm_key={key}），请走合并")
@@ -102,7 +129,7 @@ class InMemoryKnowledgeStore:
                 "node_kind": "point",
                 "parent_kp_id": parent_kp_id,
                 "depth": None,
-                "book_ref": None,
+                "book_ref": book_ref,
                 "name": name,
                 "aliases": list(aliases or []),
                 "norm_key": key,
@@ -114,8 +141,9 @@ class InMemoryKnowledgeStore:
                 "source_ref": source_ref,
                 "anchors": anchors or [],
                 "from_detail_id": from_detail_id or None,
-                "meta": None,
+                "meta": dict(meta) if meta else None,
                 "confirm_state": confirm_state,
+                "plane": plane,
                 "created_by": WRITER,
                 "updated_by": WRITER,
                 "created_at": now,
@@ -161,6 +189,8 @@ class InMemoryKnowledgeStore:
         limit: int = 50,
         offset: int = 0,
         exclude_rejected: bool = False,
+        plane: str | None = None,
+        book: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         needle = (q or "").lower()
         with self._lock:
@@ -168,6 +198,8 @@ class InMemoryKnowledgeStore:
                 dict(row)
                 for row in self.points.values()
                 if (not exclude_rejected or row.get("confirm_state") != CONFIRM_REJECTED)
+                and (not plane or _plane(row) == plane)
+                and (not book or row.get("book_ref") == book)
                 and (not kind or row["node_kind"] == kind)
                 and (not domain_id or row["domain_id"] == domain_id)
                 and (not course_id or row["course_id"] == course_id)
@@ -186,7 +218,7 @@ class InMemoryKnowledgeStore:
         counts: dict[str, dict[str, int]] = {}
         with self._lock:
             for point in self.points.values():
-                if point["node_kind"] != "point":
+                if point["node_kind"] != "point" or _plane(point) != PLANE_COURSE:
                     continue
                 entry = counts.setdefault(point["course_id"], {"total": 0, "confirmed": 0})
                 state = str(point.get("confirm_state") or CONFIRM_UNCONFIRMED)
@@ -212,6 +244,12 @@ class InMemoryKnowledgeStore:
                 row["parent_kp_id"] = fields["parent_kp_id"]
             if "summary" in fields:
                 row["summary"] = fields["summary"]
+            if "type" in fields:
+                if fields["type"] is not None and fields["type"] not in KP_TYPES:
+                    raise LearnConflict(f"type 必须是 {KP_TYPES} 之一")
+                row["type"] = fields["type"]
+            if "aliases" in fields:
+                row["aliases"] = list(fields["aliases"] or [])
             if fields.get("confirm_state") is not None:
                 state = str(fields["confirm_state"])
                 if state not in CONFIRM_STATES:
@@ -235,7 +273,8 @@ class InMemoryKnowledgeStore:
     # ---------- 章节目录树（outline 行） ----------
 
     def list_outline(
-        self, course_id: str, book_ref: str | None = None, *, exclude_rejected: bool = False
+        self, course_id: str, book_ref: str | None = None, *,
+        exclude_rejected: bool = False, plane: str | None = None,
     ) -> list[dict[str, Any]]:
         with self._lock:
             rows = [
@@ -244,7 +283,15 @@ class InMemoryKnowledgeStore:
                 if row["node_kind"] == "outline"
                 and row["course_id"] == course_id
                 and (not exclude_rejected or row.get("confirm_state") != CONFIRM_REJECTED)
-                and (not book_ref or row["book_ref"] == book_ref)
+                and (not plane or _plane(row) == plane)
+                and (
+                    not book_ref
+                    or (
+                        row.get("book_ref") == book_ref
+                        if plane == PLANE_BOOK
+                        else book_ref in covered_books(row)
+                    )
+                )
             ]
             rows.sort(key=lambda r: (r["order_hint"] if r["order_hint"] is not None else 9999, r["kp_id"]))
             for row in rows:
@@ -275,7 +322,10 @@ class InMemoryKnowledgeStore:
             existing = {
                 (row["parent_kp_id"], row["norm_key"]): row["kp_id"]
                 for row in self.points.values()
-                if row["node_kind"] == "outline" and row["course_id"] == course_id and row["book_ref"] == book_ref
+                if row["node_kind"] == "outline"
+                and row["course_id"] == course_id
+                and row["book_ref"] == book_ref
+                and _plane(row) == PLANE_BOOK
             }
             reused: set[str] = set()
             now = _now()
@@ -310,6 +360,7 @@ class InMemoryKnowledgeStore:
                         "from_detail_id": None,
                         "meta": None,
                         "confirm_state": CONFIRM_UNCONFIRMED,
+                        "plane": PLANE_BOOK,
                         "created_by": WRITER,
                         "updated_by": WRITER,
                         "created_at": now,
@@ -350,3 +401,231 @@ class InMemoryKnowledgeStore:
                 "dropped": len(dropped),
                 "orphaned_points": orphaned,
             }
+
+    def upsert_outline(
+        self,
+        course_id: str,
+        book_ref: str,
+        tree: list[dict[str, Any]],
+        *,
+        domain_id: str = "",
+        domain_label: str = "",
+        course_label: str = "",
+        standard_book_id: str = "",
+    ) -> dict[str, Any]:
+        """课程级骨架 upsert（与 MySQL 同形）：merge_key 命中即合、未命中新建、不删行。"""
+        flat = flatten_outline(tree, book_ref)
+        stats = {"hit": 0, "aliased": 0, "anchored": 0, "created": 0, "dropped": 0,
+                 "orphaned_points": 0}
+        ids: list[str] = []
+        now = _now()
+        with self._lock:
+            rows = [
+                row for row in self.points.values()
+                if row["node_kind"] == "outline"
+                and row["course_id"] == course_id
+                and _plane(row) == PLANE_COURSE
+                and row.get("confirm_state") != CONFIRM_REJECTED
+            ]
+            buckets: dict[tuple[Any, str], dict[str, Any]] = {}
+            max_hint = 0
+            for row in rows:
+                key = str(
+                    ((row.get("meta") or {}).get("merge") or {}).get("key")
+                    or merge_key(str(row.get("name") or ""))
+                )
+                buckets.setdefault((row.get("parent_kp_id"), key), row)
+                hint = row.get("order_hint")
+                if isinstance(hint, int) and hint > max_hint:
+                    max_hint = hint
+            for node in flat:
+                node["parent_kp_id"] = (
+                    None if node["parent_idx"] is None else flat[node["parent_idx"]]["kp_id"]
+                )
+                key = merge_key(node["name"])
+                window = {"kind": "book", "ref_id": book_ref,
+                          "page": node["source_ref"]["page_start"]}
+                incoming = merge_anchors([window], node.get("anchors") or [])
+                row = buckets.get((node["parent_kp_id"], key))
+                node_id = str(node.get("node_id") or "")
+                if row is None:
+                    kp_id = f"kp-{uuid.uuid4().hex[:12]}"
+                    max_hint += 1
+                    merge_meta: dict[str, Any] = {"key": key, "sources": []}
+                    if node_id:
+                        merge_meta["sources"] = [{"book_id": book_ref, "node_id": node_id}]
+                    if standard_book_id:
+                        merge_meta["standard_book_id"] = standard_book_id
+                    created_row = {
+                        "kp_id": kp_id,
+                        "domain_id": domain_id,
+                        "domain_label": domain_label,
+                        "course_id": course_id,
+                        "course_label": course_label,
+                        "node_kind": "outline",
+                        "parent_kp_id": node["parent_kp_id"],
+                        "depth": node["depth"],
+                        "book_ref": None,
+                        "name": node["name"],
+                        "aliases": [],
+                        "norm_key": norm_key(node["name"]),
+                        "type": None,
+                        "order_hint": max_hint,
+                        "summary": node.get("summary", ""),
+                        "narrative_ref": "",
+                        "angles": [],
+                        "source_ref": node["source_ref"],
+                        "anchors": incoming,
+                        "from_detail_id": node_id or None,
+                        "meta": {"merge": merge_meta},
+                        "confirm_state": CONFIRM_UNCONFIRMED,
+                        "plane": PLANE_COURSE,
+                        "created_by": WRITER,
+                        "updated_by": WRITER,
+                        "created_at": now,
+                        "updated_at": now,
+                    }
+                    self.points[kp_id] = created_row
+                    buckets[(node["parent_kp_id"], key)] = created_row
+                    node["kp_id"] = kp_id
+                    stats["created"] += 1
+                    ids.append(kp_id)
+                    continue
+                kp_id = str(row["kp_id"])
+                stats["hit"] += 1
+                aliases = list(row.get("aliases") or [])
+                if (
+                    norm_key(node["name"]) != str(row.get("norm_key") or "")
+                    and node["name"] not in aliases
+                ):
+                    aliases.append(node["name"])
+                    stats["aliased"] += 1
+                merged = merge_anchors(row.get("anchors") or [], incoming)
+                if len(merged) > len(row.get("anchors") or []):
+                    stats["anchored"] += 1
+                ref = dict(row.get("source_ref") or {})
+                if not ref.get("ref_id") or str(ref.get("ref_id")) == book_ref:
+                    ref = node["source_ref"]
+                meta = dict(row.get("meta") or {})
+                current = dict(meta.get("merge") or {})
+                next_merge = dict(current)
+                next_merge["key"] = current.get("key") or key
+                next_merge["sources"] = merge_sources(current.get("sources"), book_ref, node_id)
+                if standard_book_id and not next_merge.get("standard_book_id"):
+                    next_merge["standard_book_id"] = standard_book_id
+                meta["merge"] = next_merge
+                summary = row.get("summary") or ""
+                if str(node.get("summary") or "").strip() and (
+                    not str(summary).strip() or str(ref.get("ref_id") or "") == book_ref
+                ):
+                    summary = str(node["summary"])
+                row.update({
+                    "aliases": aliases,
+                    "anchors": merged,
+                    "source_ref": ref,
+                    "meta": meta,
+                    "summary": summary,
+                    "book_ref": None,
+                    "updated_by": WRITER,
+                    "updated_at": now,
+                })
+                node["kp_id"] = kp_id
+                ids.append(kp_id)
+        return {**stats, "ids": ids}
+
+    def upsert_book_catalog(
+        self,
+        course_id: str,
+        book_ref: str,
+        tree: list[dict[str, Any]],
+        *,
+        domain_id: str = "",
+        domain_label: str = "",
+        course_label: str = "",
+    ) -> dict[str, Any]:
+        """书目层章骨架（与 MySQL 同形）：`(course_id, book_ref, from_detail_id)` 幂等 upsert。"""
+        flat = flatten_outline(tree, book_ref)
+        stats = {"hit": 0, "created": 0, "anchored": 0}
+        ids: list[str] = []
+        now = _now()
+        with self._lock:
+            rows = [
+                row for row in self.points.values()
+                if row["node_kind"] == "outline"
+                and row["course_id"] == course_id
+                and row.get("book_ref") == book_ref
+                and _plane(row) == PLANE_BOOK
+            ]
+            by_anchor = {
+                str(row["from_detail_id"]): row for row in rows if row.get("from_detail_id")
+            }
+            by_key = {(row.get("parent_kp_id"), row.get("norm_key")): row for row in rows}
+            for index, node in enumerate(flat):
+                node["parent_kp_id"] = (
+                    None if node["parent_idx"] is None else flat[node["parent_idx"]]["kp_id"]
+                )
+                key = norm_key(node["name"])
+                node_id = str(node.get("node_id") or "")
+                row = by_anchor.get(node_id) if node_id else None
+                if row is None:
+                    row = by_key.get((node["parent_kp_id"], key))
+                if row is None:
+                    kp_id = f"kp-{uuid.uuid4().hex[:12]}"
+                    created_row = {
+                        "kp_id": kp_id,
+                        "domain_id": domain_id,
+                        "domain_label": domain_label,
+                        "course_id": course_id,
+                        "course_label": course_label,
+                        "node_kind": "outline",
+                        "parent_kp_id": node["parent_kp_id"],
+                        "depth": node["depth"],
+                        "book_ref": book_ref,
+                        "name": node["name"],
+                        "aliases": [],
+                        "norm_key": key,
+                        "type": None,
+                        "order_hint": index + 1,
+                        "summary": node.get("summary", ""),
+                        "narrative_ref": "",
+                        "angles": [],
+                        "source_ref": node["source_ref"],
+                        "anchors": list(node.get("anchors") or []),
+                        "from_detail_id": node_id or None,
+                        "meta": None,
+                        "confirm_state": CONFIRM_UNCONFIRMED,
+                        "plane": PLANE_BOOK,
+                        "created_by": WRITER,
+                        "updated_by": WRITER,
+                        "created_at": now,
+                        "updated_at": now,
+                    }
+                    self.points[kp_id] = created_row
+                    by_key[(node["parent_kp_id"], key)] = created_row
+                    if node_id:
+                        by_anchor[node_id] = created_row
+                    stats["created"] += 1
+                    ids.append(kp_id)
+                    continue
+                kp_id = str(row["kp_id"])
+                stats["hit"] += 1
+                merged = merge_anchors(row.get("anchors") or [], node.get("anchors") or [])
+                row.update({
+                    "parent_kp_id": node["parent_kp_id"],
+                    "depth": node["depth"],
+                    "name": node["name"],
+                    "norm_key": key,
+                    "order_hint": index + 1,
+                    "source_ref": node["source_ref"],
+                })
+                if len(merged) > len(row.get("anchors") or []):
+                    row["anchors"] = merged
+                    stats["anchored"] += 1
+                if str(node.get("summary") or "").strip():
+                    row["summary"] = str(node["summary"])
+                if node_id and not row.get("from_detail_id"):
+                    row["from_detail_id"] = node_id
+                row["updated_by"] = WRITER
+                row["updated_at"] = now
+                ids.append(kp_id)
+        return {**stats, "ids": ids}

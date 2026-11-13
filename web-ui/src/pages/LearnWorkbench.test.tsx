@@ -2,7 +2,7 @@
  * 学习工作台页用例（v1.0 三张化，ADR 0026）
  * 守护七件事：页头两处返回落点、标题只写课程正式名称（无后缀无进度）、左栏两级无「修改目录」且只列名称，
  * 左栏两档左缘对齐、中栏连续正文流无页码口径＋滚动续取＋末尾三枚推进，
- * 右栏「批注」四段闭集（本章总结／本章学习导读／知识点总结／记录，缺位整段不渲染、零生成入口），
+ * 右栏「批注」四段闭集（本章总结／本章学习导读／知识点总结／记录；前三段纯展示、成品缺位整段不渲染，界面零生成入口），
  * 推进与记录一律写 kp 行（`qe_unit` 与候选池 `qe_kp_detail` 已退出，界面上不该再有它们的口径）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -175,25 +175,50 @@ function routes() {
     if (url.includes('/outline')) {
       return jsonResponse({ course_id: 'ma', book_ref: 'b07', outline: outlineRows() });
     }
+    if (url.endsWith('/narrative/generate')) {
+      return jsonResponse({
+        node_id: 'af-c1', narrative_ref: 'knowledge/c1.md', exists: true,
+        content: '本章导读：先看总问题，再逐点推进。', bytes: 39, rev: 2,
+      });
+    }
     if (url.includes('/kp/nodes/')) {
-      // 章级导读正文（§6 段②）取数腿：只有 af-c2 备好文，其余一律 exists=false（整段不渲染）
+      // 章级导读正文（§6 段②）取数腿：只有 af-c2 备好文，其余一律 exists=false（只藏正文）
       const nodeId = decodeURIComponent(url.match(/\/kp\/nodes\/([^/]+)\/narrative/)?.[1] ?? '');
       return jsonResponse(nodeId === 'af-c2'
         ? { node_id: nodeId, narrative_ref: 'knowledge/c2.md', exists: true, content: '本章从完备性的三条等价表述讲起', bytes: 46, rev: 1 }
         : { node_id: nodeId, narrative_ref: '', exists: false, content: '', bytes: 0, rev: 0 });
+    }
+    if (url.endsWith('/learn/annotations/generate')) {
+      const kpId = String(body.kp_id);
+      if (body.target_kind === 'chapter') {
+        hub.chapters = hub.chapters.map((row) => (
+          row.kp_id === kpId ? { ...row, summary: '本章从三条线讲起' } : row
+        ));
+      } else {
+        hub.points = hub.points.map((unit) => (
+          unit.kp_id === kpId ? { ...unit, summary: '这一条的一句话总结' } : unit
+        ));
+      }
+      return jsonResponse({ ok: true, target: { kind: String(body.target_kind), kp_id: kpId, name: '' } });
     }
     if (url.endsWith('/knowledge-points/sync')) {
       return jsonResponse({
         course_id: 'ma',
         books: [{
           book_ref: 'b07', ok: true, skipped_empty: false,
-          chapters: { created: 0, reused: 3, dropped: 0, orphaned_points: 0 },
-          points: { created: 0, reused: 8, skipped: 0 },
-          detached: 0, excluded: { rejected: 0, reference: 0, point_rows: 0 },
+          chapters: { hit: 3, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
+          points: { hit: 8, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
+          detached: 1, excluded: { rejected: 2, reference: 3, exercise: 4, point_rows: 5 },
+          source: {
+            total: 118, live: 110,
+            by_type: { chapter: 11, point: 85, exercise: 13, other: 9 },
+          },
+          last_promoted_at: '2026-11-05T09:30:00',
+          page_window_mismatch: { chapters: 1, points: 3 },
         }],
         totals: {
-          chapters: { created: 0, reused: 3, dropped: 0, orphaned_points: 0 },
-          points: { created: 0, reused: 8, skipped: 0 },
+          chapters: { hit: 3, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
+          points: { hit: 8, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
         },
       });
     }
@@ -353,6 +378,20 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     expect(calls.slice(at + 1).some((c) => c.includes('/knowledge-points') && !c.endsWith('/sync'))).toBe(true);
   });
 
+  it('刷新后课程名下方出「对账读数」：默认收起，展开逐本报源行四值／未纳入／页码范围', async () => {
+    await readyScreen();
+    expect(screen.queryByText('对账读数')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /刷\s*新/ }));
+    expect(await screen.findByText('对账读数')).toBeInTheDocument();
+    expect(screen.queryByText(/页码范围已更新/)).toBeNull();
+    fireEvent.click(screen.getByText('对账读数'));
+    expect(await screen.findByText(/源 118 行（在册 110）/)).toBeInTheDocument();
+    expect(screen.getByText(/未纳入：已排除 2／非知识点 3／习题 4／旧条目 5/)).toBeInTheDocument();
+    expect(screen.getByText(/游离 1/)).toBeInTheDocument();
+    expect(screen.getByText(/页码范围已更新：章 1／点 3/)).toBeInTheDocument();
+    expect(screen.getByText(/最近提升 2026-11-05 09:30:00/)).toBeInTheDocument();
+  });
+
   it('同步腿不可达：只出一条提示，三栏仍按上一次的结果照常显示', async () => {
     await readyScreen();
     routes();
@@ -422,10 +461,6 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     expect([...tree.querySelectorAll('[data-outline-name]')]
       .map((node) => node.getAttribute('data-outline-name')))
       .toEqual(['第1章 实数', '实数的运算', '绝对值', '第2章 完备性']);
-    useLearnWorkbenchStore.setState({ tocPhase: { b07: 'generating' } });
-    expect((await screen.findByTestId('outline-tree')).textContent ?? '').not.toContain('正在为您整理');
-    useLearnWorkbenchStore.setState({ tocPhase: { b07: 'failed' } });
-    expect((await screen.findByTestId('outline-tree')).textContent ?? '').not.toContain('暂时没整理好');
   });
 
   it('目录两档左缘：章行互相对齐、知识点缩进一档后互相对齐，且都真左对齐（C24／DEFECT-016）', async () => {
@@ -502,22 +537,38 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     }
   });
 
-  it('右栏零生成入口、零提问入口：本面只读在册成品，一次生成请求都不发（T2 裁不留）', async () => {
+  it('右栏零生成入口：三段生成钮一律不出现，进场零生成请求（生成归知识点梳理屏）', async () => {
     await readyScreen();
-    expect(screen.queryByRole('button', { name: /生成/ })).toBeNull();
+    for (const label of ['生成本章总结', '生成本章学习导读', '生成知识点总结']) {
+      expect(screen.queryByRole('button', { name: label })).toBeNull();
+    }
     expect(screen.queryByLabelText('提问')).toBeNull();
     expect(calls.filter((c) => c.includes('/annotations/generate'))).toEqual([]);
+    expect(calls.filter((c) => c.includes('/narrative/generate'))).toEqual([]);
   });
 
-  it('成品缺位＝整段不渲染，不写占位句也不写下一步话术（§6／§10）', async () => {
+  it('成品缺位＝整段不渲染：段题与正文一起不出现，只留记录段（任务Ⅰ改判）', async () => {
     await readyScreen();
     await pickPoint('p2');
     await waitFor(() => expect(screen.getByTestId('body-title').textContent).toBe('绝对值'));
-    const text = screen.getByTestId('annotation-pane').textContent ?? '';
-    expect(text).not.toContain('本章总结');
-    expect(text).not.toContain('知识点总结');
+    const pane = screen.getByTestId('annotation-pane');
+    expect(pane.textContent ?? '').not.toContain('本章总结');
+    expect(pane.textContent ?? '').not.toContain('知识点总结');
+    expect(pane.textContent ?? '').toContain('记录');
+    expect(screen.queryByTestId('chapter-summary')).toBeNull();
+    expect(screen.queryByTestId('point-summary')).toBeNull();
+    const text = pane.textContent ?? '';
     expect(text).not.toContain('还没有');
     expect(text).not.toContain('才有归属');
+  });
+
+  it('成品在位＝只读展示；三段都不响应点击发写请求（任务Ⅰ改判）', async () => {
+    hub.chapters = hub.chapters.map((row) => (row.kp_id === 'c1' ? { ...row, summary: '本章从三条线讲起' } : row));
+    hub.kpRows.p1 = { status: 'pending', note: '' };
+    await readyScreen();
+    expect(await screen.findByTestId('chapter-summary')).toHaveTextContent('本章从三条线讲起');
+    expect(screen.getByTestId('point-summary')).toHaveTextContent('有序域的三条运算律');
+    expect(calls.filter((c) => c.includes('/annotations/generate'))).toEqual([]);
   });
 
   it('「详解」与长文读腿退出本面：主表带 angles 也不渲染，条级长文请求一发不出', async () => {

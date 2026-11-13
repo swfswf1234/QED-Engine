@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import threading
 import time
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -27,6 +29,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_va
 from qed_engine.clients.axiom_client import API_PREFIX, AxiomError
 from qed_engine.services.learn import annotations as learn_annotations
 from qed_engine.services.learn import mastery
+from qed_engine.services.learn import merge as learn_merge
 from qed_engine.services.learn.base import (
     KP_TARGET,
     LearnConflict,
@@ -39,6 +42,11 @@ from qed_engine.services.learn.knowledge import (
     CONFIRM_STATES,
     CONFIRM_UNCONFIRMED,
     KP_TYPES,
+    PLANE_BOOK,
+    PLANE_COURSE,
+    covered_books,
+    merge_anchors,
+    merge_key,
     norm_key,
 )
 from qed_engine.services.learn.practice import (
@@ -258,23 +266,36 @@ def _point_and_chain(
 
 
 def _course_tree(
-    request: Request, store: Any, course: dict[str, Any]
+    request: Request, store: Any, course: dict[str, Any], book: str | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, dict[str, Any]]]:
-    """课程学习序列＝共享主表 point 行 × 章(outline) 的读时投影 + kp 行落笔态。
+    """课程学习序列＝**书目层** point 行 × 章(outline) 的读时投影 + kp 行落笔态。
 
     三级形态沿用 M6：知识点归属折叠到所属章（`parent_kp_id` 为空的未归档知识点不进推进序列，
     整理归文档分析处理面）；`kp_path` 非空时按学习者给定的顺序重排，未列入者按默认序垫尾。
+    `book` 给定时只读该书的书目层；缺省读本课全部书目层（书架逐本计数需要全量）。
+    书目层尚未回填的课程回落课程层，切读不改变 REQ-144 T4 的可观察行为。
     """
     rows = store.kp_rows()
     knowledge = _optional_knowledge(request)
     course_id = str(course["learn_course_id"])
     if knowledge is None:
         return [], [], rows
-    outline_rows = knowledge.list_outline(course_id, exclude_rejected=True)
-    by_kp = {str(row["kp_id"]): row for row in outline_rows}
-    points, _total = knowledge.list_points(
-        course_id=course_id, kind="point", limit=1000, exclude_rejected=True
+    outline_rows = knowledge.list_outline(
+        course_id, book, exclude_rejected=True, plane=PLANE_BOOK
     )
+    points, _total = knowledge.list_points(
+        course_id=course_id, kind="point", plane=PLANE_BOOK, book=book,
+        limit=5000, exclude_rejected=True,
+    )
+    if not outline_rows and not points:
+        outline_rows = knowledge.list_outline(
+            course_id, exclude_rejected=True, plane=PLANE_COURSE
+        )
+        points, _total = knowledge.list_points(
+            course_id=course_id, kind="point", plane=PLANE_COURSE, limit=5000,
+            exclude_rejected=True,
+        )
+    by_kp = {str(row["kp_id"]): row for row in outline_rows}
     book_refs = [
         str(r.get("ref_id") or "")
         for r in (course.get("resources") or [])
@@ -301,17 +322,21 @@ def _course_tree(
     seq = 0
     for chapter, members in nested:
         chapter_key = f"kp:{chapter['kp_id']}"
+        chapter_books = sorted(covered_books(chapter)) or ([course_ref] if course_ref else [])
         chapter_out.append(
             {
                 **_point_out(chapter),
                 "unit_id": chapter_key,
                 "point_count": len(members),
+                # 归本位随投影给出：章被哪几本书的目录覆盖（合并后可能多本）
+                "book_refs": chapter_books,
                 # 章级注解成品位：进场一次随目录直读，缺失由前端出「生成」入口
                 "key_points": list((chapter.get("meta") or {}).get("chapter_key_points") or []),
             }
         )
         for point, chain in members:
-            default_ref = str(chapter.get("book_ref") or "") or course_ref
+            point_books = sorted(covered_books(point) | set(chapter_books))
+            default_ref = point_books[0] if point_books else ""
             source_ref, window_source = _resolve_window(point, chain, default_ref)
             units.append(
                 {
@@ -323,9 +348,10 @@ def _course_tree(
                     "sort_order": seq,
                     "source_ref": source_ref,
                     "window_source": window_source,
-                    # 归本位随投影给出（主表 point 行不带这列；提升行按所属章归本）——
-                    # 工作台按书切序列只读这一枚（REQ-144 T4）
-                    "book_ref": str(point.get("book_ref") or "") or default_ref,
+                    # 归本位随投影给出（主表 point 行不带这列；提升行按来源锚取）——
+                    # 工作台按书切序列只读这一枚（REQ-144 T4，REQ-162 起多本承载）
+                    "book_ref": point_books[0] if point_books else "",
+                    "book_refs": point_books,
                 }
             )
             seq += 1
@@ -1080,7 +1106,7 @@ def list_knowledge_points(
     store = _knowledge(request)
     points, total = store.list_points(
         domain_id=domain, course_id=course, type=type, q=q, limit=limit, offset=offset,
-        exclude_rejected=True,
+        exclude_rejected=True, plane=PLANE_COURSE,
     )
     return {"points": [_point_out(p) for p in points], "total": total}
 
@@ -1094,6 +1120,11 @@ def create_knowledge_point(request: Request, body: PointCreateBody) -> dict[str,
     """
     store = _knowledge(request)
     fields = body.model_dump()
+    if fields.get("parent_kp_id"):
+        # 手工登记点跟父级同平面同书：书目层章下挂的点落书目层，未归档池缺省落课程层
+        parent = _guard(store.get_point, fields["parent_kp_id"])
+        fields["plane"] = str(parent.get("plane") or PLANE_COURSE)
+        fields["book_ref"] = parent.get("book_ref")
     course = _catalog_index_safe(request).get(fields["course_id"]) or {}
     fields["domain_id"] = fields["domain_id"] or str(course.get("domain_id") or "")
     fields["domain_label"] = fields["domain_label"] or str(course.get("domain_label") or "")
@@ -1108,14 +1139,17 @@ KP_COURSE_READ_LIMIT = 3000
 
 @router.get("/courses/{course_id}/knowledge-points")
 def course_knowledge_points(
-    request: Request, course_id: str, include_outline: bool = Query(default=False)
+    request: Request, course_id: str, include_outline: bool = Query(default=False),
+    book: str | None = Query(default=None),
 ) -> dict[str, Any]:
     """某课程知识点总览：主数据行 + 学习序列（投影行 × kp 行）一次取全。
 
     默认只出 point 行（章名不进知识点列表）；`include_outline=true` 时带目录节点行。
+    `book` 给定时 `points`／`total` 读该书的书目层（合并弹窗的目录预览腿），缺省读课程层；
+    书目层尚未回填时不回落——空就是空，由界面如实说。
     `sequence`＝该课程在工作台里的推进序列，`units[].learner` 携勾选与质性门态，未加入学习面
     时 `enrolled=false` 且序列为空（主数据照常出）。
-    `total`＝该课主表全量行数，`truncated`＝本次没读全（行数触到 `KP_COURSE_READ_LIMIT`），
+    `total`＝该读面的全量行数，`truncated`＝本次没读全（行数触到 `KP_COURSE_READ_LIMIT`），
     读侧据此如实降级，不静默少给。
     """
     store = _knowledge(request)
@@ -1125,6 +1159,8 @@ def course_knowledge_points(
         kind=None if include_outline else "point",
         limit=KP_COURSE_READ_LIMIT,
         exclude_rejected=True,
+        plane=PLANE_BOOK if book else PLANE_COURSE,
+        book=book,
     )
     sequence: dict[str, Any] = {
         "enrolled": False, "units": [], "chapters": [], "kp_path": [],
@@ -1137,7 +1173,7 @@ def course_knowledge_points(
         except LearnNotFound:
             course_row = None
     if course_row is not None:
-        units, chapters, rows = _course_tree(request, learn, course_row)
+        units, chapters, rows = _course_tree(request, learn, course_row, book)
         sequence = {
             "enrolled": True,
             "units": [{**unit, "learner": rows.get(str(unit["kp_id"]))} for unit in units],
@@ -1221,44 +1257,146 @@ def _kp_confirm_mirror(row: dict[str, Any], node: dict[str, Any]) -> str | None:
     return CONFIRM_CONFIRMED
 
 
+KP_NODE_TYPES = ("chapter", "point", "exercise", "other")
+
+
+def _kp_node_type(node: dict[str, Any]) -> str:
+    """工作区行的四值类型（`node_type` 优先；缺席时按 AF 同一口径回落，不含祖先判据）。"""
+    value = str(node.get("node_type") or "").strip()
+    if value in KP_NODE_TYPES:
+        return value
+    if _kp_is_exercise_row(node):
+        return KP_EXERCISE
+    if str(node.get("toc_role") or "knowledge") == KP_REFERENCE_ROLE:
+        return "other"
+    return "chapter" if (node.get("depth") or 0) <= 1 else "point"
+
+
+def _kp_page_window_mismatch(
+    rows: list[dict[str, Any]], nodes: list[dict[str, Any]]
+) -> int:
+    """主表行（带提升锚）与工作区现算页窗不一致的行数；无锚者不可对拍、不计。"""
+    windows = {
+        str(node.get("node_id") or ""): _kp_page_window(node)
+        for node in nodes
+        if str(node.get("node_id") or "")
+    }
+    count = 0
+    for row in rows:
+        window = windows.get(str(row.get("from_detail_id") or ""))
+        if window is None:
+            continue
+        ref = row.get("source_ref") or {}
+        if (ref.get("page_start"), ref.get("page_end")) != window:
+            count += 1
+    return count
+
+
+def _kp_last_promoted_at(store: Any, course_id: str, book_ref: str) -> str | None:
+    """该书书目层的最近落笔时间＝该书章行与点行 `MAX(updated_at)`（无行＝null）。"""
+    rows = list(store.list_outline(course_id, book_ref, plane=PLANE_BOOK))
+    points, _total = store.list_points(
+        course_id=course_id, kind="point", plane=PLANE_BOOK, book=book_ref, limit=5000
+    )
+    rows.extend(points)
+    stamps = [str(row["updated_at"]) for row in rows if row.get("updated_at")]
+    return max(stamps) if stamps else None
+
+
+# 读时结构兜底（根侧）：模型整理腿在某页目录从「§N」起头时会把节报成一层——b14 真机 p12 是
+# 第二十章目录的续页，页首就是 `§3. 函数的三角展开式的唯一性`，成行处照模型给的一层落库，
+# 读面按 depth 派生 `node_type` 后它就成了章（其下 746~751 细目也因此没被折掉）。
+# 判据正本在 AF `normalize/toc.py`（`entry_level`／`reference_role_for_name`）；AF 把模型行也过
+# 一遍确定性层级/身份后置后本兜底自然零命中，届时删掉。
+_KP_SECTION_SHAPE = re.compile(r"^§\s*[0-9]")
+# 书级附件里不会成为教学章的几类（AF 同一份闭集；`习题` 不在其中，它有自己的第三道闸）。
+_KP_REFERENCE_NAME_SHAPES = (
+    re.compile(r"符号表|记号表|重要符号"),
+    re.compile(r"^\s*附\s*录|^\s*appendix", re.IGNORECASE),
+    re.compile(r"参考文献|书目|参考书目"),
+    re.compile(r"索\s*引|^\s*index", re.IGNORECASE),
+    re.compile(r"(?:校订|译|编)?后\s*记|^\s*跋"),
+)
+# 编号起头的行是正文条目，不是附件（`§1. 引言` 是节）。
+_KP_NUMBER_PREFIX = re.compile(r"^(?:§\s*)?[0-9]+[ \t.．·](?![0-9])")
+
+
+def _kp_name_is_reference(name: str) -> bool:
+    """名字像书级附件（深度没判对时兜底）：编号起头的一律不算。"""
+    text = (name or "").lstrip()
+    if not text or _KP_NUMBER_PREFIX.match(text):
+        return False
+    folded = text.casefold()
+    return any(shape.search(folded) for shape in _KP_REFERENCE_NAME_SHAPES)
+
+
 def _kp_split_workspace(nodes: list[Any]) -> dict[str, Any]:
     """工作区行 → 纯净层：章（depth1）＋知识点（depth2 且父章在册纯净）＋四类排除计数。
 
     depth2 落 point 行而非 outline 节行（第十令「章＝章节、节＝知识点」＋界面两级），
     遗留 `point` 行不入目录：其页区间与父节重合，进目录即同一段正文读两遍。
     习题行由第三道闸排除：知识点序列永不含习题（ADR 0028 G1／G3）。
+    两条读时兜底（见上方常量）：附件名行不入骨架；`§N` 行即使被报成一层也只当节——
+    挂到书序前一枚章下，其子行按三级细目折入（同 AF `fold_numbered_sub_items` 的归宿）。
     """
     live = [n for n in nodes if isinstance(n, dict) and str(n.get("gen_status") or "") != KP_REJECTED]
     rejected = len(nodes) - len(live)
     role_ok = [n for n in live if str(n.get("toc_role") or "knowledge") != KP_REFERENCE_ROLE]
     reference = len(live) - len(role_ok)
-    knowledge = [n for n in role_ok if not _kp_is_exercise_row(n)]
-    exercise = len(role_ok) - len(knowledge)
+    non_exercise = [n for n in role_ok if not _kp_is_exercise_row(n)]
+    exercise = len(role_ok) - len(non_exercise)
+    knowledge: list[dict[str, Any]] = []
+    for node in non_exercise:
+        if _kp_name_is_reference(str(node.get("name") or "")):
+            reference += 1
+            continue
+        knowledge.append(node)
     point_rows = sum(1 for n in knowledge if str(n.get("node_kind") or "") == "point")
 
     def _order(node: dict[str, Any]) -> tuple[int, str]:
         hint = node.get("order_hint")
         return (hint if isinstance(hint, int) else 9999, str(node.get("node_id") or ""))
 
-    chapters = sorted(
+    chapters: list[dict[str, Any]] = []
+    section_parent: dict[str, str] = {}
+    for node in sorted(
         (n for n in knowledge if n.get("node_kind") == "outline" and n.get("depth") == 1),
         key=_order,
-    )
-    by_chapter: dict[str, list[dict[str, Any]]] = {}
-    detached = 0
-    for node in sorted(
-        (n for n in knowledge if n.get("node_kind") == "outline" and n.get("depth") == 2),
-        key=_order,
     ):
-        parent = str(node.get("parent_id") or "")
-        if parent not in {str(chapter["node_id"]) for chapter in chapters}:
-            detached += 1
+        if _KP_SECTION_SHAPE.match(str(node.get("name") or "").lstrip()) and chapters:
+            section_parent[str(node.get("node_id") or "")] = str(chapters[-1].get("node_id") or "")
             continue
+        chapters.append(node)
+    chapter_ids = {str(chapter.get("node_id") or "") for chapter in chapters}
+
+    grouped: list[tuple[tuple[int, str], str, dict[str, Any]]] = []
+    detached = 0
+    folded = 0
+    for node in (n for n in knowledge if n.get("node_kind") == "outline" and n.get("depth") == 2):
+        parent = str(node.get("parent_id") or "")
+        if parent in section_parent:
+            folded += 1
+        elif parent in chapter_ids:
+            grouped.append((_order(node), parent, node))
+        else:
+            detached += 1
+    for node in (n for n in knowledge if n.get("node_kind") == "outline" and n.get("depth") == 1):
+        parent = section_parent.get(str(node.get("node_id") or ""))
+        if parent:
+            grouped.append((_order(node), parent, node))
+    by_chapter: dict[str, list[dict[str, Any]]] = {}
+    for _key, parent, node in sorted(grouped, key=lambda item: item[0]):
         by_chapter.setdefault(parent, []).append(node)
+    by_type = {name: 0 for name in KP_NODE_TYPES}
+    for node in nodes:
+        if isinstance(node, dict):
+            by_type[_kp_node_type(node)] += 1
     return {
         "chapters": chapters,
         "by_chapter": by_chapter,
         "detached": detached,
+        "folded": folded,
+        "source": {"total": len(nodes), "live": len(live), "by_type": by_type},
         "excluded": {
             "rejected": rejected,
             "reference": reference,
@@ -1289,139 +1427,537 @@ def _kp_workspace(request: Request, book_id: str) -> tuple[int, list[dict[str, A
 
 
 def _sync_book_knowledge(
-    request: Request, store: Any, *, course_id: str, book_ref: str, coords: dict[str, str]
+    request: Request, store: Any, *, course_id: str, book_ref: str, coords: dict[str, str],
 ) -> dict[str, Any]:
-    """单本教材的提升落笔：章层整树幂等替换＋知识点层按锚复用登记（逐本隔离，一本失败不拖全批）。"""
+    """单本教材的提升落笔＝写**书目层**（`plane='book'`＋`book_ref`）：章骨架与点行都按
+    `from_detail_id` 幂等 upsert，一本书一份目录；逐本隔离，一本失败不拖全批。"""
     status, nodes = _kp_workspace(request, book_ref)
     if status != 200:
         return {"book_ref": book_ref, "ok": False, "status": status}
     part = _kp_split_workspace(nodes)
     # 本腿是否已在这本书落过笔＝有没有提升锚；零纯净章且从未落笔＝还没梳理，整本跳过
     # （判据取「本腿的笔迹」而非「工作区是否空」：只出前置后置行的半梳理态也不该抹掉人工目录子树）
-    owned = any(row.get("from_detail_id") for row in store.list_outline(course_id, book_ref))
+    outline_before = store.list_outline(course_id, book_ref, plane=PLANE_BOOK)
+    owned = any(row.get("from_detail_id") for row in outline_before)
     if not part["chapters"] and not owned:
         return {
             "book_ref": book_ref, "ok": True, "skipped_empty": True,
-            "chapters": {"created": 0, "reused": 0, "dropped": 0, "orphaned_points": 0},
-            "points": {"created": 0, "reused": 0, "skipped": 0},
-            "detached": part["detached"], "excluded": part["excluded"],
+            "chapters": {
+                "hit": 0, "aliased": 0, "anchored": 0, "created": 0,
+                "dropped": 0, "orphaned_points": 0,
+            },
+            "points": {
+                "hit": 0, "aliased": 0, "anchored": 0, "created": 0,
+                "reused": 0, "skipped": 0, "unmatched_outline": 0,
+            },
+            "detached": part["detached"], "folded": part["folded"],
+            "excluded": part["excluded"], "source": part["source"],
+            "last_promoted_at": _kp_last_promoted_at(store, course_id, book_ref),
+            "page_window_mismatch": {"chapters": 0, "points": 0},
         }
 
     tree: list[dict[str, Any]] = []
     for chapter in part["chapters"]:
         start, end = _kp_page_window(chapter)
-        node: dict[str, Any] = {"name": str(chapter.get("name") or ""), "page_start": start,
-                                "page_end": end}
+        node: dict[str, Any] = {
+            "name": str(chapter.get("name") or ""), "page_start": start, "page_end": end,
+            "node_id": str(chapter.get("node_id") or ""),
+            "anchors": _kp_anchors(chapter, book_ref),
+        }
         summary = str(chapter.get("summary") or "")
         if summary:
             # 空 summary 不提交＝保持主表原值（与 REQ-114 S2 整树重写口径同形）
             node["summary"] = summary
         tree.append(node)
     outline = _guard(
-        store.replace_outline, course_id, book_ref, tree, domain_id=coords["domain_id"],
-        domain_label=coords["domain_label"], course_label=coords["course_label"],
+        store.upsert_book_catalog, course_id, book_ref, tree,
+        domain_id=coords["domain_id"], domain_label=coords["domain_label"],
+        course_label=coords["course_label"],
     )
 
-    chapter_ids: dict[str, str] = {}
-    anchors: dict[str, dict[str, Any]] = {}
-    outline_rows = store.list_outline(course_id, book_ref)
+    ids = list(outline.get("ids") or [])
+    chapter_ids: dict[str, str] = {
+        str(chapter.get("node_id") or ""): str(kp_id)
+        for chapter, kp_id in zip(part["chapters"], ids, strict=True)
+    }
+    outline_rows = store.list_outline(course_id, book_ref, plane=PLANE_BOOK)
     rows_by_id = {str(row["kp_id"]): row for row in outline_rows}
-    for row in outline_rows:
-        key = norm_key(str(row.get("name") or ""))
-        if str(row.get("depth") or "") == "1" and key not in chapter_ids:
-            chapter_ids[key] = str(row["kp_id"])
-        if row.get("from_detail_id"):
-            anchors[str(row["from_detail_id"])] = row
     for chapter in part["chapters"]:
-        kp_id = chapter_ids.get(norm_key(str(chapter.get("name") or "")))
+        kp_id = chapter_ids.get(str(chapter.get("node_id") or ""))
         node_id = str(chapter.get("node_id") or "")
         if kp_id is None or not node_id:
             continue
+        row = rows_by_id.get(kp_id) or {}
         fields: dict[str, Any] = {}
-        if str(anchors.get(node_id, {}).get("from_detail_id") or "") != node_id:
-            # 提升锚＝章导读腿的取数键（④ /kp/nodes/{node_id}/narrative），只由本腿写
+        if not row.get("from_detail_id"):
+            # 提升锚＝章导读腿的取数键（④ /kp/nodes/{node_id}/narrative）；首建那一本发放
             fields["from_detail_id"] = node_id
-        mirrored = _kp_confirm_mirror(rows_by_id.get(kp_id) or {}, chapter)
+        mirrored = _kp_confirm_mirror(row, chapter)
         if mirrored:
             fields["confirm_state"] = mirrored
         if fields:
             _guard(store.patch_point, kp_id, **fields)
-        anchors[node_id] = {"kp_id": kp_id, "from_detail_id": node_id}
 
-    point_rows, _total = store.list_points(course_id=course_id, kind="point", limit=2000)
+    point_rows, _total = store.list_points(
+        course_id=course_id, kind="point", plane=PLANE_BOOK, book=book_ref, limit=5000
+    )
     by_anchor = {
         str(row["from_detail_id"]): row for row in point_rows if row.get("from_detail_id")
     }
-    known_keys: dict[str, str] = {
-        str(row["norm_key"]): str(row["kp_id"]) for row in point_rows
-    }
-    created = reused = skipped = 0
+    hit = anchored = created = unmatched_outline = 0
     for chapter in part["chapters"]:
-        parent_id = anchors.get(str(chapter.get("node_id") or ""), {}).get("kp_id")
+        parent_id = chapter_ids.get(str(chapter.get("node_id") or ""))
         if parent_id is None:
+            unmatched_outline += len(part["by_chapter"].get(str(chapter.get("node_id")), []))
             continue
         for index, point in enumerate(part["by_chapter"].get(str(chapter["node_id"]), []), start=1):
             name = str(point.get("name") or "")
             node_id = str(point.get("node_id") or "")
-            key = norm_key(name)
             start, end = _kp_page_window(point)
+            incoming = merge_anchors(
+                [{"kind": "book", "ref_id": book_ref, "page": start}],
+                _kp_anchors(point, book_ref),
+            )
+            source_ref = {"kind": "book", "ref_id": book_ref, "page_start": start,
+                          "page_end": end}
+            existing = by_anchor.get(node_id) if node_id else None
+            if existing is None:
+                row = _guard(
+                    store.add_point,
+                    course_id=course_id,
+                    name=name,
+                    parent_kp_id=parent_id,
+                    order_hint=index,
+                    summary=str(point.get("summary") or ""),
+                    from_detail_id=node_id,
+                    anchors=incoming,
+                    source_ref=source_ref,
+                    plane=PLANE_BOOK,
+                    book_ref=book_ref,
+                    confirm_state=(
+                        CONFIRM_CONFIRMED if _kp_confirmed_upstream(point) else CONFIRM_UNCONFIRMED
+                    ),
+                    **coords,
+                )
+                if node_id:
+                    by_anchor[node_id] = row
+                created += 1
+                continue
+            kp_id = str(existing["kp_id"])
             fields: dict[str, Any] = {
                 "parent_kp_id": parent_id,
                 "order_hint": index,
-                "source_ref": {"kind": "book", "ref_id": book_ref, "page_start": start,
-                               "page_end": end},
-                "anchors": _kp_anchors(point, book_ref),
+                "source_ref": source_ref,
             }
+            if name and norm_key(name) != str(existing.get("norm_key") or ""):
+                fields["name"] = name
+            merged_anchors = merge_anchors(existing.get("anchors") or [], incoming)
+            if len(merged_anchors) > len(existing.get("anchors") or []):
+                fields["anchors"] = merged_anchors
+                anchored += 1
             summary = str(point.get("summary") or "")
-            if summary:
+            if summary and summary != str(existing.get("summary") or ""):
                 fields["summary"] = summary
-            existing = by_anchor.get(node_id)
-            if existing is not None:
-                old_key = str(existing.get("norm_key") or "")
-                if name and key != old_key:
-                    if key in known_keys and known_keys[key] != str(existing["kp_id"]):
-                        # 上游改名撞上另一枚在册点：只刷页窗与摘要，名字留原样
-                        pass
-                    else:
-                        fields["name"] = name
-                        known_keys.pop(old_key, None)
-                        known_keys[key] = str(existing["kp_id"])
-                mirrored = _kp_confirm_mirror(existing, point)
-                if mirrored:
-                    fields["confirm_state"] = mirrored
-                _guard(store.patch_point, str(existing["kp_id"]), **fields)
-                reused += 1
-                continue
-            if key in known_keys:
-                # 跨教材或手工登记的同名者：跳过不覆盖（add_point 的 409 不在这里炸整批）
-                skipped += 1
-                continue
-            row = _guard(
-                store.add_point,
-                course_id=course_id,
-                name=name,
-                parent_kp_id=parent_id,
-                order_hint=index,
-                summary=summary,
-                from_detail_id=node_id,
-                anchors=fields["anchors"],
-                source_ref=fields["source_ref"],
-                confirm_state=(
-                    CONFIRM_CONFIRMED if _kp_confirmed_upstream(point) else CONFIRM_UNCONFIRMED
-                ),
-                **coords,
-            )
-            known_keys[key] = str(row["kp_id"])
+            if node_id and not existing.get("from_detail_id"):
+                fields["from_detail_id"] = node_id
+            mirrored = _kp_confirm_mirror(existing, point)
+            if mirrored:
+                fields["confirm_state"] = mirrored
+            row = _guard(store.patch_point, kp_id, **fields)
             by_anchor[node_id] = row
-            created += 1
+            hit += 1
     return {
         "book_ref": book_ref, "ok": True, "skipped_empty": False,
         "chapters": {
-            "created": outline["created"], "reused": outline["reused"],
-            "dropped": outline["dropped"], "orphaned_points": outline["orphaned_points"],
+            "hit": outline["hit"], "aliased": 0,
+            "anchored": outline["anchored"], "created": outline["created"],
+            "dropped": 0, "orphaned_points": 0,
         },
-        "points": {"created": created, "reused": reused, "skipped": skipped},
-        "detached": part["detached"], "excluded": part["excluded"],
+        "points": {
+            "hit": hit, "aliased": 0, "anchored": anchored, "created": created,
+            "reused": 0, "skipped": 0, "unmatched_outline": unmatched_outline,
+        },
+        "detached": part["detached"], "folded": part["folded"],
+        "excluded": part["excluded"], "source": part["source"],
+        "last_promoted_at": _kp_last_promoted_at(store, course_id, book_ref),
+        "page_window_mismatch": {
+            "chapters": _kp_page_window_mismatch(outline_before, part["chapters"]),
+            "points": _kp_page_window_mismatch(
+                point_rows,
+                [node for nodes in part["by_chapter"].values() for node in nodes],
+            ),
+        },
+    }
+
+
+# ---------- 课程级知识点合并（REQ-162 W2~W4：标准本 → LLM 提案 → 自动应用） ----------
+
+
+class MergeStandardBody(BaseModel):
+    book_ref: str = Field(min_length=1)
+
+
+class MergeApplyBody(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    standard_book_id: str | None = None
+    # 本轮人工要求：入提示词「本轮人工要求」节；空串／空白视同未填（REQ-166）
+    requirement: str | None = Field(default=None, max_length=800)
+
+
+def _merge_snapshot_path() -> Path:
+    """写前快照落点（仓库 tmp/，gitignore）；测试可 monkeypatch 到临时目录。"""
+    return Path(__file__).resolve().parents[3] / "tmp" / "req162_kp_backup.json"
+
+
+def _merge_book_refs(course: dict[str, Any]) -> list[str]:
+    return [
+        str(res.get("ref_id") or "")
+        for res in (course.get("resources") or [])
+        if str(res.get("kind") or "") == "book" and str(res.get("ref_id") or "")
+    ]
+
+
+def _merge_standard_id(
+    store: Any, learn_course_id: str, book_refs: list[str], roles: dict[str, list[str]]
+) -> str:
+    """标准本：行内 `meta.merge.standard_book_id` 优先，其次声明序第一本教材，再次第一本书。"""
+    for row in store.list_outline(learn_course_id, exclude_rejected=True, plane=PLANE_COURSE):
+        picked = str(((row.get("meta") or {}).get("merge") or {}).get("standard_book_id") or "")
+        if picked and picked in book_refs:
+            return picked
+    return next(
+        (ref for ref in book_refs if _is_textbook(roles.get(ref, []))),
+        book_refs[0] if book_refs else "",
+    )
+
+
+def _merge_persist_standard(store: Any, learn_course_id: str, book_ref: str) -> int:
+    changed = 0
+    for row in store.list_outline(learn_course_id, exclude_rejected=True, plane=PLANE_COURSE):
+        meta = dict(row.get("meta") or {})
+        merge = dict(meta.get("merge") or {})
+        if merge.get("standard_book_id") == book_ref:
+            continue
+        merge["standard_book_id"] = book_ref
+        meta["merge"] = merge
+        store.patch_point(str(row["kp_id"]), meta=meta)
+        changed += 1
+    return changed
+
+
+def _merge_evidence(
+    request: Request, store: Any, *, course: dict[str, Any], standard_book_id: str
+) -> dict[str, Any]:
+    """组装一次归并判定所需的只读证据（标准本骨架＋来源未入表候选＋来源独占章）。"""
+    course_id = str(course["learn_course_id"])
+    outline = store.list_outline(course_id, exclude_rejected=True, plane=PLANE_COURSE)
+    points, _total = store.list_points(
+        course_id=course_id, kind="point", limit=2000, exclude_rejected=True,
+        plane=PLANE_COURSE,
+    )
+    chapters = sorted((row for row in outline if row.get("depth") == 1), key=_order_key)
+    chapter_points: dict[str, list[dict[str, Any]]] = {str(ch["kp_id"]): [] for ch in chapters}
+    for point in points:
+        parent = str(point.get("parent_kp_id") or "")
+        if parent in chapter_points:
+            chapter_points[parent].append(point)
+    key_index: dict[str, str] = {}
+    known_keys: dict[str, set[str]] = {}
+    standard: list[dict[str, Any]] = []
+    for chapter in chapters:
+        kp_id = str(chapter["kp_id"])
+        key_index[merge_key(str(chapter.get("name") or ""))] = kp_id
+        for alias in chapter.get("aliases") or []:
+            key_index.setdefault(merge_key(str(alias or "")), kp_id)
+        names = set()
+        for point in chapter_points[kp_id]:
+            names.add(merge_key(str(point.get("name") or "")))
+            for alias in point.get("aliases") or []:
+                names.add(merge_key(str(alias or "")))
+        known_keys[kp_id] = names - {""}
+        standard.append({
+            "kp_id": kp_id,
+            "name": str(chapter.get("name") or ""),
+            "points": [
+                {"kp_id": str(p["kp_id"]), "name": str(p.get("name") or "")}
+                for p in chapter_points[kp_id]
+            ],
+        })
+    known_detail = {str(p["from_detail_id"]) for p in points if p.get("from_detail_id")}
+    known_sources: set[tuple[str, str]] = set()
+    for point in points:
+        for item in ((point.get("meta") or {}).get("merge") or {}).get("sources") or []:
+            if isinstance(item, dict):
+                known_sources.add(
+                    (str(item.get("book_id") or ""), str(item.get("node_id") or ""))
+                )
+    roles = _book_roles(_tracker_book_rows(request))
+    groups: list[dict[str, Any]] = []
+    unmapped: list[dict[str, Any]] = []
+    sources_out: list[dict[str, Any]] = []
+    for book_ref in _merge_book_refs(course):
+        if book_ref == standard_book_id or not _is_textbook(roles.get(book_ref, [])):
+            continue
+        status, nodes = _kp_workspace(request, book_ref)
+        if status != 200:
+            sources_out.append({
+                "book_id": book_ref, "ok": False, "status": status,
+                "candidates": 0, "unmapped_chapters": 0,
+            })
+            continue
+        part = _kp_split_workspace(nodes)
+        mapped: dict[str, str] = {}
+        book_unmapped = 0
+        for chapter in part["chapters"]:
+            target = key_index.get(merge_key(str(chapter.get("name") or "")))
+            node_key = str(chapter.get("node_id") or "")
+            if target:
+                mapped[node_key] = target
+                continue
+            book_unmapped += 1
+            start, end = _kp_page_window(chapter)
+            unmapped.append({
+                "book_id": book_ref, "node_id": node_key,
+                "name": str(chapter.get("name") or ""),
+                "page_start": start, "page_end": end,
+                "points": [
+                    str(node.get("name") or "")
+                    for node in part["by_chapter"].get(node_key, [])
+                ],
+            })
+        candidates = 0
+        for chapter_node, target in mapped.items():
+            group = next((g for g in groups if g["chapter_kp_id"] == target), None)
+            if group is None:
+                chapter_name = next(
+                    (str(ch["name"]) for ch in chapters if str(ch["kp_id"]) == target), ""
+                )
+                group = {"chapter_kp_id": target, "chapter_name": chapter_name, "points": []}
+                groups.append(group)
+            for node in part["by_chapter"].get(chapter_node, []):
+                node_id = str(node.get("node_id") or "")
+                name = str(node.get("name") or "")
+                if not name or node_id in known_detail or (book_ref, node_id) in known_sources:
+                    continue
+                if merge_key(name) in known_keys.get(target, set()):
+                    continue
+                start, end = _kp_page_window(node)
+                group["points"].append({
+                    "book_id": book_ref, "node_id": node_id, "name": name,
+                    "page_start": start, "page_end": end,
+                })
+                candidates += 1
+        sources_out.append({
+            "book_id": book_ref, "ok": True, "status": 200,
+            "candidates": candidates, "unmapped_chapters": book_unmapped,
+        })
+    return {
+        "standard": standard,
+        "groups": [group for group in groups if group["points"]],
+        "unmapped": unmapped,
+        "sources": sources_out,
+        "rows": [*outline, *points],
+    }
+
+
+def _merge_propose(
+    request: Request, evidence: dict[str, Any], requirement: str | None = None
+) -> dict[str, Any]:
+    if not evidence["groups"] and not evidence["unmapped"]:
+        return {"ops": [], "model_ref": "", "called": False}
+    try:
+        proposal = learn_merge.propose(
+            request.app.state.settings,
+            standard=evidence["standard"],
+            groups=evidence["groups"],
+            unmapped=evidence["unmapped"],
+            requirement=requirement,
+        )
+    except LearnConflict as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    proposal["called"] = True
+    return proposal
+
+
+def _merge_snapshot(store: Any, course_id: str) -> dict[str, Any]:
+    rows, _total = store.list_points(
+        course_id=course_id, kind=None, limit=100000, plane=PLANE_COURSE
+    )
+    path = _merge_snapshot_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"rows": len(rows), "path": str(path)}
+
+
+def _merge_prepare(
+    request: Request, store: Any, course: dict[str, Any], standard_book_id: str | None
+) -> tuple[str, dict[str, Any]]:
+    book_refs = _merge_book_refs(course)
+    roles = _book_roles(_tracker_book_rows(request))
+    standard = standard_book_id or _merge_standard_id(
+        store, str(course["learn_course_id"]), book_refs, roles
+    )
+    if standard not in book_refs:
+        raise HTTPException(status_code=404, detail=f"课程里没有这本书：{standard}")
+    if not _is_textbook(roles.get(standard, [])):
+        raise HTTPException(status_code=422, detail="标准本只能选本课程的教材")
+    evidence = _merge_evidence(request, store, course=course, standard_book_id=standard)
+    return standard, evidence
+
+
+@router.get("/courses/{course_id}/merge")
+def merge_overview(request: Request, course_id: str) -> dict[str, Any]:
+    """合并屏开场：标准本、可选教材与现有骨架读数（只读，零写入）。"""
+    store = _knowledge(request)
+    course = _guard(_store(request).get_course, course_id)
+    book_refs = _merge_book_refs(course)
+    roles = _book_roles(_tracker_book_rows(request))
+    standard = _merge_standard_id(
+        store, str(course["learn_course_id"]), book_refs, roles
+    )
+    outline = store.list_outline(
+        str(course["learn_course_id"]), exclude_rejected=True, plane=PLANE_COURSE
+    )
+    points, _total = store.list_points(
+        course_id=str(course["learn_course_id"]), kind="point", limit=2000,
+        exclude_rejected=True, plane=PLANE_COURSE,
+    )
+    labels = {
+        str(res.get("ref_id") or ""): str(res.get("label") or "")
+        for res in (course.get("resources") or [])
+    }
+    multi = 0
+    for row in [*outline, *points]:
+        sources = ((row.get("meta") or {}).get("merge") or {}).get("sources") or []
+        if len(sources) > 1:
+            multi += 1
+    return {
+        "course_id": course_id,
+        "standard_book_id": standard,
+        "books": [
+            {
+                "book_ref": ref,
+                "label": labels.get(ref) or ref,
+                "textbook": _is_textbook(roles.get(ref, [])),
+            }
+            for ref in book_refs
+        ],
+        "chapters": sum(1 for row in outline if row.get("depth") == 1),
+        "points": len(points),
+        "aliased": sum(
+            1 for row in [*outline, *points] if row.get("aliases")
+        ),
+        "multi_source": multi,
+        "ready": any(row.get("depth") == 1 for row in outline),
+    }
+
+
+@router.put("/courses/{course_id}/merge/standard")
+def set_merge_standard(
+    request: Request, course_id: str, body: MergeStandardBody
+) -> dict[str, Any]:
+    """改选标准本：写入课程内全部目录行的 `meta.merge.standard_book_id`（零 DDL）。"""
+    store = _knowledge(request)
+    course = _guard(_store(request).get_course, course_id)
+    if body.book_ref not in _merge_book_refs(course):
+        raise HTTPException(status_code=404, detail=f"课程里没有这本书：{body.book_ref}")
+    roles = _book_roles(_tracker_book_rows(request))
+    if not _is_textbook(roles.get(body.book_ref, [])):
+        raise HTTPException(status_code=422, detail="标准本只能选本课程的教材")
+    changed = _merge_persist_standard(
+        store, str(course["learn_course_id"]), body.book_ref
+    )
+    return {
+        "standard_book_id": body.book_ref,
+        "rows_updated": changed,
+        "persisted": changed > 0,
+    }
+
+
+@router.get("/courses/{course_id}/merge/proposal")
+def merge_proposal(
+    request: Request, course_id: str, standard: str | None = Query(default=None)
+) -> dict[str, Any]:
+    """只读提案：候选证据→模型判定→确定性校验；不写共享表、不落快照。"""
+    store = _knowledge(request)
+    course = _guard(_store(request).get_course, course_id)
+    standard_id, evidence = _merge_prepare(request, store, course, standard)
+    proposal = _merge_propose(request, evidence)
+    accepted, rejected = learn_merge.validate_ops(
+        proposal["ops"], rows=evidence["rows"]
+    )
+    return {
+        "course_id": course_id,
+        "standard_book_id": standard_id,
+        "model_ref": proposal["model_ref"],
+        "llm_called": proposal["called"],
+        "ops": accepted,
+        "rejected": rejected,
+        "sources": evidence["sources"],
+    }
+
+
+# 合并应用腿的单活闸：一次应用含一轮本地模型生成（真机 10 分钟量级），两次并发会在同一
+# 模型槽位上互相拉长到网关读超时（2026-11-12 真机两轮 ReadTimeout 取证）。进程内非阻塞，
+# 撞上即 409、零写入；不做跨进程排队（服务重启即清空）。
+_MERGE_APPLY_LOCK = threading.Lock()
+
+
+@router.post("/courses/{course_id}/merge/apply")
+def merge_apply(
+    request: Request, course_id: str, body: MergeApplyBody
+) -> dict[str, Any]:
+    """一键合并（R3 甲）：写前快照 → 提案 → 校验 → 自动落笔 → 逐本回执。"""
+    if not _MERGE_APPLY_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="合并生成正在进行，请等本轮结束再点")
+    try:
+        return _merge_apply_locked(request, course_id, body)
+    finally:
+        _MERGE_APPLY_LOCK.release()
+
+
+def _merge_apply_locked(
+    request: Request, course_id: str, body: MergeApplyBody
+) -> dict[str, Any]:
+    store = _knowledge(request)
+    course = _guard(_store(request).get_course, course_id)
+    standard_id, evidence = _merge_prepare(request, store, course, body.standard_book_id)
+    requirement = str(body.requirement or "").strip() or None
+    proposal = _merge_propose(request, evidence, requirement)
+    accepted, rejected = learn_merge.validate_ops(proposal["ops"], rows=evidence["rows"])
+    snapshot = _merge_snapshot(store, str(course["learn_course_id"]))
+    persisted = _merge_persist_standard(store, str(course["learn_course_id"]), standard_id)
+    coords = {
+        "domain_id": "",
+        "domain_label": "",
+        "course_label": str(course.get("name") or course_id),
+    }
+    catalog = _catalog_index_safe(request).get(course_id) or {}
+    coords["domain_id"] = str(catalog.get("domain_id") or "")
+    coords["domain_label"] = str(catalog.get("domain_label") or "")
+    labels = {
+        str(row["kp_id"]): str(row.get("name") or "")
+        for row in evidence["rows"]
+        if row.get("node_kind") == "outline"
+    }
+    result = learn_merge.apply_ops(
+        store, accepted, course_id=str(course["learn_course_id"]),
+        coords=coords, standard_book_id=standard_id, chapter_labels=labels,
+    )
+    return {
+        "course_id": course_id,
+        "standard_book_id": standard_id,
+        "standard_rows_updated": persisted,
+        "snapshot": snapshot,
+        "proposal": {
+            "model_ref": proposal["model_ref"],
+            "llm_called": proposal["called"],
+            "ops": accepted,
+            "rejected": rejected,
+            "sources": evidence["sources"],
+        },
+        "result": result,
     }
 
 
@@ -1431,8 +1967,9 @@ def sync_course_knowledge_points(request: Request, course_id: str) -> dict[str, 
 
     读腿＝④ 工作区 `GET /books/{book_id}/kp`（一比一透传，本层不别名）；过滤三道＝教材角色
     （`textbook` 判据，T5）、在册（`gen_status != rejected`）、非前置后置（`toc_role != reference`）；
-    章层（`depth=1`）走 `replace_outline` 整树幂等替换，知识点层按提升锚 `from_detail_id` 复用行、
-    无锚者按 `norm_key` 查重后 `add_point`。
+    章层（`depth=1`）走课程级 `upsert_outline`：按 `(父节点, merge_key)` 命中即合、未命中新建
+    （R6 并集），不整树替换、不物删（R4）；知识点层先按提升锚 `from_detail_id`、再按
+    `meta.merge.sources`、最后按 `merge_key` 命中即合，全无命中才 `add_point`。
     逐本隔离：8902 连接失败 503（整次不执行）、单本上游非 200 只在该本报告 `ok=false`、
     零纯净章且本腿未在此落过笔＝整本跳过（保护未梳理／半梳理教材的人工目录子树）。
     角色取不到＝未知、不过滤（判据只在有证据时收紧）。
@@ -1453,6 +1990,11 @@ def sync_course_knowledge_points(request: Request, course_id: str) -> dict[str, 
         if str(res.get("kind") or "") == "book" and str(res.get("ref_id") or "")
     ]
     roles = _book_roles(_tracker_book_rows(request))
+    # 标准本＝课程声明顺序里的第一本教材（无教材时退回第一本书），随行写入 meta.merge
+    standard_book_id = next(
+        (ref for ref in book_refs if _is_textbook(roles.get(ref, []))),
+        book_refs[0] if book_refs else "",
+    )
     books_out: list[dict[str, Any]] = []
     for book_ref in book_refs:
         if not _is_textbook(roles.get(book_ref, [])):
@@ -1460,8 +2002,14 @@ def sync_course_knowledge_points(request: Request, course_id: str) -> dict[str, 
             # （存量清理是另一件事，判据本身不带删除动作）
             books_out.append({
                 "book_ref": book_ref, "ok": True, "skipped_role": True, "skipped_empty": False,
-                "chapters": {"created": 0, "reused": 0, "dropped": 0, "orphaned_points": 0},
-                "points": {"created": 0, "reused": 0, "skipped": 0},
+                "chapters": {
+                    "hit": 0, "aliased": 0, "anchored": 0, "created": 0,
+                    "dropped": 0, "orphaned_points": 0,
+                },
+                "points": {
+                    "hit": 0, "aliased": 0, "anchored": 0, "created": 0,
+                    "reused": 0, "skipped": 0, "unmatched_outline": 0,
+                },
             })
             continue
         books_out.append(
@@ -1473,15 +2021,19 @@ def sync_course_knowledge_points(request: Request, course_id: str) -> dict[str, 
     ok_books = [item for item in books_out if item.get("ok")]
     return {
         "course_id": course_id,
+        "standard_book_id": standard_book_id,
         "books": books_out,
         "totals": {
             "chapters": {
                 key: sum(item["chapters"][key] for item in ok_books)
-                for key in ("created", "reused", "dropped", "orphaned_points")
+                for key in ("hit", "aliased", "anchored", "created", "dropped", "orphaned_points")
             },
             "points": {
                 key: sum(item["points"][key] for item in ok_books)
-                for key in ("created", "reused", "skipped")
+                for key in (
+                    "hit", "aliased", "anchored", "created", "reused", "skipped",
+                    "unmatched_outline",
+                )
             },
         },
     }
@@ -1716,7 +2268,10 @@ def get_outline(
     return {
         "course_id": course_id,
         "book_ref": book or "",
-        "outline": store.list_outline(course_id, book, exclude_rejected=True),
+        "outline": store.list_outline(
+            course_id, book, exclude_rejected=True,
+            plane=PLANE_BOOK if book else PLANE_COURSE,
+        ),
     }
 
 
@@ -1740,7 +2295,10 @@ def put_outline(request: Request, course_id: str, body: OutlineTreeBody) -> dict
         domain_label=str(course.get("domain_label") or ""),
         course_label=str(course.get("name") or ""),
     )
-    return {**result, "book_ref": body.book_ref, "outline": store.list_outline(course_id, body.book_ref)}
+    return {
+        **result, "book_ref": body.book_ref,
+        "outline": store.list_outline(course_id, body.book_ref, plane=PLANE_BOOK),
+    }
 
 
 @router.patch("/knowledge-points/{kp_id}")

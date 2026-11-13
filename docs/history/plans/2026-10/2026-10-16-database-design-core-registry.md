@@ -4,7 +4,7 @@
 关闭结果：Achieved（行 S1~S6 逐条达成并留证，W1~W6 与 W10 全部完成；本轮纯文档＋契约守护，零代码零库内改动；门禁＝契约 89 passed＋ruff 净＋全量 805 passed（另 5 枚失败归属并行窗口新增用例，见「过程与证据」节末条）；W7 对方回执与 W9 两族逐列晋升按判例不阻塞关闭，分别由本壳 W7 条目与 `cross-project-contracts.md` §4 承接跟踪）
 任务类型：B
 最后更新：2026-10-17
-关联 ADR：[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（本文升为三项目总正本、承载建表语句、顺序与去过程化改判）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一：根 architecture/ 是根侧 surface 事实源）、[ADR 0009](../../../history/adr/v0.1/0009-shared-qed-tables.md)（共享 `qed_*` 表族 schema 变更先经根仓库登记）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
+关联 ADR：[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（本文升为三项目总正本、承载建表语句、顺序与去过程化改判）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一：根 architecture/ 是根侧 surface 事实源）、[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（共享 `qed_*` 表族 schema 变更先经根仓库登记）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
 关联设计：[database-design.md](../../../architecture/database-design.md)（本轮唯一落点）、[api-contracts.md](../../../architecture/api-contracts.md) §⑥（行序列化形状）、[cross-project-contracts.md](../../../design/cross-project-contracts.md) §4（共享表 schema 变更顺序与在途请求登记）、[llm-gateway.md](../../../design/llm-gateway.md)（`qed_llm_calls` 字段语义）
 关联 Tracker：docs/trackers/completed.md（REQ-122 行，2026-10-17 Achieved 关闭并移出 todo）
 归档判定：Retain（权威模型改判与逐列定义正本的落点判据属不可替代口径）

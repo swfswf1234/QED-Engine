@@ -1,7 +1,7 @@
 # 设计类小修与 bug 修复台账（design-bugfix-log）
 
 状态：Current（长期滚动台账）
-最后更新：2026-10-25
+最后更新：2026-11-12
 关联任务：REQ-069（见 [todo.md](../trackers/todo.md)）
 
 > **定位声明**：本文档是**长期滚动台账**，不是一次性计划——**不随任务完成归档**
@@ -662,3 +662,248 @@
 - **问题与根因**：§3.1 把五字段的标签、顺序、默认值与非必填口径写死，却没有一处规定**编辑/确认表单的初值从哪个端点取**。实现按「左树数据源即唯一源」把领域对象取自 `GET /courses`，而 8901 的 `/courses` 领域层**结构性不返回 `scope`**，弹窗 `scope` 初值因此落空串 → 提交体带 `scope: ''` → 8900 `backend/qed_engine/clients/tracker_client.py:310-324`「非 None 才入 body」对空串照放行 → 对方 `knowledge_repository.py:300` 以 `if scope is not None` 判定「用户改了」并写入 ⇒ 用户正文被覆写。取证＝只读探针 `tmp/d024_sync_check.py`：`qed_test.qed_domain` 中 `math-advanced` 的 `scope_len=185`（**库数据完好**），`GET /domains`（经 8900 与直连 8901）均带 `scope` 185，`GET /courses`（两处）均**无 `scope` 键**——属**读面不全**，不是数据丢失，同时否证了「反复刷新 `/courses` 即可同步」的直觉。次生缺漏＝两条腿形状漂移：8900 离线降级读共享表的 `shared_tables.list_domains_with_courses`（`backend/qed_engine/shared_tables.py:228-264`）**带 `scope`** 且注释自称与 8901 `/courses` 一致 ⇒ 8901 在线时弹窗空、离线降级时弹窗有值，缺陷表现随服务状态翻转，更难从界面反推。
 - **修复与验证**：口径补进 §3.1 两条要点（**领域级字段的读面**＝`scope` 由 `GET /domains` 同步补齐、只填缺键行、已有值不覆盖、对方补齐 `/courses` 时补齐腿自动让位；**取不到不等于空值**＝`undefined` 不进提交体、空串照常发送），§6 补一行降级矩阵（`GET /domains` 失败＝初值留空且不发该键，不新增错误横幅）。代码侧同步落地四枚源文件：`web-ui/src/api/tracker.ts`（新增 `listDomains`）、`web-ui/src/stores/downloads.ts`（store 状态 `domainFields` ＋纯函数 `withDomainScopeFields`／`mergeDomainScopeFields`，`fetchAll` 增同步腿，5s 轮询只换树不清补齐值）、`DownloadsTree.tsx` 与 `DomainConfirmModal.tsx`（初值取 `domain.scope`、提交体按 `undefined` 省略 `scope` 键）。因库数据完好、`/domains` 已返回全字段，**修复收在根侧前端，不向 QED-Tracker 发函**；原倾向的乙案（请对方补 `/courses` 载荷）当日曾降级为可选上游改进，**同日用户复裁「乙案要做」⇒ 已于 2026-10-25 发函 QED-Tracker**（函落其 todo `QED-083` 行＋其 `docs/plans/2026-09-24-v1-task-chain.md`「承载根仓库 DEFECT-024」节，根侧只代登其文档面、零改其码，代登后其 `tests/test_documentation.py` 9 passed；取证补强＝`_domain_view` 的复用面含 `GET /domains/{domain_id}` 的数据库回退分支，同一端点两分支一有一无，故按「一处补齐覆盖三枚读面」表述；去处登记见 [cross-project-contracts.md §4](../design/cross-project-contracts.md)，登记全貌见 [普通任务轮壳 W31](2026-09-29-ordinary-tasks-round.md)）。验证＝新增 8 例定向用例（41 passed）＋变异验证两条守护各自判红后精确回退＋前端三门禁（`tsc -b` exit 0、vitest 串行 67 files／855 tests passed、`vite build` exit 0）＋真机浏览器取证（8903 服务 `assets/index-W77EQg5i.js`、请求主机仅 8903＋8900、`GET /api/v1/domains` 200、控制台零消息、无弹窗报错、「编辑领域知识」的「学科知识」回填 185 字正文——**初值非空已由真机证实**；写侧另于 2026-10-25 用户发令后真机保存一次并通过（提交体含 `scope` 全文 837 B、保存前后九字段指纹逐字段相同），见[普通任务轮壳](2026-09-29-ordinary-tasks-round.md)同批过程证据条；防御腿（`undefined` 不进提交体）由单测与变异验证覆盖，真机未走到该分支）。
 - **状态**：已修复（2026-10-25）
+
+### BUGFIX-040：知识点梳理屏三栏按视口高定高，底边溢出约 116px、详情页脚落到折叠线外
+
+- **发现日期**：2026-11-06（用户令复核整页布局与设计）
+- **设计文档**：`../design/frontend/kp-review-ui.md`（新增 §8「整页骨架与版式」）
+- **问题与根因**：`web-ui/src/pages/KpReview.tsx:87` 的 `PANE_HEIGHT = 'calc(100dvh - 56px)'`
+  沿用 `LearnWorkbench` 的「仅全局 56px 顶栏」假设；本页全局顶栏之下还有自有头部（标题行／
+  选书行／操作行，实测 116px），三栏卡直接按视口高定高 → 三栏底边落到视口外约 116px，
+  详情栏页脚（上一个／下一个）被折到折叠线以下，页面与栏内出现双层滚动。
+- **修复与验证**：页根改 flex 纵向列并定高 `calc(100dvh - 56px)`（`border-box`），Splitter 以
+  `flex: 1 1 0% / min-height: 0 / height: auto` 弹性吃满头部之后的高度，面板卡片高 100%
+  （`PANE_HEIGHT` 改 `'100%'`）；版式口径写入设计文档 §8。验证＝`tsc -b` 零错、定向
+  vitest 168 passed、`npm run build` 成功（`index-C8-uMPmW.js`）；8903 真机以 1600／1200／860
+  三档实测：面板宽 340／420／360、296／366／314、193／238／204，三档下列卡底边均止于内容区
+  底边、详情页脚在视口内、页面级零滚动；三态色仍金 `rgb(250, 173, 20)`＋1px 边框、禁词零命中、
+  请求全指 8900、控制台零消息。0×0 隐藏视口未出截图，版式以 DOM 读数取证。
+- **状态**：已修复（2026-11-06）
+
+### BUGFIX-041：知识点梳理屏「上一个／下一个」只换详情栏，目录选中线与正文页区间不动
+
+- **发现日期**：2026-11-06（用户令复核三栏联动）
+- **设计文档**：`../design/frontend/kp-review-ui.md` §7 操作表
+- **问题与根因**：`web-ui/src/stores/kpReview.ts` 的 `stepDetail` 只改 `detail`（右栏），
+  未走三栏共用游标 `selectNode`；目录点击能三栏同动、「上一个／下一个」只动右栏，同一枚
+  游标出现两条动作源。根因＝§7 操作表当时只写「按同级行页序」判定首末条，未规定按钮动作
+  必须落在与目录点击相同的游标上。
+- **修复与验证**：`stepDetail` 按 `detail.siblings` 的 `nodeId` 反查 `draft` 行键后调
+  `selectNode(target.key)`（与目录点击同源），按钮位置不变、仍留详情页脚（2026-11-06 用户
+  裁决）；§7 补该行口径、§10 补守护描述。先红 4 例后绿：`src/stores/kpReview.test.ts`
+  加 `selectedKey`／`range`／正文读腿断言，`src/pages/KpReview.test.tsx` 加正文标题与目录
+  选中线同步断言；定向 168 passed，全量串行 70 files／1101 passed，`tsc -b` 与 `tsc --noEmit`
+  零错，`npm run build` 成功（`index-vm5TtxYX.js`），根侧 pytest 929 passed／contract 94 passed、
+  ruff check 全绿。真机（8903 `?v=navfix#/admin/kp-review`）章级与点级两种页序实测：点「下一个」
+  后详情名、正文标题、目录选中行同点移动，点「上一个」原路返回，两钮在有效页序内均可按；
+  请求全指 8900、全 200，控制台零消息。
+- **状态**：已修复（2026-11-06）
+
+### BUGFIX-042：目录生成后左栏仍常驻「解析目录」，与第三行「重新解析目录」构成同一件事的双入口
+
+- **发现日期**：2026-11-06（用户令：解析目录完成后不应再显示「解析目录」）
+- **设计文档**：`../design/frontend/kp-review-ui.md` §7 操作表
+- **问题与根因**：W17 把整本「解析目录」挪到左栏目录下方并写成「常驻」，目录生成后这枚与
+  第三行的「重新解析目录」同时在场、都能触发 `stage='outline'`；两枚钮的可用条件又互不相关
+  （前者只认选书、后者另认目录非空），用户无从判断该按哪枚。根因＝§7 只写了位置（左栏），
+  没写生命周期（何时出现、何时撤下）。
+- **修复与验证**：左栏「解析目录」改为**只在目录零行时**渲染（`outlineEmpty` 为真），目录
+  生成后该钮撤下，重跑只走第三行「重新解析目录」；后者本就按目录非空点亮，故「点击解析目录
+  前置灰、生成目录后亮起」自动成立，无需新增状态。§7 两行同批改口径。验证＝页面用例改写两例
+  （零行→点「解析目录」→批次收口且工作区回读拿到行→左栏钮消失、第三行钮点亮；目录非空→
+  左栏钮缺席、第三行钮亮），变异验证（把渲染条件改为恒真后该例判红）后定向 70 passed；
+  `tsc -b` 与 `tsc --noEmit` 零错、`npm run build` 成功（`index-BCrtFMcp.js`）；真机 8903
+  以 b05（目录 118 行）实测：左栏无「解析目录」、第三行「重新解析目录」`data-lit=true` 且可按，
+  控制台零消息、请求全指 8900 且全 200。目录零行的真机态当前无可用教材（仅 b05／b07 解析完成、
+  均已有目录），该分支以用例取证。
+- **状态**：已修复（2026-11-06）
+
+### BUGFIX-043：习题／其他行的详情页脚两钮被禁用，前言等非知识点部分无法按书序翻页
+
+- **发现日期**：2026-11-06（用户令：前言等部分应可按上一页／下一页，虽不参与梳理但可按书序过）
+- **设计文档**：`../design/frontend/kp-review-ui.md` §7 操作表、§10 守护清单
+- **问题与根因**：`KpReview.tsx` 的详情页脚按 `!summaryEditable || saving` 置灰，把
+  「不可梳理」误当成「不可翻页」——`stepDetail`／`selectNode` 本身对四类行同源可用，被一条
+  UI 判据挡住。§7 当时只写「走同级行页序（章只与章、点只与同父点互跳）」，未说明
+  习题／其他行在游标序列里的位置。
+- **修复与验证**：页脚两钮改为只认 `saving`；习题／其他行仍不出总结框、导读、重生成与确认位
+  （`summaryEditable` 只守梳理面）。§7 补「四类行都在游标序列里」、§10 补守护描述。用例改写
+  一例：习题行点「上一个」落到同父上一节、其他行（参考书目）点「上一个」落到同级页序前一
+  行（第1章），两处均断言梳理面缺席且 `writeCalls()` 为空；变异验证（还原旧置灰判据后该例判红）
+  ；定向 70 passed，全量串行 70 files／1101 passed，`tsc -b` 零错，`npm run build` 成功
+  （`index-DVqFY9zD.js`），根侧 pytest 929 passed／contract 94 passed、ruff 全绿。真机（8903
+  `?v=kpnav043#/admin/kp-review`，实跑 `index-DVqFY9zD.js`）b05 实测：前言两钮可点、点
+  「下一个」到重要符号表；习题（p311）点「上一个」到第 11 章；两处梳理面均不出现、零报错；
+  请求全指 8900 且全 200、零写方法，控制台零消息。
+- **状态**：已修复（2026-11-06）
+
+### BUGFIX-044：书尾附件页被排到第 1 章之前（上游尾巴判据把目录自带的「参考书目／习题」条目算进正文末页），左栏又按库序展示
+
+- **发现日期**：2026-11-06（用户令：修正第 1 章之前有两个「习题」，AF 侧授权优化，本次数据按书页顺序展示全文）
+- **设计文档**：`../design/frontend/kp-review-ui.md` §8 目录行序、§10 守护清单；上游判据 `Axiom-Flow/docs/design/knowledge-analysis.md` `KA-39`（边界格补句）
+- **问题与根因**：两层。
+  ① 上游（AF）＝`build_outline` 以 `tail_from = max(knowledge_pages)` 把附件页分为正文前／后两组，
+  而 `knowledge_pages` 取自**全部** `readings` 的页号——目录页里自带的「参考书目／习题」条目同样成行
+  且指向书尾页，`max` 遂取到 313（参考书目）而不是正文末页 305，`page_no <= tail_from` 把书尾三枚
+  附件行整批判成「正文前」，`order_hint` 1–5 依次给了前言／符号表／习题／习题／参考书目。b05 真机读数：
+  `order_hint` 3–5 的页是 311／312／313，而第 1 章是 9。
+  ② 根侧展示＝左栏直接按 `draft` 顺序渲染，即库序 `order_hint`，把「读到的行序」当成「书的顺序」；
+  同一份数据在详情页脚的「上一个／下一个」走的是页序（`siblingRowsOf`），两个面互相打架。
+- **修复与验证**：上游 `knowledge_pages` 只按 `role == TOC_ROLE_KNOWLEDGE` 的行定尾巴（b05 尾巴回落到
+  305：前言／符号表留前，第 11 章习题页与参考书目归后），`KA-39` 边界格补「定尾巴只认 `toc_role=knowledge`」；
+  AF 守护 `TestFrontMatterRows::test_a_toc_reference_entry_does_not_pull_back_matter_to_the_front` 先红后绿。
+  根侧新增 `pageOrderedTree`（同父内按起点页升序、同页退回库序、无起点页排最后），左栏展示态用它，
+  编辑态仍走库序（上移／下移换的是 `order_hint`，屏上不跟库序就看不出变化）；页面用例新增一例：
+  习题行库序在前、页序在后时左栏按页序展示，切到编辑态回到库序；变异验证（左栏改回恒 `draft`）该例判红。
+  门禁＝全量串行 vitest 70 files／1102 passed，`tsc -b` 零错，`npm run build` 成功（`index-CSWHpTNb.js`）；
+  根侧 `pytest tests -q` 929 passed、`pytest tests/contract -q` 94 passed、`ruff` 全绿；AF `pytest tests -q`
+  1317 passed／18 skipped、`ruff check src tests` 全绿（首轮 AF 契约红一处＝设计正文混入日期，已按体裁去除）。
+  真机（8903 `?v=kporder044#/admin/kp-review`，实跑 `index-CSWHpTNb.js`）b05 实测：左栏顶序＝前言、重要符号表、
+  第 1 章…第 11 章、习题、习题、参考书目…，118 行在每一父级下页号零倒挂；点「习题」详情出「习题」且
+  页脚两钮可点、梳理面不出现；应用请求全指 8900 且全 200、控制台零消息（唯一 404 为本次取值探针的相对路径，
+  非应用请求）。
+- **状态**：已修复（2026-11-06）
+
+### BUGFIX-045：解析管理顶栏无「完成页数/总页数」与三色进度；partial/interrupted 终态不收口
+
+- **发现日期**：2026-11-07（用户令：解析管理加入「完成页数/总页数＋绿/黄/灰进度条」；同批质疑「解析得差不多却看不到结果」）
+- **设计文档**：`../design/frontend/parsing-ui.md` §5／§6／§8／§12
+- **问题与根因**：两层。
+  ① 顶栏进度只在 `activeJob ∈ queued/running` 时渲染蓝色 `Progress`，任务一到终态（含 `partial`）
+  即整条消失；`openWorkbench` 又只回填在飞任务，重开后终态读数无处可见
+  （`web-ui/src/components/parsing/ParseToolbar.tsx`、`web-ui/src/stores/parsing.ts`）。
+  ② `pollJob` 终态只认 `completed/failed`，AF 的 `partial/interrupted`（ADR 0007 决定 1）被当作未结束，
+  每 2s 无限轮询；`ParseJob.status` 联合类型缺这两值，`pages` 亦未接受 AF 全本回包的 `null`。
+- **修复与验证**：store 增 `lastFullJob`（最近一次全本任务，终态也回填；`openWorkbench` 一次
+  `GET /parse-jobs?book_id=` 同时回填在飞任务与全本读数），终态判定收为四值；顶栏以 140px 三色条
+  （绿 `#52c41a` 已解析／黄 `#faad14` 失败／灰 `#f0f0f0` 未完成）＋「已完成 X / 总 Y 页 · 失败 N」
+  取代蓝条，在飞随轮询实时刷新；单页任务不冒充「总页数」，无全本任务退回书级
+  `pages_done / page_count`；`ParseJob.pages` 接受 `null`。
+  变异验证：「页子集不冒充全本」例在 `barJob` 回退为 `activeJob` 首选项时判红；删去
+  `partial/interrupted` 终态后两枚轮询用例判红。
+  门禁＝全量串行 vitest **70 files／1136 passed**；`tsc -b` 零错；`npm run build` 成功
+  （`index-oYXR4kTu.js`，8903 实发同哈希）；根侧 `pytest tests/contract -q` 93 passed／1 failed
+  （唯一红＝既存保活产物 `scripts/image-model/.keepalive.pid`，非本轮引入）。
+  真机（8903 `?v=parsebar045#/admin/parsing`，实跑 `index-oYXR4kTu.js`）：b11＝「已完成 150 / 总 406 页 ·
+  失败 256」（绿 36.95%／黄 63.05%，title＝模型服务不可用原文）；b12＝「已完成 1 / 总 540 页」（仅单页任务，
+  无黄段）；b05＝「已完成 317 / 总 317 页」全绿；三本条宽均 140px；应用请求全指 8900 且无 4xx
+  （唯一 404＝b11 页 1 未激活读面，即症状本体；另一条 8903 `/api/v1/books` 为本轮手动探针）。
+- **状态**：已修复（2026-11-07）
+
+### BUGFIX-046：三色条取源误用「最近一次全本任务」，逐段补齐的书仍显示未完成（b07 误报 270/439＋169 失败）
+
+- **发现日期**：2026-11-07（用户复核：只有「数学分析原理」显示解析完成，「数学分析习题集」实际已全解析）
+- **设计文档**：`../design/frontend/parsing-ui.md` §8
+- **问题与根因**：三色条把「最近一次全本任务」当作读数源（`ParseToolbar.tsx` 的 `barJob`）。
+  b07（数学分析习题集）的全本任务因模型不可用停在 `partial` 270/439（169 失败），但此后四个页子集任务
+  （100＋100＋100＋39）已把剩余页逐段补齐：书级 `pages_done`＝439/439，逐页抽验 1/200/270/271/400/439
+  六点全 200。显示仍停在旧任务读数 → 已补齐的书被误报未完成（且「解析全部未完成页」按钮不渲染）。
+- **修复与验证**：口径拆成两条——①在飞全本任务（`queued/running` 且 `pages` 缺省/null）按轮询实时读数；
+  ②终态/无任务按**已解析覆盖**：绿＝`max(书级 pages_done, 最近全本 parsed)`，黄＝`min(最近全本 failed,
+  总数−绿)`（只计当前仍缺的页），补齐后不出黄段与旧错误文本，`title` 仅在黄段 > 0 时出现。
+  加两条用例：b07 型（旧全本 270/439·169 失败＋书级 439/439 → 全绿、无黄段、无 title）；终态刚完成而
+  书级未回填（书级 12、任务 20/20 → 100%）；「页子集不冒充全本」用例绿段随之改为按书级覆盖（13/20）。
+  门禁：`ParseToolbar.test.tsx` 20 passed；全量串行 vitest **70 files／1140 passed**、`tsc -b` 零错、
+  `npm run build` 成功（`index-DzI56635.js`，8903 实发同哈希）；根侧 `pytest tests/test_api.py -k axiom`
+  33 passed、`pytest tests/contract -q` 93 passed／1 failed（唯一红＝既存保活产物
+  `scripts/image-model/.keepalive.pid`）。真机复核（8903 `?v=20261107b`，实跑 `index-DzI56635.js`）：
+  b07＝439/439 全绿、无黄段、无 title、无「未完成页」按钮；b05＝317/317 全绿；b12＝540/540 全绿；
+  应用请求全指 8900、全 200，控制台零消息。
+- **状态**：已修复（2026-11-07）
+
+### BUGFIX-047：「解析全部未完成页」禁用占位且语义为整本重来；应为「未解析完全时出现、只补缺页」
+
+- **发现日期**：2026-11-07（用户令：只在解析完成页数不足总页数时显示、不置灰；改为提交未解析/解析失败的全部页）
+- **设计文档**：`../design/frontend/parsing-ui.md` §6／§8／§12
+- **问题与根因**：按钮沿 REQ-099 R6 未承接时的禁用占位（tooltip 指向 R6），且被当作「无缺页清单」；
+  实际 8902 已有 `GET /books/{id}/pages`（`PageListOut` 一次给逐页状态），8900 未透传，前端无从枚举缺页。
+- **修复与验证**：① 8900 增只读透传 `GET /books/{id}/pages`（`AxiomClient.list_page_states`，
+  api-contracts 端点总表 126→127、④ 类 26→27）；② store 增 `fetchPendingPages`：取
+  `!(status==='parsed' && has_artifact)` 的页，与最近全本 `failed_pages` 取交集（子集任务已补齐的
+  失败页不重解析），接口不可用退回 `failed_pages`；③ 顶栏按钮组按三色条同一读数三态：`已完成=0` →
+  「全本解析」、`0<已完成<总页数` → 「解析全部未完成页」＋「重新全部解析」、`已完成=总页数` →
+  「重新全部解析」；按钮只在在飞/提交中/未入库/无源 PDF 时禁用，**不因「未完成」置灰**；点击先拉
+  清单、确认弹窗写明「将解析 N 个未解析/失败页」；空清单提示「没有未解析或失败的页」。
+  用例：部分完成按状态只提交 8..20（13 页）；`failed_pages=[17..20]` 与现状缺页 `[19,20]` 取交集 →
+  提交 `[19,20]`；状态接口 503 退回 `failed_pages=[18,19,20]`；在飞全本任务期间按钮组整体禁用
+  （原「重开工作台」用例断言随新按钮组更新）。
+  门禁：全量串行 vitest **70 files／1140 passed**、`tsc -b` 零错、`npm run build` 成功
+  （`index-DzI56635.js`）；`pytest tests/test_api.py -k axiom` 33 passed、`tests/contract` 93 passed／
+  1 failed（同上既存保活产物）。真机（`?v=20261107b`）：b11「解析全部未完成页」可见且可点、
+  条读「150 / 406 · 失败 256」；b05/b07/b12 均全绿且无该按钮；`GET /api/v1/books/mathanalysis-b11/pages`
+  返 200（scope=legacy、406 页）。按约束未点击提交，未创建任何解析批次。
+- **状态**：已修复（2026-11-07）
+
+### BUGFIX-048：部分完成（partial）版本的已解析页全不可读、逐页清单也不体现（b11 150/406 全部 404）
+
+- **发现日期**：2026-11-07（用户令：吉米多维奇数学分析习题集题解这类「有解析完成的部分应该展示出来」）
+- **设计文档**：`../design/frontend/parsing-ui.md` §12（原「未激活部分版本（读面约束）」限制段，已随修复删除）
+- **问题与根因**（只读排查 Axiom-Flow 源码）：AF 读面唯一入口 `_read_scope`
+  （`Axiom-Flow/src/axiom_flow/api/main.py:510-528`）只在 `af_books.active_job_id` 非空时读
+  `versions/<job>/`，为空回落书目录根（legacy）；`partial` 任务不激活版本
+  （`orchestrator/pipeline.py:736-768` 仅在 requested pages 齐备时 `set_active_job`）。b11 现状
+  `active_job_id=null`、150 页已解析、256 失败 → 逐页 GET 与 `GET /books/{id}/pages` 全落在 legacy
+  空根：页 1／150／151 均 404、清单 406 全 pending。AF 无按版本读页/激活端点；新任务基线取「生效
+  作用域」（`pipeline.py:518-528`），legacy 为空 → 只补 256 失败页会生成 256 页版本，150 已解析页
+  不被继承，激活后旧 partial 版本目录因 `replaced=legacy` 不删（留残盘、不可达）。
+- **修复与验证**（2026-11-07，Axiom-Flow 承接）：AF 新增 `orchestrator/versions.py:resolve_visible_version()`，
+  读面 `_read_scope` 与解析基线共用「已解析页最多的可见版本」（非 in-flight、目录在位、有 parsed 行、
+  创建时刻不早于 ingest；并列按 active 指针→创建序；无候选回落根视图；active 目录缺失仍 404）；
+  补页任务继承最全版本，激活后删除被替换版与被继承基线两目录。AF 全量 `1419 passed／1 failed／
+  18 skipped`（唯一失败为既存断链）、`ruff check src tests` 全绿；契约用例
+  `TestPartialVersionReadFace` 三例覆盖 partial 可读／补页继承并激活／指针目录缺失 404。
+  真机：b11 补 201-250（任务 `49a3950dc972`）→ 406/406、全页可读；b13 补 301-688（任务
+  `521d13cb765d`）→ 688/688；8903 页 201／688 正文可见、控制台零报错、请求全指 8900。
+- **状态**：已修复（2026-11-07）
+
+### BUGFIX-049：`/books/sync` 漏发 `roles`，8902 `doc_kind` 恒空使梳理屏不列书
+
+- **发现日期**：2026-11-07（验证 b13 进入知识点梳理阶段时，梳理屏显示「另有 5 本已解析的书未声明种类」）
+- **设计文档**：`../architecture/api-contracts.md` ④ `/books/sync` 行
+- **问题与根因**：8900 `_verified_books_from_tracker` 组装 8902 `BookSyncItem` 时未带 `roles`，而 8902
+  自 ADR 0019 起只按 `roles` 派生 `doc_kind`（`derive_doc_kind`）；`roles` 缺省即空串，于是每次同步都
+  把 `doc_kind` 写成空、`KA-51` 种类门拒接梳理，8903 书籍框也不列这些书。轨迹：8901 详情里
+  b11=`['exercises']`、b13=`['textbook']` 齐全，断点在 8900 载荷。
+- **修复与验证**：`backend/qed_engine/api/axiom.py` 载荷补 `roles`（原样转发字符串数组，8900 不改写
+  种类）；`api-contracts.md` ④ 同步说明补该字段；`tests/test_api.py::test_axiom_sync_books_via_gateway`
+  断言 `roles` 转发。重启 8900 后重新同步：b05／b12／b13=`textbook`、b07／b11=`exercise`；
+  8903 梳理屏书籍框列出五本，b13（微积分学教程 第二卷）以「教材」可选、「解析目录」入口可用。
+- **状态**：已修复（2026-11-07）
+
+### BUGFIX-050：梳理屏书籍框与中栏标题缺卷册尾缀，同名多卷无法区分
+
+- **发现日期**：2026-11-08（多本真机验证前，b12／b13 同书名「微积分学教程」在书籍框只显示书名）
+- **设计文档**：`../design/frontend/kp-review-ui.md` §3（入选项显示名）、§9（中栏标题）
+- **问题与根因**：`catalogOf` 直接用解析树节点 `title` 作书籍显示名，而 8900 组树时只取
+  `display_title or title or book_id`、不拼 `part`（`backend/qed_engine/api/axiom.py` 树节点构造）；
+  b12／b13 的 `display_title` 为空、`part` 分别为 `Vol.1`／`Vol.2`，屏上两本都成「微积分学教程」。
+  中栏标题只出节点名，选中后看不出正文属于哪本书。
+- **修复与验证**：`stores/kpReview.ts` 新增 `bookTitleOf`＝树节点标题＋`part`（已含尾缀不重复拼），
+  `catalogOf` 的 `label` 改用它；`KpReview.tsx` 的中栏（教材面 `BodyPane`／习题集面 `ExercisePane`）
+  标题改`书名（含卷册尾缀）・节点名`，未选中＝`书名・第 1 页（封面）`。差异化口径同步进
+  `kp-review-ui.md` §3／§9。新增 store 用例（Vol.1／Vol.2／上册／display_title 自带／单卷本）与页面用例
+  （书籍框选项带尾缀、封面与选中两态标题）；web-ui 全量 `70 files／1142 tests` 通过、`npm run build`
+  与 `npx tsc --noEmit` 无错。8903 真机（b12／b13）：书籍框与标题分别为「微积分学教程 Vol.1」「…Vol.2」，
+  控制台零报错、请求全指 8900；当前的库是清空态，`书名・知识点名` 的选中态待目录重跑后复验（单测已覆盖）。
+- **状态**：已修复（2026-11-08）
+
+### BUGFIX-051：b14 目录把 §3 报成章、附录落知识点侧（读面兜底先行）
+
+- **发现日期**：2026-11-12（用户真机读数：二十章下「§3. 函数的三角展开式的唯一性」应为知识点、
+  「附录 极限的一般观点」应为其他类型）
+- **设计文档**：`../design/cross-project-contracts.md` §6（目录结构读面兜底）
+- **问题与根因**：AF 目录腿模型整理行的 `level` 原样入库，`normalize_entry_levels` 只作用于确定性
+  条目腿，`§3` 以 `depth=1` 成章并使其下 746~751 纯编号细目不满足折入前置；`_outline_identity`
+  对 `llm:toc` 行一律给 `knowledge`，附件名不派生身份位。两例原始行与代码行号见 REQ-164 请求壳
+  「过程与证据」。
+- **修复与验证**：8900 `api/axiom.py` 新增 `_project_structure`／`_projected_payload`，在
+  `GET /books/{id}/kp` 回包上读时投影（§N 一行挂回前一章并改判知识点、附件名行改判 `other`），
+  只读幂等、AF 源侧修好后恒等；用例 `tests/test_api.py` 三条（b14 两例、真章下编号点保留、
+  形状已正确时恒等）。2026-11-12 续修：投影同时把降节 `§` 行的纯编号子行与附件子树整棵从目录
+  撤下，并剪掉 `review_flags` 中对应行（用户裁定 746~751、752~762 属知识点下／附录下的细目，
+  不应出现在目录）。b14 真机载荷：`nodes` 58→41、§3＝知识点、附录＝`other` 且子行零枚。
+  存量回归（8902 vs 8900 逐节点对拍）：b05 0／b13 0／b12 6（附录下空总结细目）／b18 1
+  （附录下习题行），真章下编号点零误撤。
+  内容切分核验无错：细目逐行页区间连续、父行总结已综合全段；父行页锚只落首页归源侧修正。
+  源侧修复已发函 REQ-164（AF 承接 PLAN-035）。
+- **状态**：已修复（读面兜底，2026-11-12；源侧修复待对方回执）

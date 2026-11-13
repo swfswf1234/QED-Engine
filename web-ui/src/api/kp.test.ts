@@ -9,8 +9,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockFetch } from '../test/setup';
 import {
-  KP_MIRROR, confirmKpNode, createKpJob, getKpExport, getKpJobProgress, getKpNarrative,
-  getKpWorkspace, patchKpNode, putKpNarrative, putKpOutline, regenerateKpSummary,
+  KP_MIRROR, KP_NARRATIVE_GENERATE_TIMEOUT_MS, KP_REGENERATE_TIMEOUT_MS,
+  confirmKpNode, createKpJob, generateKpNarrative, getKpExport, getKpJobProgress,
+  getKpNarrative, getKpWorkspace, patchKpNode, putKpNarrative, putKpOutline, regenerateKpSummary,
 } from './kp';
 import { API_BASE } from './client';
 
@@ -25,7 +26,7 @@ describe('af_kp 透传面（一比一镜像＋背书域白名单）', () => {
     mockFetch.mockReset();
   });
 
-  it('镜像表十条：方法＋路径逐字等（本表即壳的透传面镜像表）', () => {
+  it('镜像表十一条：方法＋路径逐字等（本表即壳的透传面镜像表）', () => {
     expect(KP_MIRROR.map((row) => `${row.method} ${row.path}`)).toEqual([
       'POST /api/v1/kp-jobs',
       'GET /api/v1/books/{book_id}/kp-jobs/{gen_batch}',
@@ -35,6 +36,7 @@ describe('af_kp 透传面（一比一镜像＋背书域白名单）', () => {
       'POST /api/v1/kp/nodes/{node_id}/summary',
       'PUT /api/v1/kp/nodes/{node_id}/narrative',
       'GET /api/v1/kp/nodes/{node_id}/narrative',
+      'POST /api/v1/kp/nodes/{node_id}/narrative/generate',
       'PUT /api/v1/books/{book_id}/kp/outline',
       'GET /api/v1/books/{book_id}/kp/export',
     ]);
@@ -101,7 +103,12 @@ describe('af_kp 透传面（一比一镜像＋背书域白名单）', () => {
     expect(JSON.parse(String(mockFetch.mock.calls[1][1].body))).toEqual({ confirmed: false });
   });
 
-  it('单点重生成只送 if_rev（同步长调用，超时放宽到 360s 与 8900→8902 同界）', async () => {
+  it('两条生成腿同档 600s：与网关 `QED_LLM_TIMEOUT` 同值，客户腿先断会把已落库成品误报成失败', () => {
+    expect(KP_REGENERATE_TIMEOUT_MS).toBe(600_000);
+    expect(KP_NARRATIVE_GENERATE_TIMEOUT_MS).toBe(600_000);
+  });
+
+  it('单点重生成只送 if_rev（同步长调用，超时 600s 与 8900→8902 同界）', async () => {
     mockFetch.mockImplementation(() => jsonResponse({
       node_id: 'afkp-1', summary: '重写过的总结', rev: 5,
     }));
@@ -113,6 +120,21 @@ describe('af_kp 透传面（一比一镜像＋背书域白名单）', () => {
     expect(out.rev).toBe(5);
     await regenerateKpSummary('afkp-1', {});
     expect(JSON.parse(String(mockFetch.mock.calls[1][1].body))).toEqual({});
+  });
+
+  it('章导读生成＝只送 if_rev（缺省不比序号），超时与单点重生成同档', async () => {
+    mockFetch.mockImplementation(() => jsonResponse({
+      node_id: 'afkp-c1', narrative_ref: 'afkp-c1.md', exists: true,
+      content: '本章导读：先看总问题，再逐点推进。', bytes: 39, rev: 7,
+    }));
+    const out = await generateKpNarrative('afkp-c1', {});
+    expect(mockFetch.mock.calls[0][0]).toBe(`${API_BASE}/kp/nodes/afkp-c1/narrative/generate`);
+    expect(mockFetch.mock.calls[0][1].method).toBe('POST');
+    expect(JSON.parse(String(mockFetch.mock.calls[0][1].body))).toEqual({});
+    expect(out.exists).toBe(true);
+    expect(out.content).toContain('先看总问题');
+    await generateKpNarrative('afkp-c1', { if_rev: 6 });
+    expect(JSON.parse(String(mockFetch.mock.calls[1][1].body))).toEqual({ if_rev: 6 });
   });
 
   it('长文两条腿：写腿只送 content 与 if_rev；读腿的缺文件是 exists=false 不是异常', async () => {

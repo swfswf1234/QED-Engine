@@ -3,10 +3,10 @@
 状态：Accepted
 任务类型：B
 最后更新：2026-10-18
-关联 ADR：无新增（重划登记沿用 [ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳）
-关联设计：[llm-gateway.md](../design/llm-gateway.md)（网关与 registry 地基）、
-[local-model-management.md](../design/local-model-management.md)（binding/槽位管理）
-关联 Tracker：docs/trackers/todo.md（ARCH-027-M3 任务行；本壳承载原 W5 与判定表 L7 全量；2026-10-20 用户裁决把本行归并至[本地模型稳定性轮](2026-09-23-local-model-stability-round.md)节承载，行判据列不改）
+关联 ADR：无新增（重划登记沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳）
+关联设计：[llm-gateway.md](../../../design/llm-gateway.md)（网关与 registry 地基）、
+[local-model-management.md](../../../design/local-model-management.md)（binding/槽位管理）
+关联 Tracker：docs/trackers/todo.md（ARCH-027-M3 任务行；本壳承载原 W5 与判定表 L7 全量；2026-10-20 用户裁决把本行归并至[本地模型稳定性轮](../../../plans/2026-09-23-local-model-stability-round.md)节承载，行判据列不改）
 归档判定：Retain（滚动记录，模块收口时按当时里程碑归档 history/plans/）
 
 > 本壳是学习设计轮 **M3 模块**（本地模型适配层）的唯一固定滚动记录。定位＝学习链路的**地基**：
@@ -19,7 +19,7 @@
 **目标**：把 DeepTutor 验证过的本地模型降级组合（L7）移植进 8900 `services/llm/` 网关，
 使工具调用、结构化输出与长推理在本地 binding 下不炸。
 
-**成功标准正本在台账行**（ADR 0023）：验收判据逐条见[任务台账](../trackers/todo.md)
+**成功标准正本在台账行**（ADR 0023）：验收判据逐条见[任务台账](../../../trackers/todo.md)
 `ARCH-027-M3` 行的「成功标准」列，本壳不复制判据条目；判据的验证手段见「验证与验收」节，
 执行进展与证据见「过程与证据（滚动）」节。原 G1~G3 判据编号由行内 S2/S3/S4 承接，
 行 S1（A-5/A-6 全绿）是关闭范围按 2026-09-29 裁决收窄后的前置；本壳其余章节出现的
@@ -74,13 +74,13 @@ task model 继承兜底。
   理由＝v1 学习链路调用全部是「一次输入→一段结构化 JSON」，不经工具回环。
   **重启条件**＝出现必须工具调用的消费面（如 M4 问答侧 agent 化）；届时随该需求重新排期，
   不作为 M3 关闭的阻塞项。M3 关闭条件随之收窄＝A-5 + A-6 落地 + G3 真机冒烟（G1 工具段除外）。
-- **2026-09-30 台账结构改判（[ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)）**：
+- **2026-09-30 台账结构改判（[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)）**：
   G1~G3 判据正本移入 todo 行「成功标准」列（承接为行内 S2/S3/S4，行 S1＝收窄后的 A-5/A-6 前置），
   原行内「首批落地／A-2 后置／下一条件」叙述迁入本节；本节标题由「收口记录（滚动）」改为
   「过程与证据（滚动）」，主链壳内对它的引用同步改道。
 - **2026-09-30 现状**：A-5/A-6 待开始（M3 剩余两流），G3 真机冒烟未做；A-1b/A-2/A-4b 后置，
   按裁决不阻塞本模块关闭。
-- **2026-10-07 论文链取证驱动 A-5 范围扩展（用户裁决：并入 A-5，不占 DEFECT 编号）**——现象与正本：[REQ-102 壳](../history/plans/2026-10/2026-09-30-req102-paper-display-row-root-impl.md)「过程与证据」2026-10-07 条（8901 经 8900 网关调 local LM Studio `qwen/qwen3.5-9b`，`paper-plan/assess@v1`（prompt 6011/12444 字）两次 101~103s 后正文为空，`qed_llm_calls` 却记 `status=success`；`plan@v2` 同模板一次 23s 出合法 JSON、一次 101s 出空正文）。归因＝`clients._extract_content` 只取 `choices[0].message.content`，`finish_reason` 与 `reasoning_content` 全丢弃，思考段吃满 `max_tokens` 的截断响应在网关侧与正常响应不可分，`call_text` 于是把空正文记成 success 穿透（ARCH-016 的「空串不穿透」防线只覆盖 `success=false` 分支），调用方仅剩「JSON 解析失败」并把渠道误写为百炼。**待用户「开始执行」后按下列判据实施**：
+- **2026-10-07 论文链取证驱动 A-5 范围扩展（用户裁决：并入 A-5，不占 DEFECT 编号）**——现象与正本：[REQ-102 壳](../2026-10/2026-09-30-req102-paper-display-row-root-impl.md)「过程与证据」2026-10-07 条（8901 经 8900 网关调 local LM Studio `qwen/qwen3.5-9b`，`paper-plan/assess@v1`（prompt 6011/12444 字）两次 101~103s 后正文为空，`qed_llm_calls` 却记 `status=success`；`plan@v2` 同模板一次 23s 出合法 JSON、一次 101s 出空正文）。归因＝`clients._extract_content` 只取 `choices[0].message.content`，`finish_reason` 与 `reasoning_content` 全丢弃，思考段吃满 `max_tokens` 的截断响应在网关侧与正常响应不可分，`call_text` 于是把空正文记成 success 穿透（ARCH-016 的「空串不穿透」防线只覆盖 `success=false` 分支），调用方仅剩「JSON 解析失败」并把渠道误写为百炼。**待用户「开始执行」后按下列判据实施**：
   - J-A5a 规则层红测试先行（假 transport）：`content=""` 且 `finish_reason="length"` → 网关返回 `success=false`、`error` 含 `finish_reason` 与思考截断字样，`qed_llm_calls` 记 `status=error`；`content` 非空但 `finish_reason="length"` 同样按失败返回（截断正文不得作为结构化输入）。
   - J-A5b local 响应保留 `reasoning_content`（网关内部返回面/记录面携带，**不扩 `/llm/text` 对外字段**，遵守 2026-09-29 裁决①同族的端点最小面口径），使 `scrub_thinking`/`is_reasoning_starved` 在「正文空＋思考段在另一字段」形状上可判定（现 `is_reasoning_starved("")` 返回 False，须与新口径一致）。
   - J-A5c 饥饿降 effort 单次重试（`llm/structured_retry.py`）：判定饥饿后按降档参数重试一次，仍失败即报错，不得盲发二次长调用（本次 2×101s 空耗为反面证据）。
@@ -93,7 +93,7 @@ task model 继承兜底。
   - `local_adapt.py`：`is_reasoning_starved(reply, reasoning="")` 改形（空正文＋思考段在独立字段 → True，修掉旧 `is_reasoning_starved("")` 恒 False）；新增 `classify_reply()`（截断/空正文/全思考三段判据）与 `is_starved_reply()`。
   - `gateway.py`：local 与 api 两渠道都在记 success **之前**过判定，命中即抛 `模型响应不可用：<判据>` → 走既有异常分支落 `qed_llm_calls`（`status=error`、`provider=gateway`、`error` 带截断字样）；正文饥饿且开关开启时按 `reasoning_effort` **单次降档重试**（截断正文非空不追发）；判定不受 `QED_LLM_LOCAL_ADAPT` 旁路（J-A5d），`/llm/text` 对外字段不扩、`finish_reason`/`reasoning` 只在网关内部返回面（J-A5b）。
   - **降档档位实测取 `none`（非 `low`）**——真机 A/B（`tmp/w5_probe_effort_ab.py`，`qwen/qwen3.5-9b`，同一短问题、`max_tokens=1024`）：不带头 → `finish=length`、正文 0、思考 3687 字；`low` → `finish=length`、正文 0、思考 3431 字（**该档不降思考段**）；`none` → `finish=stop`、正文 68 字、思考 0。J-A5c 只约束「按降档参数重试一次」不锁值，故实现取 `none`，设计与映射同步（`llm-gateway.md` A-5 条、`code-map.md` gateway 行）。
-  - **真机单点达成 J-A5a**（`tmp/w5_probe_a5_tiny.py`，经 8900 `/llm/text`、`max_tokens=8` 逼迫截断）：HTTP 200 + `{"success": false, "error": "模型响应不可用：思考截断致正文为空（finish_reason=length）"}`，`qed_llm_calls` 行 85 记 `status=error`＝空正文不再穿透。同时纠正一条旧的错误归因：10-07 重启后「网关无调用记录」不是写库降级，而是那四条 `/llm/text 200 OK` 属重启前的行 81–84，重启窗口内 8901 的请求根本没到 8900（当日即据此追出 2026-10-09 的系统代理劫持结论，见 [REQ-102 壳](../history/plans/2026-10/2026-09-30-req102-paper-display-row-root-impl.md)）。
+  - **真机单点达成 J-A5a**（`tmp/w5_probe_a5_tiny.py`，经 8900 `/llm/text`、`max_tokens=8` 逼迫截断）：HTTP 200 + `{"success": false, "error": "模型响应不可用：思考截断致正文为空（finish_reason=length）"}`，`qed_llm_calls` 行 85 记 `status=error`＝空正文不再穿透。同时纠正一条旧的错误归因：10-07 重启后「网关无调用记录」不是写库降级，而是那四条 `/llm/text 200 OK` 属重启前的行 81–84，重启窗口内 8901 的请求根本没到 8900（当日即据此追出 2026-10-09 的系统代理劫持结论，见 [REQ-102 壳](../2026-10/2026-09-30-req102-paper-display-row-root-impl.md)）。
   - **门禁**：`pytest tests/contract tests/test_llm_local_adapt.py tests/test_llm_clients.py tests/test_llm_gateway.py tests/test_llm_endpoints.py tests/test_llm_call_log.py -q` → **201 passed**；`ruff check backend tests` → All checks passed。文档晋升＝`llm-gateway.md`「本地模型适配层」节标题改 A-1/A-3/A-4/A-5 + 新增 A-5 条、`code-map.md` 四行（gateway / clients / local_adapt + `test_llm_local_adapt.py` / `test_llm_clients.py` 概述）。
   - **仍开**：G3 真机冒烟的论文评分载荷面（`paper-plan/assess`）——10-09 复跑受阻于对方侧系统代理劫持 loopback（同上壳），A-5 自身判据已达成；A-6 未动。
 
@@ -132,7 +132,7 @@ task model 继承兜底。
   - **M3 剩余**：行 S1（A-5＋A-6 落地且开关全绿）达成；S4 真机冒烟（local 下出题与判分链路各跑通一次、
     一键回退可验证）仍待主链 M-2 编译管线与 M2 出题管线的首个真实调用点，本壳不关闭。
 
-- **2026-10-20 承载关系改判（归并不删壳，ADR 0021）**：用户裁决把本行与本地模型稳定性轮（ARCH-028）结合，评估后**不新立「本地模型优化轮」**，改为把本行自 todo「学习设计轮」节移入「本地模型稳定性轮（ARCH-028）」节，剩余 S4 真机冒烟随该轮演练场同场执行（该壳新增 W13 归并承接条）。本行「成功标准」列 S1~S4 **一字未改**；本壳判据、关闭条件与 A-2 后置裁决均不变。ARCH-027 行 S5「M-1/M-2/M-3 三子壳各自收口」的读法不受影响——本壳仍须自行收口，只是排期场域换到 ARCH-028 演练窗。取证与裁定正文见[集群总纲](2026-10-20-doc-knowledge-cluster-master-outline.md)「附」节。
+- **2026-10-20 承载关系改判（归并不删壳，ADR 0021）**：用户裁决把本行与本地模型稳定性轮（ARCH-028）结合，评估后**不新立「本地模型优化轮」**，改为把本行自 todo「学习设计轮」节移入「本地模型稳定性轮（ARCH-028）」节，剩余 S4 真机冒烟随该轮演练场同场执行（该壳新增 W13 归并承接条）。本行「成功标准」列 S1~S4 **一字未改**；本壳判据、关闭条件与 A-2 后置裁决均不变。ARCH-027 行 S5「M-1/M-2/M-3 三子壳各自收口」的读法不受影响——本壳仍须自行收口，只是排期场域换到 ARCH-028 演练窗。取证与裁定正文见[集群总纲](../../../plans/2026-10-20-doc-knowledge-cluster-master-outline.md)「附」节。
 
 ## 验证与验收
 
@@ -148,3 +148,5 @@ task model 继承兜底。
 关闭条件＝G1~G3 验收通过（G1 的文本工具协议段随 A-2 后置不计入本壳关闭，2026-09-29 裁决；
 G3 联测项随主链/M2 首个真实调用点收口），由用户裁决收口；
 关闭时本壳 Retain 归档 `history/plans/<year-month>/`，todo 移除 ARCH-027-M3 行（该行现挂本地模型稳定性轮 ARCH-028 节，2026-10-20 归并裁定）。
+
+- **2026-11-07 关闭（Partial，用户裁决）**：S1~S3 达成（A-5 2026-10-07、A-6 2026-10-18 落地；用例读数见过程与证据）；S4 本地模型真机冒烟按用户裁决「真机评估合并成一枚」并入 REQ-159，不再作为本壳关闭前置。本壳 Retain 归档 `docs/history/plans/2026-11/`。

@@ -1,7 +1,7 @@
 # ADR 索引
 
 状态：Current
-最后更新：2026-11-02
+最后更新：2026-11-12
 确认状态：暂定
 
 本目录登记影响长期约束的架构决策：决定、理由、后果和取代关系。编号与生命周期规则见
@@ -32,5 +32,6 @@
 | [`0027`](0027-kp-human-confirm-column.md) | 共享知识点主表落人工确认位与「已确认」口径落真 | 架构与边界 | v0.1 | Accepted | — |
 | [`0028`](0028-exercise-out-of-kp-sequence.md) | 习题不入知识点序列・两级闸 | 架构与边界 | v0.1 | Accepted | — |
 | [`0029`](0029-tracker-round-hierarchy-and-row-scope-cap.md) | 台账分层与轮节瘦身（备注下移、总任务上轮、行只写范围） | 工程治理 | v0.1 | Accepted | — |
+| [`0030`](0030-kp-book-and-course-planes.md) | 共享知识点主表分书目层与课程层（plane 列与 book_ref 复兴） | 架构与边界 | v0.1 | Accepted | — |
 
-下一个可用编号：0030
+下一个可用编号：0031

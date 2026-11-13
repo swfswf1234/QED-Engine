@@ -4,7 +4,7 @@
 关闭结果：Achieved（S1~S5 逐条达成并留证；两枚死列改判经用户 2026-10-18 复裁收回、维持原裁决 ③＝两列都删，执行归 QED-Tracker（其请求口径随 REQ-119 R5 扩容）；S5「生产库 DDL 零执行」与 2026-10-17 用户授权在本窗口执行完毕的事实按**改判**记录；收口门禁＝契约 89 passed＋全量 819 passed＋ruff All checks passed（同批 REQ-116 轮记的 814 之后，并行窗口新增 5 枚用例随批入数））
 任务类型：B
 最后更新：2026-10-18
-关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位 + demo 门 + 范围锁死）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一：根 database-design.md 零 DDL）、[ADR 0011](../../../history/adr/v0.1/0011-pending-design-location.md)（待评审设计先入 plans/，定稿后晋升）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
+关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位 + demo 门 + 范围锁死）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一：根 database-design.md 零 DDL）、[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计先入 plans/，定稿后晋升）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
 关联设计：[database-design.md](../../../architecture/database-design.md)（四表消费语义·读写矩阵·重建档位）、[api-contracts.md](../../../architecture/api-contracts.md)（⑥ 学习域端点响应形状）、[llm-gateway.md](../../../design/llm-gateway.md)（qed_llm_calls 归属与写方）、[cross-project-contracts.md](../../../design/cross-project-contracts.md)（共享表写权限白名单与请求登记面）、QED-Tracker [database-design.md](../../../../QED-Tracker/docs/architecture/database-design.md)（qed_domain/qed_course 结构事实源，**只读**）
 关联 Tracker：docs/trackers/todo.md（REQ-118 登记，普通任务轮 ARCH-035 节）
 归档判定：Retain（四表逐列定档结论、跨项目请求稿与两处证据改判属不可替代过程证据）

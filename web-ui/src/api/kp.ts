@@ -3,8 +3,9 @@
  * 设计关联：docs/design/frontend/kp-review-ui.md（暂定）、docs/plans/2026-10-24-kp-review-screen-and-kp-passthrough.md
  * - **一比一镜像是刻意的**：路径与 Axiom-Flow 8902 逐字相同（`KP_MIRROR` 即壳的透传面镜像表），
  *   起别名或改形状等于把漂移藏进映射里；镜像守护见 `kp.test.ts`。
- * - 本文件是**形状腿**：十条腿的 8900 透传与真数据都已在册（REQ-143 W6 补齐长文两条腿、
- *   W25 补齐单点重生成腿）；`rev` 乐观并发的单点收口在 `stores/kpReview.ts`，不在本层记账。
+ * - 本文件是**形状腿**：十一条腿的 8900 透传与真数据都已在册（REQ-143 W6 补齐长文两条腿、
+ *   W25 补齐单点重生成腿；REQ-148 任务Ⅰ 补章导读生成腿）；`rev` 乐观并发的单点收口在
+ *   `stores/kpReview.ts`，不在本层记账。
  * - 只写人工可写的列：来源三列（`gen_batch`／`model_ref`／`gen_status`）与 `confirmed` 不出现在
  *   任何请求模型里（改不动是形状保证）；缺席与显式 `null` 是两件事，只发被点名的键。
  */
@@ -21,6 +22,7 @@ export const KP_MIRROR = [
   { method: 'POST', path: '/api/v1/kp/nodes/{node_id}/summary', fn: 'regenerateKpSummary' },
   { method: 'PUT', path: '/api/v1/kp/nodes/{node_id}/narrative', fn: 'putKpNarrative' },
   { method: 'GET', path: '/api/v1/kp/nodes/{node_id}/narrative', fn: 'getKpNarrative' },
+  { method: 'POST', path: '/api/v1/kp/nodes/{node_id}/narrative/generate', fn: 'generateKpNarrative' },
   { method: 'PUT', path: '/api/v1/books/{book_id}/kp/outline', fn: 'putKpOutline' },
   { method: 'GET', path: '/api/v1/books/{book_id}/kp/export', fn: 'getKpExport' },
 ] as const;
@@ -76,6 +78,10 @@ export interface KpNode {
   /** 读面派生（`KA-42`）：目录行＝切分区间（到下一枚目录行起点前 −1 页），点行＝自己锚点两端；缺＝`null` */
   page_start?: number | null;
   page_end?: number | null;
+  /** 读面派生（`KA-67`）：起点页上属于本行的首块；`null`＝整页起（含被游标抬到别的页） */
+  start_block?: number | null;
+  /** 读面派生（`KA-67`）：终点页上属于本行的末块（含）；`null`＝整页止，同页两点按块分读 */
+  end_block?: number | null;
   narrative_ref?: string;
   gen_status: KpGenStatus;
   gen_batch?: string;
@@ -94,6 +100,64 @@ export interface KpReviewFlag {
   reason: string;
 }
 
+/**
+ * 书级三态派生读数（AF 端读时算，零表零列）：统计域＝在册（`candidate`）的章与知识点行。
+ * `done` 三条件合取：行数 > 0、全行已确认、总结无空白、未定位零枚。缺席＝旧 AF，屏侧不为完成。
+ */
+export interface KpBookStage {
+  rows: number;
+  endorsed_rows: number;
+  blank_summaries: number;
+  unlocated_rows: number;
+  done: boolean;
+}
+
+/** 题包状态三值（`KA-53`）：AF 只出键名，中文文案由根侧唯一常量表给 */
+export type KpExerciseStatus = 'complete' | 'problem_only' | 'source_missing';
+
+/** 一枚题框：题行身份、所属目录行、页区间与题包状态（`exercise.items[]`） */
+export interface KpExerciseItem {
+  node_id: string;
+  item_no: string;
+  parent_id?: string | null;
+  page_start?: number | null;
+  page_end?: number | null;
+  status: KpExerciseStatus;
+  /** 题包文件是否已写（`narrative_ref` 非空） */
+  pack?: boolean;
+  confirmed?: number;
+  source_book_id?: string;
+  source_pages?: number[];
+  /** 逐题机器读数（REQ-161 W5）：`done` 已判读／`failed` 模型判定失败／空串未判读 */
+  match_state?: '' | 'done' | 'failed';
+  /** 对应的教材题目（题号原文）；空串＝模型判定不对应或未判读 */
+  target_item?: string;
+  /** 题型（证明题／计算题…）；空串＝未判读 */
+  exercise_type?: string;
+}
+
+/** 一条未匹配解答（只披露、不入库；`exercise.unmatched[]`） */
+export interface KpUnmatchedSolution {
+  item_no: string;
+  source_pages?: number[];
+  reason: string;
+  [key: string]: unknown;
+}
+
+/**
+ * 习题读面（`KA-53`，AF 读时派生）：模式、目标、题框、题包数与未匹配。
+ * `done` 是习题书唯一的完成读数——教材的 `stage.done` 在习题书上不作判据。
+ */
+export interface KpExercise {
+  kind: 'companion' | 'standalone';
+  target_book_id?: string | null;
+  items: KpExerciseItem[];
+  packs: number;
+  pending_reparse: number;
+  unmatched: KpUnmatchedSolution[];
+  done: boolean;
+}
+
 /** 整册工作区：目录＋点＋未归档池一次给全，不分页（翻页会把结构切成两屏） */
 export interface KpWorkspace {
   book_id: string;
@@ -101,6 +165,10 @@ export interface KpWorkspace {
   in_flight_batch: string | null;
   nodes: KpNode[];
   review_flags: KpReviewFlag[];
+  /** 书级三态派生读数；对方回执落地前缺席 */
+  stage?: KpBookStage;
+  /** 习题读面（`KA-53`）：教材恒 `null`，不制造第二套读数 */
+  exercise?: KpExercise | null;
 }
 
 /** 受理成功的批次身份（此后只用 `gen_batch` 轮询） */
@@ -162,7 +230,7 @@ export interface KpConfirmResult {
   missing: string[];
 }
 
-/** 长文两条腿的响应：正文在磁盘上（列只存单段文件名），`exists=false` 是要显示出来的矛盾态 */
+/** 长文三条腿（写／读／章导读生成）的响应：正文在磁盘上（列只存单段文件名），`exists=false` 是矛盾态 */
 export interface KpNarrative {
   node_id: string;
   /** 文件在位时＝派生名单段名；缺文件时＝该列的原值（可能空串） */
@@ -202,11 +270,21 @@ export interface KpExport {
  * `POST /api/v1/kp-jobs`：提交梳理批次（引擎取服务端槽位，缺配即 503，请求体点不了名）。
  * `review_note`＝人工评审意见（对方 PLAN-026 W11／`KA-31`）：≤2000 字、超限 422 不截断，
  * 由 8902 注入该轮两阶段 prompt 并随批次流水存档；8900 与本层都不解释它，空备注不发这一键。
- * `stage`＝本批跑哪几条腿（对方 `KA-34`／`KA-43`）：`outline` 只跑目录、知识点阶段整条不发起；
- * `content` 只补内容（须该书已有在册目录行）；值域判据正本在 8902，本层只定类型不重复校验。
+ * `stage`＝本批跑哪几条腿（对方 `KA-34`／`KA-43`／`KA-53`）：`outline` 只跑目录、知识点阶段整条不发起；
+ * `content` 只补内容（须该书已有在册目录行）；`exercise` 只切习题集的题（独立或配套目标教材）。
+ * `target_book_id`／`retry_node_ids`＝配套目标与选中题重解析（`KA-53`）：值域、绿门与归属校验全在 8902，
+ * 本层只定类型不重复校验；只有习题腿会带这两键，其它腿缺席即不发。
  */
 export function createKpJob(
-  input: { book_id: string; page_start?: number; page_end?: number; review_note?: string; stage?: 'full' | 'outline' | 'content' },
+  input: {
+    book_id: string;
+    page_start?: number;
+    page_end?: number;
+    review_note?: string;
+    stage?: 'full' | 'outline' | 'content' | 'exercise';
+    target_book_id?: string;
+    retry_node_ids?: string[];
+  },
   opts?: ApiRequestOptions,
 ): Promise<KpJobAccepted> {
   return api.post<KpJobAccepted>('/kp-jobs', input, opts);
@@ -244,13 +322,13 @@ export function confirmKpNode(
   return api.post<KpConfirmResult>(`/kp/nodes/${nodeId}/confirm`, input, opts);
 }
 
-/** 单点重生成的超时：一次同步的百秒级模型调用，与 8900→8902 的 360s 上限同界（再多也等不到） */
-export const KP_REGENERATE_TIMEOUT_MS = 360_000;
+/** 单点重生成的超时：一次同步的模型调用；全链同档 600s（网关 `QED_LLM_TIMEOUT`、8900→8902 透传与客户腿四处同值） */
+export const KP_REGENERATE_TIMEOUT_MS = 600_000;
 
-/** `POST /api/v1/kp/nodes/{node_id}/summary`：知识点单点重生成（覆盖 `summary` 并自增 `rev`） */
+/** `POST /api/v1/kp/nodes/{node_id}/summary`：章／点一键生成的总结腿（覆盖 `summary` 并自增 `rev`；`revision_note`＝`KA-48`） */
 export function regenerateKpSummary(
   nodeId: string,
-  input: { if_rev?: number },
+  input: { if_rev?: number; revision_note?: string },
   opts?: ApiRequestOptions,
 ): Promise<KpNode> {
   return api.post<KpNode>(`/kp/nodes/${nodeId}/summary`, input, {
@@ -271,6 +349,24 @@ export function putKpNarrative(
 /** `GET /api/v1/kp/nodes/{node_id}/narrative`：长文读回（缺文件＝200 带 `exists=false`，不是 404） */
 export function getKpNarrative(nodeId: string, opts?: ApiRequestOptions): Promise<KpNarrative> {
   return api.get<KpNarrative>(`/kp/nodes/${nodeId}/narrative`, opts);
+}
+
+/** 章导读单点生成的超时：与单点重生成同档，全链 600s 同值 */
+export const KP_NARRATIVE_GENERATE_TIMEOUT_MS = 600_000;
+
+/**
+ * `POST /api/v1/kp/nodes/{node_id}/narrative/generate`：章一键生成的导读腿（`KA-47`／`KA-48`）。
+ * 只写导读并覆盖已有本篇；「只有章节可生成」与在飞批次全判在 8902，本层只搬状态码与正文。
+ */
+export function generateKpNarrative(
+  nodeId: string,
+  input: { if_rev?: number; revision_note?: string } = {},
+  opts?: ApiRequestOptions,
+): Promise<KpNarrative> {
+  return api.post<KpNarrative>(`/kp/nodes/${nodeId}/narrative/generate`, input, {
+    timeoutMs: KP_NARRATIVE_GENERATE_TIMEOUT_MS,
+    ...opts,
+  });
 }
 
 /** `PUT /api/v1/books/{book_id}/kp/outline`：目录整批声明（缺席只降级、不删行、幂等） */

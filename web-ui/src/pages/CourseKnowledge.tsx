@@ -9,6 +9,8 @@
  * - 无浅色卡：图区直接画在星空层上，控件与文字随页面级暗色 ConfigProvider（五审裁决 2026-10-14）
  * - 零写面（§11）：候选确认/驳回/登记归工作台批注闭环（M6），本视图不请求候选池
  * - 读量如实（REQ-147 W2）：只在服务端 `truncated=true` 时于图区上方出一行载入数／全量数，未触顶不出字
+ * - 关系边（REQ-165 W6）：图上有关系数据时出一行图例（实线＝先修，虚线＝回馈／并列／应用）；
+ *   无关系数据不出图例。图例是纯文本，不引入任何按钮或跳转出口
  */
 import { useEffect, useMemo } from 'react';
 import { Alert, Button, Spin, Typography } from 'antd';
@@ -59,6 +61,15 @@ export default function CourseKnowledge({ courseId, contentWidth = 0 }: { course
       {!error && truncated && (
         <Paragraph style={{ marginBottom: 14, color: '#a9bde3', maxWidth: 920 }}>
           {`该课程共 ${total} 条知识点，本次只载入 ${rows.length} 条——图只画到载入的部分，缺的不是没登记的知识点。`}
+        </Paragraph>
+      )}
+
+      {/* 关系图例只在图上有边时出现；线样与图元同源（先修实线、其余虚线） */}
+      {!error && !loading && layout.links.length > 0 && (
+        <Paragraph className="kn-rel-legend" style={{ marginBottom: 14, color: '#a9bde3' }}>
+          <span className="kn-rel-line kn-rel-solid" aria-hidden="true" />实线＝先修
+          <span className="kn-rel-gap">·</span>
+          <span className="kn-rel-line kn-rel-dashed" aria-hidden="true" />虚线＝回馈／并列／应用
         </Paragraph>
       )}
 

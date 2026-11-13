@@ -3,12 +3,12 @@
 状态：Accepted
 任务类型：B
 最后更新：2026-09-14
-关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）
+关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）
 关联设计：[local-model-management.md](../../../design/local-model-management.md)、[llm-gateway.md](../../../design/llm-gateway.md)、[dataset-conventions.md](../../../design/dataset-conventions.md)
 关联 Tracker：docs/trackers/todo.md（PLAN-045）
 归档判定：Retain（部署与探针事实并入 local-model-management.md、scripts/image-model/README.md；计划壳归档 history/plans/2026-09/）
 
-> 本计划承接[本地模型管理整理轮](../../../history/plans/2026-09/2026-09-14-local-model-management-reorg.md)明确
+> 本计划承接[本地模型管理整理轮](2026-09-14-local-model-management-reorg.md)明确
 > 「另起」的部署部分：把本地图像模型 MinerU 从「脚本/manifest 契约就绪」推进到「容器真实可用」。
 > 文字模型 Qwen（llama.cpp/GGUF）不在本轮范围（用户 2026-09-14 裁决）。
 

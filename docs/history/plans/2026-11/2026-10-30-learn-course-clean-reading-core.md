@@ -2,20 +2,20 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-10-31
-关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900；梳理成品经 ④ 透传面读，学习域读写经 ⑥ 自有面）、
-[ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行、进展只落本壳）、
-[ADR 0024](../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项的 demo 门）、
-[ADR 0025](../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：`af_kp` 归对方，本仓只经 HTTP 消费）、
-[ADR 0026](../adr/0026-v1-root-table-family-freeze.md)（D2 `qe_unit` 退役＝序列读时投影；D5 主表三列与长文不落库；D10 主表唯一产面＝`POST /learn/knowledge-points`）
-关联设计：[frontend/learning-course-ui.md](../design/frontend/learning-course-ui.md)（本面设计正本，§4／§5.1／§5.2／§6／§7／§9 随步）、
-[api-contracts.md](../architecture/api-contracts.md) §④（④ 梳理透传面）与 §⑥（⑥ 学习域序列与落笔面）、
-[database-design.md](../architecture/database-design.md)（`qed_knowledge_point` 与 `qe_learning` 列域正本）、
-[frontend/knowledge-point-exploration-ui.md](../design/frontend/knowledge-point-exploration-ui.md)（梳理屏＝章点结构态的写入面，本轮不碰）、
-[frontend/parsing-ui.md](../design/frontend/parsing-ui.md) §9（中栏正文渲染共用的渲染腿）、
-[REQ-143 壳](2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令：章＝章节、节＝知识点与生成腿的在册口径）、
-[REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（④ 七条透传与「`af_kp` 为章点结构态唯一事实源」的改判）
+最后更新：2026-11-03
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900；梳理成品经 ④ 透传面读，学习域读写经 ⑥ 自有面）、
+[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行、进展只落本壳）、
+[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项的 demo 门）、
+[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：`af_kp` 归对方，本仓只经 HTTP 消费）、
+[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（D2 `qe_unit` 退役＝序列读时投影；D5 主表三列与长文不落库；D10 主表唯一产面＝`POST /learn/knowledge-points`）
+关联设计：[frontend/learning-course-ui.md](../../../design/frontend/learning-course-ui.md)（本面设计正本，§4／§5.1／§5.2／§6／§7／§9 随步）、
+[api-contracts.md](../../../architecture/api-contracts.md) §④（④ 梳理透传面）与 §⑥（⑥ 学习域序列与落笔面）、
+[database-design.md](../../../architecture/database-design.md)（`qed_knowledge_point` 与 `qe_learning` 列域正本）、
+[frontend/knowledge-point-exploration-ui.md](../../../design/frontend/knowledge-point-exploration-ui.md)（梳理屏＝章点结构态的写入面，本轮不碰）、
+[frontend/parsing-ui.md](../../../design/frontend/parsing-ui.md) §9（中栏正文渲染共用的渲染腿）、
+[REQ-143 壳](../../../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令：章＝章节、节＝知识点与生成腿的在册口径）、
+[REQ-141 壳](../../../plans/2026-10-24-kp-review-screen-and-kp-passthrough.md)（④ 七条透传与「`af_kp` 为章点结构态唯一事实源」的改判）
 关联 Tracker：docs/trackers/todo.md（REQ-144 任务行登记在学习设计轮节＝四段收口顺序 ② 课程学习段的承载行；分线归属＝ARCH-027 主链 M-1）
 归档判定：Retain（三案取舍的现网取证、`from_detail_id` 幂等锚的实核缺口、以及右栏由三段收敛为四段闭集的前后对照属不可替代的过程记录）
 
@@ -50,10 +50,10 @@
 **非目标（各给指针）**：
 
 - **梳理与生成**：判章、剔前置后置、写 `summary`、写长文导读——一律归梳理屏与
-  [REQ-143 壳](2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令），本轮不碰其代码与形态；
+  [REQ-143 壳](../../../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令），本轮不碰其代码与形态；
 - **聊天／问答／RAG 对话**（用户令＝本轮完全不做）：现存的「提问」输入框＋置灰发送＋「暂未开放」段
-  按本令**删除**，不保留入口，功能归 [ARCH-027-M4 壳](2026-09-23-knowledge-exploration.md)；
-- **课后练习联动**＝[learning-practice-ui.md](../design/frontend/learning-practice-ui.md) 与 REQ-130 行；
+  按本令**删除**，不保留入口，功能归 [ARCH-027-M4 壳](../../../plans/2026-09-23-knowledge-exploration.md)；
+- **课后练习联动**＝[learning-practice-ui.md](../../../design/frontend/learning-practice-ui.md) 与 REQ-130 行；
 - **判分与质性门**（M-3 的量化腿）＝练习面落地后才成立，本轮只保「已掌握」勾选与备注可持久，
   不接判分；
 - **`af_kp` 的形状与列**＝对方 `docs/design/knowledge-analysis.md`；本轮零新列零 DDL；
@@ -66,7 +66,7 @@
 2. 8900 与 8902 在线且现网工作库＝`qed_test`（三服务同钉，见项目状态快照）；
 3. 梳理成品已在册：`mathanalysis-b05` 与 `mathanalysis-b07` 各有一批 `candidate` 行（取证见下节）；
 4. 若 T1 裁乙：契约 §⑥ 与 `tests/test_learn_knowledge.py` 的同步用例**先行**（先红后绿），
-   `qed_knowledge_point` 零 ALTER（列域正本＝[database-design.md](../architecture/database-design.md)）。
+   `qed_knowledge_point` 零 ALTER（列域正本＝[database-design.md](../../../architecture/database-design.md)）。
 
 ## 现网取证（2026-10-30 只读，零改码）
 
@@ -139,13 +139,15 @@ b07「§ 2. 反函数的导数……隐函数的导数」`page_start=7 / page_en
 | T4・一门课多本教材时按什么单位读（2026-10-31 真机令） | **按书名读，只列所选这本** | 左栏目录／中栏序列／上一条下一条／断点落点全部按行自带 `book_ref` 切到书架带进来的那一本；换书＝回书架点另一本「进入学习」，本面**不加书切换控件**；进度口径不变（`derived` 仍课程级、教材卡进度仍按本计数） |
 | T5・习题集（`exercises`/`solutions`）在课程学习面的去留 | **退出本面，判据落服务端一处** | 8900 直连共享库取 `qt_books.roles`：`GET /learn/courses` 的 `books` 元素附 `roles`，提升同步腿对非教材整本跳过（新增报数键 `skipped_role`），书架与工作台只列 roles 含 `textbook` 者；前端不再引第二个数据源做角色判断 |
 | T6・b07《数学分析习题集》这次已被提升的 8 章 82 条 | **现在就清** | 按提升锚（`from_detail_id` 为 `afkp-*` 且 `book_ref=mathanalysis-b07`）反查删除该本的章行与其下 point 行；清理排在 W9 判据落码并重启 8900 **之后**执行，否则页头「刷新」会立刻把这批行再提升一次 |
+| 2026-11-03・用户收尾令（章维度） | **「基本过关，只缺章维度的总结与引导」**——原文＝「REQ-144 课程学习阅读闭环这块基本过关，只是缺乏了章这个维度的总结&引导（整体知道为什么要学，按照什么链路学习），另外知识点的总结上面也应该有章的总结，另外知识点总结后续需要优化，完成这部分REQ-144可过关（检查后端链路是否合理，没问题再过关）」 | 过关条件追加＝章级总结＋章导读在真机可见（章总结排在知识点总结之上）；知识点总结本身的优化后置、不占判据；后端链路先出体检结论（见 2026-11-03 证据条）。落地动作＝W11。**2026-11-05 用户裁决**＝知识点总结及章总结／章导读的**生成质量优化与其承载**归 REQ-150 内容面（该壳 W9：先一章试点再整册），本行只留「章总结＋章导读在真机可见」的呈现判据 |
+| 2026-11-03・学习面一键生成（三问三答） | **右栏章总结／章导读先行，各带一键生成**；导读生成源＝**甲・AF 出 per-node 生成腿、8900 只中转**（REQ-143 的 T12 由此裁定；AF 改码经用户同日选择题一并授权，范围仅该端点与其用例、`KA` 条文）。同批另裁两项在梳理屏＝确认位与「保存」合成一个动作（保存并确认／撤销确认）、「所属页（PDF 页序）」整格撤出（页窗只由梳理产出，异常只走重新解析） | 本壳 W5 的「零生成入口」对**章总结／章导读／点总结三段**改判为「缺位不渲染＋一枚一键生成」，四段闭集与位次（章在前、点在后）不变；两枚梳理屏裁决的执行归 REQ-148 收口后（见 ARCH-035 W34），本壳只改学习面（2026-11-05 用户令再改判：三段生成归知识点梳理屏，本条「学习面一键生成」作废，见第十三记） |
 
 **T1・阅读单位的数据源走哪条通路**（三案取证见结论五；已裁乙，甲／丙按原样存档备查）：
 
 | 案 | 内容 | 代价 | 与在册文档的关系 |
 | --- | --- | --- | --- |
-| **甲・学习面直读 `af_kp`** | 8903 序列改吃 ④ 透传面 `GET /api/v1/books/{id}/kp`，主表在学习面退出 | `_tree_or_404()` 的落笔门须改判（键＝`afkp-*` 直写 kp 行），`derived` 计数／断点／结课全部要把 ⑥ 的投影源换成服务端读 `af_kp` 汇合 ⇒ ⑥ 学习域序列整段搬到 ④ 之上 | 与 ADR 0026 D5「主表只存已确认知识点」和 ARCH-025-L2 S5「确认后的知识点树写共享主表并可被课程学习段消费」正面冲突，须改判两处在册文档 |
-| **乙・补提升／同步腿（推荐）** | 8900 侧新增一枚同步端点：逐本读在册 `af_kp` 行 → 章层走 `PUT …/outline`（整树幂等、带 `book_ref`＋`source_ref`＋`summary`）、知识点层走 `POST /learn/knowledge-points`（`from_detail_id`＝node_id，先按锚与 `norm_key` 查重跳过，`anchors` 的 `ref_id` 归一为书 id） | 一枚新端点＋契约 §⑥ 一行＋同步用例；主表多一批「机器直登记」行（写入即承载确认，正是 D10 的口径）；重跑时的覆写口径要定（`summary` 是否回灌、缺席者是否下线） | 承接 ARCH-025-L2 S5 与 ADR 0026 D10 的原设计，学习面读源、进度、备注、门与结课**零改** |
+| **甲・学习面直读 `af_kp`** | 8903 序列改吃 ④ 透传面 `GET /api/v1/books/{id}/kp`，主表在学习面退出 | `_tree_or_404()` 的落笔门须改判（键＝`afkp-*` 直写 kp 行），`derived` 计数／断点／结课全部要把 ⑥ 的投影源换成服务端读 `af_kp` 汇合 ⇒ ⑥ 学习域序列整段搬到 ④ 之上 | 与 ADR 0026 D5「主表只存已确认知识点」和 REQ-151 模块总任务行 S1 的「落共享表→学习面消费」链路判据正面冲突，须改判两处在册文档 |
+| **乙・补提升／同步腿（推荐）** | 8900 侧新增一枚同步端点：逐本读在册 `af_kp` 行 → 章层走 `PUT …/outline`（整树幂等、带 `book_ref`＋`source_ref`＋`summary`）、知识点层走 `POST /learn/knowledge-points`（`from_detail_id`＝node_id，先按锚与 `norm_key` 查重跳过，`anchors` 的 `ref_id` 归一为书 id） | 一枚新端点＋契约 §⑥ 一行＋同步用例；主表多一批「机器直登记」行（写入即承载确认，正是 D10 的口径）；重跑时的覆写口径要定（`summary` 是否回灌、缺席者是否下线） | 承接 REQ-151 模块总任务行 S1 的「落共享表→学习面消费」链路口径与 ADR 0026 D10 的原设计，学习面读源、进度、备注、门与结课**零改** |
 | **丙・前端编排（零后端码）** | 工作台刷新时由 8903 依次调 `getKpWorkspace` → `putOutline` → `POST /learn/knowledge-points` | 一次同步散成 N 次 HTTP，幂等与失败恢复全在浏览器里；翻页即写库、人工难归因 | 与「前端不编排生产、8900 是唯一门面」的取向相悖 |
 
 推荐＝**乙**：判据是它本就写在两处正本的口径里（S5＋D10＋契约「AF 同步腿复用本端点」），
@@ -219,12 +221,14 @@ node_id，既是幂等锚也是导读腿的取数键）经 `patch_point` 写。�
 | W2 | 8900 同步腿落地＝`POST /learn/courses/{course_id}/knowledge-points/sync`：逐本读在册 `af_kp` 行→两道过滤→章层 `replace_outline`＋知识点层按提升锚复用或 `add_point`（`norm_key` 撞名跳过、`anchors.ref_id` 归一）；契约 §⑥ 行与端点清单守护**同批**改；`tests/test_learn_knowledge.py` 用例先红后绿 | **已达成 2026-10-30**（十枚用例绿，读数见「过程与证据」第三记） |
 | W3 | 甲案（学习面直读 `af_kp`）与丙案（前端编排）的实现腿——T1 已裁乙 | 作废（不实施，仅留档备查） |
 | W4 | 中栏净化：删 `LearnWorkbench.tsx:325,340,380` 三句、删标题下摘要直排（T3），推进三枚改居中・置底（滚动区外固定）；§5.2 第 6／7 款随步 | **已达成 2026-10-30**（居中置底＝`body-scroll`＋`body-advance` 双层；取证见「过程与证据」第四记） |
-| W5 | 右栏收敛为批注闭集至多四段（本章总结／本章学习导读／知识点总结／记录）：缺位整段不渲染、零默认值零提示语，两枚生成钮与提问段删除，章段「学习要点」位退出；`learnPlaneCopy.test.tsx:47` 必含词与禁词表同批改判 | **已达成 2026-10-30**（段②取数键＝章行提升锚，走 8900 透传读腿；取证见「过程与证据」第五记） |
+| W5 | 右栏收敛为批注闭集至多四段（本章总结／本章学习导读／知识点总结／记录）：缺位整段不渲染、零默认值零提示语，两枚生成钮与提问段删除，章段「学习要点」位退出；`learnPlaneCopy.test.tsx:47` 必含词与禁词表同批改判 | **已达成 2026-10-30**（段②取数键＝章行提升锚，走 8900 透传读腿；取证见「过程与证据」第五记；2026-11-03 生成入口半条由 W12 改判，**2026-11-05 用户令再改判＝撤回生成半条、恢复零生成入口**，见第十三记） |
 | W6 | 页眉与界面零指导语＋具体操作全迁使用手册（`help/sections.ts` 课程学习册随步、`helpPages.test.ts:74` 同批） | **已达成 2026-10-30**（手册改到批注四段口径并承接「刷新＝取过来＋重读」「记录先记位置」两条操作；取证见第五记） |
 | W7 | demo 门真机走通＝数学分析一门课「纯净目录 → 点一条读干净正文 → 三枚推进 → 记录持久刷新仍在」，8903 三门禁＋根侧契约全绿，到门暂停待人工验收 | **已达成 2026-10-31・待人工验收**（通路全绿：刷新提升 19 章／163 条→点条读净正文→三枚推进→「已学」标记与记录刷新仍在，40 枚请求全 200 且只指 8900、控制台零报错；抓到两处并已修＝同步腿默认 8s 误报失败（实测 12.0s，改 `KP_SYNC_TIMEOUT_MS=120_000`）＋六处可见文案拼裸错误串（泄漏端口与超时，改固定话术＋两枚守护）；**另抓到两处形态缺陷按用户令改判，落 W8／W9**；三档宽度实测与三枚推进／记录持久的复验补齐见「过程与证据」第八记） |
 | W8 | 按书名读（T4）：工作台把 `sequence.chapters`／`units` 按行自带 `book_ref` 切到书架带进来的那一本，左栏目录、上一条／下一条、断点落点与整章阅读只在过滤后的序列里走；`?book=` 缺席落首本教材；换书入口＝回书架，本面零书切换控件；`learnPlaneCopy.test.tsx`／`LearnWorkbench.test.tsx`／`learnWorkbench.test.ts` 用例先红后绿 | **已达成 2026-10-31**（判据落码修正一处事实＝主表 point 行**不带** `book_ref` 列（现网读数 0/90），故归本位由读时投影派生「点行自身→所属章行→课程首本」，前端切序只读这一枚；取证见第七／八记） |
 | W9 | 习题集退出课程学习面（T5）：8900 直连共享库取 `qt_books.roles`，`GET /learn/courses` 的 `books` 元素附 `roles`；提升同步腿对 roles 不含 `textbook` 的教材**整本跳过**并报 `skipped_role:true`（与 `skipped_empty` 平行，零写入）；书架教材卡与工作台只列教材；8901／共享库角色取不到＝不过滤（独立性铁律降级，不误清书架）；契约 §⑥ 两行与设计正本 §3／§10 同批改，`tests/test_learn{,_knowledge}.py` 用例先红后绿 | **已达成 2026-10-31**（角色取用腿实现＝`TrackerClient.list_books()`（8901 书目 HTTP），非根侧直连共享库——`qt_books` 归对方库面，根侧既有通路只有这一条；同一批行同时供书级简介，一趟取用；取证见第七记） |
 | W10 | b07《数学分析习题集》存量清理（T6）：按 `book_ref=mathanalysis-b07` ∧ `from_detail_id` 为 `afkp-*` 反查该本次第删除章行与其下 point 行（现网读数＝8 章／82 条），**排在 W9 落码并重启 8900 之后**，否则页头「刷新」再提升一次；删除前先出只读计数与逐条清单交用户签认，清理后复跑同步腿验证不再回来 | **已达成 2026-10-31**（章层按 `book_ref`＋`node_kind=outline` 反查、点层按 `parent_kp_id` 归本反查（点行无 `book_ref` 列）；只读清点＋备份在先、一条事务 DELETE 在后，`qed_test` 183→93 行；复跑同步腿 `skipped_role` 生效、序列回 11 章／82 条全 b05；取证见第八记） |
+| W11 | **章维度总结与引导落地（用户 2026-11-03 收尾令）**：体检已定三件＝① 呈现层在位（`ChapterNotePane` 已排在 `AnnotationPane` 之上，章总结／章导读各一段、缺位整段不渲染）；② 链路通（主表 11 章行 `from_detail_id` 11/11 在＝导读锚就绪，章 `summary` 由提升腿 `replace_outline` 搬运，导读经 ④ 透传按锚取）；③ 缺的是**内容**（8902 b05 工作区 depth1 总结 0/59、`narrative_ref` 0/352；主表章总结 0/11；2026-11-05 复取＝章总结 1/11、章导读 1/11、点总结 6/85）⇒ 动作＝对 b05 跑一段 `stage=content` 批（AF 章腿 `extract_chapters` 只在 content 批发起、逐章调模型出总结＋导读，节腿同批补节总结）→ 8900 页头「刷新」→ 真机确认两段上屏 | 未开始（写库＋模型调用，逐段人工发令；与 REQ-150 W3 同一条批。2026-11-05 用户裁决＝本行只留呈现判据，批次发起与生成质量归 REQ-150 W3／W9） |
+| W12 | **学习面右栏一键生成（用户 2026-11-03 令；改判 W5 的「零生成入口」）**：① 章总结走 8900 已在册的 `POST /learn/annotations/generate`（`target_kind=chapter, part=summary`）；② 章导读走**新 AF per-node 生成腿 + 8900 中转**（REQ-143 T12 裁甲，AF 改码经用户同日授权，范围仅此端点与其用例、`KA` 条文；根侧只加一条透传，不落根侧 `narrative_ref`）；③ 知识点总结走 `part=summary, target_kind=point`；三段均缺位不渲染、按钮就地加载、成功后回填该段并给一句结果提示、失败出中文话术；四段闭集与「章在前、点在后」位次不变；`learnPlaneCopy.test.tsx` 禁词表与三枚组件用例同批先红后绿 | **已达成 2026-11-05**（AF `KA-47` 生成腿＋8900 透传＋学习面三段一键生成落码；缺位只藏正文、段题与钮留原位；取证与 TDD 缺红披露见「过程与证据」第十一记；全量门禁全绿；真机＝章总结／知识点总结两腿上屏（并抓到 180s 假失败、超时改 360s）；导读腿 8902 重启后复测仍 502，定位为网关 300s 墙，用户裁甲＝全链 660s，已落码并过门禁（见第十二记），待 8900／8902 再重启后复取读数）；**2026-11-05 用户令改判（撤本行③与学习面三钮）**：章总结／章导读／知识点总结的生成全归**知识点梳理屏**详情面（AF 单点腿），学习面转纯展示、零生成入口；章总结腿扩到章节（`KA-45`）；全链超时统一 **600s**（撤 660 两段式）。见第十三记 |
 
 ## 过程与证据
 
@@ -372,13 +376,156 @@ node_id，既是幂等锚也是导读腿的取数键）经 `patch_point` 写。�
   `npm run build` 成功（哈希 `index-C-NvTlK_.js`）。真机取证件＝`tmp/kp_ma_after_w9.json`、
   `tmp/kp_ma_after_w10.json`、`tmp/afkp_b05.json`、`tmp/w10_b07_report.json`、`tmp/w10_sync_after.json`
   与 `tmp/w10_*.py` 脚本（只读探针＋一次签认删除的守卫脚本，收口前按临时目录规范处置）。
-- **2026-11-01（随步指针・不改本壳判据）**：[REQ-145 壳](2026-11-01-kp-course-level-merge-and-explore-source.md)
+- **2026-11-01（随步指针・不改本壳判据）**：[REQ-145 壳](../../../plans/2026-11-01-kp-course-level-merge-and-explore-source.md)
   的四条裁决只改道归本位的**承载源**＝`qed_knowledge_point.book_ref` 语义退役（停写／停筛／不作判据），
   归本位改按 `anchors[].ref_id ∪ source_ref.ref_id` 读，第八记那枚「点行自身 → 所属章行 → 课程首本」
   三级回落随之删除（搬家由 REQ-145 W4 承接）。**本壳 T4「按书名读、换书回书架」的用户令一字未改**——
   变的只是「这一行属于哪本书」从哪里读；共行推论另加一条后果＝归本位从此是**多值**（同一行可出现在
   覆盖它的每一本序列里），进度口径仍课程级不变。`GET|PUT …/outline` 整树写面的去书化形态待裁（该壳 U4），
   未裁前本壳既有通路照常运行、不动码。
+
+- **2026-11-03（第九记・章维度收尾令与后端链路体检）**：用户令原文见「裁决回填」末行。**体检三件**
+  ＝① 呈现层已在位：`web-ui/src/components/learning/ChapterNotePane.tsx:22-26` 由选中项反查所属章，
+  `:45-64` 依次渲染「本章总结」（章行 `summary`）与「本章学习导读」（按章行 `from_detail_id` 走
+  ④ `GET /api/v1/kp/nodes/{node_id}/narrative`），且 `LearnWorkbench.tsx:408-410` 把本组件排在
+  `AnnotationPane`（知识点总结）之前 ⇒ 用户要的上下位次与四段闭集都不必改码。
+  ② 链路通、字段齐：今日只读复读＝8900／8902 的 `GET /api/v1/books/mathanalysis-b05/kp` 各 352 节点
+  （d1 59／d2 293），**depth1 总结 0 枚、`narrative_ref` 0 枚**；8900 `GET /learn/courses/math_analysis/outline?book=mathanalysis-b05`
+  11 行且 **`from_detail_id` 11/11 在**、`summary` 0/11；`knowledge-points?include_outline=true` 回
+  `total 93`／`sequence.chapters 11`／`units 82`。③ 缺的是**内容生产**：AF 章腿只在 `stage == 'content'`
+  发起（`Axiom-Flow/src/axiom_flow/orchestrator/knowledge.py:2350-2355`），`extract_chapters` 遍历
+  全部章但材料空即跳过（`:1632-1645`）⇒ 小范围 content 批只对区间内章出总结＋导读。提示词口径已覆盖
+  用户语义（`Axiom-Flow/src/axiom_flow/engines/kp_gateway.py:313-317`：总结「先讲要解决什么问题→主要
+  结论→在本课承接什么、为后一章准备什么」；导读三段「总问题与为什么难／各知识点怎样推进／学完能做什么」），
+  **本轮不改提示词**。
+  **后端链路体检结论＝合理，可过关**；同时登记五处非阻塞缺口（本行不修、不移交本轮）：① 工作区读腿的
+  2000 行上限丢弃了 `_total`（`backend/qed_engine/api/learn.py:1351`，整册超限时后段行会被当成新行；
+  b05 352 行当前不触）；② 上游转 `rejected` 或消失的点行不会下线（`learn.py:1231` 只在工作区读面过滤）；
+  ③ 同步腿用例全走 `InMemoryKnowledgeStore`，MySQL 写分支未被同步用例覆盖；④ 契约 §⑥ 的响应形状
+  （`hit/aliased/…`）与实现（`created/reused/dropped/orphaned_points`）不一致，文档已按「现网腿」披露；
+  ⑤ `book_ref` 的退役口径与现网写／筛并存（REQ-145 的 U4 未裁）。另：`meta.chapter_key_points` 从无人写、
+  前端 `key_points` 取到即丢 ⇒ 章级学习要点归 REQ-150 W4，不在本行。
+
+- **2026-11-03（第十记・学习面一键生成三问三答与三处现状核对）**：用户令＝「章节知识点的总结和导读
+  应该先行，并且有一键生成按钮」并选定**学习面右栏**为落点；确认位与保存的合并在梳理屏另裁
+  （REQ-148 面）、所属页撤出同批。**现状核对三件**＝① 位次已在位（`LearnWorkbench.tsx:408-410`
+  的 `ChapterNotePane` 先于 `AnnotationPane`），本轮只需补生成钮；② 生成能力**缺两半**——
+  8900 的 `POST /learn/annotations/generate` 覆盖 `summary`（章／点）与 `key_points`（章），
+  `backend/qed_engine/services/learn/annotations.py:24-28` 的 `PART_TARGETS` 无导读用途；
+  AF 只有 narrative 的**写腿**（`Axiom-Flow/src/axiom_flow/api/main.py:1250`）与读腿
+  （`:1286`）、**无生成腿** ⇒ 导读一键生成必须先落 AF 侧生成端点（T12 裁甲）；③ 学习面现有
+  守护把生成入口列为禁词（`web-ui/src/pages/learnPlaneCopy.test.tsx:28,33` 的「生成本条注解／
+  生成本章」与 `AnnotationPane.test.tsx:118-122` 的零按钮断言）⇒ 与 W12 同批改判，不暗改。
+  T12 另在 REQ-143 壳原位回填裁值与授权范围。
+
+- **2026-11-05（第十一记・W12 落地）**：三段一键生成落码。
+  ① 读腿与生成腿：`web-ui/src/api/kp.ts` 镜像表扩到十一条（新增
+  `POST /api/v1/kp/nodes/{node_id}/narrative/generate` → `generateKpNarrative`，超时
+  `KP_NARRATIVE_GENERATE_TIMEOUT_MS=360_000`，入参只送可选的 `if_rev`）；章总结与知识点总结仍走
+  8900 在册的 `POST /learn/annotations/generate`（`target_kind=chapter|point, part=summary`）。
+  ② 屏侧形态：`ChapterNotePane` 在章行存在时恒显「本章总结」段题与「生成本章总结」钮、章行有提升锚时
+  再显「本章学习导读」段题与「生成本章学习导读」钮；`AnnotationPane` 仅选中知识点时显「知识点总结」
+  段题与「生成知识点总结」钮。**缺位只藏正文**（零占位句），段题与钮留在原位——这是 W12 对 W5
+  「缺位整段不渲染」的改判落点；导读钮无提升锚时整段（含钮）不出现，因为无 AF 节点可指。
+  写后一律按 store 口径**重取**（章／点总结 `reloadPoints()`，导读直用生成响应正文），结果提示用段内
+  一句局部文案（成功＝「…已生成。」，失败＝「…这次没有生成好，可以再点一次。」），不接
+  `describeError`、不用 antd 静态 `message`。
+  ③ 守护同批改判：`learnPlaneCopy.test.tsx` 从 `BANNED_V1_WORKBENCH_TOKENS` 移除「生成本章」、
+  补「生成本章总结与学习要点」（旧合并标签退场防线），`RIGHT_PANE_REQUIRED` 增三枚钮文案；
+  `AnnotationPane.test.tsx`／`LearnWorkbench.test.tsx` 的「零生成入口」断言改写为「进场零生成请求、
+  按钮在」，并新增三段生成回填与失败话术用例（mock 路由分支 `url.endsWith('/narrative/generate')`
+  须排在 `/kp/nodes/` 泛匹配之前）。手册 `help/sections.ts` 课程学习册两处补「标题旁的『生成』按钮」，
+  设计正本 §1⑥／§2／§4／§6／§9 同批改判（档仍为暂定）。
+  ④ 测试读数：`npx vitest run src/pages/learnPlaneCopy.test.tsx src/help/helpPages.test.ts
+  src/api/kp.test.ts src/components/learning/AnnotationPane.test.tsx --no-file-parallelism` ⇒
+  **4 files / 66 tests passed**；含 `LearnWorkbench.test.tsx` 的同一批四套件 ⇒ **93 passed**。
+  ⑤ **TDD 诚实披露**：AF 生成腿（#148）与本次屏侧两道腿都是「先改用例、后落实现」，但两次都**没有在
+  改动实现前单独跑一次红**留取证（工作区与并行窗口共用，未做临时回退式变异）——红证据缺位，不以绿代红；
+  后续批次恢复「先红留档再绿」。
+  ⑥ 全量门禁（串行）：web-ui `tsc -b` 零输出、`vitest run --no-file-parallelism` **70 files／1091 passed**、
+  `npm run build` 成功；根侧 `pytest tests -q` **925 passed**、`pytest tests/contract -q` **94 passed**、
+  `ruff check backend tests` 全绿；Axiom-Flow `pytest tests -q` **1237 passed／18 skipped**、
+  `ruff check src tests` 全绿。
+  ⑦ 真机读数（2026-11-05，8900 由人工重启；服务包 `assets/index-C531faWQ.js`，URL 写成
+  `?v=req148-i3` 先于 hash 以强制换包，并核对 `script[src*=index-]` 哈希一致）：
+  - **本章总结**：点「生成本章总结」→ 段内提示「本章总结已生成。」，`chapter-summary` 正文
+    **238 字**回填，章行经 `reloadPoints()` 重取；
+  - **本批新抓缺陷＋修复**：首轮真机在 180s 先判超时（`ANNOTATION_TIMEOUT_MS=180000`），而 8902 侧
+    该次章级生成实测 **297797ms** 才落库——界面已报「这次没有生成好」而库内已写入，属**假失败**。
+    修法：`web-ui/src/api/learn.ts` 提到 `360_000`（与其余模型腿同档），先补红用例
+    （`learn.test.ts` 1 failed／12 passed）再转绿（13 passed）；设计正本 §8 本已写「与单点重生成同档
+    （360s）」，实现向文档对齐。重测约 240s 成功回填，假失败消失；
+  - **知识点总结**：点「生成知识点总结」→ 段内提示「知识点总结已生成。」，`point-summary` 正文
+    **156 字**回填（该腿只走 8900，不依赖 8902）；
+  - **本章学习导读**：**受阻未完成**——`POST /api/v1/kp/nodes/afkp-37e7d6ad7877/narrative/generate`
+    返回 404；`http://127.0.0.1:8902/openapi.json` 只有 `/api/v1/kp/nodes/{node_id}/narrative`
+    （读／写腿），无 generate 腿 ⇒ 8902 仍跑旧代码，须人工重启 8902 后重测。失败时屏上为中文段内
+    一句、未泄露端口与状态码（符 W12 失败话术口径）。
+
+- **2026-11-05（第十二记・超时链对齐 660s，用户裁甲）**：8902 重启后 openapi 已出现
+  `narrative/generate`，导读腿的第二次真机读数仍是 502，但根因换了：8900 调用账 `id=363` 记
+  `service=axiom_flow, task=kp-curation, step=chapter, duration_ms=300015, error=模型调用失败：ReadTimeout`
+  ——根侧网关 `QED_LLM_TIMEOUT=300` 是整链（前端 360s → 8900 透传 360s → AF `kp_timeout` 360s →
+  网关 300s）里**最短的一环**；同章走 8900 注释腿的实测 297.8s 离这道墙只差 2 秒，属贴墙跑而非偶发。
+  用户裁甲＝全链 660s：
+  - 网关 `QED_LLM_TIMEOUT` 默认值 300→600（`config.py`），`.env`／`.env.example` 同步；
+  - 根侧 `_KP_SYNC_TIMEOUT` 360→660（`api/axiom.py`，三条 kp 同步透传共用），留 60s 给 AF 取数与落盘；
+  - AF `kp_timeout` 默认 360→660（`config.py` 两处），必须长于网关预算；
+  - 前端三条同步腿 360s→660s：`ANNOTATION_TIMEOUT_MS`（章／点总结）、`KP_NARRATIVE_GENERATE_TIMEOUT_MS`
+    （章导读）与 `KP_REGENERATE_TIMEOUT_MS`（单点重生成——它同走 AF 单点重生成，客户端先于服务端
+    报超时属同一类假失败）。
+  - **先红后绿**：前端 `learn.test.ts`／`kp.test.ts` 红 2 failed／23 passed → 25 passed；根侧
+    `test_config.py`／`test_llm_gateway.py` 红 2 failed／3 passed → 定向 175 passed；AF
+    `test_config.py` 红 2 failed／33 passed → 51 passed。
+  - **门禁**：根侧 `tests/contract` 94 passed、`ruff check backend tests` 全通过；前端 `npx tsc -b`
+    exit 0、`npx vitest run --no-file-parallelism` 70 files／1093 passed、`npm run build` 通过
+    （产物 `assets/index-CKck4AmH.js`）；AF `ruff check src tests` 全通过，全量
+    `pytest tests` 1235 passed／18 skipped。（8900 与 8902 须人工重启才会加载新值，导读腿复测待重启后。）
+  - **如实披露（既有抖动，非本次改动引入）**：根侧全量 `pytest tests` 三次同命令分别为 3／2／0 failed，
+    失败子集每次不同，全部集中在 `tests/test_learn.py` 的「取 items[0] 当第一条」类断言；单跑或
+    `tests/test_learn.py` 单文件全绿。实探根因：Windows 时钟粒度使相邻两次 `add_point` 拿到**同一
+    微秒** `created_at`（`tie: True`），`api/learn.py::_order_key` 的兜底键退化为随机 `kp_id`，排序
+    因此随机。AF 侧同命令两次跑分别 2 failed 与 1 failed（`updated_at` 同刻未变、渐进落库读序），
+    单跑均通过，同属时钟粒度类抖动。今日复跑实探＝本机 `datetime.now(UTC).isoformat()` 连拍八次取值
+    全同（约 15.6ms 粒度），单文件三轮亦各 3 failed，印证同源。两处都与本轮超时常量无关，且学习域与
+    `Axiom-Flow/src/axiom_flow/db/repositories.py` 相对 HEAD 零 diff（`git diff --quiet` 退出 0），
+    未在本轮夹带修改，留作独立小修（建议另登 DEFECT 行）。
+
+- **2026-11-05（第十三记・生成归位梳理屏＋超时全链 600，用户令）**：用户指出「生成本章总结／
+  生成本章学习导读都是知识点梳理模块的事，课程学习部分是已经梳理好的进行展示」，并令「直接复用
+  `QED_LLM_TIMEOUT`，都统一为 600」。改判与落点：
+  - **学习面恢复纯展示**（W5 口径回来）：`ChapterNotePane`／`AnnotationPane` 撤生成钮、加载态、
+    结果话术与 `generateAnnotation`／`generateKpNarrative` 写回调用，三段成品只读；成品缺位＝
+    **整段不渲染**（W12 的「段题与钮留原位」作废）；`stores/learnWorkbench.ts` 的
+    `reloadOutline`→`autoGenerateToc` 整树写入通路同批删除（§11 复核 ③ 的待裁就此落定）。
+  - **梳理屏承接三腿**：章总结＝`POST /kp/nodes/{id}/summary`（AF `KA-45` 扩章）、章导读＝
+    `POST /kp/nodes/{id}/narrative/generate`（AF `KA-47`，已在册）、知识点总结＝同 `summary` 条型
+    （既有「重新生成总结」不动）。两枚新钮与既有重生成同形态：就地加载、成功回填、失败只出中文话术。
+  - **AF 扩腿**：`regenerate_section_summary` 类型闸由「仅知识点」放开到「章／知识点」——章取
+    `_chapter_material` 整章材料、`engine.chapter` 一次调用、只覆写章行 `summary`，不碰
+    `narrative_ref`；习题与其他仍 422；与 `regenerate_chapter_narrative` 共用章前序（404／`if_rev`
+    409／在飞 409／版本 422／页区间 422／取证集）。
+  - **超时**：网关 `QED_LLM_TIMEOUT=600`（默认值不变）、根侧 `_KP_SYNC_TIMEOUT` 660→600、
+    AF `kp_timeout` 660→600、前端 `ANNOTATION_TIMEOUT_MS`／`KP_NARRATIVE_GENERATE_TIMEOUT_MS`／
+    `KP_REGENERATE_TIMEOUT_MS` 660000→600000ms；四处同值、不再留各级余量。
+  - **文档随步**：`learning-course-ui.md` §1／§2／§4／§6／§8／§9／§10／§11；
+    `api-contracts.md` ④ 两行与 `annotations/generate` 消费面注；`project-configuration.md`
+    `QED_LLM_TIMEOUT` 行、`llm-gateway.md` 上游超时段、`code-map.md` `axiom.py` 行。
+  - **红绿与门禁读数（2026-11-05 复跑）**：前端 `npx tsc -b` exit 0、`npx vitest run --no-file-parallelism`
+    70 files／1093 passed、`npm run build` 通过（`dist/index.html` 15:49 晚于全部源改动，产物
+    `assets/index-CzU4R_4o.js`，与 8903 实际返回同哈希）；根侧
+    `ruff check backend tests` 全通过、`tests/contract` 94 passed、全量 `pytest tests` 922 passed／3 failed；
+    AF `ruff check src tests` 全通过、`pytest tests` 1238 passed／18 skipped／1 failed。两处红均为上文
+    已披露的时钟粒度抖动（每轮换人，涉及文件相对 HEAD 零 diff），未夹带修改。
+  - **待人工重启后补真机读数**：8900（PID 20736，15:11:58 启动）早于 `backend/qed_engine/api/axiom.py`
+    15:36 的改动、8902（PID 33808，15:12:14 启动）早于 AF `orchestrator/knowledge.py` 15:31 的改动，
+    两枚服务均未加载本批新码——梳理屏「生成本章总结／生成本章学习导读」两条真机读数与 600s 全链验证
+    待重启 8900／8902 后回填。
+  - **同日续令（单钮）**：用户令「直接搞个『一键生成』按钮即可，不必拆成生成总结和生成导读两项……
+    prompt 需要优化下，都需要从相对全局的角度进行总结，语言精炼，专业、准确……越容易理解越好」。
+    详情面两枚生成钮并为单枚「一键生成」（章＝总结＋导读串行、点＝总结），提示词按全局视角／精炼／
+    专业准确／易懂四要求重写；形态与试点归 [REQ-150 W9](../../../plans/2026-11-02-review-to-learn-content-and-reconcile.md)，
+    本记「两枚新钮」的描述在该件落地后按单钮读。
 
 ## 验证与验收
 
@@ -402,3 +549,6 @@ node_id，既是幂等锚也是导读腿的取数键）经 `patch_point` 写。�
 写入 `docs/trackers/completed.md`，本壳按「归档判定＝Retain」移入 `docs/history/plans/2026-10/`。
 遗留面（不在本行关闭前置内）＝导读长文的产出归 REQ-143 第九令 W25、脏页区间的数据修复归人工发令、
 判分与质性门归 ARCH-027 主链 M-3 与 REQ-130 练习段。
+（2026-11-03 追改：W11 的章维度真机读数为本行关闭前置；上句「导读长文的产出归 REQ-143 第九令 W25」更正为归 REQ-150 W3——生成腿已在册，缺的是按册跑批；知识点总结的优化与生成质量按 2026-11-05 用户裁决归 REQ-150 内容面（W9 先行一章试点），本行不占判据。）
+
+- **2026-11-07 关闭（Achieved，用户裁决 PASS 归档）**：S1~S5 全达成（S5 demo 门 2026-10-31 真机读数在「过程与证据」）；W11 内容批按 2026-11-05 用户令归 REQ-150 W3／W9，不占本行判据；整本真机读数由 REQ-159 统一承载。本壳 Retain 归档 `docs/history/plans/2026-11/`。

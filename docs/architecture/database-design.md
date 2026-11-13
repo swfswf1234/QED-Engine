@@ -2,12 +2,12 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-03
+最后更新：2026-11-12
 需求方：QED-Engine（根私有 `qe_*` 三表 + `qed_knowledge_point` + `qed_llm_calls`）、QED-Tracker（受托建表的 `qed_domain`/`qed_course`、私有 `qt_*` 五表）、Axiom-Flow（私有 `af_*` 四表）
 确认状态：已确认
 关联代码：`backend/qed_engine/services/learn/base.py`、`backend/qed_engine/services/learn/knowledge.py`、`backend/qed_engine/services/learn/practice.py`（本文正本 7 张表中四张的可执行 DDL；第五张 `qed_llm_calls` 的 DDL 归属 LLM 网关模块 `services/llm/call_log.py`，见五章该表小节）、`QED-Tracker/src/qed_tracker/db/models.py`（`qed_domain`/`qed_course` 形状事实源）、`QED-Tracker/src/qed_tracker/db/schema.py`（受托建表面 `ensure_schema`）、`.env.example`（`QED_DB_*` 变量模板）
 关联测试：`tests/contract/test_architecture_documents.py`、`tests/test_learn.py`、`tests/test_learn_knowledge.py`、`tests/test_learn_practice.py`、`tests/test_llm_call_log.py`
-关联 ADR：`docs/history/adr/v0.1/0003-shared-qed-database-independence.md`、`docs/history/adr/v0.1/0009-shared-qed-tables.md`、`docs/history/adr/v0.1/0010-documentation-versioning.md`、`docs/adr/0014-parsing-ownership-and-model-boundary.md`、`docs/adr/0017-design-doc-structure-contract.md`、`docs/adr/0024-preschema-rebuild-tiers-and-demo-gate.md`、`docs/adr/0025-database-design-master-doc-and-ddl-ownership.md`、`docs/adr/0026-v1-root-table-family-freeze.md`
+关联 ADR：`docs/history/adr/v0.1/0003-shared-qed-database-independence.md`、`docs/history/adr/v0.1/0009-shared-qed-tables.md`、`docs/history/adr/v0.1/0010-documentation-versioning.md`、`docs/adr/0014-parsing-ownership-and-model-boundary.md`、`docs/adr/0017-design-doc-structure-contract.md`、`docs/adr/0024-preschema-rebuild-tiers-and-demo-gate.md`、`docs/adr/0025-database-design-master-doc-and-ddl-ownership.md`、`docs/adr/0026-v1-root-table-family-freeze.md`、`docs/adr/0027-kp-human-confirm-column.md`、`docs/adr/0028-exercise-out-of-kp-sequence.md`、`docs/adr/0030-kp-book-and-course-planes.md`
 
 > 本文件是三个项目共用的 MySQL 库（业务库 `qed`、工作库 `qed_test`）的**数据库总设计正本**：
 > 全库表清单与所有权、命名空间与访问拓扑、跨族数据主线、关系视图、读写矩阵、本文正本 7 张表的
@@ -80,7 +80,7 @@
 | --- | --- | --- | --- | --- |
 | `qed_domain` | 共享 | 一个学科领域（当前仅 math，预留扩展）；含学习阶段顺序与领域探索门面态 | 受托建表：所有权与可执行面在 QED-Tracker；生产库 `meta` 居物理末位、`domain_id` 现状 VARCHAR(32) | `QED-Tracker/src/qed_tracker/db/models.py::QedDomain`（本文＝设计正本） |
 | `qed_course` | 共享 | 一门课程：阶段、先修 DAG、别名、学习顺序；取代 `courses/math.json` | 受托建表；根侧 `exploration_stage` 在线优先经 8901 写、不可达时降级直写（见 7.8 T6） | `QED-Tracker/src/qed_tracker/db/models.py::QedCourse` |
-| `qed_knowledge_point` | 共享 | 一条知识点或目录节点（outline/point 两级层级主数据）；26 列 | 结构由根定义；「人是否核过」由 `confirm_state` 列承载（默认 `unconfirmed`，学习面只排除 `rejected`、其余照画）；`type` 四分类只描述 point 行；`aliases`（别名，权威名仍在 `name`）／`narrative_ref`（长文正文指针，存**数据根相对路径全串**）／`angles`（多角度叙述索引，`angle` 闭集六词）三列为 v1.0 定档追加 | 本文五章 + 可执行 DDL `backend/qed_engine/services/learn/knowledge.py` |
+| `qed_knowledge_point` | 共享 | 一条知识点或目录节点（outline/point 两级层级主数据）；27 列。**分两条承载面**：书目层（`plane='book'`，每本教材唯一一份目录）与课程层（`plane='course'`，梳理出的课程脉络与关系）——`plane` 判别列已由 §7.8 T15 落库 | 结构由根定义；「人是否核过」由 `confirm_state` 列承载（默认 `unconfirmed`，学习面只排除 `rejected`、其余照画）；`type` 四分类只描述 point 行且 outline 行必须 NULL，平面判别位另立 `plane` 列不占用 `type`；`book_ref` 在书目层为行身份键、在课程层写 NULL；`aliases`（别名，权威名仍在 `name`）／`narrative_ref`（长文正文指针，存**数据根相对路径全串**）／`angles`（多角度叙述索引，`angle` 闭集六词）三列为 v1.0 定档追加 | 本文五章 + 可执行 DDL `backend/qed_engine/services/learn/knowledge.py` |
 | `qed_llm_calls` | 共享 | 一次 LLM 调用记录（完整输入输出、耗时、成败、审核态） | 三项目均可写；有外部写方，**绝不 DROP 重建**（ADR 0024 例外档） | 本文五章 + 可执行 DDL `backend/qed_engine/services/llm/call_log.py` |
 | `qe_learning` | 根私有 | 学习记录单表（13 列）：`target_kind='course'` 行＝选课与学习路径顺序，`target_kind='kp'` 行＝知识点终态与质性门 | **课程无独立 ID**——course 行的 `target_id` 直引共享 `qed_course.course_id`；学习路径是 course 行 `config.kp_path` 的 `kp_id` 有序数组；进度百分比、结课态与掌握分一律读时重算不落列；`owner` 为多学习者扩展位（v1.0 恒 `admin`） | 本文五章 + `backend/qed_engine/services/learn/base.py` |
 | `qe_question` | 根私有 | 一道题或一张卡（24 列）：题面 + 服务端判分依据 + 题源溯源 + 产出事实 | 表名已定档（REQ-132 W1 落地）；`expected_answer` 不进题面下发响应；题源只留 `book_ref` + `source_ref`，课程名读时从共享表取；**不加 `owner`**——题库是内容、跨学习者共享，分账由作答表承担；生产 `qed` 库内尚未建表（见 7.8 T3） | `backend/qed_engine/services/learn/practice.py` |
@@ -143,7 +143,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 发现与下载（8901） | `qt_knowledge`、`qt_books`、`qt_sources` | `qt_books.book_id`（`verified` 态才算可解析书目） | 渠道尝试与任务各自留痕，不改书目主行语义 |
 | 解析与梳理（8902） | `af_books`、`af_operations`、`af_pages`、`af_kp` | `af_books.book_id` 同源快照 ＋ `job_id` 版本作用域 ＋ `af_kp.node_id` | `af_books` 只存 `qt_books` 的只读快照，不回写对方；长文正文落文件、表内只存指针 |
-| 知识体系（8900） | `qed_knowledge_point`（outline/point 单表两级，**课程级一套结构**） | `kp_id`（来源书只由行内 `anchors[].ref_id`／`source_ref.ref_id` 承载，不再以列或以分片作用域出现） | 8900 单向拉取对方在册知识点（驳回行与习题行不入），**落笔前先按课程级归并一次**再写入本表：同一物被多本覆盖时合为一行，异写法进 `aliases`、各本页窗进 `anchors`；解析版本换代不碎知识点树 |
+| 知识体系（8900） | `qed_knowledge_point`（outline/point 单表两级，**书目层与课程层两条承载面**） | `kp_id`；书目层行身份另由 `book_ref`＋`from_detail_id` 承担，课程层来源书只由行内 `anchors[].ref_id`／`source_ref.ref_id` 承载 | 8900 单向拉取对方在册知识点（驳回行与习题行不入），**分两条腿落笔**：书目层按每本教材一份目录、按 `(course_id, book_ref, from_detail_id)` 幂等 upsert，学习面按书读这一层（AF 离线可用）；课程层按课程级归并一次后写入（同一物多本覆盖合为一行，异写法进 `aliases`、各本页窗进 `anchors`、知识点间关系进 `meta.relations`），知识探索只读这一层；解析版本换代不碎任一层 |
 | 课程学习与课后练习（8900） | `qe_learning`、`qe_question`、`qe_attempt` | `target_id`（course 行＝`qed_course.course_id`、kp 行＝`kp_id`）与 `question_id` | 题面只存 `book_ref` ＋ `source_ref{page,block_indexes}`，不存书目列；学习记录只存 `target_id`，不存课程名与知识点名快照 |
 | 全程账目（三项目） | `qed_llm_calls` | 无入向引用（`service`/`task`/`step` 自描述） | 独立审计账，只追加不改写 |
 
@@ -395,11 +395,21 @@ CREATE TABLE IF NOT EXISTS qed_course (
 知识点(point)」四层体系的第三、四层。`node_kind` 把两类行合在一表：outline＝目录节点（章节，
 可带层级与正文位置），point＝知识点（梳理产出后经提升或人工登记进入本表的产物）；两型都可进
 知识点序列，序列永不含习题行（ADR 0028 G1）。
-**本表是课程级一套结构，不按来源书切片**：一行＝该课程的一个「物」（一个章或一个知识点），
-同一物被多本教材覆盖时合为**一行**——各本的称谓进 `aliases`、各本的页窗与锚进 `anchors`；
-教材维度在本表没有承载位（书身份只以 `anchors[].ref_id` 的形式存在于行内），因此一门课在结构上
-不可能出现两套并列的章骨架。归并只按**字面**命中：写法差（`§ 编号`、标点、编号前缀）可合，
-称谓差（同一物的不同叫法）不合，留待梳理侧的合并功能处理。
+**本表按 `plane` 分两条承载面**（判别位＝独立列 `plane VARCHAR(16) NOT NULL DEFAULT 'course'`，
+闭集 `book`／`course`；补列窗口见 §7.8 T15 已落库，与 `type` 正交、不占用它的四分类与 outline 空值不变量）：
+
+- **书目层 `plane='book'`＝每本教材自己唯一一份目录**（章／节／知识点）：行身份＝`book_ref`（书）＋
+  `from_detail_id`（梳理侧目录行）；写侧按 `(course_id, book_ref, from_detail_id)` 幂等 upsert，
+  同一本书重跑零增长；`node_kind`／`depth`／`parent_kp_id` 直接镜像书内层级。本层的存在理由是让
+  8900 在 Axiom-Flow 离线时独立支撑「按书学习」，并使每本书的目录在库内可查、可整批回滚重建。
+- **课程层 `plane='course'`＝梳理出的课程核心脉络（标准答案）**：一行＝该课程的一个「物」（一个章
+  或一个知识点），同一物被多本教材覆盖时合为**一行**——各本称谓进 `aliases`、各本页窗与锚进
+  `anchors`，`book_ref` 在本层一律写 NULL；知识点间的关系落 `meta.relations`（见本节注释）。
+  知识探索／搜索／星图计数**只读本层**。
+- 两层行**不互相折算**：同一知识点在两本书里各有一行书目层行，课程层另有一行统摄之；学习进度
+  按书绑定、不跨书合并。归并只按**字面**命中：写法差（`§ 编号`、标点、编号前缀）可合，称谓差
+  （同一物的不同叫法）不合，留待梳理侧的合并功能处理——该归并口径只约束课程层。
+
 本表是知识点的**唯一整合
 结果**：一个知识点的别名（`aliases`）、长文详解指针（`narrative_ref`）与多角度叙述索引（`angles`）
 都归本表，不归学习记录表。**权威名仍只在 `name` 一列**——权威性由「哪一行进了本表」表达，不由列
@@ -429,7 +439,7 @@ CREATE TABLE IF NOT EXISTS qed_course (
 | `node_kind` | VARCHAR(16) | IDX | NOT NULL，默认 `'point'` | 闭集 `outline`=目录节点(章节) / `point`=知识点（序列永不含习题行，ADR 0028 G1） | **所有「只数知识点」的查询按它过滤**（星图徽标、检索列表） |
 | `parent_kp_id` | VARCHAR(64) | IDX | 可空 | outline：父 outline（章=NULL，节=章）；point：所属 outline | NULL 的 point 行＝未归档池 |
 | `depth` | TINYINT | – | 可空 | outline 层级：1=章 2=节 | point 行恒 NULL |
-| `book_ref` | VARCHAR(64) | – | 可空 | 已退役的按书切片列：读写面不再以此列作筛选键、分片作用域或归本位判据，来源书身份唯一承载位＝`anchors[].ref_id` 与 `source_ref.ref_id` | 退役取**语义退役**（停写＋停筛＋全表恒 NULL 的守护断言）；列与注释原文仍实存，物理 DROP 属破坏性变更走人工红线窗（备注与 7.8 登记，不在正文叙述） |
+| `book_ref` | VARCHAR(64) | – | 可空 | 书身份键：**书目层（`plane='book'`）必填**＝来源书 `qt_books.book_id`，与 `from_detail_id` 一起构成行身份；**课程层（`plane='course'`）写 NULL**，来源书只由 `anchors[].ref_id` 与 `source_ref.ref_id` 承载 | 曾按「全表退役」定档（T13 原文：停写＋停筛＋恒 NULL），2026-11-12 收窄为**课程层退役、书目层复兴**（§7.8 T13 勘误与 T15）；列与注释原文现仍实存，新注释由 T15 窗口与代码同批改；物理 DROP 不再列入计划 |
 | `name` | VARCHAR(500) | – | NOT NULL | 展示名（章名 / 知识点权威名） | 恒为权威名，别名不进本列；归并时权威名由**骨架本**（该课素材声明序第一本教材）的写法确立，后本不改写本列 |
 | `aliases` | JSON | – | 可空 | 同物异名列表 `["…"]`：多教程对同一章节／知识点的不同称谓 | 检索要命中别名⇒必须可 `WHERE`，故是列不是 `meta`（R7）；无权威位；归并命中时后本的异写法**幂等追加**进本列（按字面去重，重跑不增长） |
 | `norm_key` | VARCHAR(200) | IDX | NOT NULL | 去重键（全角转半角 + 空白折叠 + 小写） | 索引是**普通索引**：同父级唯一由服务端校验保证，跨章同名合法；本列口径不因归并而改，跨写法的归并键见本节注释 |
@@ -441,8 +451,9 @@ CREATE TABLE IF NOT EXISTS qed_course (
 | `source_ref` | JSON | – | 可空 | outline 正文位置 `{kind,ref_id,page_start,page_end}` | 页序＝**PDF 页序**（印刷页码只存在于解析草稿）；point 行可空；`ref_id` 即来源书稳定 ID，本列只承载**首来源**（骨架本）的页窗，后本页窗不覆写本列、只进 `anchors` |
 | `anchors` | JSON | – | 可空 | 来源锚点 `[{kind,ref_id,page?,snippet?}]`，同物多源时的**唯一多来源承载位** | DeepTutor K1 形状，降级不删；`ref_id` 归一为书 ID（非解析页 id）后写入，按 `(ref_id,page)` 去重⇒同一本重跑不增长 |
 | `from_detail_id` | VARCHAR(64) | – | 可空 | 提升幂等锚＝Axiom-Flow `af_kp.node_id`（梳理侧节点稳定身份） | 标量列可 `WHERE`、可建唯一约束，比 JSON 锚硬；手工登记行无值；归并后一行可对应多本的梳理节点，本列只留**首建**那一本发放的锚，其余节点的对应关系落 `meta.merge.sources` |
-| `meta` | JSON | – | 可空 | 扩展槽（只读不筛） | R7；写方 8900；课程级归并的三键 `merge.key`／`merge.sources`／`merge.source_outline` 落本列（见本节注释） |
+| `meta` | JSON | – | 可空 | 扩展槽（只读不筛） | R7；写方 8900；课程级归并与合并梳理的七键 `merge.{key,sources,source_outline,standard_book_id,prev,merged_into,prev_state}` 落本列（见本节注释） |
 | `confirm_state` | VARCHAR(16) | – | NOT NULL，默认 `'unconfirmed'` | 人工确认位：闭集 `unconfirmed`／`confirmed`／`rejected` | 列名与三值沿用 `af_pages.confirm_state` 的族内判例；outline 与 point 行通用；人工两条通路＝直登记落 `confirmed` 与 `PATCH` 置位（可背书、可驳回、可翻案），提升腿只按上游 `af_kp.confirmed` 镜像且只升不降（R6）；学习面读判据＝排除 `rejected` 其余照画，**不按 `confirmed` 过滤** |
+| `plane` | VARCHAR(16) | IDX | NOT NULL，默认 `'course'` | 承载面：闭集 `book`=每本教材自己唯一一份目录（学习面读，`book_ref` 为身份键）／`course`=课程级梳理脉络（知识探索读，`book_ref` 恒 NULL） | 与 `type` 正交，不占用四分类与 outline 空值不变量；补列窗口 §7.8 T15 已落库（`qed_test` 2026-11-12 补列、存量 333 行全 `course`）；写入方只写本平面的行 |
 | `created_by` | VARCHAR(16) | – | NOT NULL，默认 `''` | 创建写入方标识 | 根侧常量 `qed_engine`，与共享两表同口径、非人名 |
 | `updated_by` | VARCHAR(16) | – | NOT NULL，默认 `''` | 最近写入方标识 | 同上 |
 | `created_at` | DATETIME | – | NOT NULL | UTC 创建时间 | |
@@ -457,10 +468,21 @@ CREATE TABLE IF NOT EXISTS qed_course (
 **归并键与课程级承载**：`norm_key` 是**同行去重**键（同父唯一由服务端校验），跨写法归并另用一枚
 **归并键**＝在 `norm_key` 之上再剥去编号前缀（`第X章/节/讲/部分` 的中文或阿拉伯数字段、`§ n.` 段、
 点分数字编号）与全部非字母数字字符后的字面串；提升腿按该键在**课程内**建桶，命中即复用行、
-未命中才建行，桶只在应用层内存里存在。归并产生的补充结构落 `meta` 三键——`merge.key`（本行归并键，
-供复核与后续合并功能读取）、`merge.sources`（该共享行对应的各本梳理节点 ID 清单）、
-`merge.source_outline`（点行所属的来源书原章名）。三键**只读不筛**：`meta` 不进 `WHERE`、不建函数索引、
-不参与唯一键（R7 三红线不破）；属未定档承载，一旦需要按其筛选或建唯一键即触发「升实体列」条件。
+未命中才建行，桶只在应用层内存里存在。归并产生的补充结构落 `meta.merge` 七键
+（REQ-145 W0／REQ-162 W0~W4，2026-11-10 落码；零新列零 DDL）：
+
+| 键 | 写入方 | 含义 |
+| --- | --- | --- |
+| merge.key | 提升腿／合并腿 | 本行归并键（字母数字压平串），供复核与后续合并读取 |
+| merge.sources | 提升腿／合并腿 | 该共享行对应的各本梳理节点 `[{book_id,node_id}]`；多来源计数与幂等判据 |
+| merge.source_outline | 提升腿 | 点行所属来源书的原章名 |
+| merge.standard_book_id | 合并屏 `PUT …/merge/standard`／apply | 本课标准本，课程内目录行同值；读面取值序＝本键 → `resources` 声明序第一本教材 → 第一本书 |
+| merge.prev | 合并腿 `modify` | 改列前的旧值，按列名合并累积；单次应用的回退依据 |
+| merge.merged_into | 合并腿 `delete`（并入） | 源行被并入的目标 `kp_id`；源行置 `rejected` 留档 |
+| merge.prev_state | 合并腿 `delete` | 源行落笔前的 `confirm_state` |
+
+七键**只读不筛**：`meta` 不进 `WHERE`、不建函数索引、不参与唯一键（R7 三红线不破）；属未定档承载，
+一旦需要按其筛选或建唯一键即触发「升实体列」条件。
 归并只覆盖**写法差**，**称谓差**（同一物的不同叫法）不同键、永不命中，归梳理侧合并功能范围——
 本表因此不表达「该课程的知识点已合并完成」，任何消费方不得由行数推断合并完备。
 长文正文指针的**失效口径**：指针悬空＝可见降级（正文区标「待复核」），不静默改写、不静默删、
@@ -471,6 +493,26 @@ CREATE TABLE IF NOT EXISTS qed_course (
 （同 T2 既有形态）；存量行按列默认落 `unconfirmed`，**不做回填**——回填取值必须来自事实（上游人工位
 读数）而非「这些行已经画出来了」的便利。待复核队列的落点＝`confirm_state='unconfirmed'` 且带
 `from_detail_id` 的行（机器提升等人核）。
+**双平面口径（2026-11-12 定档，判别列已由 §7.8 T15 落库）**：`plane` 为闭集 `book`／`course` 的
+VARCHAR(16)，`NOT NULL DEFAULT 'course'`，声明序在 `confirm_state` 之后、物理列序因追加式 ALTER 落
+`updated_at` 之后（同 T14 既有形态）；配套查询索引 `idx_kp_plane (course_id, plane, book_ref, node_kind)`
+为**普通索引**——「每本书唯一一份目录」由写侧 upsert（`(course_id, book_ref, from_detail_id)` 命中即更新、
+不命中才建行）与读服务断言共同保证，不给共享表加唯一索引（存量残值与 NULL 语义须先清理，属数据任务）。
+写入面的恒定约束：书目层只在**写侧**动自己的行（重跑零增长），上游撤下的行保留最后值、不物理删、
+不由机器置 `rejected`（人工处置归 D 类窗口）；课程层行不因书目层增删而改写。读面分流：知识探索／
+`GET /learn/search`／星图计数默认只读课程层；学习面按所选书读书目层（`plane=book` 必带 `book`，
+缺失即 422），换书回书架的可观察行为不变。存量按列默认落 `course`、**零回填**。中间态约束：判别列落库
+前，本节字段明细与建表语句围栏按现行 26 列书写；自 T15 窗口起两侧同批为 **27 列**（`ensure_columns()`
+按 `_ADDABLE_COLUMNS` 幂等补列、按 `_ADDABLE_INDEXES` 幂等补索引，绝不隐式 DROP）。
+
+**`meta.relations`＝知识点关系的唯一承载位**：形态 `[{target, kind, note?}]`，`target` 取同课程内的
+`norm_key`，`kind` 闭集 `prerequisite`（先修）／`feedback`（回馈）／`parallel`（并列）／`application`
+（应用）；写入前校验同课程、非自指、单元级 `prerequisite` 无环。关系与合并键同属 `meta` 槽，**只读不筛**
+（R7）；表族冻结下不另立关系表、不加关系列，一旦需要按关系筛选即触发「升实体列」条件。
+**方向约定**：`prerequisite` 存在**后修行**（`target`＝所依先修的 `norm_key`，语义「我需要谁」），
+其余 kind 存在**起端行**（`target`＝被指向的一方）；读侧据此把 `prerequisite` 画成「后修→先修」的
+有向边、别类画成「起端→目标」。单元行与 point 行同用本约定（课程层标准答案即按此落库）。
+
 本表可删除重建（无数据搬迁授权，档位见 7.3）。
 
 **建表语句**：
@@ -499,6 +541,7 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   from_detail_id VARCHAR(64) COMMENT '提升幂等锚=Axiom-Flow af_kp.node_id（梳理侧节点稳定身份，一经发放不可变）',
   meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升为实体列并清空对应键',
   confirm_state VARCHAR(16) NOT NULL DEFAULT 'unconfirmed' COMMENT '人工确认位 闭集 unconfirmed/confirmed/rejected（人背书位；提升腿按上游 af_kp.confirmed 镜像只升不降，机器路径不写 rejected）',
+  plane VARCHAR(16) NOT NULL DEFAULT 'course' COMMENT '承载面 闭集 book=每本教材自己唯一一份目录（学习面读，book_ref 为身份键） / course=课程级梳理脉络（知识探索读，book_ref 恒 NULL）；与 type 正交',
   created_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '创建写入方标识（qed_engine）',
   updated_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '最近写入方标识（qed_engine）',
   created_at DATETIME NOT NULL COMMENT 'UTC 创建时间',
@@ -506,7 +549,8 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   KEY idx_kp_course_kind_norm (course_id, node_kind, norm_key),
   KEY idx_kp_parent (parent_kp_id),
   KEY idx_kp_course_kind (course_id, node_kind),
-  KEY idx_kp_domain (domain_id)
+  KEY idx_kp_domain (domain_id),
+  KEY idx_kp_plane (course_id, plane, book_ref, node_kind)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='知识点主数据（领域→课程→章节(outline)→知识点(point) 层级；人工确认态由 confirm_state 列承载，别名/长文指针/角度索引同表承载；结构由 QED-Engine 根定义）';
 ```
@@ -809,7 +853,8 @@ COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次�
 - **共享主表加列的跨项目口径**：`qed_knowledge_point` 的 `aliases`／`narrative_ref`／`angles`
   三列对 8901/8902 是**追加式且只读方零破坏**（两项目对本表只读、且不消费这三列），故按 R3 走
   「先改本文与接口契约 → 通知消费方」即可，**不发跨项目请求函**；仅当对方 ORM 做全列映射而需随步
-  时，才在通知里附转告窗口。人工确认位 `confirm_state` 走同一口径（对方同样不消费本列）。
+  时，才在通知里附转告窗口。人工确认位 `confirm_state` 走同一口径（对方同样不消费本列）；平面
+  判别列 `plane`（§7.8 T15）同样按此口径——两项目不读本表列形状、不消费该列，只通知不函。
   根私有族变更一律不同步（下表第三行）。
 - **`qt_*`/`af_*` 的列级正本在各自仓库文档**，本文只登记总览行与路由指针；其列级晋升为本文正本
   属后续批次，届时对方文档的「唯一事实源」声明改为本文镜像。
@@ -969,8 +1014,9 @@ COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次�
 | T10 | 根私有表族**简化判定**（2026-10-21 用户四裁）＝`qe_kp_detail` 整表退出（梳理工作区与候选池正本归 Axiom-Flow `af_kp`）、`qe_unit` 的 `level='section'` 层并到知识点层级、`qe_course_state` 八枚死列退出、`qe_review_task` 的 `target_kind='kp'` 粒度删除。**本行同日已被 ADR 0026 吸收并升级**：四枚判定中三枚升为整表退出、八枚死列随整表退出自然兑现，本行原写的「执行后本族六张、全库 20 张」**作废**。W5 的逐枚取证读数仍有效，正本在 [REQ-132 壳 W5 判定表](../history/plans/2026-10/2026-10-21-qe-family-rename-and-refactor.md) | REQ-132 W5 → 已并入 ADR 0026／REQ-137 |
 | T12 | **v1.0 根私有表族定档＝三张**（2026-10-21 用户裁决；2026-10-22 第六批「A 全批同改」授权本文正文、代码 DDL 与守护数值同批落地）：① `qe_course_state`／`qe_unit`／`qe_unit_progress`／`qe_review_task` 四张整表退出，前三张的有效信息合并为 `qe_learning` 单表（13 列，`target_kind` 闭集 course／kp 单表继承），第四张改作答流水读时重放；② `qe_question` 删 `unit_id`／`learn_course_id`／`course_label` 三列（27 → 24）；③ `qe_attempt` 加 `owner`、幂等唯一键改 `(owner, question_id, review_date, origin)`、三枚索引加 `owner` 前缀、`score_trend` 退列、`resolved` 改判纯人工位（14 → 14）；④ 共享主表加 `aliases`／`narrative_ref`／`angles` 三列（22 → 25），长文正文落数据根 `parsed/**`（白名单不新增条目，ADR 0018 不动），读经 `GET /learn/knowledge-points/{kp_id}/narrative`（越根双闸）；⑤ 骨架编译链路与候选池端点族整链退役（12 枚），point 行产面平移为 `POST /learn/knowledge-points`。定档后本族 **3 张**、全库 **16 张**、根侧列数 116 → **51**。**`qed_test` 已于 2026-10-22 落地**（零迁移清空重建，库内实存读数见 T2；黄金样本对拍＝`target_kind='question'` 两行与作答流水重放态**逐值相等**，取证与退役端点清单在归档壳）；**生产 `qed` 仍未建**，属人工窗口、零迁移（T3）；同批守护数值＝`ROOT_PRIVATE_TABLES` 三枚、总览断言 16、正本 7、COLLATE 计数 5 | ADR 0026 → REQ-137 W1~W7（**2026-10-22 Achieved 收口**，壳归档于 [history/plans/2026-10](../history/plans/2026-10/2026-10-21-v1-root-table-family-freeze.md)） |
 | T11 | Axiom-Flow 已定档 `af_*` 由五张收为**四张**（`af_books` 零改列 22 列／`af_operations` 事件明细 27 列／`af_pages` 结果索引 12 列（**本行原记 11 列＝事实错**，2026-10-24 按真库 `SHOW COLUMNS` 复算更正；表级登记不写逐列形状，此处只更正计数）／`af_kp` 知识点单表 23 列，档位＝档 B 整族重建，迁移链 head `20261022_0001` 已在对方仓库落地）；本文 §三／§4.4／§6.3 **已按四张登记**（表级登记只写表名与路由，不写其逐列形状，不领先库内），**库内升级窗口已执行**（根侧 2026-10-24 只读探针复算＝两库 `alembic_version` 均 `20261022_0001`、`af_*` 恰四张 22／27／12／23 列、旧三表 `af_parse_jobs`／`af_block_edits`／`af_page_regions` 在两库**零存活**），R2「根侧不直连、经 8902 透传」恒定不变。**消费可见后果**＝业务库 `qed` 的新形状**四表全空**（`af_books` 0 行；本机 `.env` 的 `QED_DB_NAME` 指 `qed_test`，对方 C-7 的 `books/sync` 回灌只落测试库）⇒ 8900／8903 走业务库透传看到的是**空态「暂无书目」而非故障**；在用演示数据在 `qed_test`（`af_books` 17／`af_pages` 2614／`af_operations` 8／`af_kp` 0 行）。业务面恢复＝对方按其 runbook 以 `QED_DB_NAME=qed` 起服回灌＋逐本重新 ingest 与解析，页行与版本**不回填**（其档 B 四件必答②）；就绪判定仍以 DB 为唯一事实源不变。列级正本在 `Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md`（2026-10-23 由对方归档移动，路径随步；根侧 [REQ-134 壳](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md) 同日退为指针） | REQ-134 W7 → 对方执行批**已完成**（其 PLAN-024 于 2026-10-23 以 Achieved 自关）→ 根侧随步落 REQ-136 收口批（2026-10-24） |
-| T13 | 共享主表 `qed_knowledge_point.book_ref` 定档为**语义退役**（停写＋停筛＋不作归本位判据，来源书改由 `anchors[].ref_id`／`source_ref.ref_id` 承载），但**列与其 DDL 注释原文在两库仍实存**、现网存量 outline 行仍带值（`qed_test` 只读核验＝11 行全带同一书值、82 枚 point 行全 NULL）；存量行的该列取值不清洗，读取侧一律按「键可能为空或为旧值」处理。物理 `DROP COLUMN` 属破坏性变更（7.2 末条）且落生产 `qed` 库 ALTER 红线窗，**另批人工执行**；届时本文 §五 字段明细、代码 DDL 与逐字对齐守护须同批改 | REQ-145 W4（物理退役归人工红线窗批次） |
+| T13 | 共享主表 `qed_knowledge_point.book_ref` 定档为**语义退役**（停写＋停筛＋不作归本位判据，来源书改由 `anchors[].ref_id`／`source_ref.ref_id` 承载），但**列与其 DDL 注释原文在两库仍实存**、现网存量 outline 行仍带值（`qed_test` 只读核验＝11 行全带同一书值、82 枚 point 行全 NULL）；存量行的该列取值不清洗，读取侧一律按「键可能为空或为旧值」处理。物理 `DROP COLUMN` 属破坏性变更（7.2 末条）且落生产 `qed` 库 ALTER 红线窗，**另批人工执行**；届时本文 §五 字段明细、代码 DDL 与逐字对齐守护须同批改。**〔2026-11-12 部分改判〕本行的「语义退役」收窄为课程层**：书目层（`plane='book'`，见 T15）以本列作行身份键（与 `from_detail_id` 同用、必填），课程层仍停写停筛（写 NULL）；「全表恒 NULL」的守护口径作废，物理 `DROP COLUMN` 不再列入计划，列注释待 T15 同批改写。改判正文＝§五「双平面口径」 | REQ-145 W4（物理退役归人工红线窗批次）；2026-11-12 改判承载＝REQ-165 |
 | T14 | 共享主表 **`confirm_state` 补列窗口**：本文逐列、DDL 围栏、代码 DDL 与 `_POINT_COLUMNS` 已同批改为 **26 列**（追加式 ALTER，声明序在 `meta` 之后、物理列序在 `updated_at` 之后）；`qed_test` 由 `ensure_columns()` 幂等补列（执行前单表 dump，补列后以 `information_schema.COLUMNS` 核名称·类型·可空性·默认值），存量 93 行按列默认落 `unconfirmed`，与上游 `af_kp.confirmed` 现网全 0 对拍一致＝**零回填脚本**；**生产 `qed` 库的同一 ALTER 属人工红线窗，agent 只交付命令原文与核验判据、不代执行**。中间态恒定约束＝代码已具备而生产库未具列期间，读写面必须靠幂等补列兜底，不得以 `SELECT` 不存在列的形式报错；**生产侧该中间态须以「先停 8900 → dump → ALTER → 起服」消除**，新代码首请求的自愈补列不得成为无备份路径 | REQ-148 W2（列形同批定档；`qed_test` 已于 2026-11-03 单表 dump→`ensure_columns()` 幂等补列→`information_schema` 与 93 行分布读数核毕）／W6（生产归人工） |
+| T15 | 共享主表 **`plane` 判别列补列窗口**（双平面承载面）：列形＝`plane VARCHAR(16) NOT NULL DEFAULT 'course'`，闭集 `book`／`course`；声明序在 `confirm_state` 之后、物理列序因追加式 ALTER 落 `updated_at` 之后；配套 `idx_kp_plane (course_id, plane, book_ref, node_kind)` 普通索引与 `book_ref` 新注释同窗。**存量零回填**：`DEFAULT 'course'` 让现网 333 行（outline 71／point 262，含 3 行 `rejected` 与 4 行 `book_ref` 残值）全落课程层，残值不改不洗、在探针里点名留档；书目层由提升腿逐本新写，不靠改写课程层行「就地拆」。本文逐列、DDL 围栏、代码 `CREATE TABLE`／`ensure_columns()`／`_POINT_COLUMNS` 与列数守护 **26 → 27 同批**；`qed_test` 先单表 dump 再幂等补列，补列后以 `information_schema` 核名称·类型·可空性·默认值·索引；**生产 `qed` 库同一 ALTER 属人工红线窗，agent 只交付命令原文与核验判据、不代执行**；代码已具列而库未具列的中间态靠 `ensure_columns()` 自愈，不得以查询不存在列报错 | REQ-165 W2（2026-11-12 列形落码；`qed_test` 单表 dump→`ensure_columns()` 幂等补列→`information_schema` 核 27 列与 `idx_kp_plane`，存量 333 行全 `course`）／W3~W4（书目层回填与学习面切读） |
 
 ### 7.9 账本与作业表的保留期口径
 
@@ -1033,6 +1079,8 @@ COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次�
 - **守护数值（硬编在 `tests/contract/test_architecture_documents.py`，本文改表数而守护不改即红）**：
   `ROOT_PRIVATE_TABLES` ＝三枚、总览表数断言＝16、`MASTER_TABLES`＝7、代码 DDL 表集合＝
   {`qed_knowledge_point`, `qed_llm_calls`} ∪ 根私有三枚、COLLATE 显式声明计数＝5。表族增删须两侧同批。
+  列数守护另在 `tests/test_learn_knowledge.py`：共享主表 `_POINT_COLUMNS` 条数随 §7.8 T14／T15 窗口
+  逐批 25 → 26 → 27，未开窗批次不得领先代码改数值。
 - 运行面核验：8900 `/config/database` 实测返回真实连接状态（`reachable`/`reason`），响应不含密码。
 - 跨仓引用一律写纯路径（不做相对链接）；仓库内相对链接由 `tests/contract/test_markdown_links.py` 守护。
 - 子项目数据库冒烟以其各自仓库门禁为准。

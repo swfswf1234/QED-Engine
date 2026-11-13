@@ -169,16 +169,28 @@ export interface CourseKnowledgeResponse {
   sequence: CourseSequence;
 }
 
-/** GET /api/v1/learn/courses/{course_id}/knowledge-points：知识点总览 + 学习序列 */
+/**
+ * GET /api/v1/learn/courses/{course_id}/knowledge-points：知识点总览 + 学习序列。
+ * `book` 给定时 `points`／`total` 读该书的书目层（合并弹窗「选标准本看目录」腿，REQ-166）；
+ * 缺省读课程层（探索面与课程内展示）。
+ */
 export function getCourseKnowledge(
   courseId: string,
   includeOutline = false,
   opts?: ApiRequestOptions,
+  book?: string,
 ): Promise<CourseKnowledgeResponse> {
   return api.get<CourseKnowledgeResponse>(`/learn/courses/${courseId}/knowledge-points`, {
     ...opts,
-    params: { include_outline: includeOutline ? 'true' : undefined },
+    params: { include_outline: includeOutline ? 'true' : undefined, book: book || undefined },
   });
+}
+
+/** 工作区源行按四值类型的分档（`node_type` 缺席时服务端按 AF 同口径回落） */
+export interface KpSyncSource {
+  total: number;
+  live: number;
+  by_type: { chapter: number; point: number; exercise: number; other: number };
 }
 
 /** 提升同步腿的逐本报告（REQ-144 裁乙；字段正本＝api-contracts.md §⑥ 同步行） */
@@ -189,19 +201,41 @@ export interface KpSyncBook {
   skipped_empty: boolean;
   /** 非教材（习题集／答案本）整本跳过：不起读腿、零写入（REQ-144 T5） */
   skipped_role?: boolean;
-  chapters: { created: number; reused: number; dropped: number; orphaned_points: number };
-  points: { created: number; reused: number; skipped: number };
+  /** 章骨架 upsert 读数：`hit`＝跨书命中复用、`aliased/anchored`＝异名与来源锚追加 */
+  chapters: {
+    hit: number; aliased: number; anchored: number; created: number;
+    dropped: number; orphaned_points: number;
+  };
+  /** 点层命中读数：`hit`＝跨书同名合并、`reused`＝本书提升锚复用、`unmatched_outline`＝章未落骨架 */
+  points: {
+    hit: number; aliased: number; anchored: number; created: number;
+    reused: number; skipped: number; unmatched_outline: number;
+  };
   /** 工作区读数的剔除位；整本按角色跳过者不带（没起读腿就没有这些数） */
   detached?: number;
-  excluded?: { rejected: number; reference: number; point_rows: number };
+  excluded?: { rejected: number; reference: number; exercise: number; point_rows: number };
+  /** 对账读数（REQ-150 W2）：源行四值分档；角色跳过腿不带 */
+  source?: KpSyncSource;
+  /** 该书主表最近落笔时间（无行＝null） */
+  last_promoted_at?: string | null;
+  /** 本次提升**写库前**主表页窗与工作区现算值不一致的行数；角色跳过腿不带 */
+  page_window_mismatch?: { chapters: number; points: number };
 }
 
 export interface KpSyncResponse {
   course_id: string;
+  /** 本课标准本（课程声明顺序里第一本教材；REQ-162 W2 记为骨架权威源） */
+  standard_book_id?: string;
   books: KpSyncBook[];
   totals: {
-    chapters: { created: number; reused: number; dropped: number; orphaned_points: number };
-    points: { created: number; reused: number; skipped: number };
+    chapters: {
+      hit: number; aliased: number; anchored: number; created: number;
+      dropped: number; orphaned_points: number;
+    };
+    points: {
+      hit: number; aliased: number; anchored: number; created: number;
+      reused: number; skipped: number; unmatched_outline: number;
+    };
   };
 }
 
@@ -212,6 +246,101 @@ export const KP_SYNC_TIMEOUT_MS = 120_000;
 export function syncCourseKnowledge(courseId: string, opts?: ApiRequestOptions): Promise<KpSyncResponse> {
   return api.post<KpSyncResponse>(
     `/learn/courses/${courseId}/knowledge-points/sync`, {}, { timeoutMs: KP_SYNC_TIMEOUT_MS, ...opts },
+  );
+}
+
+/* ---------- 课程级知识点合并（REQ-162 W2~W4：标准本 → LLM 提案 → 自动应用） ---------- */
+
+export interface MergeBookOption {
+  book_ref: string;
+  label: string;
+  /** 教材判据（8901 `qt_books.roles`）；非教材不可选标准本 */
+  textbook: boolean;
+}
+
+/** GET …/merge：合并屏开场读数（只读，零写入） */
+export interface MergeOverview {
+  course_id: string;
+  standard_book_id: string;
+  books: MergeBookOption[];
+  chapters: number;
+  points: number;
+  aliased: number;
+  multi_source: number;
+  ready: boolean;
+}
+
+export interface MergeRejected {
+  index: number;
+  reason: string;
+}
+
+export interface MergeAppliedOp {
+  op: string;
+  scope: string;
+  ok: boolean;
+  target_kp_id?: string | null;
+  name?: string | null;
+  chapter?: string;
+  reason?: string;
+}
+
+export interface MergeScopeStats {
+  added: number;
+  modified: number;
+  merged: number;
+  rejected: number;
+  noop: number;
+}
+
+export interface MergeApplyResponse {
+  course_id: string;
+  standard_book_id: string;
+  standard_rows_updated: number;
+  snapshot: { rows: number; path: string };
+  proposal: {
+    model_ref: string;
+    llm_called: boolean;
+    ops: Record<string, unknown>[];
+    rejected: MergeRejected[];
+  };
+  result: {
+    chapters: MergeScopeStats;
+    points: MergeScopeStats;
+    books: Record<string, { ops: number }>;
+    applied: MergeAppliedOp[];
+  };
+}
+
+/** 合并一步的等待上限：一次模型判定＋逐条落笔（真机按多本教材的量级放宽到 5 分钟）。 */
+export const KP_MERGE_TIMEOUT_MS = 300_000;
+
+export function getCourseMerge(courseId: string, opts?: ApiRequestOptions): Promise<MergeOverview> {
+  return api.get<MergeOverview>(`/learn/courses/${courseId}/merge`, opts);
+}
+
+export function setCourseMergeStandard(
+  courseId: string, bookRef: string, opts?: ApiRequestOptions,
+): Promise<{ standard_book_id: string; rows_updated: number; persisted: boolean }> {
+  return api.put(`/learn/courses/${courseId}/merge/standard`, { book_ref: bookRef }, opts);
+}
+
+/**
+ * POST …/merge/apply：写前快照 → 提案 → 校验 → 自动落笔（R3 甲；人工只做备份）。
+ * `requirement`＝本轮人工要求，入提示词「本轮人工要求」节（≤800 字；空串视同未填，REQ-166）。
+ */
+export function applyCourseMerge(
+  courseId: string,
+  standardBookId?: string,
+  opts?: ApiRequestOptions,
+  requirement?: string,
+): Promise<MergeApplyResponse> {
+  const body: Record<string, string> = {};
+  if (standardBookId) body.standard_book_id = standardBookId;
+  const wanted = (requirement ?? '').trim();
+  if (wanted) body.requirement = wanted;
+  return api.post<MergeApplyResponse>(
+    `/learn/courses/${courseId}/merge/apply`, body, { timeoutMs: KP_MERGE_TIMEOUT_MS, ...opts },
   );
 }
 
@@ -348,8 +477,8 @@ export function putOutline(
 /** 注解用途：章＝章节总结／学习要点，条＝总结与注解（part 与目标层不匹配＝422） */
 export type AnnotationPart = 'summary' | 'key_points' | 'annotation';
 
-/** 按需生成一次的同步等待上限（一次一条，慢生成不透默认 8s） */
-export const ANNOTATION_TIMEOUT_MS = 180000;
+/** 按需生成一次的同步等待上限：全链同档 600s（网关 `QED_LLM_TIMEOUT`、8900→8902 透传、客户腿四处同值） */
+export const ANNOTATION_TIMEOUT_MS = 600_000;
 
 export interface AnnotationGenerateBody {
   course_id: string;

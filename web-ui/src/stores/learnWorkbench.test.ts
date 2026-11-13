@@ -111,7 +111,6 @@ interface Hub {
   /** kp 行（qe_learning 的知识点行）：落笔态与记录的唯一落点 */
   kpRows: Record<string, { status: LearnerKpStatus; learner_note: string }>;
   progress: Array<{ kp_id: string; status: string; note: string | null }>;
-  putOutline: Array<{ book_ref: string; tree: unknown }>;
   pageTexts: Record<string, string>;
   registered: boolean;
   /** `derived.books`（教材级进度＋服务端角色位）：默认空＝角色未知，不过滤 */
@@ -125,7 +124,6 @@ function resetHub() {
   hub.chapters = CHAPTERS.map((chapter) => ({ ...chapter, key_points: [...chapter.key_points] }));
   hub.kpRows = {};
   hub.progress = [];
-  hub.putOutline = [];
   hub.pageTexts = {};
   hub.registered = true;
   hub.bookMeta = [];
@@ -165,12 +163,8 @@ function routes() {
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url.includes('/learn/star-map')) return jsonResponse(STAR);
     if (url.includes('/outline')) {
-      if (init?.method === 'PUT') {
-        hub.putOutline.push(body);
-        return jsonResponse({ course_id: 'ma', book_ref: body.book_ref, outline: outlineRows(body.book_ref) });
-      }
       const book = String(url.match(/[?&]book=([^&]+)/)?.[1] ?? 'b07');
-      // b07 有目录、b05 零目录（自动整理通路按既有口径保留）
+      // b07 有目录、b05 零目录：本面只读，零目录不补写（生成与修正归知识点梳理屏）
       return jsonResponse({ course_id: 'ma', book_ref: book, outline: book === 'b07' ? outlineRows(book) : [] });
     }
     if (url.endsWith('/learn/courses/ma/knowledge-points/sync')) {
@@ -178,13 +172,19 @@ function routes() {
         course_id: 'ma',
         books: [{
           book_ref: 'b07', ok: true, skipped_empty: false,
-          chapters: { created: 0, reused: 2, dropped: 0, orphaned_points: 0 },
-          points: { created: 0, reused: 3, skipped: 0 },
-          detached: 0, excluded: { rejected: 0, reference: 0, point_rows: 0 },
+          chapters: { hit: 2, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
+          points: { hit: 3, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
+          detached: 0, excluded: { rejected: 0, reference: 0, exercise: 0, point_rows: 0 },
+          source: {
+            total: 7, live: 7,
+            by_type: { chapter: 2, point: 3, exercise: 1, other: 1 },
+          },
+          last_promoted_at: '2026-11-05T09:30:00',
+          page_window_mismatch: { chapters: 0, points: 1 },
         }],
         totals: {
-          chapters: { created: 0, reused: 2, dropped: 0, orphaned_points: 0 },
-          points: { created: 0, reused: 3, skipped: 0 },
+          chapters: { hit: 2, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
+          points: { hit: 3, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
         },
       });
     }
@@ -336,14 +336,15 @@ describe('学习工作台 store（v1.0：sequence 读源＋kp 行落笔＋批注
     expect(store().chapters[0].key_points).toEqual([]);
   });
 
-  it('教材按注册顺序并标注可读态；零目录者进场自动整理，未激活者不贡献', async () => {
+  it('教材按注册顺序并标注可读态；零目录者只出空目录、不补写，未激活者不贡献', async () => {
     hub.pageTexts = {
       'b05:2': '目录\n第1章 实数 1\n第2章 完备性 17',
       'b05:3': '第1章 实数\n1.1 有理数与无理数',
     };
     await openWorkbench();
     expect(store().texts.map((t) => [t.bookId, t.active])).toEqual([['b07', true], ['b05', true], ['b01', false]]);
-    expect(hub.putOutline.map((p) => p.book_ref)).toEqual(['b05']);
+    expect(calls.filter((c) => c.startsWith('PUT'))).toEqual([]);
+    expect(store().outline.map((row) => row.book_ref)).toEqual(['b07', 'b07']);
   });
 
   it('选条即读：正文范围与书切到那一条，页请求从该条起页开始', async () => {
@@ -440,17 +441,24 @@ describe('学习工作台 store（v1.0：sequence 读源＋kp 行落笔＋批注
     expect(calls.filter((c) => c.startsWith('GET') && c.includes('/knowledge-points'))).toHaveLength(2);
     expect(calls.filter((c) => c.includes('/annotations/generate'))).toEqual([]);
     expect(store().syncError).toBeNull();
+    expect(store().syncReport?.books[0].source?.by_type).toEqual({
+      chapter: 2, point: 3, exercise: 1, other: 1,
+    });
+    expect(store().syncReport?.books[0].page_window_mismatch).toEqual({ chapters: 0, points: 1 });
   });
 
   it('同步腿不可达：只留一条 syncError，目录与正文仍按上一次的结果在位', async () => {
     await openWorkbench();
     await store().selectPoint('p2');
+    await store().refresh();
+    expect(store().syncReport).not.toBeNull();
     const base = mockFetch.getMockImplementation();
     mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => (
       url.endsWith('/knowledge-points/sync') ? jsonResponse({ detail: '无法连接' }, 503) : base!(url, init)
     ));
     await store().refresh();
     expect(store().syncError).toContain('无法连接');
+    expect(store().syncReport).toBeNull();
     expect(store().pointUnits.map((unit) => unit.kp_id)).toEqual(['p1', 'p2', 'p3']);
     expect(store().selectedKpId).toBe('p2');
   });

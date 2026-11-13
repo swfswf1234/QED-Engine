@@ -51,12 +51,18 @@ describe('EChart 封装（echarts/core 生命周期）', () => {
     expect(chart.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('窗口 resize → chart.resize 自适应', () => {
+  it('窗口 resize 与显式宽度变化 → chart.resize 自适应', () => {
     const chart = fakeChart();
-    render(<EChart option={{}} />);
+    const { rerender } = render(<EChart option={{}} width={400} />);
+    expect(chart.resize).toHaveBeenCalledTimes(1); // 挂载时按显式宽度定画布尺寸
+    chart.resize.mockClear();
     act(() => {
       window.dispatchEvent(new Event('resize'));
     });
+    expect(chart.resize).toHaveBeenCalledTimes(1);
+    // 显式宽度随容器实测值变化（合并弹窗从 0 长起来）也要重算画布
+    chart.resize.mockClear();
+    rerender(<EChart option={{}} width={800} />);
     expect(chart.resize).toHaveBeenCalledTimes(1);
   });
 

@@ -9,7 +9,7 @@
 import { create } from 'zustand';
 import {
   createParseJob, getBook, getBookPage, getPageEdits, getParsingTree, getParseJob,
-  ingestBook as apiIngestBook, listBooks, listParseJobs, putBlockEdit, syncBooks,
+  ingestBook as apiIngestBook, listBooks, listPageStates, listParseJobs, putBlockEdit, syncBooks,
 } from '../api/axiom';
 import { ApiError } from '../api/client';
 import type { BlockEdit, BlockEditInput, BookMeta, PageData, ParseJob, ParsingTreeNode, ParsingTreeSources } from '../api/axiom';
@@ -92,6 +92,8 @@ export interface ParsingStore {
   syncScroll: boolean;
   // 解析任务
   activeJob: ParseJob | null;
+  /** 最近一次全本任务（pages 缺省；终态也保留）：行2 三色进度条的读数源 */
+  lastFullJob: ParseJob | null;
   jobError: string | null;
   /** 提交闸门：POST /parse-jobs 在途即 true，按钮禁用防连点重复建任务（与 ingestBusy 同口径） */
   jobSubmitting: boolean;
@@ -121,6 +123,8 @@ export interface ParsingStore {
   resetRegionDraft: () => void;
   ingestBook: (bookId: string) => Promise<void>;
   createParseJob: (pages?: number[], bookId?: string) => Promise<void>;
+  /** 未解析/失败页清单（可读作用域内无可读产物的页；8902 不可达时退回最近全本 failed_pages） */
+  fetchPendingPages: (bookId?: string) => Promise<number[]>;
   submitEdit: (blockIndex: number, input: BlockEditInput) => Promise<boolean>;
   confirmPageBlocks: (blockCount: number, skipIndex: number) => Promise<{ confirmed: number; skipped: number }>;
   clearCompare: () => void;
@@ -128,6 +132,13 @@ export interface ParsingStore {
 
 /** 任务轮询令牌（新任务/退出工作台即作废） */
 let pollToken = 0;
+
+/** 全本任务（pages 缺省）：只有它才代表书级解析进度；单页任务的 total 只是页子集大小 */
+const isFullBookJob = (job: ParseJob) => !job.pages || job.pages.length === 0;
+
+/** AF 四终态（ADR 0007 决定 1）：partial/interrupted 同样不会再有进展，必须停轮询 */
+const isTerminalJob = (job: ParseJob) =>
+  job.status === 'completed' || job.status === 'partial' || job.status === 'failed' || job.status === 'interrupted';
 
 export const useParsingStore = create<ParsingStore>((set, get) => {
   const setPage = (pageNo: number, patch: Partial<PageEntry>) =>
@@ -154,8 +165,8 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
     for (;;) {
       const job = await getParseJob(jobId).catch(() => null);
       if (token !== pollToken || !job) return;
-      set({ activeJob: job });
-      if (job.status === 'completed' || job.status === 'failed') {
+      set({ activeJob: job, ...(isFullBookJob(job) ? { lastFullJob: job } : {}) });
+      if (isTerminalJob(job)) {
         if (job.status === 'failed') set({ jobError: job.error ?? job.progress?.error ?? '解析任务失败' });
         const s = get();
         if (s.compareBookId) {
@@ -198,6 +209,7 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
     renderMode: 'stream',
     syncScroll: true,
     activeJob: null,
+    lastFullJob: null,
     jobError: null,
     jobSubmitting: false,
     ingestBusy: {},
@@ -248,15 +260,20 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
         regionDraft: { added: [], deleted: [], merged: [] },
         drawMode: false,
         activeJob: null,
+        lastFullJob: null,
         jobError: null,
         edits: {},
       });
       const detail = await getBook(bookId).catch(() => null);
       if (detail && get().compareBookId === bookId) set({ compareBook: detail });
-      // 防重闸门·重开恢复：该书在服务端有非终态任务即恢复 activeJob 并续轮询
-      // （否则重开工作台后 activeJob=null，可重复建任务压垮本地模型）
-      const list = await listParseJobs(bookId, ['queued', 'running']).catch(() => null);
-      const runningJob = list?.jobs.find((j) => j.active) ?? list?.jobs[0];
+      // 一次全量列表兼顾两件事：① 防重闸门·重开恢复（有非终态任务即回填并续轮询，
+      // 否则重开后 activeJob=null，可重复建任务压垮本地模型）；② 行2 三色条的读数源
+      // ＝最近一次全本任务（终态也回填，重开仍看得见上次解析的成败构成）。
+      const list = await listParseJobs(bookId).catch(() => null);
+      const jobs = list?.jobs ?? [];
+      const runningJob = jobs.find((j) => j.status === 'queued' || j.status === 'running') ?? null;
+      const lastFull = jobs.find(isFullBookJob) ?? null;
+      if (get().compareBookId === bookId) set({ lastFullJob: lastFull });
       if (runningJob && get().compareBookId === bookId) {
         set({ activeJob: runningJob });
         void pollJob(String(runningJob.id));
@@ -370,8 +387,27 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
         set({ jobError: `解析任务提交失败：${errText(err)}` });
         return;
       }
-      set({ activeJob: job });
+      set({ activeJob: job, ...(isFullBookJob(job) ? { lastFullJob: job } : {}) });
       void pollJob(String(job.id));
+    },
+
+    fetchPendingPages: async (bookIdArg) => {
+      const bookId = bookIdArg ?? get().compareBookId;
+      if (!bookId) return [];
+      let pending: number[] | null = null;
+      const states = await listPageStates(bookId).catch(() => null);
+      if (states) {
+        pending = states.pages
+          .filter((p) => !(p.status === 'parsed' && p.has_artifact))
+          .map((p) => p.page_no);
+      }
+      const failedPages = get().lastFullJob?.failed_pages ?? [];
+      if (pending === null) return [...new Set(failedPages)].sort((a, b) => a - b);
+      if (!failedPages.length) return pending;
+      // 已由后续页子集任务补齐的失败页不再重解析；交不出交集时按现状缺页处理
+      const missing = new Set(pending);
+      const retry = failedPages.filter((pageNo) => missing.has(pageNo));
+      return retry.length ? retry.sort((a, b) => a - b) : pending;
     },
 
     submitEdit: async (blockIndex, input) => {
@@ -430,6 +466,7 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
         regionDraft: { added: [], deleted: [], merged: [] },
         drawMode: false,
         activeJob: null,
+        lastFullJob: null,
         comparePageNo: 1,
       });
     },

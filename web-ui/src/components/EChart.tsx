@@ -58,5 +58,12 @@ export default function EChart({ option, height = 320, width, onSelect }: EChart
     chartRef.current?.setOption(option, true);
   }, [option]);
 
+  // 显式宽度随容器实测值变化时（如合并弹窗从 0 长起来）也要重算画布像素尺寸，
+  // 否则 div 变宽而 canvas 停在 init 尺寸（REQ-166 真机取证）
+  useEffect(() => {
+    chartRef.current?.resize();
+    chartRef.current?.setOption(optionRef.current, true);
+  }, [width, height]);
+
   return <div ref={ref} style={{ width: width ?? '100%', height }} />;
 }

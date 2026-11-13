@@ -4,7 +4,7 @@
 任务类型：B
 最后更新：2026-10-01
 关联 ADR：无新增（沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；
-共享表族约定见 [ADR 0009](../../../history/adr/v0.1/0009-shared-qed-tables.md)，所有权例外判例
+共享表族约定见 [ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)，所有权例外判例
 `qed_llm_calls` 与 `qed_learn_*`——是否为此再立 ADR 属待裁项 D1）
 关联设计：[database-design.md](../../../architecture/database-design.md)（qed_* 共享表族与学习表族节，
 第四张共享表登记去处）、[api-contracts.md](../../../architecture/api-contracts.md) §⑥（学习域端点契约）、

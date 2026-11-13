@@ -7,18 +7,24 @@
  *   `parseBookLabel(book).label === '已完成'`，本屏不另造第二套完成判定。
  * - **类型四值**（`KA-44`）：行上的 `node_type`（章节／知识点／习题／其他）是读面派生键，屏侧只呈现；
  *   旧读面缺键时按层数退「一层＝章节、其余＝知识点」。点行已随 T14 删净，缓冲只吃目录行。
- * - **完成判据＝读时三数**（`progressOfKpNodes`）：目录行数 > 0、章节与知识点行自身 `summary` 非空
- *   （习题／其他按令不需要总结、不入账）。`rejected` 行不吃；遗留 `node_kind='point'` 行的空总结仍计入
- *   `emptySummaries`（旧书不因点行退役被误判完成）。
- * - **两条在册写腿**＝详情总结 `PATCH /kp/nodes/{node_id}`（带 `if_rev`，乐观并发在屏侧收口）＋
- *   梳理批次 `POST /kp-jobs`（W9：整本或选中行的页区间，可附人工评审意见；第九令⑤补 `stage:'content'` 只补内容）。
- *   第三条＝知识点单点重生成 `POST /kp/nodes/{node_id}/summary`（W25③，详情面「重新生成总结」）。目录整树
- *   `PUT …/outline`、确认位 `POST …/confirm` 等仍在册但本批不放行；屏侧不绕回根侧。
- * - **详情面按类型三形**（W27）：章节＝总结可改＋导读只读；知识点＝所属章的总结与导读只读＋本点总结可改＋
- *   「重新生成总结」；习题／其他＝只名称与类型标注，页脚三钮（上一个／保存结果／下一个）不可用。
- *   上一个／下一个只走**同级行页序**（`siblingRowsOf`），不再铺「本章知识点」列表。
+ * - **书级三态判据＝AF 派生位**（用户 2026-11-06 裁乙案）：完成＝工作区回包 `stage.done`（AF 端按
+ *   「总结全覆盖 ∧ 全行确认 ∧ 未定位零枚」三条件合取判），屏侧不拿弱口径自凑；在飞批次一律按梳理中呈现。
+ *   旧的三数（`progressOfKpNodes`）只作读数素材（行数／空总结），不再单独构成完成判据。
+ * - **在册写腿**＝详情总结 `PATCH /kp/nodes/{node_id}`（带 `if_rev`，乐观并发在屏侧收口）＋
+ *   梳理批次 `POST /kp-jobs`（W9：整本或选中行的页区间，可附人工评审意见；第九令⑤补 `stage:'content'` 只补内容）＋
+ *   知识点单点重生成 `POST /kp/nodes/{node_id}/summary`（W25③，详情面「重新生成总结」）＋
+ *   **确认位** `POST /kp/nodes/{node_id}/confirm`（W8：详情面确认／撤回，422 的缺项清单与 200 同形）＋
+ *   **人工补锚** `PATCH /kp/nodes/{node_id}` 的 `anchors` 键（W9：详情面「所属页」整组换锚，带 `if_rev`）。
+ *   目录整树 `PUT …/outline` 等仍在册但本批不放行；屏侧不绕回根侧。
+ * - **详情面按类型三形**（W27）：章节＝总结可改＋「生成本章总结」＋导读只读＋「生成本章学习导读」；知识点＝
+ *   所属章的总结与导读只读＋本点总结可改＋「重新生成总结」；习题／其他＝只名称与类型标注，页脚三钮不可用。
+ *   三段成品的生成入口全在本面（2026-11-05 用户令），学习面只展示。
+ *   上一个／下一个只走**同级行页序**（`siblingRowsOf`），不再铺「本章知识点」列表；
+ *   两者与目录点击共用 `selectNode` 一枚游标，目录选中线、正文页区间、详情同点移动。
  * - 页区间不是列：读面派生两键 `page_start`／`page_end`（`KA-42`：目录行＝到下一枚目录行起点前 −1 页，点行＝
  *   自己锚点两端）优先，缺键（在飞 `draft` 行、旧读面）才退回 `anchors` 的最小／最大页（`KA-25`：缺省＝整本，故允许空）。
+ *   同页两点按块分读＝派生块段两键 `start_block`／`end_block`（`KA-67`）：中栏与读数共用 `bodyCutOf`／`bodyTailOf`
+ *   两刀，一个点只读自己那段，不越界到下一个点的标题与正文。
  * - 在飞判据按 `KA-4`／`KA-9`：只认批次进度面的 `in_flight` 与本批 `draft` 行数；流水缺席不等于完成、
  *   读失败不翻判据（崩掉的批次仍留 draft 行），超限只停表、状态保持 running 并指回「刷新」。
  * - **第七令（W16）＝反馈只走弹窗那一句**：受理／拒绝／收口／失败／未写出／停表六口各出一句 antd `message`，
@@ -30,8 +36,13 @@ import { ApiError, describeError } from '../api/client';
 import { getBookPage, getParsingTree } from '../api/axiom';
 import type { PageData, ParsingTreeNode } from '../api/axiom';
 import { parseBookLabel } from './dashboard';
-import { createKpJob, getKpJobProgress, getKpNarrative, getKpWorkspace, patchKpNode, regenerateKpSummary } from '../api/kp';
-import type { KpGenStatus, KpJobProgress, KpNode, KpNodeKind, KpReadNodeType } from '../api/kp';
+import {
+  confirmKpNode, createKpJob, generateKpNarrative, getKpJobProgress, getKpNarrative, getKpWorkspace,
+  patchKpNode, regenerateKpSummary,
+} from '../api/kp';
+import type {
+  KpBookStage, KpExercise, KpExerciseStatus, KpGenStatus, KpJobProgress, KpNode, KpNodeKind, KpReadNodeType,
+} from '../api/kp';
 import { blocksOf } from '../components/parsing/CompareView';
 import { blockText } from '../components/parsing/blocks';
 import { PAGE_BATCH, POINT_KEY_PREFIX, rangeOfRef } from './learnWorkbench';
@@ -41,13 +52,16 @@ import type { PageEntry, PageRange } from './learnWorkbench';
 export const LOCAL_KEY_PREFIX = 'local:';
 /** 中栏未选中目录行时的默认落点＝第 1 页（封面／书名页，用户规划第⑤条） */
 export const COVER_PAGE = 1;
-/** 「知识点合并梳理」的点亮阈值＝本课程已梳理完成教材数 ≥ 2（第四批问答：读数改课程口径） */
+/** 「知识点合并梳理」的点亮阈值＝本课程整本确认（绿）教材数 ≥ 2（第四批问答：读数改课程口径） */
 export const MERGE_MIN_DONE_BOOKS = 2;
 /** 批次进度轮询间隔与上限（上限＝20 分钟：整本轮次可跑很久，超限只停表不判失败） */
 export const KP_JOB_POLL_MS = 3000;
 export const KP_JOB_MAX_POLLS = 400;
 /** 人工评审意见上限＝对方 `KA-31`（超限 422 不截断，屏侧同值只为早点可见拒绝） */
 export const KP_REVIEW_NOTE_MAX_LEN = 2000;
+
+/** 一键生成的默认修改建议（`KA-48`）：已有成品时按它做简化与通俗化，人可改可清空 */
+export const KP_REVISION_NOTE_DEFAULT = '参照已有内容，做简化和通俗化处理';
 /** 弹窗这一轮跑哪条腿：`outline`＝重新解析目录（默认）、`content`＝只补内容（`KA-43`） */
 export type KpParseStage = 'outline' | 'content';
 /** 没有书号就没有提交目标（两枚按钮共用同一句拒绝，不各写一套话术） */
@@ -56,6 +70,47 @@ const NO_BOOK_MESSAGE = '先选一本教材：没有 book_id 就没有提交目�
 export const KP_JOB_STOP_MESSAGE = '本批轮询已停表：批次可能仍在跑，点「刷新」重读工作区与账面。';
 /** 流水缺席那一句（`KA-9`：禁拿缺席当完成，报的是「没写出」而不是「已完成」） */
 const KP_JOB_NO_LEDGER_MESSAGE = '本批已不在飞，但流水未写出：账面结果以工作区读数为准。';
+
+/**
+ * 题包状态三值的中文文案（唯一常量表，2026-11-07 用户令）：屏上只出这三句，
+ * AF 的键名不上屏、也不反译成别的词。用例顾守三对一（键与文案逐对相等）。
+ */
+export const EXERCISE_STATUS_LABEL: Record<KpExerciseStatus, string> = {
+  complete: '题解齐',
+  problem_only: '仅题面',
+  source_missing: '题面未取到',
+};
+
+/** 题包正文的三段（`## 题目`／`## 解答`／`## 来源`；来源行是文本、不另解析） */
+export interface ExercisePackSections {
+  problem: string;
+  solution: string;
+  source: string;
+}
+
+/** 题包正文 → 三段：只按二级标题切，标题以外的行（含 `# 题号`）不进任何一段 */
+export function exercisePackSections(text: string): ExercisePackSections {
+  const names = { 题目: 'problem', 解答: 'solution', 来源: 'source' } as const;
+  const buckets: Record<keyof ExercisePackSections, string[]> = { problem: [], solution: [], source: [] };
+  let current: keyof ExercisePackSections | null = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^#\s/.test(line)) {
+      current = null;
+      continue;
+    }
+    const heading = line.match(/^##\s*(题目|解答|来源)\s*$/);
+    if (heading) {
+      current = names[heading[1] as keyof typeof names];
+      continue;
+    }
+    if (current) buckets[current].push(line);
+  }
+  return {
+    problem: buckets.problem.join('\n').trim(),
+    solution: buckets.solution.join('\n').trim(),
+    source: buckets.source.join('\n').trim(),
+  };
+}
 
 /** 目录行的缓冲态（`af_kp` 行的可编辑镜像＋本地新增） */
 export interface DraftNode {
@@ -70,6 +125,8 @@ export interface DraftNode {
   pageEnd: number | null;
   /** 起点页那枚锚的最小块号；`null`＝该锚没带块号，中栏按整页起 */
   startBlock: number | null;
+  /** 终点页上属于本行的最后一块（派生 `end_block`）；`null`＝整页止，同页两点按块切尾 */
+  endBlock: number | null;
   summary: string;
   /** 四值展示类型（`node_type` 读键；旧读面缺键按层数退章节／知识点） */
   nodeType: KpReadNodeType;
@@ -87,6 +144,8 @@ export interface DraftNode {
 export interface KpJobState {
   genBatch: string;
   phase: 'running' | 'ok' | 'failed';
+  /** 本批跑的腿：决定在飞灰字与收口那句话（目录／内容／习题） */
+  stage: KpParseStage | 'exercise';
   /** 本批计数（五键恒发，缺格记 0） */
   counts: Record<string, number>;
   /** 一句账面读数：失败原文、轮询超限提示、流水未写出提示 */
@@ -102,23 +161,17 @@ export interface SectionStats {
   chars: number;
 }
 
-/** 置灰五项（换源后：`reparse` 与 `kp.workspace` 已放行、`kp.detail_write` 换成在册的导读写腿） */
+/** 置灰四项（换源后：`reparse`／`kp.workspace`／生成腿／W8 确认腿均已放行，`kp.detail_write` 换成在册的导读写腿） */
 export type DisabledLeg =
-  | 'outline.submit' | 'kp.confirm' | 'kp.review_flags' | 'kp.export'
+  | 'outline.submit' | 'kp.review_flags' | 'kp.export'
   | 'narrative.write';
 
-/** 乙类＝端点在册但本批放行范围外（现网没有丙类：生成腿已由 W25③ 的单点重生成补齐） */
+/** 乙类＝端点在册但本批放行范围外（现网没有丙类：生成腿由 W25③ 补齐、确认腿由 W8 放行） */
 export const DISABLED_LEGS: { leg: DisabledLeg; label: string; text: string; kind: 'out-of-scope' }[] = [
   {
     leg: 'outline.submit',
     label: '提交目录',
     text: '端点在册・本批放行范围外（`PUT /books/{book_id}/kp/outline` 一按即改 8902 的目录正本）',
-    kind: 'out-of-scope',
-  },
-  {
-    leg: 'kp.confirm',
-    label: '确认与撤回',
-    text: '端点在册・本批放行范围外（`POST /kp/nodes/{node_id}/confirm` 是唯一人工终局位，确认腿随下一批次放行）',
     kind: 'out-of-scope',
   },
   {
@@ -147,6 +200,8 @@ export interface CatalogBook {
   label: string;
   /** `parseBookLabel` 的书级结局（「已完成」才入选项） */
   parse_label: string;
+  /** AF `doc_kind`：`textbook`／`exercise`；空串=未声明（选书行两框都不列，受理必 422） */
+  doc_kind: string;
 }
 
 export interface CatalogCourse {
@@ -163,17 +218,58 @@ export interface CatalogDomain {
   courses: CatalogCourse[];
 }
 
-/** 单本教材的完成态事实：目录行数、子树里没点的目录行、总结为空的在册点行 */
+/**
+ * 单本教材的梳理态事实：目录行数、子树里没点的目录行、总结为空的在册点行，
+ * 外加「由 AF 回包直接搬来、屏侧不自行判定」的位：
+ * `afDone`＝`stage.done`（三条件合取在 AF 端判；键缺席／旧读数一律不为真）、
+ * `exerciseDone`＝`exercise.done`（习题书唯一完成读法）、`exerciseRows`＝题行数（判「未开始／梳理中」）、
+ * `inFlight`＝`in_flight_batch` 非空（在飞不算绿）。各键都可缺，缺席按 `false`／零。
+ */
 export interface BookProgress {
   rows: number;
   pending: number;
   emptySummaries: number;
+  /** AF／根侧回包的书级派生读数原值：四态的机器口径只从这里取，屏侧不自算空总结与未定位 */
+  stage?: KpBookStage;
+  afDone?: boolean;
+  exerciseDone?: boolean;
+  exerciseRows?: number;
+  inFlight?: boolean;
 }
 
-/** 已完成 ⇔ 目录行 > 0 且章节／知识点行的总结都非空 且遗留点行（若有）的总结也非空 */
-export function bookDone(progress: BookProgress | undefined): boolean {
-  if (!progress) return false;
-  return progress.rows > 0 && progress.pending === 0 && progress.emptySummaries === 0;
+/** 书级四态（唯一出处）：未开始＝无在册目录行；梳理中＝有行或批次在飞；
+ *  机器梳理完成＝阶段读数齐、确认未满（浅绿）；完成＝AF 派生 `done`（深绿）。 */
+export type BookStage = 'none' | 'curating' | 'machine' | 'done';
+
+/** 书种分维（2026-11-07 习题集面）：教材认 `stage.done`，习题集只认 `exercise.done`，两维互不冒充 */
+export type BookFace = 'textbook' | 'exercise';
+
+/**
+ * 逐本判态：在飞优先于绿（重新解析期间即使旧行三条件已齐也是「梳理中」），
+ * `afDone` 只认 AF 回包的原值——屏侧不拿总结齐、确认位之类的弱口径凑一代假绿。
+ * 浅绿（机器梳理完成）同样只认回包的 `stage` 读数：有行、空总结零、未定位零、确认未满；
+ * 任一缺口或旧回包缺 stage 都退回梳理中，不凭屏侧三数自造。
+ * 习题集是另一维：`stage.done` 的统计域只有章／点，习题书上恒不构成完成，只认 `exercise.done`。
+ */
+export function stageOfBook(progress: BookProgress | undefined, kind: BookFace = 'textbook'): BookStage {
+  if (!progress) return 'none';
+  if (progress.inFlight === true) return 'curating';
+  if (kind === 'exercise') {
+    if (progress.exerciseDone === true) return 'done';
+    return (progress.exerciseRows ?? 0) > 0 ? 'curating' : 'none';
+  }
+  if (progress.afDone === true) return 'done';
+  const stage = progress.stage;
+  if (
+    stage !== undefined
+    && stage.rows > 0
+    && stage.blank_summaries === 0
+    && stage.unlocated_rows === 0
+    && stage.endorsed_rows < stage.rows
+  ) {
+    return 'machine';
+  }
+  return progress.rows > 0 ? 'curating' : 'none';
 }
 
 /** `rejected`＝让位的行：对方工作区照发（不藏行），屏侧一律不吃 */
@@ -255,8 +351,19 @@ export function mergeProgress(byBook: Map<string, BookProgress>): BookProgress {
 }
 
 /**
- * 解析树 → 三框候选：只保留「解析已完成」的教材（补充令），
- * 领域与课程的顺序一律保持服务端返回序（不另排）。
+ * 书籍显示名＝树节点标题（后端已按 `display_title or title or book_id` 收口）＋卷册尾缀 `part`：
+ * 尾缀已在标题里（`display_title` 自带或书名本身写了「上册」）时不重复拼；空卷＝单卷本，只出书名。
+ */
+function bookTitleOf(book: ParsingTreeNode): string {
+  const base = String(book.title || book.book?.title || book.book?.book_id || '').trim();
+  const part = String(book.book?.part ?? '').trim();
+  if (!part || !base || base.includes(part)) return base;
+  return `${base} ${part}`;
+}
+
+/**
+ * 解析树 → 三框候选：只保留「解析已完成」的书（补充令），领域与课程的顺序一律保持服务端返回序。
+ * 书种随行带出（`doc_kind`）：两枚选框各取一维，未声明种类的书保留在目录里但两框都不列。
  */
 export function catalogOf(nodes: readonly ParsingTreeNode[]): CatalogDomain[] {
   const domains: CatalogDomain[] = [];
@@ -270,13 +377,50 @@ export function catalogOf(nodes: readonly ParsingTreeNode[]): CatalogDomain[] {
         if (book.type !== 'book' || !book.book?.book_id) continue;
         const meta = book.book;
         if (parseBookLabel(meta).label !== '已完成') continue;
-        books.push({ book_id: meta.book_id, label: book.title, parse_label: '已完成' });
+        books.push({
+          book_id: meta.book_id,
+          label: bookTitleOf(book),
+          parse_label: '已完成',
+          doc_kind: String(meta.doc_kind ?? ''),
+        });
       }
       courses.push({ course_id: course.courseId, name: course.title, domain_id: domain.domainId ?? '', books });
     }
     domains.push({ domain_id: domain.domainId ?? '', name: domain.title, courses });
   }
   return domains;
+}
+
+/** 教材框候选：只出 `doc_kind='textbook'`（未声明种类不列；受理必 422，不先放进来再报错） */
+export function textbooksOf(course: CatalogCourse | null | undefined): CatalogBook[] {
+  return (course?.books ?? []).filter((book) => book.doc_kind === 'textbook');
+}
+
+/** 习题集框候选：只出 `doc_kind='exercise'` */
+export function exerciseBooksOf(course: CatalogCourse | null | undefined): CatalogBook[] {
+  return (course?.books ?? []).filter((book) => book.doc_kind === 'exercise');
+}
+
+/** 书籍框候选：教材与习题集同列一框（种类只作行尾徽章），服务端序即显示序 */
+export function booksOf(course: CatalogCourse | null | undefined): CatalogBook[] {
+  return (course?.books ?? []).filter((book) => book.doc_kind === 'textbook' || book.doc_kind === 'exercise');
+}
+
+/** 已解析却未声明种类的书数：两个选框都不列，屏上如实说明（不是「没有已解析的书」） */
+export function undeclaredKindCount(course: CatalogCourse | null | undefined): number {
+  return (course?.books ?? []).filter((book) => book.doc_kind !== 'textbook' && book.doc_kind !== 'exercise').length;
+}
+
+/** 书号 → 显示名（模式徽章与目标教材提示共用；书不在本课程时返回空串，屏上退成 id） */
+export function bookLabelOf(domains: readonly CatalogDomain[], bookId: string | null | undefined): string {
+  if (!bookId) return '';
+  for (const domain of domains) {
+    for (const course of domain.courses) {
+      const hit = course.books.find((book) => book.book_id === bookId);
+      if (hit) return hit.label;
+    }
+  }
+  return '';
 }
 
 /** 与对方 `af_kp.norm_key` 同口径：全角→半角、空白折叠、小写 */
@@ -294,11 +438,16 @@ export function normKey(name: string): string {
 
 /**
  * 来源锚的最小／最大页＝这一行的页区间（`KA-25`：无锚页即整本，屏上不编造区间）；
- * 起点块号＝起点页那枚锚的最小块号，没带块号即 `null`。
- * 两枚派生键（`KA-42`：目录行到下一枚目录行起点前 −1 页、点行自己锚点两端）优先——读面切好的区间
- * 才是正文那一段，锚点最小／最大页只是它没有派生键时的退路（在飞 `draft` 行、旧读面）。
+ * 起点块号＝起点页那枚锚的最小块号，没带块号即 `null`；终点块号＝终点页上属于本行的最后一块。
+ * 三枚派生键（`KA-42`／`KA-67`：目录行到下一枚目录行起点前 −1 页、同页两点按块分读）优先——读面切好的
+ * 区间与块段才是正文那一段，锚点只是读面没给派生键时的退路（在飞 `draft` 行、旧读面）。
  */
-function anchorRange(row: KpNode): { start: number | null; end: number | null; startBlock: number | null } {
+function anchorRange(row: KpNode): {
+  start: number | null;
+  end: number | null;
+  startBlock: number | null;
+  endBlock: number | null;
+} {
   const anchors = (row.anchors ?? []).filter((anchor) => typeof anchor.page === 'number' && Number.isInteger(anchor.page));
   const derivedStart = typeof row.page_start === 'number' && Number.isInteger(row.page_start) && row.page_start > 0
     ? row.page_start
@@ -309,12 +458,20 @@ function anchorRange(row: KpNode): { start: number | null; end: number | null; s
   const starts = anchors.map((anchor) => anchor.page);
   const start = derivedStart ?? (starts.length === 0 ? null : Math.min(...starts));
   const end = derivedEnd ?? (starts.length === 0 ? null : Math.max(...starts));
-  if (start === null) return { start: null, end: null, startBlock: null };
+  if (start === null) return { start: null, end: null, startBlock: null, endBlock: null };
   const blocks = anchors
     .filter((anchor) => anchor.page === start)
     .flatMap((anchor) => anchor.block_indexes ?? [])
     .filter((index): index is number => typeof index === 'number' && Number.isInteger(index));
-  return { start, end, startBlock: blocks.length === 0 ? null : Math.min(...blocks) };
+  const anchorBlock = blocks.length === 0 ? null : Math.min(...blocks);
+  // 派生键在场就只认它（`null`＝那端整页，不再回落锚点）：起点被游标抬到别的页时块号本就该为空
+  const startBlock = row.start_block !== undefined && row.start_block !== null && Number.isInteger(row.start_block) && row.start_block >= 0
+    ? row.start_block
+    : (row.start_block === undefined ? anchorBlock : null);
+  const endBlock = typeof row.end_block === 'number' && Number.isInteger(row.end_block) && row.end_block >= 0
+    ? row.end_block
+    : null;
+  return { start, end, startBlock, endBlock };
 }
 
 /** 目录行前序铺平：同父内按 `order_hint` 升序（父不在集合里的行就地按根处理） */
@@ -370,6 +527,7 @@ export function buildDraft(rows: readonly KpNode[]): DraftNode[] {
       pageStart: range.start,
       pageEnd: range.end,
       startBlock: range.startBlock,
+      endBlock: range.endBlock,
       summary: row.summary ?? '',
       nodeType: readNodeType(row, depth),
       orderHint: row.order_hint ?? index,
@@ -418,6 +576,40 @@ export function orderedDraft(nodes: readonly DraftNode[]): DraftNode[] {
 export function pageOrderedDraft(nodes: readonly DraftNode[]): DraftNode[] {
   const rank = (node: DraftNode) => node.pageStart ?? Number.MAX_SAFE_INTEGER;
   return [...nodes].sort((a, b) => rank(a) - rank(b) || a.orderHint - b.orderHint || a.key.localeCompare(b.key));
+}
+
+/**
+ * 展示态的整树页序（2026-11-06 用户令「按书页顺序展示全文」）：同一父行内先按起点页升序，
+ * 同页退回 `order_hint`。`order_hint` 是读到的行序，附件页（前言／符号表／习题／参考书目）
+ * 会被上游整批排在章序之前——那是库序，不是读这本书的顺序。编辑态仍走库序，
+ * 否则上移／下移换的是 `order_hint`，屏上看不出变化。
+ */
+export function pageOrderedTree(nodes: readonly DraftNode[]): DraftNode[] {
+  const byParent = new Map<string | null, DraftNode[]>();
+  const keys = new Set(nodes.map((node) => node.key));
+  for (const node of nodes) {
+    const parent = node.parentKey && keys.has(node.parentKey) ? node.parentKey : null;
+    const bucket = byParent.get(parent) ?? [];
+    bucket.push(node);
+    byParent.set(parent, bucket);
+  }
+  const out: DraftNode[] = [];
+  const walk = (parentKey: string | null) => {
+    [...(byParent.get(parentKey) ?? [])]
+      .sort(
+        (a, b) =>
+          (a.pageStart ?? Number.MAX_SAFE_INTEGER) - (b.pageStart ?? Number.MAX_SAFE_INTEGER) ||
+          a.orderHint - b.orderHint ||
+          a.key.localeCompare(b.key),
+      )
+      .forEach((node) => {
+        if (out.includes(node)) return;
+        out.push(node);
+        walk(node.key);
+      });
+  };
+  walk(null);
+  return out;
 }
 
 /** 整树的形状校验（对方 `af_kp` 目录判据的同口径镜像）：返回逐条可见拒绝的理由 */
@@ -475,6 +667,7 @@ export function addLocalNode(
     pageStart: range?.start ?? null,
     pageEnd: range?.end ?? null,
     startBlock: range?.startBlock ?? null,
+    endBlock: null,
     summary: '',
     nodeType: parentKey ? 'point' : 'chapter',
     orderHint: siblingMax + 1,
@@ -516,14 +709,35 @@ export function bodyCutOf(row?: DraftNode | null): BodyCut | null {
   return { page: row.pageStart, block: row.startBlock };
 }
 
-/** 起点页只从锚给的那枚块起（块号空间与对方 `block_indexes` 同源）；越界切空＝回落整页，不把正文清成空屏 */
-export function cutFromStart<T>(rows: T[], pageNo: number, cut: BodyCut | null): T[] {
-  if (!cut || pageNo !== cut.page || cut.block <= 0) return rows;
-  const sliced = rows.slice(cut.block);
+/**
+ * 终点页那一刀的载体＝终点页号＋属于本行的末块（派生 `end_block`，`KA-67`）。
+ * 与起点刀不同，块号 0 是真切点（本行只占这一页首块）；缺失／没有终点页＝整页止。
+ */
+export function bodyTailOf(row?: DraftNode | null): BodyCut | null {
+  if (!row || row.pageEnd === null || row.endBlock === null || row.endBlock < 0) return null;
+  return { page: row.pageEnd, block: row.endBlock };
+}
+
+/**
+ * 一页的块段切法（`KA-67` 两刀的唯一判据，渲染与读数共用）：起点刀与终点刀都在**原页块号空间**里取下标，
+ * 最后只切一刀——同页两点各占一段，不把起点刀之后的数组下标当终点刀。
+ * 起点刀：块号 0／越界＝整页起；终点刀：块号负／越界（含末块）＝整页止；两端都不切＝原样返回。
+ */
+export function cutBody<T>(rows: T[], pageNo: number, cut: BodyCut | null, tail: BodyCut | null): T[] {
+  const start = cut && cut.page === pageNo && cut.block > 0 && cut.block < rows.length ? cut.block : 0;
+  const stop = tail && tail.page === pageNo && tail.block >= 0 && tail.block < rows.length - 1
+    ? tail.block + 1
+    : rows.length;
+  if (start <= 0 && stop >= rows.length) return rows;
+  const sliced = rows.slice(start, Math.max(stop, start));
   return sliced.length > 0 ? sliced : rows;
 }
 
-export function sectionStatsOf(pages: Record<number, PageEntry>, cut?: BodyCut | null): SectionStats {
+export function sectionStatsOf(
+  pages: Record<number, PageEntry>,
+  cut?: BodyCut | null,
+  tail?: BodyCut | null,
+): SectionStats {
   const numbers = Object.keys(pages).map(Number).sort((a, b) => a - b);
   let blocks = 0;
   let chars = 0;
@@ -532,7 +746,7 @@ export function sectionStatsOf(pages: Record<number, PageEntry>, cut?: BodyCut |
     const data = pages[pageNo]?.data;
     if (!data) continue;
     loaded += 1;
-    const rows = cutFromStart(blocksOf(data), pageNo, cut ?? null);
+    const rows = cutBody(blocksOf(data), pageNo, cut ?? null, tail ?? null);
     blocks += rows.length;
     chars += rows.reduce((sum, block) => sum + blockText(block).length, 0);
   }
@@ -553,6 +767,10 @@ export interface DetailTarget {
   index: number;
   summary: string;
   rev: number;
+  /** 人工确认位（`af_kp.confirmed`）：0／1，屏侧只经确认腿改写 */
+  confirmed: number;
+  /** 起点页（`page_start` 派生键或 `anchors` 最小页）：W9「所属页」的屏上现值 */
+  pageStart: number | null;
 }
 
 export interface NarrativeState {
@@ -586,12 +804,33 @@ export function parseLitOf(
   return { all: true, reparse: !outlineEmpty, content: !outlineEmpty };
 }
 
+/** 题包正文的屏侧缓存：一题一条读腿，`epoch` 换代后重取 */
+export interface ExercisePackState {
+  loading: boolean;
+  content: string;
+  error: string;
+}
+
 export interface KpReviewStore {
   domainId: string | null;
   domainName: string;
   courseId: string | null;
   courseName: string;
   bookId: string | null;
+  /** 当前屏面：教材面 or 习题集面（两框各自记住选择，切面不改另一框） */
+  bookKind: BookFace;
+  textbookId: string | null;
+  exerciseBookId: string | null;
+  /** 习题读面（`exercise` 键原样；教材／读不到为 null） */
+  exercise: KpExercise | null;
+  /** 题包正文缓存（题行 → 读腿结果） */
+  exercisePacks: Record<string, ExercisePackState>;
+  /** 缓存代：一次受理后 +1，已挂载的题框随 key 换代重取 */
+  exercisePacksEpoch: number;
+  /** 勾选重解析的题行（确认行不可选） */
+  exerciseSelected: string[];
+  /** 配套目标（人工指定；null＝独立模式） */
+  exerciseTargetId: string | null;
   domains: CatalogDomain[];
   /** 当前领域的完成态扫描结果（course_id → book_id → 事实） */
   progress: Map<string, Map<string, BookProgress>>;
@@ -610,6 +849,10 @@ export interface KpReviewStore {
   detail: DetailTarget | null;
   detailNarrative: NarrativeState;
   detailSaving: boolean;
+  /** 一键生成的两段进度（`null`＝不在生成）：章先 `summary` 后 `narrative`，点只走 `summary` */
+  detailGenerating: 'summary' | 'narrative' | null;
+  /** 确认腿在途（与总结保存分开：两枚钮各自 loading，不共享灰态） */
+  detailConfirming: boolean;
   detailError: string | null;
   /** 工作区回显的在飞批次号（`find_draft_batch`）：非空即屏侧不再叠批 */
   inFlightBatch: string | null;
@@ -630,7 +873,22 @@ export interface KpReviewStore {
   pickDomain: (domainId: string) => Promise<void>;
   pickCourse: (courseId: string) => Promise<void>;
   pickBook: (bookId: string) => Promise<void>;
+  /** 习题集框：切到习题集面并读该书工作区（题框、模式、未匹配全在这条读腿） */
+  pickExerciseBook: (bookId: string) => Promise<void>;
+  /** 书籍框的唯一入口：按书的 `doc_kind` 分派到教材面或习题集面（一屏只选一本书） */
+  pickAnyBook: (bookId: string) => Promise<void>;
   reload: () => Promise<void>;
+  /** 题包正文读腿（按题行取、结果进缓存；同题不重复发） */
+  loadExercisePack: (nodeId: string) => Promise<void>;
+  toggleExerciseItem: (nodeId: string) => void;
+  /** 全选／全不选一批题行（只接受可选集合，确认行由调用方先行滤掉） */
+  selectAllExerciseItems: (nodeIds: string[], selected: boolean) => void;
+  /** 人工指定配套目标（null＝独立模式；受理时的绿门与归属校验仍在 8902） */
+  setExerciseTarget: (bookId: string | null) => void;
+  /** 整本习题切分（首次成行／整本重跑）：`stage='exercise'`、不带题号 */
+  submitExerciseParse: () => Promise<boolean>;
+  /** 选中题重解析：`retry_node_ids` 与勾选集逐枚相等；配套模式随带目标书 */
+  submitExerciseRetry: () => Promise<boolean>;
   setEditMode: (on: boolean) => void;
   renameDraft: (key: string, name: string) => boolean;
   setDraftRange: (key: string, start: number, end: number) => boolean;
@@ -644,9 +902,19 @@ export interface KpReviewStore {
   openDetail: (nodeId: string) => Promise<void>;
   stepDetail: (delta: -1 | 1) => Promise<void>;
   setDetailSummary: (text: string) => void;
-  saveDetail: () => Promise<boolean>;
-  /** 知识点单点重生成总结（`KA-45`，同步百秒级调用） */
-  regenerateSummary: () => Promise<boolean>;
+  /**
+   * 人工终态的唯一入口（2026-11-05 用户令）：未确认＝存总结再置确认（两枚在册写腿）；
+   * 已确认＝只存修改，确认态不动。
+   */
+  saveAndConfirm: () => Promise<boolean>;
+  /**
+   * 一键生成（2026-11-05 用户令，`KA-45`／`KA-47`／`KA-48`，同步百秒级调用）：
+   * 章＝总结腿后导读腿两段串行，点＝只走总结腿；`guidance` 原样上送 `revision_note`，
+   * 空建议不发该键（提示词不多出修改段）。
+   */
+  generateDetail: (guidance?: string) => Promise<boolean>;
+  /** 撤销人工确认（`POST …/confirm` 反向）；确认动作本身并入 `saveAndConfirm` */
+  withdrawConfirm: () => Promise<boolean>;
   setReviewNote: (text: string) => void;
   openReparseModal: (stage?: KpParseStage) => void;
   closeReparseModal: () => void;
@@ -667,29 +935,36 @@ export function pickDefaultCourse(
 ): CatalogCourse | null {
   const courses = (domain?.courses ?? []).filter((course) => course.books.length > 0);
   if (courses.length === 0) return (domain?.courses ?? [])[0] ?? null;
-  const pending = courses.find((course) => course.books.some(
-    (book) => !bookDone(progress.get(course.course_id)?.get(book.book_id)),
+  const pending = courses.find((course) => textbooksOf(course).some(
+    (book) => stageOfBook(progress.get(course.course_id)?.get(book.book_id), 'textbook') !== 'done',
   ));
   return pending ?? courses[0];
 }
 
-/** 课程内「第一本未完成」的入选项教材；都完成则回第一本；集合为空返回 null（空态） */
+/** 课程内「第一本未完成」的教材；都完成则回第一本；集合为空返回 null（空态） */
 export function pickDefaultBook(
   course: CatalogCourse | null,
   progress: Map<string, Map<string, BookProgress>>,
 ): CatalogBook | null {
   if (!course) return null;
-  const pending = course.books.find((book) => !bookDone(progress.get(course.course_id)?.get(book.book_id)));
-  return pending ?? course.books[0] ?? null;
+  const books = textbooksOf(course);
+  const pending = books.find(
+    (book) => stageOfBook(progress.get(course.course_id)?.get(book.book_id), 'textbook') !== 'done',
+  );
+  // 一屏只选一本书：本课没有教材入选项时落到第一本可选项（通常是习题集），不留空框
+  return pending ?? books[0] ?? booksOf(course)[0] ?? null;
 }
 
-/** 课程内已梳理完成教材数＝合并阈值与第三行读数的唯一来源 */
+/** 课程内可合并（浅绿机器完成＋深绿整本确认）教材数＝合并阈值与第三行读数的唯一来源（只数教材，习题集不算） */
 export function countDoneBooks(
   course: CatalogCourse | null,
   progress: Map<string, Map<string, BookProgress>>,
 ): number {
   if (!course) return 0;
-  return course.books.filter((book) => bookDone(progress.get(course.course_id)?.get(book.book_id))).length;
+  return textbooksOf(course).filter((book) => {
+    const stage = stageOfBook(progress.get(course.course_id)?.get(book.book_id), 'textbook');
+    return stage === 'machine' || stage === 'done';
+  }).length;
 }
 
 let kpJobTimer: ReturnType<typeof setInterval> | null = null;
@@ -729,9 +1004,10 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
         },
       }));
     }
-    set((s) => ({
-      sectionStats: sectionStatsOf(s.pages, bodyCutOf(s.draft.find((node) => node.key === s.selectedKey))),
-    }));
+    set((s) => {
+      const row = s.draft.find((node) => node.key === s.selectedKey);
+      return { sectionStats: sectionStatsOf(s.pages, bodyCutOf(row), bodyTailOf(row)) };
+    });
   };
 
   const advanceBatch = async () => {
@@ -766,7 +1042,15 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       await Promise.all(course.books.map(async (book) => {
         try {
           const workspace = await getKpWorkspace(book.book_id);
-          byBook.set(book.book_id, mergeProgress(progressOfKpNodes(workspace.nodes)));
+          const merged = mergeProgress(progressOfKpNodes(workspace.nodes));
+          if (workspace.stage) merged.stage = workspace.stage;
+          if (workspace.stage?.done === true) merged.afDone = true;
+          if (workspace.exercise) {
+            merged.exerciseDone = workspace.exercise.done;
+            merged.exerciseRows = workspace.exercise.items.length;
+          }
+          if (workspace.in_flight_batch) merged.inFlight = true;
+          byBook.set(book.book_id, merged);
         } catch {
           byBook.set(book.book_id, { rows: 0, pending: 0, emptySummaries: 0 });
         }
@@ -786,31 +1070,43 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     set({ doneBooksInCourse: countDoneBooks(course, get().progress) });
   };
 
-  /** 本书工作区读腿＝左栏目录＋在飞批次号的唯一来源（一次读数，不多发） */
+  /** 本书工作区读腿＝左栏目录／在飞批次号／习题读面的唯一来源（一次读数，不多发） */
   const loadWorkspace = async () => {
     const { bookId, courseId } = get();
     if (!bookId) {
-      set({ draft: [], outlineEmpty: true, inFlightBatch: null });
+      set({ draft: [], outlineEmpty: true, inFlightBatch: null, exercise: null, exerciseSelected: [] });
       return;
     }
     try {
       const workspace = await getKpWorkspace(bookId);
       const draft = buildDraft(workspace.nodes);
+      const exercise = workspace.exercise ?? null;
       set({
         draft,
         outlineEmpty: draft.length === 0,
         draftError: null,
         inFlightBatch: workspace.in_flight_batch ?? null,
+        exercise,
+        // 勾选只对仍存在的未确认题有效：换书／批次收口后旧勾选一律作废
+        exerciseSelected: [],
       });
       if (!courseId) return;
       const merged = new Map(get().progress.get(courseId));
-      merged.set(bookId, mergeProgress(progressOfKpNodes(workspace.nodes)));
+      const bookProgress = mergeProgress(progressOfKpNodes(workspace.nodes));
+      if (workspace.stage) bookProgress.stage = workspace.stage;
+      if (workspace.stage?.done === true) bookProgress.afDone = true;
+      if (exercise) {
+        bookProgress.exerciseDone = exercise.done;
+        bookProgress.exerciseRows = exercise.items.length;
+      }
+      if (workspace.in_flight_batch) bookProgress.inFlight = true;
+      merged.set(bookId, bookProgress);
       const progress = new Map(get().progress);
       progress.set(courseId, merged);
       set({ progress });
       recountCourse();
     } catch (err) {
-      set({ error: describeError(err), draft: [], outlineEmpty: false });
+      set({ error: describeError(err), draft: [], outlineEmpty: false, exercise: null });
     }
   };
 
@@ -858,6 +1154,8 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
         index: siblings.indexOf(nodeId),
         summary: node.summary,
         rev: node.rev,
+        confirmed: node.confirmed,
+        pageStart: node.pageStart,
       },
       detailError: null,
     });
@@ -879,13 +1177,23 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     // 详情栏与中栏同属一次选书作用域：不清就会把上一本书的章总结留在右栏，其「保存结果」仍指向旧 node_id
     detail: null,
     detailNarrative: { loading: false, available: false, content: '', reason: '' },
+    detailGenerating: null,
+    detailConfirming: false,
     detailError: null,
+    // 习题面同属一次选书作用域：旧书的目标与勾选不得带进下一本
+    exercise: null,
+    exerciseSelected: [],
+    exerciseTargetId: null,
   });
 
-  /** 批次提交的唯一出口：整本或弹窗里那一行的页区间，加一枚可选的人工评审意见；三条腿各带自己的 `stage` */
+  /**
+   * 批次提交的唯一出口：整本或弹窗里那一行的页区间，加一枚可选的人工评审意见；各腿各带自己的 `stage`。
+   * 习题腿另外带两键：`retry_node_ids`（选中题重解析）与 `target_book_id`（配套目标）；两键都只按实际有值上送。
+   */
   const submitJob = async (
     scope: { start: number | null; end: number | null; note: string },
-    stage: KpParseStage = 'outline',
+    stage: KpParseStage | 'exercise' = 'outline',
+    extras: { target_book_id?: string; retry_node_ids?: string[] } = {},
   ): Promise<boolean> => {
     const { bookId, job, inFlightBatch } = get();
     if (!bookId) {
@@ -903,18 +1211,29 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     const note = scope.note.trim();
     // 第五令：两枚目录钮只跑目录腿；内容解析走 `KA-43` 的 content 腿（只补内容、不重发目录）
     const body: {
-      book_id: string; page_start?: number; page_end?: number; review_note?: string; stage: KpParseStage;
+      book_id: string; page_start?: number; page_end?: number; review_note?: string;
+      stage: KpParseStage | 'exercise'; target_book_id?: string; retry_node_ids?: string[];
     } = { book_id: bookId, stage };
     if (scope.start !== null && scope.end !== null) {
       body.page_start = scope.start;
       body.page_end = scope.end;
     }
     if (note !== '') body.review_note = note;
+    if (extras.target_book_id) body.target_book_id = extras.target_book_id;
+    if (extras.retry_node_ids && extras.retry_node_ids.length > 0) {
+      body.retry_node_ids = extras.retry_node_ids;
+    }
     set({ jobError: null, job: null, error: null });
     try {
       const accepted = await createKpJob(body);
-      set({ job: { genBatch: accepted.gen_batch, phase: 'running', counts: {}, message: '', polls: 0, reviewNote: note } });
-      message.success(`已开始解析（批次 ${accepted.gen_batch}）`);
+      set({
+        job: {
+          genBatch: accepted.gen_batch, phase: 'running', stage, counts: {}, message: '',
+          polls: 0, reviewNote: note,
+        },
+        exerciseSelected: [],
+      });
+      message.success(stage === 'exercise' ? `已开始解析习题（批次 ${accepted.gen_batch}）` : `已开始解析（批次 ${accepted.gen_batch}）`);
       stopKpJobPolling();
       kpJobTimer = setInterval(() => void useKpReviewStore.getState().pollKpJobOnce(), KP_JOB_POLL_MS);
       return true;
@@ -930,6 +1249,14 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     courseId: null,
     courseName: '',
     bookId: null,
+    bookKind: 'textbook',
+    textbookId: null,
+    exerciseBookId: null,
+    exercise: null,
+    exercisePacks: {},
+    exercisePacksEpoch: 0,
+    exerciseSelected: [],
+    exerciseTargetId: null,
     domains: [],
     progress: new Map(),
     doneBooksInCourse: 0,
@@ -946,6 +1273,8 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     detail: null,
     detailNarrative: { loading: false, available: false, content: '', reason: '' },
     detailSaving: false,
+    detailGenerating: null,
+    detailConfirming: false,
     detailError: null,
     inFlightBatch: null,
     reviewNote: '',
@@ -974,22 +1303,35 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       const progress = await scanDomain(domain);
       const course = (domain?.courses ?? []).find((row) => row.course_id === input?.course)
         ?? pickDefaultCourse(domain ?? undefined, progress);
-      const book = (course?.books ?? []).find((row) => row.book_id === input?.book)
+      // 深链可指名习题集（`?book=b07`）：命中习题集就进习题面；一屏只选一本书，故不另留教材位
+      const namedExercise = exerciseBooksOf(course).find((row) => row.book_id === input?.book) ?? null;
+      const named = namedExercise
+        ?? textbooksOf(course).find((row) => row.book_id === input?.book)
         ?? pickDefaultBook(course ?? null, progress);
+      const exerciseBook = namedExercise ?? (named?.doc_kind === 'exercise' ? named : null);
+      const textbook = exerciseBook ? null : named;
+      const bookKind: BookFace = exerciseBook ? 'exercise' : 'textbook';
       set({
         domains,
         domainId: domain?.domain_id ?? null,
         domainName: domain?.name ?? '',
         courseId: course?.course_id ?? null,
         courseName: course?.name ?? '',
-        bookId: book?.book_id ?? null,
+        bookKind,
+        textbookId: textbook?.book_id ?? null,
+        exerciseBookId: exerciseBook?.book_id ?? null,
+        bookId: named?.book_id ?? null,
         progress,
         doneBooksInCourse: countDoneBooks(course ?? null, progress),
         editMode: false,
       });
       resetBody();
       await loadWorkspace();
+      if (bookKind === 'exercise') {
+        set({ exerciseTargetId: get().exercise?.target_book_id ?? null });
+      }
       set({ loading: false });
+      if (bookKind === 'exercise') return;
       if (!get().selectedKey) await get().showCover();
       const firstRow = orderedDraft(get().draft).find((node) => node.nodeId);
       if (firstRow && !get().detail) await openDetailOf(firstRow.nodeId as string);
@@ -1006,6 +1348,9 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
         domainName: domain?.name ?? '',
         courseId: course?.course_id ?? null,
         courseName: course?.name ?? '',
+        bookKind: book?.doc_kind === 'exercise' ? 'exercise' : 'textbook',
+        textbookId: book?.doc_kind === 'exercise' ? null : book?.book_id ?? null,
+        exerciseBookId: book?.doc_kind === 'exercise' ? book.book_id : null,
         bookId: book?.book_id ?? null,
         progress,
         doneBooksInCourse: countDoneBooks(course ?? null, progress),
@@ -1019,6 +1364,10 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       });
       resetBody();
       await loadWorkspace();
+      if (get().bookKind === 'exercise') {
+        set({ exerciseTargetId: get().exercise?.target_book_id ?? null });
+        return;
+      }
       await get().showCover();
     },
 
@@ -1030,6 +1379,9 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       set({
         courseId: course?.course_id ?? null,
         courseName: course?.name ?? '',
+        bookKind: book?.doc_kind === 'exercise' ? 'exercise' : 'textbook',
+        textbookId: book?.doc_kind === 'exercise' ? null : book?.book_id ?? null,
+        exerciseBookId: book?.doc_kind === 'exercise' ? book.book_id : null,
         bookId: book?.book_id ?? null,
         editMode: false,
         job: null,
@@ -1041,15 +1393,48 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       });
       resetBody();
       await loadWorkspace();
+      if (get().bookKind === 'exercise') {
+        set({ exerciseTargetId: get().exercise?.target_book_id ?? null });
+        return;
+      }
       await get().showCover();
     },
 
+    /** 教材：切回教材面；一屏只选一本书，故清掉习题集位（不再各记各的） */
     pickBook: async (bookId) => {
       stopKpJobPolling();
-      set({ bookId, editMode: false, job: null, jobError: null, reviewNote: '', reparseModalOpen: false, reparseStartKey: null, reparseEndKey: null });
+      set({
+        bookKind: 'textbook', textbookId: bookId, exerciseBookId: null, bookId, editMode: false, job: null,
+        jobError: null, reviewNote: '', reparseModalOpen: false, reparseStartKey: null, reparseEndKey: null,
+      });
       resetBody();
       await loadWorkspace();
       await get().showCover();
+    },
+
+    /** 习题集：切到习题面并读该书工作区（左栏目录＋题框＋模式与未匹配都在这一条读腿） */
+    pickExerciseBook: async (bookId) => {
+      stopKpJobPolling();
+      set({
+        bookKind: 'exercise', exerciseBookId: bookId, textbookId: null, bookId, editMode: false, job: null,
+        jobError: null, reviewNote: '', reparseModalOpen: false, reparseStartKey: null, reparseEndKey: null,
+      });
+      resetBody();
+      await loadWorkspace();
+      set({ exerciseTargetId: get().exercise?.target_book_id ?? null });
+    },
+
+    /** 书籍框：按种类分派（教材／习题集两面对用户透明，屏上只显示选中的这一本） */
+    pickAnyBook: async (bookId) => {
+      const course = get().domains
+        .find((row) => row.domain_id === get().domainId)
+        ?.courses.find((row) => row.course_id === get().courseId) ?? null;
+      const book = booksOf(course).find((row) => row.book_id === bookId);
+      if (book?.doc_kind === 'exercise') {
+        await get().pickExerciseBook(bookId);
+        return;
+      }
+      await get().pickBook(bookId);
     },
 
     reload: async () => {
@@ -1058,6 +1443,10 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       set({ progress });
       recountCourse();
       await loadWorkspace();
+      if (get().bookKind === 'exercise') {
+        if (!get().exerciseTargetId) set({ exerciseTargetId: get().exercise?.target_book_id ?? null });
+        return;
+      }
       const { selectedKey, range } = get();
       if (selectedKey && range) await advanceBatch();
       else await get().showCover();
@@ -1133,6 +1522,11 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
 
     selectNode: async (key) => {
       const node = get().draft.find((row) => row.key === key);
+      // 习题面只拿选中行筛题框：不取正文页、不点详情（题框的正文由题包读腿给）
+      if (get().bookKind === 'exercise') {
+        set({ selectedKey: key, detail: null, detailError: null });
+        return;
+      }
       const range = rangeOfRef({ page_start: node?.pageStart ?? undefined, page_end: node?.pageEnd ?? undefined });
       set({
         selectedKey: key,
@@ -1171,13 +1565,23 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
         return;
       }
       set({ detailError: null });
+      // 三栏共用一枚游标（selectedKey）：上一个／下一个不能只换右栏，目录选中线与正文页区间
+      // 必须同点移动；按钮仍留详情页脚（2026-11-06 用户裁决），联动由 selectNode 一处给出。
+      const target = get().draft.find((row) => row.nodeId === list[next]);
+      if (target) {
+        await get().selectNode(target.key);
+        return;
+      }
       await openDetailOf(list[next]);
     },
 
     setDetailSummary: (text) => set((s) => (s.detail ? { detail: { ...s.detail, summary: text } } : {})),
 
-    /** 在册写腿之一＝改 `summary`＋`if_rev`；习题／其他按令不写总结，点击直接出可见拒绝 */
-    saveDetail: async () => {
+    /**
+     * 未确认＝先 PATCH 总结（`if_rev`）再 POST confirm（用 PATCH 回的新序号）；已确认＝只存修改。
+     * 两腿都是已在册写腿，422 只可能出在确认那一步，此时总结已落库——措辞如实说出「总结已保存」。
+     */
+    saveAndConfirm: async () => {
       const detail = get().detail;
       if (!detail) return false;
       if (detail.nodeType !== 'chapter' && detail.nodeType !== 'point') {
@@ -1185,41 +1589,146 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
         return false;
       }
       set({ detailSaving: true, detailError: null });
+      let patched: Awaited<ReturnType<typeof patchKpNode>>;
       try {
-        const out = await patchKpNode(detail.nodeId, { summary: detail.summary, if_rev: detail.rev });
+        patched = await patchKpNode(detail.nodeId, { summary: detail.summary, if_rev: detail.rev });
+      } catch (err) {
+        set({ detailSaving: false, detailError: describeError(err) });
+        return false;
+      }
+      const summary = patched.summary ?? detail.summary;
+      const savedRev = patched.rev ?? detail.rev + 1;
+      if (detail.confirmed === 1) {
         set({
           detailSaving: false,
-          detail: { ...detail, summary: out.summary ?? detail.summary, rev: out.rev ?? detail.rev + 1 },
-          notice: `已保存总结：${detail.name}`,
+          detail: { ...detail, summary, rev: savedRev },
+          notice: `已保存修改：${detail.name}`,
+        });
+        await loadWorkspace();
+        return true;
+      }
+      set({ detailSaving: false, detailConfirming: true });
+      try {
+        const out = await confirmKpNode(detail.nodeId, { confirmed: true, if_rev: savedRev });
+        set({
+          detailConfirming: false,
+          detail: { ...detail, summary, confirmed: out.confirmed, rev: out.rev },
+          notice: `已保存并确认：${detail.name}`,
         });
         await loadWorkspace();
         return true;
       } catch (err) {
-        set({ detailSaving: false, detailError: describeError(err) });
+        const body = err instanceof ApiError && err.status === 422
+          ? (err.detail as { missing?: unknown; confirmed?: unknown; rev?: unknown } | undefined)
+          : undefined;
+        const missing = Array.isArray(body?.missing) ? body.missing.map((item) => String(item)) : [];
+        if (missing.length > 0) {
+          set({
+            detailConfirming: false,
+            detail: {
+              ...detail,
+              summary,
+              confirmed: typeof body?.confirmed === 'number' ? body.confirmed : detail.confirmed,
+              rev: typeof body?.rev === 'number' ? body.rev : savedRev,
+            },
+            detailError: `总结已保存；确认被拒：${missing.join('；')}`,
+          });
+          return false;
+        }
+        set({
+          detailConfirming: false,
+          detail: { ...detail, summary, rev: savedRev },
+          detailError: describeError(err),
+        });
         return false;
       }
     },
 
-    /** 知识点单点重生成（`KA-45`）：同步百秒级调用，成功即覆盖本行总结并自增 `rev` */
-    regenerateSummary: async () => {
+    /**
+     * 一键生成（2026-11-05 用户令）：章＝总结腿→导读腿两段串行（同一句建议两腿同发），
+     * 点＝只走总结腿。总结腿失败即止；导读腿失败保留已生成的总结并点名「总结已生成；导读生成失败」。
+     */
+    generateDetail: async (guidance?: string) => {
       const detail = get().detail;
       if (!detail) return false;
-      if (detail.nodeType !== 'point') {
-        set({ detailError: '只有知识点行有「重新生成总结」。' });
+      if (detail.nodeType !== 'chapter' && detail.nodeType !== 'point') {
+        set({ detailError: '只有章节与知识点可以一键生成。' });
         return false;
       }
-      set({ detailSaving: true, detailError: null });
+      const note = (guidance ?? '').trim();
+      const summaryInput = note ? { if_rev: detail.rev, revision_note: note } : { if_rev: detail.rev };
+      set({ detailSaving: true, detailGenerating: 'summary', detailError: null });
       try {
-        const out = await regenerateKpSummary(detail.nodeId, { if_rev: detail.rev });
+        const out = await regenerateKpSummary(detail.nodeId, summaryInput);
+        const summary = out.summary ?? detail.summary;
+        const rev = out.rev ?? detail.rev + 1;
+        set({ detail: { ...detail, summary, rev } });
+        if (detail.nodeType === 'point') {
+          set({
+            detailSaving: false,
+            detailGenerating: null,
+            notice: `已生成知识点总结：${detail.name}`,
+          });
+          await loadWorkspace();
+          return true;
+        }
         set({
-          detailSaving: false,
-          detail: { ...detail, summary: out.summary ?? detail.summary, rev: out.rev ?? detail.rev + 1 },
-          notice: `已重新生成总结：${detail.name}`,
+          detailGenerating: 'narrative',
+          detailNarrative: { loading: true, available: false, content: '', reason: '' },
+        });
+        try {
+          const narrativeInput = note ? { if_rev: rev, revision_note: note } : { if_rev: rev };
+          const narrative = await generateKpNarrative(detail.nodeId, narrativeInput);
+          set({
+            detailSaving: false,
+            detailGenerating: null,
+            detail: { ...(get().detail ?? detail), rev: narrative.rev ?? rev + 1 },
+            detailNarrative: {
+              loading: false,
+              available: true,
+              content: String(narrative.content ?? ''),
+              reason: '',
+            },
+            notice: `已生成本章总结与导读：${detail.name}`,
+          });
+          await loadWorkspace();
+          return true;
+        } catch (err) {
+          set({
+            detailSaving: false,
+            detailGenerating: null,
+            detailNarrative: { loading: false, available: false, content: '', reason: describeError(err) },
+            detailError: `总结已生成；导读生成失败：${describeError(err)}`,
+          });
+          await loadWorkspace();
+          return false;
+        }
+      } catch (err) {
+        set({ detailSaving: false, detailGenerating: null, detailError: describeError(err) });
+        return false;
+      }
+    },
+
+    /** 撤销确认：同一条 `POST …/confirm` 腿反向；409 仍是全族统一的 `detail` 串 */
+    withdrawConfirm: async () => {
+      const detail = get().detail;
+      if (!detail) return false;
+      if (detail.nodeType !== 'chapter' && detail.nodeType !== 'point') {
+        set({ detailError: '习题与其他行不参与确认（确认位只对章节与知识点开放）。' });
+        return false;
+      }
+      set({ detailConfirming: true, detailError: null });
+      try {
+        const out = await confirmKpNode(detail.nodeId, { confirmed: false, if_rev: detail.rev });
+        set({
+          detailConfirming: false,
+          detail: { ...detail, confirmed: out.confirmed, rev: out.rev },
+          notice: `已撤回确认：${detail.name}`,
         });
         await loadWorkspace();
         return true;
       } catch (err) {
-        set({ detailSaving: false, detailError: describeError(err) });
+        set({ detailConfirming: false, detailError: describeError(err) });
         return false;
       }
     },
@@ -1279,6 +1788,97 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       return ok;
     },
 
+    /** 题包读腿：同题只发一次；`exists=false` 与空文件都按「不在盘上」出中文空态 */
+    loadExercisePack: async (nodeId) => {
+      const cached = get().exercisePacks[nodeId];
+      if (cached && (cached.loading || cached.content !== '' || cached.error !== '')) return;
+      set((s) => ({ exercisePacks: { ...s.exercisePacks, [nodeId]: { loading: true, content: '', error: '' } } }));
+      try {
+        const out = await getKpNarrative(nodeId);
+        const missing = !out.exists || (out.content ?? '').trim() === '';
+        set((s) => ({
+          exercisePacks: {
+            ...s.exercisePacks,
+            [nodeId]: {
+              loading: false,
+              content: missing ? '' : out.content,
+              error: missing ? '这一题的题包正文不在盘上。' : '',
+            },
+          },
+        }));
+      } catch (err) {
+        set((s) => ({
+          exercisePacks: { ...s.exercisePacks, [nodeId]: { loading: false, content: '', error: describeError(err) } },
+        }));
+      }
+    },
+
+    toggleExerciseItem: (nodeId) => {
+      const item = get().exercise?.items.find((row) => row.node_id === nodeId);
+      if (!item) return;
+      if ((item.confirmed ?? 0) === 1) {
+        set({ notice: '这一题已人工确认，不能再勾选重解析。' });
+        return;
+      }
+      set((s) => ({
+        exerciseSelected: s.exerciseSelected.includes(nodeId)
+          ? s.exerciseSelected.filter((id) => id !== nodeId)
+          : [...s.exerciseSelected, nodeId],
+      }));
+    },
+
+    selectAllExerciseItems: (nodeIds, selected) => {
+      const selectable = new Set(
+        (get().exercise?.items ?? []).filter((row) => (row.confirmed ?? 0) === 0).map((row) => row.node_id),
+      );
+      const wanted = nodeIds.filter((id) => selectable.has(id));
+      set((s) => ({
+        exerciseSelected: selected
+          ? [...new Set([...s.exerciseSelected, ...wanted])]
+          : s.exerciseSelected.filter((id) => !wanted.includes(id)),
+      }));
+    },
+
+    setExerciseTarget: (bookId) => set({ exerciseTargetId: bookId }),
+
+    /** 整本习题切分：首次成行与整本重跑共用；配套目标由人工选定（空＝独立模式） */
+    submitExerciseParse: async () => {
+      const { bookId, bookKind, exercise, exerciseTargetId } = get();
+      if (bookKind !== 'exercise' || !bookId) {
+        notifyReject('先选一本习题集：没有 book_id 就没有提交目标。');
+        return false;
+      }
+      return submitJob({ start: null, end: null, note: '' }, 'exercise', {
+        target_book_id: exerciseTargetId ?? exercise?.target_book_id ?? undefined,
+      });
+    },
+
+    /** 选中题重解析：勾选集与 `retry_node_ids` 逐枚相等；配套模式随带目标、独立模式不带 */
+    submitExerciseRetry: async () => {
+      const { bookId, bookKind, exercise, exerciseSelected, exerciseTargetId } = get();
+      if (bookKind !== 'exercise' || !bookId) {
+        notifyReject('先选一本习题集：没有 book_id 就没有提交目标。');
+        return false;
+      }
+      if (!exercise || exercise.items.length === 0) {
+        notifyReject('这本书还没有题目行，先整本解析一次。');
+        return false;
+      }
+      if (exerciseSelected.length === 0) {
+        notifyReject('还没有勾选要重新解析的题。');
+        return false;
+      }
+      const target = exercise.kind === 'companion' ? (exerciseTargetId ?? exercise.target_book_id ?? '') : '';
+      if (exercise.kind === 'companion' && target === '') {
+        notifyReject('配套模式缺目标教材，先选一本目标教材。');
+        return false;
+      }
+      return submitJob({ start: null, end: null, note: '' }, 'exercise', {
+        target_book_id: target || undefined,
+        retry_node_ids: [...exerciseSelected],
+      });
+    },
+
     /** 进度轮询的一条腿（间隔由模块定时器驱动；用例直接调这一枚，不靠假定时器） */
     pollKpJobOnce: async () => {
       const { job, bookId } = get();
@@ -1336,10 +1936,15 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
           message: KP_JOB_NO_LEDGER_MESSAGE,
         };
       set({ job: settled });
-      // 第七令＝终态只出这一句：成功报目录行数，失败报流水原文，流水缺席不报喜
+      // 第七令＝终态只出这一句：成功报目录行数／题行数，失败报流水原文，流水缺席不报喜
       if (!ledger) message.warning(KP_JOB_NO_LEDGER_MESSAGE);
       else if (ledger.status === 'failed') message.error(`解析失败：${settled.message}`);
+      else if (job.stage === 'exercise') message.success(`解析完成：习题 ${Number(out.counts?.point ?? 0)} 行`);
       else message.success(`解析完成：目录 ${outlineRowsReported(ledger, out)} 行`);
+      // 习题批次会重写题包：缓存与已挂载题框一起换代，读回来的是这一批的新正文
+      if (job.stage === 'exercise') {
+        set((s) => ({ exercisePacks: {}, exercisePacksEpoch: s.exercisePacksEpoch + 1 }));
+      }
       await loadWorkspace();
     },
 

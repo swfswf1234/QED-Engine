@@ -9,6 +9,7 @@ vi.mock('../api/axiom', () => ({
   getBook: vi.fn(async () => ({ book_id: 'b1', page_count: 10 })),
   getBookPage: vi.fn(async () => ({ page_no: 1, image_url: '', markdown: '', blocks: { page: 1, blocks: [] } })),
   getPageEdits: vi.fn(async () => []),
+  listPageStates: vi.fn(async () => ({ book_id: 'b1', total: 0, pages: [] })),
   getParsingTree: vi.fn(async () => ({ nodes: [], sources: { shared_tables: 'ok', axiom_flow: 'ok' } })),
   getParseJob: vi.fn(async () => null),
   ingestBook: vi.fn(async () => ({})),
@@ -20,6 +21,12 @@ vi.mock('../api/axiom', () => ({
 }));
 
 import { useParsingStore } from './parsing';
+import {
+  createParseJob as apiCreateParseJob,
+  getParseJob as apiGetParseJob,
+  listParseJobs as apiListParseJobs,
+} from '../api/axiom';
+import type { ParseJob } from '../api/axiom';
 import { DEFAULT_TYPOGRAPHY, loadTypographyPrefs, TYPOGRAPHY_STORAGE_KEY } from '../components/parsing/typography';
 
 const reset = () =>
@@ -38,6 +45,10 @@ const reset = () =>
     tree: [],
     treeLoading: false,
     treeSources: null,
+    activeJob: null,
+    lastFullJob: null,
+    jobError: null,
+    jobSubmitting: false,
   });
 
 describe('版式偏好接线（§5：store 状态 + localStorage 持久）', () => {
@@ -273,5 +284,73 @@ describe('fetchTree 降级来源（DEFECT-015 S3：两种空态可区分）', ()
     const s = useParsingStore.getState();
     expect(s.tree.map((n) => n.title)).toEqual(['数学']);
     expect(s.treeSources?.axiom_flow).toBe('offline');
+  });
+});
+
+/**
+ * 任务回填与终态（2026-11-07：行2 三色进度条的数据源）
+ * - 最近一次「全本任务」（pages 缺省）供条展示，终态也回填，重开不漏；
+ * - partial／interrupted 是 AF 终态（ADR 0007 决定 1），轮询必须停，否则每 2s 空转。
+ */
+describe('解析任务回填与终态', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reset();
+    vi.clearAllMocks();
+  });
+
+  it('openWorkbench 回填最近一次全本任务（终态也回填），且不续轮询', async () => {
+    vi.mocked(apiListParseJobs).mockResolvedValueOnce({
+      jobs: [
+        { id: 'js', book_id: 'b1', pages: [3], status: 'completed', progress: { parsed: 1, total: 1 } },
+        { id: 'jf', book_id: 'b1', pages: null, status: 'partial', progress: { parsed: 12, total: 20, failed: 5 } },
+      ] as ParseJob[],
+      total: 2, limit: 50, offset: 0,
+    });
+
+    await useParsingStore.getState().openWorkbench('b1', 1);
+
+    const s = useParsingStore.getState();
+    expect(s.lastFullJob?.id).toBe('jf');
+    expect(s.activeJob).toBeNull();
+    expect(apiGetParseJob).not.toHaveBeenCalled();
+  });
+
+  it('openWorkbench 见到在飞任务 → activeJob 回填并续轮询（防重复建任务不变）', async () => {
+    vi.mocked(apiListParseJobs).mockResolvedValueOnce({
+      jobs: [{ id: 'j5', book_id: 'b1', pages: null, status: 'running', progress: { parsed: 2, total: 20 } }] as ParseJob[],
+      total: 1, limit: 50, offset: 0,
+    });
+    vi.mocked(apiGetParseJob).mockResolvedValueOnce({
+      id: 'j5', book_id: 'b1', status: 'running', progress: { parsed: 3, total: 20 },
+    } as ParseJob);
+
+    await useParsingStore.getState().openWorkbench('b1', 1);
+
+    const s = useParsingStore.getState();
+    expect(s.activeJob?.id).toBe('j5');
+    expect(s.lastFullJob?.id).toBe('j5');
+    useParsingStore.getState().clearCompare(); // 作废轮询令牌，收掉 2s 定时器
+  });
+
+  it.each(['partial', 'interrupted'] as const)('pollJob：%s 是终态，停止轮询并回写任务', async (status) => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(apiCreateParseJob).mockResolvedValueOnce({
+        id: 'j2', book_id: 'b1', status: 'running', progress: { parsed: 1, total: 20 },
+      } as ParseJob);
+      vi.mocked(apiGetParseJob).mockResolvedValueOnce({
+        id: 'j2', book_id: 'b1', pages: null, status, progress: { parsed: 1, total: 20, failed: 19 },
+      } as ParseJob);
+
+      await useParsingStore.getState().createParseJob(undefined, 'b1');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(useParsingStore.getState().activeJob?.status).toBe(status);
+
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(apiGetParseJob).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

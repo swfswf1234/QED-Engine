@@ -1,15 +1,16 @@
 /**
  * 学习域契约层封装用例（v1.0 三张化后的读源/写腿形状）
- * 守护五件事：生成腿超时＝180s（一次一条，不透默认 8s）；提升同步腿超时＝120s
+ * 守护五件事：生成腿超时＝600s（一次一条，不透默认 8s；与网关 `QED_LLM_TIMEOUT` 同值，
+ * 客户单腿短于服务端只会在成品已落库后误报失败）；提升同步腿超时＝120s
  * （真机整课逐本取数实测 12s，默认 8s 会把跑成功的同步误报成失败）；知识点总览的 `include_outline`
  * 只在点名时带上（默认序列腿不带整树）；落笔与备注走同一枚 progress 写请求；
  * 知识点主表的列／登记／改只发被点名的键（缺席与显式 null 两件事）。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  ANNOTATION_TIMEOUT_MS, createKnowledgePoint, generateAnnotation, getCourseKnowledge,
-  getPointNarrative, KP_SYNC_TIMEOUT_MS, listKnowledgePoints, patchKnowledgePoint,
-  setLearnProgress, syncCourseKnowledge,
+  ANNOTATION_TIMEOUT_MS, applyCourseMerge, createKnowledgePoint, generateAnnotation,
+  getCourseKnowledge, getPointNarrative, KP_SYNC_TIMEOUT_MS, listKnowledgePoints,
+  patchKnowledgePoint, setLearnProgress, syncCourseKnowledge,
 } from './learn';
 import { ApiError, API_BASE } from './client';
 import { mockFetch } from '../test/setup';
@@ -25,7 +26,7 @@ describe('学习域端点封装（生成超时口径＋读源改道＋落笔写�
     mockFetch.mockReset();
   });
 
-  it('生成腿按 180s 超时：默认 8s 不误伤慢生成', async () => {
+  it('生成腿按 600s 超时：默认 8s 不误伤慢生成', async () => {
     vi.useFakeTimers();
     mockFetch.mockImplementation((_url: string, init?: { signal?: AbortSignal }) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
@@ -41,6 +42,10 @@ describe('学习域端点封装（生成超时口径＋读源改道＋落笔写�
     expect(caught).toBeInstanceOf(ApiError);
     expect((caught as ApiError).kind).toBe('timeout');
     expect((caught as ApiError).message).toContain(`${ANNOTATION_TIMEOUT_MS}ms`);
+  });
+
+  it('注解生成超时与网关同值 600s：客户腿先断就会把已落库的成品误报成失败', () => {
+    expect(ANNOTATION_TIMEOUT_MS).toBe(600_000);
   });
 
   it('生成腿 POST 到根侧注解端点并带回章行成品位', async () => {
@@ -86,12 +91,31 @@ describe('学习域端点封装（生成超时口径＋读源改道＋落笔写�
     expect((caught as ApiError).message).toContain(`${KP_SYNC_TIMEOUT_MS}ms`);
   });
 
-  it('知识点总览默认不带整树，点名才带 include_outline=true', async () => {
+  it('知识点总览默认不带整树，点名才带 include_outline=true；带 book 时读该书书目层（REQ-166）', async () => {
     mockFetch.mockImplementation(() => jsonResponse({ course: {}, points: [], total: 0, sequence: { enrolled: false, units: [], chapters: [], kp_path: [] } }));
     await getCourseKnowledge('ma');
     expect(mockFetch.mock.calls[0][0]).toBe(`${API_BASE}/learn/courses/ma/knowledge-points`);
     await getCourseKnowledge('ma', true);
     expect(mockFetch.mock.calls[1][0]).toBe(`${API_BASE}/learn/courses/ma/knowledge-points?include_outline=true`);
+    await getCourseKnowledge('ma', true, {}, 'b05');
+    expect(mockFetch.mock.calls[2][0]).toBe(
+      `${API_BASE}/learn/courses/ma/knowledge-points?include_outline=true&book=b05`,
+    );
+  });
+
+  it('合并腿只上送填了的键：标准本与人工要求都是可缺席（REQ-166）', async () => {
+    mockFetch.mockImplementation(() => jsonResponse({ course_id: 'ma', result: {}, proposal: {}, snapshot: {} }));
+    await applyCourseMerge('ma');
+    expect(JSON.parse(String(mockFetch.mock.calls[0][1].body))).toEqual({});
+    await applyCourseMerge('ma', 'b05');
+    expect(JSON.parse(String(mockFetch.mock.calls[1][1].body))).toEqual({ standard_book_id: 'b05' });
+    // 空白要求视同未填，不把空串送进提示词
+    await applyCourseMerge('ma', 'b05', {}, '   ');
+    expect(JSON.parse(String(mockFetch.mock.calls[2][1].body))).toEqual({ standard_book_id: 'b05' });
+    await applyCourseMerge('ma', 'b05', {}, '  习题并入所属章 ');
+    expect(JSON.parse(String(mockFetch.mock.calls[3][1].body))).toEqual({
+      standard_book_id: 'b05', requirement: '习题并入所属章',
+    });
   });
 
   it('长文按 narrative_ref 走独立读腿，指针悬空也由服务端给 reason', async () => {

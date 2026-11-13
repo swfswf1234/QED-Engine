@@ -22,7 +22,7 @@
 数据域语义 API、服务托管与监控诊断。**密钥绝不下发**——子项目不经过中心获取 key，而是直读
 根 `.env`，中心只回答"用哪个模型、是否已配置"。
 
-8900 是 `.env` 的唯一只读语义代理。接口按类型分为**六类**（共 126 端点，清单与状态见
+8900 是 `.env` 的唯一只读语义代理。接口按类型分为**六类**（共 127 端点，清单与状态见
 「端点总表」，逐端点语义见对应分节）：
 
 | 类型 | 范围 | 端点数 |
@@ -30,7 +30,7 @@
 | ① 服务管理类 | 健康检查、服务注册表、启停托管、8900 自身重启 | 6 |
 | ② 配置语义类 | 模型路由表、供应商配置状态、统一数据库快照 | 3 |
 | ③ 数据透传·QED-Tracker | 目录/任务/教程/书籍/领域课程 + 探索会话与领域探索门面（8900 自有） | 46 |
-| ④ 数据透传·Axiom-Flow | 书目/单本详情/PDF 流/页/manifest/块编辑与判定/ingest/parse-jobs/parsing-tree ＋ 知识点梳理透传十条 | 26 |
+| ④ 数据透传·Axiom-Flow | 书目/单本详情/PDF 流/页/逐页状态/manifest/块编辑与判定/ingest/parse-jobs/parsing-tree ＋ 知识点梳理透传十条 | 27 |
 | ⑤ 监控诊断与 LLM 网关 | 日志/GPU/槽位探针与启停/选择 + LLM 调用族 + MySQL 即时探测 | 19 |
 | ⑥ 学习域（8900 自有） | 课程学习（`qe_learning` 单表继承）+ 知识点主表与星图（`qed_knowledge_point`）+ 练习与复习（`qe_question`/`qe_attempt`）——v1.0 三表口径，编译/单元树/候选池已退役 | 27 |
 
@@ -136,6 +136,7 @@
 | GET | /api/v1/books | ④ | 在用 |
 | GET | /api/v1/books/{book_id} | ④ | 在用 |
 | POST | /api/v1/books/sync | ④ | 在用 |
+| GET | /api/v1/books/{book_id}/pages | ④ | 在用 |
 | GET | /api/v1/books/{book_id}/pages/{page_no} | ④ | 在用 |
 | GET | /api/v1/books/{book_id}/pages/{page_no}/image | ④ | 在用 |
 | GET | /api/v1/books/{book_id}/file | ④ | 在用 |
@@ -155,6 +156,7 @@
 | PATCH | /api/v1/kp/nodes/{node_id} | ④ | 在用 |
 | POST | /api/v1/kp/nodes/{node_id}/confirm | ④ | 在用 |
 | POST | /api/v1/kp/nodes/{node_id}/summary | ④ | 在用 |
+| POST | /api/v1/kp/nodes/{node_id}/narrative/generate | ④ | 在用 |
 | PUT | /api/v1/kp/nodes/{node_id}/narrative | ④ | 在用 |
 | GET | /api/v1/kp/nodes/{node_id}/narrative | ④ | 在用 |
 | PUT | /api/v1/books/{book_id}/kp/outline | ④ | 在用 |
@@ -206,6 +208,10 @@
 | GET | /api/v1/learn/review/due | ⑥ | 在用 |
 | GET | /api/v1/learn/mistakes | ⑥ | 在用 |
 | PATCH | /api/v1/learn/attempts/{attempt_id} | ⑥ | 在用 |
+| GET | /api/v1/learn/courses/{course_id}/merge | ⑥ | 在用 |
+| PUT | /api/v1/learn/courses/{course_id}/merge/standard | ⑥ | 在用 |
+| GET | /api/v1/learn/courses/{course_id}/merge/proposal | ⑥ | 在用 |
+| POST | /api/v1/learn/courses/{course_id}/merge/apply | ⑥ | 在用 |
 
 <!-- endpoint-registry:end -->
 
@@ -754,7 +760,8 @@ create/register 缺必填字段由 8900 校验直接 422，不请求 8901。
 | --- | --- | --- |
 | `GET /books` | 书目列表（af_books：课程归属 domain_id/course_id/course_name + ingest/解析进度） | AxiomClient.list_books |
 | `GET /books/{book_id}` | 单本详情（8902 `BookOut` 原样透传：`file_path` 数据根相对路径 + `ingest_status`/`page_count`，前端 PDF 直显判定源） | AxiomClient.get_book |
-| `POST /books/sync` | 同步已验证书目：8900 聚合 8901 verified 书目 → 8902 upsert af_books（幂等，book_id 同源 qt_books）；payload 按 8902 `BookSyncItem`（`file_path`=8901 relative_path、`authors` 为 `{name,role}` 对象数组，不发 sha256/page_count） | AxiomClient.sync_books |
+| `POST /books/sync` | 同步已验证书目：8900 聚合 8901 verified 书目 → 8902 upsert af_books（幂等，book_id 同源 qt_books）；payload 按 8902 `BookSyncItem`（`file_path`=8901 relative_path、`authors` 为 `{name,role}` 对象数组、`roles` 原样透传供 8902 派生 `doc_kind`，不发 sha256/page_count） | AxiomClient.sync_books |
+| `GET /books/{book_id}/pages` | 逐页状态清单（8902 `PageListOut` 原样透传：`scope`/`total`/`pages[{page_no,status,has_artifact,error,edit_count}]`，不分页）；作用域随 `active_job_id`（未激活＝书目录根，全部 `pending`）；解析管理「解析全部未完成页」据此算未解析/失败页集合 | AxiomClient.list_page_states |
 | `GET /books/{book_id}/pages/{page_no}` | 单页完整数据（原页图 URL + markdown + blocks + 编辑合并 + `furniture_blocks` 家具块标记——8902 读时派生的类型维∪跨页重复线块下标，本层原样透传）；8902 `PageData` 无 `page_no`，由 8900 用路径参数补写，并把相对 `image_url` 重写为 8900 页图代理绝对地址（serve_web 不代理 /api）；`blocks[].type` 是**人工改判后的生效类型**（8902 按同生效版本的 edit 意图行读时叠加，`markdown` 与产物文件不改写） | AxiomClient.get_book_page |
 | `GET /books/{book_id}/pages/{page_no}/image` | 原页图代理（8902 image_url 为相对路径，浏览器只连 8900） | 透传流 |
 | `GET /books/{book_id}/file` | **源 PDF inline 流（8900 本地端点，不透传 8902 内容）**：经 `GET /books/{book_id}` 取 `af_books.file_path`（数据根相对路径）→ 在 `QED_DATA_ROOT` 下解析并做包含性校验（越界 400）→ FileResponse inline；`file_path` 空或文件缺失 → 404（前端降级），8902 离线 → 503 | AxiomClient.get_book + FileResponse |
@@ -776,14 +783,21 @@ af_kp 的读写面**接口与库变更全归 Axiom-Flow**：8900 不建列、不
 `KP_MIRROR` 与本表同序，一比一是刻意的（起别名或改形状等于把漂移藏进映射里）。形状、判定序与
 门槛的事实源仍是 Axiom-Flow `docs/architecture/api.md` §④，本表只登记消费面与本组的错误映射。
 
+**唯一加工项＝工作区回包的书级 `stage`**：AF 带回则原样透传（按其最终形状，含未来按书种类分维
+的派生）；AF 未带时由 8900 就同一份 `nodes` 与本书目录批次账面就地派生
+`{rows, endorsed_rows, blank_summaries, unlocated_rows, done}`（统计域＝`gen_status='candidate'`
+且 `node_type ∈ {chapter, point}`，`done`＝四条件合取，未定位＝锚点非空且全落目录页），取不到
+目录页集合时整枚不补（宁可黄、不假绿）。前端只消费 `stage.done`，不在屏侧另算。
+
 | 端点 | 语义 | 内部适配 |
 | --- | --- | --- |
-| `POST /kp-jobs` | 提交梳理批次（202 受理；请求体是 `book_id`＋可选 `page_start`/`page_end`＋可选 `review_note`（人工评审备注，8902 注入该轮 prompt 并随批次流水存档＝其 `KA-31`）＋可选 `stage`（`full`／`outline`／`content`，`outline`＝只梳理目录、知识点阶段整条不发起；`content`＝拿在册目录只补知识点并同批写节级总结、**该书零在册目录行时 422 点名「先解析目录」**；三值域、缺省与域外 422 的判据正本都在 8902＝其 `KA-34`／`KA-43`），**无 `engine`**——引擎取 8902 槽位；页区间缺省＝整本、给出即单章范围，`content` 批次按「在册目录行的起点页落在区间内」筛选；本层连备注、`stage` 与区间筛选都不解释、不校验） | AxiomClient.kp_relay |
+| `POST /kp-jobs` | 提交梳理批次（202 受理；请求体是 `book_id`＋可选 `page_start`/`page_end`＋可选 `review_note`（人工评审备注，8902 注入该轮 prompt 并随批次流水存档＝其 `KA-31`）＋可选 `stage`（`full`／`outline`／`content`／`exercise`，`outline`＝只梳理目录、知识点阶段整条不发起；`content`＝拿在册目录只补知识点并同批写节级总结、**该书零在册目录行时 422 点名「先解析目录」**；`exercise`＝习题梳理，受理面按「种类 × 阶段」闭集判：习题集只收 `exercise`、教材四值全开；三值＋第四值的域、缺省与域外 422 的判据正本都在 8902＝其 `KA-34`／`KA-43`／`KA-51`／`KA-53`）＋可选 `target_book_id`（配套模式的教材书 id，只许与习题集 `stage='exercise'` 同批，目标须 `doc_kind='textbook'` 且整本绿）＋可选 `retry_node_ids`（选中题行重解析，只对 `stage='exercise'` 合法，逐枚要求「行在目标书 ∧ 来源书＝本书 ∧ 未确认」，空表＝首发、不设续跑），**无 `engine`**——引擎取 8902 槽位；页区间缺省＝整本、给出即单章范围，`content` 批次按「在册目录行的起点页落在区间内」筛选；本层连备注、`stage`、两枚习题键与区间筛选都不解释、不校验） | AxiomClient.kp_relay |
 | `GET /books/{book_id}/kp-jobs/{gen_batch}` | 单批次进度与流水账面（`in_flight` 与 404 的判据正本在 8902（其 `KA-4`／`KA-40`＝本批 `draft` 行 ∧ 8902 进程内的在途登记，都不看流水 `status`），本层只搬不解释；「刚受理、行未落」那一窗因此读 **200＋`counts` 全零**而不是 404；`ledger` 为 `null`＝流水还没写出） | AxiomClient.kp_relay |
-| `GET /books/{book_id}/kp` | 整册工作区（目录＋点＋未归档池＋复核标记，不分页；空 `nodes` 是合法现状，不是 404） | AxiomClient.kp_relay |
+| `GET /books/{book_id}/kp` | 整册工作区（目录＋点＋未归档池＋复核标记＋书级 `stage`，习题书另带 `exercise` 读对象；不分页；空 `nodes` 是合法现状，不是 404）。`stage` 是根侧唯一加工项，口径见本节末段；`exercise` 与题行两枚来源键原样透传 | AxiomClient.kp_relay ＋ 根侧读时派生 |
 | `PATCH /kp/nodes/{node_id}` | 人工背书域写入（只发被点名的键；显式 `null` 与缺席是两件事，8900 不改写请求体） | AxiomClient.kp_relay |
 | `POST /kp/nodes/{node_id}/confirm` | 确认／撤回（置位跑可回指校验，撤回永远可执行；**422 正文与 200 同形**，界面判 `missing` 而非判状态码） | AxiomClient.kp_relay |
-| `POST /kp/nodes/{node_id}/summary` | 知识点单点重生成（详情面「重新生成总结」的落点；请求体只有 `if_rev`，「只有知识点可重生成」「在飞批次 409」「模型空回复不写」全判在 8902＝其 `KA-45`）。**同步腿**＝一次百秒级模型调用：8900 显式放长上流超时到 **360s**（8902 网关自身上限），其余梳理腿沿用 30s——不回 202、不建批次 | AxiomClient.kp_relay |
+| `POST /kp/nodes/{node_id}/summary` | 单点总结重生成（梳理屏详情面「一键生成／重新生成」的**总结腿**；请求体＝`if_rev` ＋可选 `revision_note`（本次修改建议，上限与批次备注同一枚常量，8902 超限判 422 不截断＝其 `KA-48`）；**章与知识点各走一条取材**——章取整章章材料（`KA-45` 2026-11-05 扩章），条取投影行页窗；「只有章／知识点可重生成（习题与其他 422）」「在飞批次 409」「模型空回复不写」全判在 8902＝其 `KA-45`）。**同步腿**＝一次百秒级模型调用：8900 显式放长上流超时到 **600s**（＝8902 适配器 `kp_timeout`，与模型网关上游 `QED_LLM_TIMEOUT` 同值，全链统一不设各级余量），其余梳理腿沿用 30s——不回 202、不建批次；`revision_note` 与 `if_rev` 同样逐字透传，本层不解释 | AxiomClient.kp_relay |
+| `POST /kp/nodes/{node_id}/narrative/generate` | 章导读单点生成（梳理屏详情面「一键生成／重新生成」的**导读腿**，课程学习只展示、不调用；请求体＝`if_rev` ＋可选 `revision_note`（同上 `KA-48`），「只有章节可生成」「在飞批次 409」「空导读不写」「覆盖已有导读」全判在 8902＝其 `KA-47`）。**同步腿**＝一次章级模型调用：与总结腿同一档，上流超时 **600s**，不回 202、不建批次 | AxiomClient.kp_relay |
 | `PUT /kp/nodes/{node_id}/narrative` | 长文写腿（收一篇**已成文**的正文 → 8902 落书目录并写指针列，回显正文；上限与判定序正本在 8902，本组只搬字节） | AxiomClient.kp_relay |
 | `GET /kp/nodes/{node_id}/narrative` | 长文读回（8902 按派生路径读文件而不读列；**缺文件是 200 带 `exists=false`**，不是 404——「节点存在但正文缺」不等于「节点不存在」） | AxiomClient.kp_relay |
 | `PUT /books/{book_id}/kp/outline` | 目录整批声明（缺席只降级、不删行、幂等） | AxiomClient.kp_relay |
@@ -807,6 +821,26 @@ af_kp 的读写面**接口与库变更全归 Axiom-Flow**：8900 不建列、不
 `result.outline_summary_rows`（8902 `KA-43` 第二十三键，只计真正落笔的节级总结）。前者的消费方＝
 前端梳理屏（`stores/kpReview.ts` 的 `anchorRange` 优先读两键、缺席才回落锚点 min／max；「重新解析目录」
 两枚下拉按派生起点页升序、标签「第 X–Y 页」），后者只进账面、UI 不常驻。本层零改码、零新列。
+
+**同页按块切点（2026-11-09，8902 已发、本层字节转发）**：整册工作区、导出面与单行回显再逐行多出
+`start_block`／`end_block`（8902 `KA-67`，同一条派生腿）：起点页上属于本行的第一块、终点页上属于本行的
+最后一块（`null`＝整页）；同页两点据此各读各的块段，屏侧不再自己从锚推块号。本层零改码、零新列。
+
+**丙案起的判据增量（2026-11-06，全在 8902 侧，本层零改码）**：目录腿在「去空白前缀」的第一遍定锚之外
+再过一趟容错比对（8902 `KA-49`＝LaTeX 定界符与宏壳折叠＋希腊宏名折字符＋标点全删＋同页相邻两块首行拼接
+＋断词近似，命中仍只接受 `印刷页＋偏移 ± slack` 窗口内的最早一枚；容错读数不进偏移标定、也不进 `KA-33`
+页级复核），且成行名字改取正文标题行那一行（8902 `KA-50`，`norm_key` 随净名）。两条都是 8902 的内部判据：
+端点、请求体与响应形状一字未动。可见效果＝梳理屏目录行与提升腿写进共享表的 `name` 在下一次整本目录腿
+重跑后换成正文拼法（已在册旧行不回改）。
+
+**习题集读面的判据增量（2026-11-07，全在 8902 侧，本层零改码）**：`stage='exercise'` 受理后，工作区回包
+多一枚 `exercise`（`KpExerciseOut`）——`kind∈{companion, standalone}`、`target_book_id`、`items[]`（题行
+身份 `node_id`／`item_no`／`parent_id`、页区间、三值 `status`、`pack`、`confirmed`、来源两键）、`packs`、
+`pending_reparse`、`unmatched[]`、`done`。`done` 是习题书**唯一**完成读数（题行 > 0 ∧ 题包数 == 题行数 ∧
+待重解析零枚），不借 `stage.done`（其统计域只有章／点，在习题书上恒零行）；未匹配解答只披露、不挡完成、
+不入库。题行在共享行上多出 `source_book_id`／`source_pages` 两枚来源键（取自 `meta`，非习题行恒空）；
+三值键名由 8902 原样给出，**中文文案是根侧屏的唯一常量表**，8902 不出口径词。本层对上述键与对象零解释、
+零校验，原样透传。
 
 ### 规划契约（8902 已实现、8900 透传待实施）
 
@@ -1024,7 +1058,7 @@ GPU 状态（nvidia-smi 解析 + Windows 性能计数器 + 系统内存）：型
 
 | 端点 | 语义 |
 | --- | --- |
-| `POST /llm/text` | 文字模型调用：`{prompt, system?, prompt_template?, max_tokens?, service?, task?, step?, meta?}` → 注册表解析（身份 × 槽位来源/渠道）路由 api/local → `{reply, success, call_id?}`；超时经 `QED_LLM_TIMEOUT`（默认 300s）透传上游，`max_tokens` 非 None 时透传写入请求体（REQ-061）。**归因四键由调用方上送**（R8 甲）：子仓库经此调用时带 `service`（`^[a-z0-9_]{1,40}$`，如 `axiom_flow`）／`task`／`step`（各 `^[a-z0-9_-]{1,60}$`）／`meta`（任意对象，装 `book_id`/`gen_batch` 这类取证身份），8900 原样落账且**非法形状 422 不打模型**——一次调用的账只由本服务落一行，调用方不自写；四键缺席即按本服务自有调用记账（`service=qed_engine`）。**`response_format` 暂不对外暴露**（用户裁决 2026-09-29）：JSON 模式只是网关内部 `call_text` 参数，经 M3 适配层按能力表与运行时拉黑注入（开关 `QED_LLM_LOCAL_ADAPT`），语义见 [llm-gateway.md](../design/llm-gateway.md)「本地模型适配层」节 |
+| `POST /llm/text` | 文字模型调用：`{prompt, system?, prompt_template?, max_tokens?, service?, task?, step?, meta?}` → 注册表解析（身份 × 槽位来源/渠道）路由 api/local → `{reply, success, call_id?}`；超时经 `QED_LLM_TIMEOUT`（默认 600s）透传上游，`max_tokens` 非 None 时透传写入请求体（REQ-061）。**归因四键由调用方上送**（R8 甲）：子仓库经此调用时带 `service`（`^[a-z0-9_]{1,40}$`，如 `axiom_flow`）／`task`／`step`（各 `^[a-z0-9_-]{1,60}$`）／`meta`（任意对象，装 `book_id`/`gen_batch` 这类取证身份），8900 原样落账且**非法形状 422 不打模型**——一次调用的账只由本服务落一行，调用方不自写；四键缺席即按本服务自有调用记账（`service=qed_engine`）。**`response_format` 暂不对外暴露**（用户裁决 2026-09-29）：JSON 模式只是网关内部 `call_text` 参数，经 M3 适配层按能力表与运行时拉黑注入（开关 `QED_LLM_LOCAL_ADAPT`），语义见 [llm-gateway.md](../design/llm-gateway.md)「本地模型适配层」节 |
 | `POST /llm/vision` | 图像模型调用：`{image_base64 或 pdf_base64+pdf_filename, prompt?, prompt_template?, max_tokens?}` → 注册表解析路由 api/local → `{reply, success, call_id?}`；超时与 `max_tokens` 语义同 text（REQ-061） |
 | `POST /llm/embedding` | 向量模型调用（仅 api）：`{input: [str]}` → `{embeddings, success, call_id?}`（顺序与 input 一致）；空 input 422；调用记录 prompt 记 JSON 输入、response 记维度摘要（不存向量本体） |
 | `POST /llm/test/text` | 文字模型测试（控制台测试按钮）：小 prompt 真实调用，成功/失败 + 原因 |
@@ -1055,27 +1089,31 @@ GPU 状态（nvidia-smi 解析 + Windows 性能计数器 + 系统内存）：型
 学习记录 `LEARN_MOUNT_RETRY_SECONDS`、知识点主表 `KNOWLEDGE_MOUNT_RETRY_SECONDS`、
 练习三表 `PRACTICE_MOUNT_RETRY_SECONDS` 各 60s——建表失败只锁窗口，MySQL 瞬断恢复后无需重启进程即自愈。
 
-**知识点主表行序列化形状（26 列全出）**：本域所有返回主表行的端点
+**知识点主表行序列化形状（27 列全出）**：本域所有返回主表行的端点
 （`GET|POST /learn/knowledge-points`、`GET /learn/courses/{course_id}/knowledge-points`、
 `.../outline`、`PATCH /learn/knowledge-points/{kp_id}`）与条级注解响应的行形状＝
 `{kp_id, domain_id, domain_label, course_id, course_label, node_kind, parent_kp_id, depth, book_ref,
 name, aliases, norm_key, type, order_hint, summary, narrative_ref, angles, source_ref, anchors,
-from_detail_id, meta, confirm_state, created_by, updated_by, created_at, updated_at}`——
+from_detail_id, meta, confirm_state, plane, created_by, updated_by, created_at, updated_at}`——
+`plane`＝**承载面判别位**（VARCHAR(16) 闭集 `book`／`course`，默认 `course`；`book` 行 `book_ref`
+必填、`course` 行 `book_ref` 恒 NULL，读写面分流见 [ADR 0030](../adr/0030-kp-book-and-course-planes.md)）；
 `confirm_state`＝**人工确认位**（VARCHAR(16) 三值闭集 `unconfirmed`／`confirmed`／`rejected`，
 列名与三值沿用族内 `af_pages.confirm_state` 判例；置位权与读判据＝
 [ADR 0027](../adr/0027-kp-human-confirm-column.md) D1~D3：只有人工直登记与 `PATCH` 可置位，
 提升腿按上游 `af_kp.confirmed` 镜像只升不降、机器路径不写 `rejected`）。本域「已确认」一词此后
 **只指 `confirm_state='confirmed'`**；learner-facing 文案与端点描述改称「已整理」＝
 `!= 'rejected'`（D5 措辞正名）。**落码状态**＝该列与键由 REQ-148 W2／W3 落下（`qed_test` 已幂等补列、
-生产 `qed` 待人工窗口）；8900 已于 2026-11-03 重启，线上响应实测 26 列且带 `confirm_state` 键；`book_ref` **恒为 `null`**——该列已退役，
-来源书只由行内 `anchors[].ref_id` 与 `source_ref.ref_id` 承载，不再作筛选键、分片作用域或归本位判据
-（承载语义见 [database-design.md](database-design.md) §五 该表小节）；`aliases`＝同物异名列表
+生产 `qed` 待人工窗口）；`plane` 列由 REQ-165 W2 落下（`qed_test` 27 列，生产同待人工窗口）；
+`book_ref` **在书目层（`plane='book'`）为行身份键**（必填），在课程层（`plane='course'`）**恒为 `null`**——
+课程层的来源书只由行内 `anchors[].ref_id` 与 `source_ref.ref_id` 承载、不作课程层的筛选键与归本位判据；
+两平面读写分流见 [ADR 0030](../adr/0030-kp-book-and-course-planes.md)（承载语义见 [database-design.md](database-design.md) §五 该表小节）；`aliases`＝同物异名列表
 （`name` 恒为权威名，本列不表权威；课程级归并时后到教材的异写法**幂等追加**进本列）；
 `angles`＝多角度叙述索引 `[{angle,note?}]`，`angle` 取六词闭集 `summary/explanation/definition/theorem/proof/example`、
 数组序＝权威排序、读端只展示最权威一位；`narrative_ref`＝已确认长文正文的**数据根相对路径**
 （空串＝无正文；**正文不落库**，只由本域唯一读文件腿 `…/narrative` 取）；`meta`＝扩展槽
-（只读不筛，三红线＝[database-design.md](database-design.md) 二章 R7；课程级归并的三键
-`merge.key`／`merge.sources`／`merge.source_outline` 落本列，口径见该文档 §五 该表小节）；
+（只读不筛，三红线＝[database-design.md](database-design.md) 二章 R7；课程级归并与合并梳理的七键
+`merge.{key,sources,source_outline,standard_book_id,prev,merged_into,prev_state}` 落本列，逐键口径见
+该文档 §五 该表小节）；
 `created_by`/`updated_by`＝写入方服务标识（根侧恒 `qed_engine`）。
 
 M2 练习与复习（`qe_question` / `qe_attempt` 两表 + 8 端点）由**首个练习端点请求**懒建表挂载。
@@ -1098,15 +1136,19 @@ v1 题源＝**抽取式**（现成习题集与教材课后题，`POST /learn/que
 | `POST /learn/courses/{course_id}/progress` | 勾选落笔＝写 kp 行终态位（首笔即起行、零物化）`{kp_id,status:done\|skipped\|pending,note?≤2000}`（extra 422）；`pending`＝撤销——该行**无质性判定痕迹时整行删除**并回 `{removed:true}`，有判定则留行；`note`＝学习者备注（人工位，R6：机器不写；整行撤销时备注随行作废）；`kp_id` 不在投影序列 404 → `{<kp 行>, derived:<同 GET progress>}` |
 | `GET /learn/courses/{course_id}/mastery` | 逐知识点门态（主链 M-3）：只出投影的知识点行 → `{items:[{unit_id,kp_id,kp_type,gate,mastery,threshold,attempt_count,provenance,status,qualitative_passed,due_reviews}],next_step:{unit_id,kp_id,action,reason},summary:{total,mastered,learning,new}}`；门型按 `qed_knowledge_point.type` **现值**分流（`memory`/`procedure`＝量化门 0.9、`concept`/`design`＝质性门显示 1.0、空或未知型回落 0.9 不猜——D-M3-3）；分数＝近因加权正确率（最近 5 次、权重 `0.5/0.7/0.85/0.95/1.0`、置信上限 1 次 0.5／2 次 0.8）由 `services/learn/mastery.py` 读时派生、**不落列**；`due_reviews`＝该知识点到期复习数（按题行 `kp_id` 归集的重放派生，未归档题不进门）；练习腿不可达＝按零作答派生、不 503（D-M3-4）；404（课程不存在）、503（学习记录存储未接入） |
 | `POST /learn/courses/{course_id}/mastery/assess` | 质性门记录（v1＝学习者自评位，D-M3-2；`model` 判读腿属 M-3b）`{kp_id,passed:bool,note?≤1000,by:learner=learner}`（extra 422）→ 只写 kp 行判定四列、**终态位不动**（门与勾选各写各的列，D-M3-1；首次落笔以 `status=pending` 起行，已勾位不被抹）＋回显 `{item:<门态行>, kp_row:<kp 行>, next_step:{...}}`；量化型（`memory`/`procedure`/空型）拒绝 **409**（量化型按答题序列过门）；404（课程或投影行不存在）、422（`passed` 缺失或非布尔、`by` 越界、`note` 超长）、503 |
-| `GET /learn/star-map` | 星图一次取全：`?domain=` 过滤（未知领域 404）→ `{domains:[{domain_id,name,level,tracks:[{track,kind:main\|branch\|other,summary,courses:[{course_id,name,track,stage,sort_order,description,kp_confirmed}]}]}], edges:[{from,to,domain_id,cross_track}]}`；簇内按 `sort_order`→`course_id` 稳定排序、簇间按成员数降序；`description`＝`qed_course.description` 透传（星图课程卡悬停叙述，REQ-110 W2），无介绍时空串；`kp_confirmed`＝该课程 `confirm_state='confirmed'` 的 point 行数（**键名保留、语义按 ADR 0027 D4 改真**，旧义「point 行数」作废；现网读数 0）；`kp_total`＝该课程非 `rejected` 的 point 行数——**8903 的整理度分档与悬停计数改读 `kp_total`**，学习面不引入「人工确认」这一编辑侧概念（同令 **候选位数 `kp_candidates` 随候选池退表摘除**）；两键与 `counts_by_course` 的确认态分桶已由 REQ-148 W4 落码；8900 已于 2026-11-03 重启，线上实测 `math_analysis` 出 `kp_total=82`／`kp_confirmed=0`（同课主表 82 个 point 行、确认态全 `unconfirmed`）；目录不可达 503、主表不可达按零计数降级 |
-| `GET /learn/knowledge-points` | 已整理知识点跨课程检索（读判据＝`confirm_state != 'rejected'`，ADR 0027 D3；「已确认」一词只指 `confirmed`）：`?domain=&course=&type=&q=&limit=50&offset=0`（type 闭集非法 422，limit 1..500）→ `{points,total}`；**只出 `node_kind=point` 行**（目录节点不进检索面）；`q` 按 `name`/`summary` 模糊匹配 |
-| `POST /learn/knowledge-points` | **point 行直登记＝候选池退役后主表的唯一人工产面**（ADR 0026 D10 产面平移；ADR 0027 D2①：登记动作由人做出，故本端点落 `confirm_state='confirmed'`——「写入本表即已确认」的旧承载随该列实存作废）`{course_id,name,domain_id?,domain_label?,course_label?,parent_kp_id?,type?,summary?,aliases?,narrative_ref?≤500,anchors?,order_hint?,from_detail_id?}`；坐标标签缺省从课程目录补齐（目录不可达按入参快照落库）；父级非 outline 行或跨课程 409、父级不存在 404、同课程重复 `norm_key` 409（**合并走 `aliases`**，不再走 `dedup_of`）；空 `course_id`/`name`、`type` 非法 422 → 主表行；存储未接入 503。`from_detail_id`＝梳理侧（Axiom-Flow `af_kp`）节点稳定身份＝提升幂等锚、一经发放不可变，**AF 同步腿复用本端点** |
-| `GET /learn/courses/{course_id}/knowledge-points` | 课程知识点总览 → `{course:{course_id,name,track,domain_id,description}（`description`＝`qed_course.description` 直读透传，无介绍时空串，REQ-104 W7）, points:[主表行], total, truncated, sequence:{enrolled,units,chapters,kp_path}}`；`sequence`＝该课程在工作台里的推进序列（知识点投影行 × kp 行），`units[]` 含派生键 `unit_id=kp:{kp_id}`、`parent_id`、取材 `source_ref`/`window_source` 与 `learner`（＝kp 行：勾选、质性门态），`chapters`＝章行 `{kp_id,name,point_count,source_ref,summary,key_points}`（`book_ref` 随该列退役不再带出；`summary`/`key_points`＝章行 `meta.chapter_key_points`＝注解段章级成品位，进场一次直读）；未加入学习面时 `enrolled=false` 且序列为空、主数据照常出；默认只出 point 行，`?include_outline=true` 时带目录节点行。`total`＝该课主表全量行数（与 `points` 的取回数分得开），`truncated`＝取回数触到服务端整课读量封顶 `KP_COURSE_READ_LIMIT`（现值 3000，REQ-147 W2：封顶值不得回落成调用行的魔法数）；触顶时课程层在图区上方出一行「共 M 条，本次只载入 N 条」，未触顶不出该行，不把载入数当全量；课程不存在 404、主表未接入 503（候选段 `candidates`/`candidate_total` 随候选池退表删除） |
-| `POST /learn/courses/{course_id}/knowledge-points/sync` | **提升同步腿**（REQ-144 裁乙：学习面读源＝主表投影，本端点是 8900 侧把梳理成品搬进主表的唯一写腿，无请求体；**落笔前先按课程级归并一次**，一门课在共享表里恒只有一套章骨架）：**按 `resources` 声明序逐本**教材（course 行 `kind=book` 素材中**服务端角色判据 `textbook` 非 `false`** 者，共享 `qt_books.roles` 经 8901 书目腿联查，REQ-144 T5；**声明序第一本＝骨架本**，章骨架与权威名由它确立）经 ④ 整册工作区读面 `GET /api/v1/books/{book_id}/kp` 取全量节点（**不取 `kp/export`**——那是 `confirmed=1` 视图，现网恒空）→ 三道过滤＝在册（`gen_status != rejected`）∧ 非前置后置（`toc_role != reference`）∧ **非习题行**（`node_type != 'exercise'`，该键缺席时回落 `toc_kind != 'exercise'`——ADR 0028 G3 的关口②，整本闸门判据不动、两道缺一不可），`node_kind=point` 遗留行不进目录（页窗与父节重合，进目录即同一段正文读两遍）→ **章层**＝**课程级骨架 upsert**（作用域＝`course_id`，**没有按书分片的整片替换**）：按**归并键**（＝`norm_key` 之上再剥编号前缀与非字母数字字符，口径见 [database-design.md](database-design.md) §五）在该课 depth=1 行内命中即**复用行**——`name` 不改（权威名由骨架本确立、后本不改写）、后本异写法幂等追加进 `aliases`、该本页窗与锚并入 `anchors`、该本梳理节点 ID 追加进 `meta.merge.sources`；首建章行才落 `from_detail_id` 提升锚（＝④ 导读腿 `/kp/nodes/{node_id}/narrative` 的取数键）；`summary` 只在非空时提交，未提交者保持库内原值（REQ-114 S2 同形）；**知识点层**＝**命中即合**：在**课程内**按归并键建桶（不按书建桶、不用 `norm_key` 精确桶），命中在册点即复用行——异名进 `aliases`、页窗进 `anchors`、`parent_kp_id` 与 `order_hint` 保持原值不改、`summary` 只补空不覆写；未命中才 `add_point` 新建并挂到本章解析出的骨架章，解析不出章即报 `detached`、不建行；已有 `from_detail_id` 者仍先按该锚复用行并刷 `source_ref`/`anchors`（上游改名撞名则留原名，`add_point` 的 409 不炸整批）→ `{course_id, books:[{book_ref, ok, status?, skipped_empty, skipped_role, chapters:{hit, aliased, anchored, created, dropped, orphaned_points}, points:{hit, aliased, anchored, created, reused, skipped, unmatched_outline}, detached, excluded:{rejected,reference,point_rows,exercise}}], totals:{chapters:{…},points:{…}}}`——本响应里的 `book_ref` **只是逐本报数的标签**（哪一本的处理结果），不落共享表任何列；`created` 只在真新建时非零，故「又写出一套并行结构」可由报数直接指认。确认位按上游镜像带入（ADR 0027 D2③：`af_kp.confirmed`＝1→`confirmed`、0→`unconfirmed`），**只升不降**——本腿不得把人已置的 `confirmed` 抹回 `unconfirmed`，也永不写 `rejected`；提升**范围**仍按在册（REQ-144 裁乙不改，「只提升 `confirmed=1`」是 `cross-project-contracts.md` 的旧表述，分歧消解见 ADR 0027 D8）。**逐本隔离**：8902 连接失败 **503**（整次同步不执行、零写入）、单本上游非 200 只在该本报告 `ok:false`＋原状态码、该本**零纯净章且本腿从未在此落笔**（`list_outline` 无提升锚）时**整本跳过**（未梳理／只出前置后置行的半梳理态都不动它已有的人工目录子树）；该本 `roles` **非空且不含 `textbook`**（习题集／答案本，与服务端 `textbook` 位同形，REQ-144 T5）时也整本跳过并报 `skipped_role:true`、**零写入**（`roles` 空／该书不在书目腿／8901 不可达＝**不跳**——未标角色不许被当成习题集，判据失效不许把教材挤出学习面）。页窗取数＝`page_start`/`page_end` 两键优先（KA-42）→ 锚页 min/max（KA-25）→ `(0,0)` 无窗；**锚归一**＝`anchors[].ref_id` 由 8902 的页 id（`p0009`）改写为书 id，否则读侧 `_resolve_window` 寻不到书。机器腿专用三键 `from_detail_id`/`source_ref`/`anchors` 只由本腿进程内写、`PointCreateBody`/`PointPatchBody` 未声明（`extra=forbid` ⇒ 请求侧递进来 422）。**幂等防线**＝同一本重跑 N 次，`aliases` 与 `anchors` 长度不增（分别按字面、按 `(ref_id,page)` 去重）。**落码状态**：本节所述「课程级骨架 upsert＋命中即合」与 `book_ref` 停写＝目标形态，现网腿仍是按书整片替换、同名只跳不合，改道由 REQ-145 W3／W4 承接；「三道过滤中的习题行级闸」与「确认位按上游 `af_kp.confirmed` 镜像」**已落码**（REQ-149 W2／REQ-148 W3）；8900 已于 2026-11-03 重启，运行进程已带第三道过滤并消费该键（同日现网复跑 `math_analysis` 幂等：新增/删除 0，`excluded={rejected:234,reference:22,exercise:0,point_rows:0}`）；`chapters` 未命中骨架章的处置与人工整树写面的分片键形态两项**待裁**（见 REQ-145 壳 U1／U4），未裁前不得据本节推断已实现行为；404（课程未加入学习面）、503（主表未接入） |
+| `GET /learn/star-map` | 星图一次取全：`?domain=` 过滤（未知领域 404）→ `{domains:[{domain_id,name,level,tracks:[{track,kind:main\|branch\|other,summary,courses:[{course_id,name,track,stage,sort_order,description,kp_confirmed}]}]}], edges:[{from,to,domain_id,cross_track}]}`；簇内按 `sort_order`→`course_id` 稳定排序、簇间按成员数降序；`description`＝`qed_course.description` 透传（星图课程卡悬停叙述，REQ-110 W2），无介绍时空串；`kp_confirmed`＝该课程 `confirm_state='confirmed'` 的 point 行数（**键名保留、语义按 ADR 0027 D4 改真**，旧义「point 行数」作废；现网读数 0）；`kp_total`＝该课程**课程层**（`plane='course'`）非 `rejected` 的 point 行数——书目层是各书目录、不参与探索面计数（ADR 0030，REQ-165 W5）——**8903 的整理度分档与悬停计数改读 `kp_total`**，学习面不引入「人工确认」这一编辑侧概念（同令 **候选位数 `kp_candidates` 随候选池退表摘除**）；两键与 `counts_by_course` 的确认态分桶已由 REQ-148 W4 落码；2026-11-12 课程层标准答案落库后实测 `math_analysis` 出 `kp_total=102`／`kp_confirmed=0`（课程层 102 个 point 行、确认态全 `unconfirmed`；书目层 327 行不计入）；目录不可达 503、主表不可达按零计数降级 |
+| `GET /learn/knowledge-points` | 已整理知识点跨课程检索（读判据＝`confirm_state != 'rejected'`，ADR 0027 D3；「已确认」一词只指 `confirmed`）：`?domain=&course=&type=&q=&limit=50&offset=0`（type 闭集非法 422，limit 1..500）→ `{points,total}`；**只出 `node_kind=point` 行**（目录节点不进检索面）；只读**课程层**（`plane='course'`，ADR 0030：检索面展示的是课程脉络，书目层目录与各书点行不进检索）；`q` 按 `name`/`summary` 模糊匹配 |
+| `POST /learn/knowledge-points` | **point 行直登记＝候选池退役后主表的唯一人工产面**（ADR 0026 D10 产面平移；ADR 0027 D2①：登记动作由人做出，故本端点落 `confirm_state='confirmed'`——「写入本表即已确认」的旧承载随该列实存作废）`{course_id,name,domain_id?,domain_label?,course_label?,parent_kp_id?,type?,summary?,aliases?,narrative_ref?≤500,anchors?,order_hint?,from_detail_id?}`；坐标标签缺省从课程目录补齐（目录不可达按入参快照落库）；父级非 outline 行或跨课程 409、父级不存在 404、同课程重复 `norm_key` 409（**合并走 `aliases`**，不再走 `dedup_of`）；**写入面跟父级**＝父为书目层行时落同书同平面（`plane='book'`＋`book_ref`＝父书），`parent_kp_id` 缺省（未归档池）落课程层（REQ-165 W4）；空 `course_id`/`name`、`type` 非法 422 → 主表行；存储未接入 503。`from_detail_id`＝梳理侧（Axiom-Flow `af_kp`）节点稳定身份＝提升幂等锚、一经发放不可变，**AF 同步腿复用本端点** |
+| `GET /learn/courses/{course_id}/knowledge-points` | 课程知识点总览 → `{course:{course_id,name,track,domain_id,description}（`description`＝`qed_course.description` 直读透传，无介绍时空串，REQ-104 W7）, points:[主表行], total, truncated, sequence:{enrolled,units,chapters,kp_path}}`；`sequence`＝该课程在工作台里的推进序列（知识点投影行 × kp 行），`units[]` 含派生键 `unit_id=kp:{kp_id}`、`parent_id`、取材 `source_ref`/`window_source` 与 `learner`（＝kp 行：勾选、质性门态），`chapters`＝章行 `{kp_id,name,point_count,source_ref,summary,key_points,book_refs}`（章行不带 `book_ref` 单值列，覆盖书由派生键 `book_refs` 给出；`summary`/`key_points`＝章行 `meta.chapter_key_points`＝注解段章级成品位，进场一次直读）；未加入学习面时 `enrolled=false` 且序列为空、主数据照常出；默认只出 point 行，`?include_outline=true` 时带目录节点行。**两段读源分流（ADR 0030，REQ-165 W4/W5）**：`points` 读**课程层**（`plane='course'`，探索面数据，关系只存课程层）；`sequence` 读**书目层**（`plane='book'`）——`?book=` 指定一本（该书自己唯一一份目录的章点与页窗），缺省读该课全部书目层，书目层为空时回落课程层（可观察行为与 REQ-144 T4 一致）。**`?book=` 给定时 `points` 与 `total` 也一并读该书的书目层**（同书同平面、同一平面谓词）：8903 合并弹窗的「标准本目录预览」与「合并结果预览」都走这一读腿——前者带 `book=` 看教科书自己的目录，后者不带看合并后的课程层（REQ-166）；`book` 缺省时 `points`／`total` 仍读课程层。`total`＝所读平面（`book` 给定时书目层／缺省课程层）主表全量行数（与 `points` 的取回数分得开），`truncated`＝取回数触到服务端整课读量封顶 `KP_COURSE_READ_LIMIT`（现值 3000，REQ-147 W2：封顶值不得回落成调用行的魔法数）；触顶时课程层在图区上方出一行「共 M 条，本次只载入 N 条」，未触顶不出该行，不把载入数当全量；课程不存在 404、主表未接入 503（候选段 `candidates`/`candidate_total` 随候选池退表删除） |
+| `POST /learn/courses/{course_id}/knowledge-points/sync` | **提升同步腿**（REQ-144 裁乙：学习面读源＝主表投影，本端点是 8900 侧把梳理成品搬进主表的唯一写腿，无请求体；**只写书目层**`plane='book'`——每本教材一份自己的目录、以 `book_ref` 为身份键（ADR 0030 D1/D2，REQ-165 W3）；课程层（`plane='course'`）由合并梳理／标准答案单独落，本腿不触碰）：**按 `resources` 声明序逐本**教材（course 行 `kind=book` 素材中**服务端角色判据 `textbook` 非 `false`** 者，共享 `qt_books.roles` 经 8901 书目腿联查，REQ-144 T5）经 ④ 整册工作区读面 `GET /api/v1/books/{book_id}/kp` 取全量节点（**不取 `kp/export`**——那是 `confirmed=1` 视图，现网恒空）→ 三道过滤＝在册（`gen_status != rejected`）∧ 非前置后置（`toc_role != reference`）∧ **非习题行**（`node_type != 'exercise'`，该键缺席时回落 `toc_kind != 'exercise'`——ADR 0028 G3 的关口②，整本闸门判据不动、两道缺一不可），`node_kind=point` 遗留行不进目录（页窗与父节重合，进目录即同一段正文读两遍）→ **章层**＝**本书目层骨架 upsert**（作用域＝`(course_id, book_ref)`，一本一份、书间不归并不改写，REQ-165 W3）：按 `from_detail_id` 命中即**复用行**（页窗与锚按工作区现值刷新），未命中才新建；`name` 取本书目录原名（本书权威名），别的书不参与也不改写它；首建章行落 `from_detail_id` 提升锚（＝④ 导读腿 `/kp/nodes/{node_id}/narrative` 的取数键）；`summary` 只在非空时提交，未提交者保持库内原值（REQ-114 S2 同形）；**知识点层**＝**本书内命中**：在 `(course_id, book_ref)` 内按 `from_detail_id`（无锚时按同书 `norm_key`）建桶，命中即复用行——同书异写法进 `aliases`、页窗进 `anchors`、`parent_kp_id` 与 `order_hint` 保持原值不改、`summary` 只补空不覆写；未命中才 `add_point` 新建并挂到本书目层本章，解析不出章即报 `detached`、不建行；已有 `from_detail_id` 者仍先按该锚复用行并刷 `source_ref`/`anchors`（上游改名撞名则留原名，`add_point` 的 409 不炸整批）→ `{course_id, books:[{book_ref, ok, status?, skipped_empty, skipped_role, chapters:{hit, aliased, anchored, created, dropped, orphaned_points}, points:{hit, aliased, anchored, created, reused, skipped, unmatched_outline}, detached, excluded:{rejected,reference,point_rows,exercise}}], totals:{chapters:{…},points:{…}}}`——`book_ref` 是本书目层行的**身份列**（`plane='book'` 行必填、`plane='course'` 行恒 NULL，ADR 0030 D2），不再是「只是报数标签」；同一本重跑只命中自己的行，书间不会互相覆盖。`created` 只在真新建时非零，故「又写出一套并行结构」可由报数直接指认。确认位按上游镜像带入（ADR 0027 D2③：`af_kp.confirmed`＝1→`confirmed`、0→`unconfirmed`），**只升不降**——本腿不得把人已置的 `confirmed` 抹回 `unconfirmed`，也永不写 `rejected`；提升**范围**仍按在册（REQ-144 裁乙不改，「只提升 `confirmed=1`」是 `cross-project-contracts.md` 的旧表述，分歧消解见 ADR 0027 D8）。**逐本隔离**：8902 连接失败 **503**（整次同步不执行、零写入）、单本上游非 200 只在该本报告 `ok:false`＋原状态码、该本**零纯净章且本腿从未在此落笔**（`list_outline` 无提升锚）时**整本跳过**（未梳理／只出前置后置行的半梳理态都不动它已有的人工目录子树）；该本 `roles` **非空且不含 `textbook`**（习题集／答案本，与服务端 `textbook` 位同形，REQ-144 T5）时也整本跳过并报 `skipped_role:true`、**零写入**（`roles` 空／该书不在书目腿／8901 不可达＝**不跳**——未标角色不许被当成习题集，判据失效不许把教材挤出学习面）。页窗取数＝`page_start`/`page_end` 两键优先（KA-42）→ 锚页 min/max（KA-25）→ `(0,0)` 无窗；**锚归一**＝`anchors[].ref_id` 由 8902 的页 id（`p0009`）改写为书 id，否则读侧 `_resolve_window` 寻不到书。机器腿专用三键 `from_detail_id`/`source_ref`/`anchors` 只由本腿进程内写、`PointCreateBody`/`PointPatchBody` 未声明（`extra=forbid` ⇒ 请求侧递进来 422）。**幂等防线**＝同一本重跑 N 次，`aliases` 与 `anchors` 长度不增（分别按字面、按 `(ref_id,page)` 去重）。**落码状态**：书目层写入腿（`upsert_book_catalog`，作用域 `(course_id, book_ref)`）**已落码并回填五本**（REQ-165 W3，2026-11-12；书目层 327 行、逐本重跑零增长）；课程层合并口径（`upsert_outline`／命中即合）保留给合并梳理腿（REQ-145／REQ-162），提升腿不再跨书归并；`PUT /outline` 的按书面整树替换**已落码**（REQ-165 W4：`book_ref` 必填、写 `plane='book'`）；「三道过滤中的习题行级闸」与「确认位按上游 `af_kp.confirmed` 镜像」**已落码**（REQ-149 W2／REQ-148 W3）；8900 已于 2026-11-03 重启，运行进程已带第三道过滤并消费该键（同日现网复跑 `math_analysis` 幂等：新增/删除 0，`excluded={rejected:234,reference:22,exercise:0,point_rows:0}`）；`chapters` 未命中骨架章的处置仍**待裁**（见 REQ-145 壳 U1）；人工整树写面的分片键已由 REQ-165 W4 定为 `(course_id, book_ref)`（ADR 0030），不再待裁。**对账读数**（REQ-150 W2，2026-11-05 落码）：每本再带 `source:{total,live,by_type:{chapter,point,exercise,other}}`（工作区源行按四值 `node_type` 计，该键缺席时按 AF 同口径回落 `toc_kind`→`toc_role`→`depth`）、`last_promoted_at`（该书章行与以该书为来源的点行 `MAX(updated_at)`，无行＝null）、`page_window_mismatch:{chapters,points}`（**本次提升写库前**主表行页窗与工作区现算值不一致的行数；只读对拍，计数不改任何数据，同步本身照旧按工作区刷新页窗）；按角色整本跳过者不带 `source`／`page_window_mismatch`（没起读腿）、仍带 `last_promoted_at`；零 DDL、零新表、零新端点；消费面＝学习面课程名下方一行可展开读数（默认收起，[learning-course-ui.md](../design/frontend/learning-course-ui.md) §4／§10）；404（课程未加入学习面）、503（主表未接入） |
 | `GET /learn/knowledge-points/{kp_id}/narrative` | **本域唯一读文件腿**（D5：正文不落库）：按主表 `narrative_ref` 从数据根取长文 → `{kp_id,narrative_ref,available,content,reason,bytes?,truncated?}`。双闸：拒绝绝对路径、拒绝越出数据根、**只允许 `parsed/` 前缀**（ADR 0018 既有白名单区，故不新增白名单条目）；越闸 422。指针为空或文件缺失＝**可见降级**（200 + `available:false` + 中文 `reason`，不静默改写、不回落空串）；成功读取上限 512 KiB，超出截断并置 `truncated:true`；404（知识点不存在）、503（主表未接入） |
-| `POST /learn/annotations/generate` | **按需生成注解**（REQ-117 W9／C18）：`{course_id,target_kind:point\|chapter,kp_id,part:summary\|key_points\|annotation}`，用途与目标层配对闭集（章＝`summary`／`key_points`，条＝`summary`／`annotation`＝REQ-143 W5 放开点级总结），不匹配 422。服务端编排＝按投影行的取材页窗（知识点 `source_ref` → 来源锚点 → 所属章三级回落）经 8900 书页读面取块文本（限页＝章 12 页／条 6 页，限字按目标层定档＝章 6000 字／条 3000 字（REQ-143 T2 甲），`max_tokens` 随 `part` 定档）→ 拼三段背景 prompt（课程介绍＝目录行 `description`、教材介绍＝`qt_books.meta.intro`、该条既有介绍＝主表 `summary`；缺位则整段不出现不留空标题，8901 不可达只降级不阻断生成）→ `services/llm/gateway.call_text(service=learn_annotation)`；**前端不拼 prompt、不直调 `/llm/*`**。落库三式：章＝**覆写**章行 `summary` 或 `meta.chapter_key_points`（成品位单一，零 DDL）；条×`summary`＝**覆写**主表 `summary`（VARCHAR(1000)，与 8903 人工「保存结果」同一列＝REQ-143 T4 甲，零双写）；条×`annotation`＝**追加**主表 `angles` 一元素 `{angle:"explanation", note:生成文本}`（六词闭集内既有值、数组序＝权威序、**同一 `angle` 不堆叠**＝同角重复生成覆写该项；ADR 0026 D10）。各式的长文正文都仍只由 `narrative_ref` 指，本端点不写正文。响应＝章 `{ok,target:{kind,kp_id,name},chapter:{kp_id,summary,key_points}}`／条 `{ok,target,point:<主表行>}`。章级同一 `(course_id,target_kind,kp_id,part)` 60s 内重复＝直接回上次成品（不重烧模型），条级不去重。错误口径（中文纯文本、过学习面话术净化）：取材零可用页 503、上游失败或空成品 502、目标不在投影序列 404（未归档池与别课知识点不给生成）、课程不存在 404、主表不可达 503。消费面＝**基本版本改判（2026-10-30 第十令二次令文）**：梳理屏的逐条重生成改走 8902 的对等生成腿（REQ-143 W25③，写 `af_kp.summary`），本端点保留给历史数据与学习面旧路径 |
-| `GET /learn/courses/{course_id}/outline` | 章节树一次取全（M6）：出该课的**课程级一套骨架**（`?book=` 按来源书过滤与响应里的 `book_ref` 随该列退役而退出，REQ-145 W4；现网腿仍接受该参数、仍带出该列）→ `{course_id,outline:[{kp_id,name,depth,parent_kp_id,source_ref,point_count,node_kind,type,summary,...}]}`（前序平铺，左栏按 `depth` 缩进；`point_count`＝该章节下未驳回（`confirm_state != 'rejected'`）的 point 行数；`summary`＝该节点一句话介绍，与 point 行同一列同一序列化通道）；`{course_id}`＝共享课程 ID（outline 行按 `course_id` 索引，与学习面同键——D4）；课程不存在 404、主表未接入 503 |
-| `PUT /learn/courses/{course_id}/outline` | 目录确认后**整树幂等替换**该课的 outline 骨架（作用域＝`course_id`，一门课只有骨架可被整树重写；`book_ref` 请求键的**分片作用域**随该列退役——退役形态＝摘除该键还是留作来源快照**待裁**（REQ-145 U4），现网腿仍以 `(course_id, book_ref)` 为分片作用域且该键必填 `min_length=1`）`{tree:[{name,page_start,page_end,summary?,children?}]}`（页范围＝**PDF 页序**；叶节点常显式带 `children:[]`，空列表不下探层级；`summary` 可选＝该节点介绍，≤1000 字符，**整树重写时未提交该键的节点保持库内原值**、显式提交空串才清空——REQ-114）；**同父级下**同名节点复用 `kp_id`（跨章同名节各自成行——主表该组合只有普通索引，DEFECT-011 裁决）、未复用旧节点删除，其下 point 行不删而归未归档池（`parent_kp_id=NULL`）；整树重写的新建行按列默认落 `unconfirmed`，人工背书由本域 `PATCH` 置位（ADR 0027 D1/D2；「写入即视为已确认（主表无人工确认列）」的旧口径随该列实存作废）；坐标列按课程目录补全（REQ-118 D1） → `{reused,created,dropped,orphaned_points,outline}`；404；422（`book_ref` 空、树空、name 空、页范围非法、层级 >2、同一父级下重名、`summary` 超 1000 字符） |
+| `POST /learn/annotations/generate` | **按需生成注解**（REQ-117 W9／C18）：`{course_id,target_kind:point\|chapter,kp_id,part:summary\|key_points\|annotation}`，用途与目标层配对闭集（章＝`summary`／`key_points`，条＝`summary`／`annotation`＝REQ-143 W5 放开点级总结），不匹配 422。服务端编排＝按投影行的取材页窗（知识点 `source_ref` → 来源锚点 → 所属章三级回落）经 8900 书页读面取块文本（限页＝章 12 页／条 6 页，限字按目标层定档＝章 6000 字／条 3000 字（REQ-143 T2 甲），`max_tokens` 随 `part` 定档）→ 拼三段背景 prompt（课程介绍＝目录行 `description`、教材介绍＝`qt_books.meta.intro`、该条既有介绍＝主表 `summary`；缺位则整段不出现不留空标题，8901 不可达只降级不阻断生成）→ `services/llm/gateway.call_text(service=learn_annotation)`；**前端不拼 prompt、不直调 `/llm/*`**。落库三式：章＝**覆写**章行 `summary` 或 `meta.chapter_key_points`（成品位单一，零 DDL）；条×`summary`＝**覆写**主表 `summary`（VARCHAR(1000)，与 8903 人工「保存结果」同一列＝REQ-143 T4 甲，零双写）；条×`annotation`＝**追加**主表 `angles` 一元素 `{angle:"explanation", note:生成文本}`（六词闭集内既有值、数组序＝权威序、**同一 `angle` 不堆叠**＝同角重复生成覆写该项；ADR 0026 D10）。各式的长文正文都仍只由 `narrative_ref` 指，本端点不写正文。响应＝章 `{ok,target:{kind,kp_id,name},chapter:{kp_id,summary,key_points}}`／条 `{ok,target,point:<主表行>}`。章级同一 `(course_id,target_kind,kp_id,part)` 60s 内重复＝直接回上次成品（不重烧模型），条级不去重。错误口径（中文纯文本、过学习面话术净化）：取材零可用页 503、上游失败或空成品 502、目标不在投影序列 404（未归档池与别课知识点不给生成）、课程不存在 404、主表不可达 503。消费面＝**二次改判（2026-11-05 用户令）**：三段成品（本章总结／本章学习导读／知识点总结）的生成全归**知识点梳理屏**，走 AF 对等单点腿（本表 ④ 组 `POST /kp/nodes/{node_id}/summary` 与 `…/narrative/generate`，写 `af_kp`）；**学习面零生成入口**，梳理屏改走 8902 对等腿（REQ-143 W25③ 的既有改判继续有效）；本端点不再被前端调用，只为历史数据与在册契约保留 |
+| `GET /learn/courses/{course_id}/outline` | 章节树一次取全（M6）：`?book=` 给定时读**该书目层**（`plane='book'`＋`book_ref`，一本自己的目录），缺省读**课程层**（`plane='course'`，探索面骨架；ADR 0030／REQ-165 W4）→ `{course_id,book_ref,outline:[{kp_id,name,depth,parent_kp_id,source_ref,point_count,node_kind,type,summary,...}]}`（前序平铺，左栏按 `depth` 缩进；`point_count`＝该章节下未驳回（`confirm_state != 'rejected'`）的 point 行数；`summary`＝该节点一句话介绍，与 point 行同一列同一序列化通道）；`{course_id}`＝共享课程 ID（outline 行按 `course_id` 索引，与学习面同键——D4）；课程不存在 404、主表未接入 503 |
+| `PUT /learn/courses/{course_id}/outline` | 目录确认后**整树幂等替换**（作用域＝`(course_id, book_ref)`：整树幂等替换**该书的书目层**（`plane='book'`，ADR 0030／REQ-165 W4），`book_ref` 必填 `min_length=1`，课程层（`plane='course'`）不受本端点影响）`{tree:[{name,page_start,page_end,summary?,children?}]}`（页范围＝**PDF 页序**；叶节点常显式带 `children:[]`，空列表不下探层级；`summary` 可选＝该节点介绍，≤1000 字符，**整树重写时未提交该键的节点保持库内原值**、显式提交空串才清空——REQ-114）；**同父级下**同名节点复用 `kp_id`（跨章同名节各自成行——主表该组合只有普通索引，DEFECT-011 裁决）、未复用旧节点删除，其下 point 行不删而归未归档池（`parent_kp_id=NULL`）；整树重写的新建行按列默认落 `unconfirmed`，人工背书由本域 `PATCH` 置位（ADR 0027 D1/D2；「写入即视为已确认（主表无人工确认列）」的旧口径随该列实存作废）；坐标列按课程目录补全（REQ-118 D1） → `{reused,created,dropped,orphaned_points,outline}`；404；422（`book_ref` 空、树空、name 空、页范围非法、层级 >2、同一父级下重名、`summary` 超 1000 字符） |
+| `GET /learn/courses/{course_id}/merge` | **合并屏开场（只读、零写入）**（REQ-162 W2）→ `{course_id, standard_book_id, books:[{book_ref,label,textbook}], chapters, points, aliased, multi_source, ready}`；`standard_book_id` 取值序＝课程内目录行 `meta.merge.standard_book_id` → `resources` 声明序第一本**教材**（`textbook` 服务端判据）→ 第一本书；`chapters`＝depth=1 行数、`points`＝point 行数（皆 `confirm_state != 'rejected'`）、`aliased`＝`aliases` 非空行数、`multi_source`＝`meta.merge.sources` ≥2 的行数、`ready`＝已有章骨架（无骨架时屏侧只出空态、不给合并钮）；404（课程未加入学习面）、503（主表未接入） |
+| `PUT /learn/courses/{course_id}/merge/standard` | **改选标准本**（REQ-162 W2；零 DDL）：`{book_ref}` → 写课程内**全部目录行**的 `meta.merge.standard_book_id`（`patch_point` 逐行、同值跳过）→ `{standard_book_id, rows_updated, persisted}`；404（课程未加入／书不在课程 `resources`）、422（该书不是教材）、503 |
+| `GET /learn/courses/{course_id}/merge/proposal` | **只读提案腿**（REQ-162 W3）：`?standard=` 可覆盖标准本 → 证据组装（标准本骨架＋其余教材 ④ 工作区纯净层＋共享表现行；`sources` 逐本报 `{book_id,ok,status,candidates,unmapped_chapters}`，上游非 200 只记 `ok:false` 不中断）→ `call_text(service=learn_kp_merge, task=merge, step=proposal)` → 确定性校验（闭集／身份／已确认目标／跨类删除等拒收项进 `rejected`，每条带 `index` 与中文 `reason`）→ `{course_id, standard_book_id, model_ref, llm_called, ops, rejected, sources}`；**空候选不调模型**（`llm_called:false`）、**不写表、不落快照**；模型失败或输出不可解析 502；404／422 同 `merge/apply`。**提示词口径（REQ-166，引导大于限制）**：`_PROMPT_HEAD` 先写「什么样的梳理是好梳理」——一门课一条主线、同一数学对象只出现一次（同物异名以标准本名为准）、标准本缺失而来源本确有者补入、节标题／习题／附录不是知识点、宁缺毋滥——并给三条正例；机械契约（候选项只能 add／target 必须是表内 kp_id／人工已确认行不改）随后收紧，作硬边界而非主体。模型回复解析容忍代码围栏、前后噪声与**尾部缺右括号**（仅当 `]`／`}` 撞上未闭合 `{` 时确定性补 `}`；半截字符串或结构错配仍判无效——2026-11-13 真机 call 1387 即少一枚 `}`） |
+| `POST /learn/courses/{course_id}/merge/apply` | **一键合并（R3 甲＝自动应用）**（REQ-162 W4）：`{standard_book_id?, requirement?}`（`requirement` ≤800 字符，超长 422；去空白后为空视同未填，不入提示词）→ 证据 → 提案 → 校验 → **写前快照**（全课行落 `tmp/req162_kp_backup.json`）→ 持久化标准本 → 逐条落笔（`add`／`modify`／`delete`；同提案内新增章先建、其下的点按 `parent_name` 挂父；`delete` 只并入（`aliases`／`anchors`／`meta.merge.sources` 转移、源行置 `rejected`）或置 `rejected`，**不物删**；机器新增行 `confirm_state=unconfirmed`）；`requirement` 写入提示词「本轮人工要求」节（REQ-166：优先于通用偏好，但不得越过机械契约；8903 合并弹窗的两枚控件即「标准本选择」＋「本轮人工要求」）→ `{course_id, standard_book_id, standard_rows_updated, snapshot:{rows,path}, proposal:{model_ref,llm_called,ops,rejected,sources}, result:{chapters:{added,modified,merged,rejected,noop}, points:{…}, books, applied:[{op,scope,ok,target_kp_id?,name?,chapter?,reason?}]}}`；**逐条提交＋逐条隔离**（一条失败只在 `applied` 记 `ok:false`，不抹前序成功；单事务未实施，属登记偏离）；重跑幂等（证据空 → `llm_called:false`、零增长）；404（课程／标准本不在课程）、422（标准本非教材）、502（模型判定失败）、503 |
 | `PATCH /learn/knowledge-points/{kp_id}` | 人工面移动、改名、介绍与**确认位置位**：白名单 `{parent_kp_id,name,order_hint,summary,confirm_state}`（extra 422；`parent_kp_id=null`＝移入未归档池；`summary` ≤1000 字符，超限由 pydantic 422；`confirm_state` 取三值闭集、闭集外 422，人工可 `unconfirmed→confirmed`、任一→`rejected`、`rejected→` 另两态（复核可翻案）——ADR 0027 D2②；outline 行同样可编辑自身介绍）→ 主表行；`node_kind`/`type` 分类列与 `narrative_ref`/`angles` 的产面**不在本面**（长文与角度归生成／梳理腿）；404；422（自挂、父非 outline 行、目录成环） |
 | `GET /learn/question-books` | 题源书目（R-10 根侧透传 8901 书库＋8900 应用层过滤）：`?course=&role=` → `{course_id,books:[{book_id,title,roles,course_id,parse_status,page_count,parsed_pages}]}`（`roles` 含 `textbook/exercises/solutions` 其一即认＝R-11 宽容读；**课程归属先取书库行 `course_id`，空则回退解析表 `af_books` 同列**——现网书库行该列全空，故过滤在 8900 侧做、不把 `course_id` 传给 8901；`parsed_pages`＝已解析出产物的页数（取 `pages_done`），`parse_status` 由解析侧维护、现网恒 `pending` 只作展示；解析侧离线按空值降级）；422（role 非闭集）、404（课程无坐标行）、503（目录不可达） |
 | `POST /learn/questions` | 人工确认后**批量入库** `{course_id,gen_batch?,model_ref?,questions:[{stem,kind,question_type,options,expected_answer,keywords,explanation,answer_back,difficulty,kp_type,kp_id?,source_kind,book_ref,source_ref,answer_source,meta?}]≥1}` → `{created,skipped_duplicates,gen_batch,model_ref,questions}`；`(course_id,stem_hash)` 命中即跳＝幂等，整批同事务（缝 6）；422（stem 空、闭集越界、quiz 缺 expected_answer、choice 选项非 A/B/C/D 四项、open 缺 keywords、`answer_source=none` 配 quiz＝裁决 ⑨）；503。**退役键**：批次级 `learn_course_id` 与项级 `unit_id`／`course_label` 已随 D4／D2／D9 取消，**多余键一律忽略不 422**（外部抽取器免扰动） |
@@ -1119,11 +1161,12 @@ v1 题源＝**抽取式**（现成习题集与教材课后题，`POST /learn/que
 
 - 投影序列的取材页窗三级回落：知识点自带 `source_ref` → 来源锚点页 → 所属章页窗，命中层级在
   `window_source ∈ point|anchor|chapter|''` 标注（整章呈现由该字段与前端区分）。
-- 投影序列每行的**归本位**＝该行覆盖哪一本，判据源＝**`anchors[].ref_id` ∪ `source_ref.ref_id`**
-  （读时派生、零写入；`book_ref` 退役后不再作判据，其「点自身 → 父章 `book_ref` → 课程首本教材」三级
-  回落随之删除）。工作台按书切序列只读这一枚（REQ-144 T4 口径不变）。**必然推论**：课程级归并后的同一行
-  同时出现在覆盖它的每一本的序列里——列的是「这本覆盖的行」而非「这本独有的行」，进度仍课程级，
-  故一本读完的行在另一本里也显示为已学。现网腿仍按 `book_ref` 三级回落派生，搬家由 REQ-145 W4 承接。
+- 投影序列每行的**归本位**＝该行所属的书：书目层（`plane='book'`）行由 `book_ref` 列直接给定（ADR 0030 D2）；
+  投影仍按 **`anchors[].ref_id` ∪ `source_ref.ref_id`** 派生 `book_ref`／`book_refs` 供工作台按书切序列
+  （读时派生、零写入；课程层回落时同一派生同样可用）。工作台按书切序列只读这一枚（REQ-144 T4 口径不变）。
+  **两平面推论**：书目层内同一个物在两本书里是**两行**（各书目录独立、互不改写），按书取只列该书那行；
+  课程层（`plane='course'`）的课程脉络行才可能被多本覆盖，那层只供知识探索读，不进学习面。
+- 现网腿按书目层 `book_ref` 直读；书目层为空时回落课程层（同一投影函数，行为不变）。
 - **`owner` 不出契约面**：`qe_learning`／`qe_attempt` 的 `owner` 列（v1.0 恒 `admin`，D7）只承载
   唯一键前缀与多用户扩展位，本域任何端点都不收、不回显；启用多用户时由服务端注入，契约零改动。
 

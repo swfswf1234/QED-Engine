@@ -1,7 +1,7 @@
 # 设计文档索引
 
 状态：Current
-最后更新：2026-11-03
+最后更新：2026-11-06
 
 本目录保存**相对确定的设计文档**，按职责分组：项目配置 / 模型管理 / 项目协同 /
 **前端设计（`frontend/` 子目录）** / 后端全链路。每份职责边界单一，后续 plans/ 计划
@@ -15,7 +15,7 @@
 [frontend-architecture.md](../architecture/frontend-architecture.md)，两者不重叠。
 
 **待晋升（设计稿暂居 `plans/`，评审确认后晋升）**：**文档分析处理**一面（
-[REQ-116 设计稿](../plans/2026-10-15-doc-analysis-processing.md)，路由 `#/admin/analysis` 与中文名已由用户 2026-10-18 裁决，待 Axiom-Flow 承接稿回填后晋升 `frontend/doc-analysis.md`）；
+[REQ-116 设计稿](../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)，路由 `#/admin/analysis` 与中文名已由用户 2026-10-18 裁决，待 Axiom-Flow 承接稿回填后晋升 `frontend/doc-analysis.md`）；
 学习中心三面**已全部晋升**——「课后练习」2026-10-14 晋升为
 [learning-practice-ui.md](frontend/learning-practice-ui.md)（暂定），「知识探索」2026-10-15 以
 REQ-104/110/113/114 四行合一份晋升为
@@ -86,6 +86,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | [admin-dashboard.md](frontend/admin-dashboard.md) | Accepted | In Progress | 管理后台·仪表盘只读看板 UI（`#/admin/dashboard`：服务在线 + 文档下载进度双饼图 + 解析进度，统计四态 = holding×status 派生） |
 | [downloads-ui.md](frontend/downloads-ui.md) | Accepted | In Progress | 文档下载管理·UI 设计（`#/admin/downloads`：左树领域→课程→教程→论文节点、右侧四层展示 + 领域论文栏、流程筛选与排序、论文探索弹窗五段与检索口径、三层状态口径声明、异常与降级的用户可见表现） |
 | [parsing-ui.md](frontend/parsing-ui.md) | Accepted | Implemented | 文档解析管理·UI 设计（`#/admin/parsing`：单屏左书目树（纯选择）+ 右对照区，原页 bbox 双向联动 + 块编辑：判定/备注/文字/范围；资源告警弹窗；后端全链路见 [parsing-flow.md](parsing-flow.md)） |
+| [kp-review-ui.md](frontend/kp-review-ui.md) | Accepted | In Progress | 知识点梳理·UI 设计（`#/admin/kp-review`：解析完成门、选书行书级三态只上色（无色／金 `#faad14`／绿 `#52c41a`）、AF 派生 `stage` 完成判据与在飞优先、整页三行头部＋三栏弹性撑满与折叠、目录/内容批次与逐行确认流程、禁词与降级矩阵。**暂定**，待人工评审转正） |
 
 ## 后端全链路（`design/` 顶层·过程与状态机）
 

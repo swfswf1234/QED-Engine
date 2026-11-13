@@ -43,16 +43,23 @@ def _qwen_chat_with_adapt(settings, resolved, messages, max_tokens, response_for
     if settings.qed_llm_local_adapt and response_format == "json":
         fmt = {"type": "json_object"} if local_adapt.json_mode_allowed(
             resolved.channel, resolved.provider, resolved.model) else None
-    return clients.qwen_chat(
-        base_url=resolved.base_url,
-        messages=messages,
-        timeout=settings.qed_llm_timeout,
-        max_tokens=max_tokens,
-        model=resolved.model,  # 注册表本地引用 = LM Studio 实际模型 id；空 = A-6 继承兜底（clients 发现式取已加载模型）
-        api_key=settings.resolved_lmstudio_token(),  # LM Studio API 认证（空=不带头）
-        response_format=fmt,
-        reasoning_effort=reasoning_effort,
-    )
+    try:
+        return clients.qwen_chat(
+            base_url=resolved.base_url,
+            messages=messages,
+            timeout=settings.qed_llm_timeout,
+            max_tokens=max_tokens,
+            model=resolved.model,  # 注册表本地引用 = LM Studio 实际模型 id；空 = A-6 继承兜底（clients 发现式取已加载模型）
+            api_key=settings.resolved_lmstudio_token(),  # LM Studio API 认证（空=不带头）
+            response_format=fmt,
+            reasoning_effort=reasoning_effort,
+        )
+    except clients.LlmHttpError as exc:
+        # 本地服务端对 response_format 的拒绝形态是 HTTP 400（LM Studio 实测），
+        # 与显式抛出的 JsonModeUnsupported 同判：剥参数单次重试并运行时拉黑（A-3）。
+        if fmt is not None and exc.status_code == 400:
+            raise local_adapt.JsonModeUnsupported(str(exc)) from exc
+        raise
 
 
 def _reply_fields(reply) -> tuple[str, str]:

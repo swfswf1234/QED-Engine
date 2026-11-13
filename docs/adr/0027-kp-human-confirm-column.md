@@ -84,7 +84,7 @@ INTEGER 0/1 会造出第二种语言；且 `confirmed` 作列名与 `kp_confirme
   （重建档位与 demo 门）；
 - 裁定与取证来源：[REQ-147 壳](../history/plans/2026-11/2026-11-01-kp-explore-coverage-and-read-truth.md)
   「用户令」与「待裁点」Q1、`tmp/kp_confirm_probe.py` 与其 JSON 读数；
-- 执行承载：[REQ-148 壳](../plans/2026-11-02-kp-human-confirm-column.md)；
+- 执行承载：[REQ-148 壳](../history/plans/2026-11/2026-11-02-kp-human-confirm-column.md)；
 - 相邻决定：[ADR 0028](0028-exercise-out-of-kp-sequence.md)（同批用户令的另一半＝习题不入序列）；
 - 治理判据正文：[任务生命周期](../standards/task-lifecycle.md)（一任务一行一壳、demo 门）、
   [文档治理规范](../standards/doc-governance.md)；

@@ -76,6 +76,14 @@ class AxiomClient:
         """单页完整数据：原页图 URL + markdown + blocks（公式 LaTeX）。"""
         return self._request("GET", f"{API_PREFIX}/books/{book_id}/pages/{page_no}")
 
+    def list_page_states(self, book_id: str) -> dict:
+        """逐页状态清单（PageListOut：scope/total/pages[{page_no,status,has_artifact,…}]）。
+
+        只读，作用域随 `af_books.active_job_id`（未激活＝书目录根）；解析管理据此算
+        「未解析/失败」页集合，不靠 1..page_count 逐页试错。
+        """
+        return self._request("GET", f"{API_PREFIX}/books/{book_id}/pages")
+
     def get_book_page_image(self, book_id: str, page_no: int) -> tuple[bytes, str]:
         """单页原图字节流（8900 图片代理：浏览器只连 8900，ADR 0007）。
 

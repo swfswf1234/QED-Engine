@@ -1,11 +1,11 @@
 # 文档分析处理模块设计稿（解析产物→目录/知识点/学习链路/习题讲解·待晋升·细节移交 Axiom-Flow）（doc-analysis-processing）
 
-状态：In Progress
+状态：Completed
 任务类型：A
-最后更新：2026-10-24
-关联 ADR：[ADR 0024](../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死：设计先行、未提及功能不加）；后续具体细节的实现由 Axiom-Flow 按其仓库 ADR / 门禁承接
-关联设计：[前端总设计 §4/§5](../design/frontend/frontend-overview.md)（文档分析处理在全流程 ③ 的定位与边界）；确认后晋升目标位 `design/frontend/doc-analysis.md`
-关联 Tracker：docs/trackers/todo.md（REQ-116 登记在普通任务轮 ARCH-035 节，分线归属＝ARCH-025-L2（四职责设计稿上游）；2026-10-24 曾按三方向重划移入 ARCH-025 节，2026-10-25 按「一总线＋三分线、小任务归普通轮」裁决回到本节）
+最后更新：2026-11-06
+关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死：设计先行、未提及功能不加）；后续具体细节的实现由 Axiom-Flow 按其仓库 ADR / 门禁承接
+关联设计：[前端总设计 §4/§5](../../../design/frontend/frontend-overview.md)（文档分析处理在全流程 ③ 的定位与边界）；原拟晋升位 `design/frontend/doc-analysis.md` 已随本壳关闭作废
+关联 Tracker：docs/trackers/todo.md（REQ-116 已于 2026-11-06 移入 completed.md，关闭结果 Not Applicable＝被现行行取代；本壳归档 `docs/history/plans/2026-11/`）
 归档判定：Retain（设计稿待晋升 + 跨项目移交承接证据，属不可替代过程记录）
 
 ## 目标与成功标准
@@ -23,17 +23,17 @@
 ## 前置条件
 
 - 用户 2026-10-15 裁决：文档分析处理**拆出前端设计整合轮（REQ-115）**，单独加 TODO 任务 + `plans/` 设计文档，`doc-analysis.md` 先放 `plans/`，路由 / 命名确认好后再晋升；**分析驱动＝LLM 自动 + 人工确认**；**后续具体细节由 Axiom-Flow 负责**。
-- 全流程定位与边界已在 [前端总设计](../design/frontend/frontend-overview.md) §4/§5 定死，本稿只细化模块本体，不与总设计冲突。
+- 全流程定位与边界已在 [前端总设计](../../../design/frontend/frontend-overview.md) §4/§5 定死，本稿只细化模块本体，不与总设计冲突。
 
 ## 设计本体（前端可见视角，待晋升）
 
 ### 定位
 
-文档解析（[parsing-ui.md](../design/frontend/parsing-ui.md) / [parsing-flow.md](../design/parsing-flow.md)）产出的是**版面 / 块级内容**（页图、语义 bbox、blocks 文本 / 公式 / 图像），尚不是「可学习的成品」。文档分析处理负责把块级内容提炼为**语义成品**交学习中心消费——是后台管理侧的最后一道加工，**纯管理侧、不辅助学习本身**。
+文档解析（[parsing-ui.md](../../../design/frontend/parsing-ui.md) / [parsing-flow.md](../../../design/parsing-flow.md)）产出的是**版面 / 块级内容**（页图、语义 bbox、blocks 文本 / 公式 / 图像），尚不是「可学习的成品」。文档分析处理负责把块级内容提炼为**语义成品**交学习中心消费——是后台管理侧的最后一道加工，**纯管理侧、不辅助学习本身**。
 
 ### 四职责（确定）
 
-1. **生成 / 人工修正课本目录**：由解析产物生成课本目录并支持人工修正，成品供学习面「章 ＋ 知识点」两级阅读推进直读。两条腿由 [REQ-117](../history/plans/2026-10/2026-10-15-learn-course-study-redesign.md) 裁决 C2／V2.2 移交本模块——学习面「修改目录」入口（人工通路）已摘除，进面自动生成只属**本模块承接前的过渡通路**。
+1. **生成 / 人工修正课本目录**：由解析产物生成课本目录并支持人工修正，成品供学习面「章 ＋ 知识点」两级阅读推进直读。两条腿由 [REQ-117](../2026-10/2026-10-15-learn-course-study-redesign.md) 裁决 C2／V2.2 移交本模块——学习面「修改目录」入口（人工通路）已摘除，进面自动生成只属**本模块承接前的过渡通路**。
 2. **登记 / 确认知识点**：从解析内容识别候选知识点，经人工确认（确认／驳回）后登记（喂学习中心·知识探索 / 课程学习）。**确认／驳回的唯一写面在此屏**——学习面维持零确认写面（REQ-117 C1／C14／B6／C25~C28）。
 3. **展示 / 编排课本学习链路**：为一本课本编排合适的学习链路（章节单元 → 知识点序列的推进顺序），供课程学习按链路推进。
 4. **关联课后习题及讲解**：把对应课后习题及其讲解关联到知识点 / 章节（喂学习中心·课后练习）。
@@ -56,8 +56,8 @@
 
 - **与文档解析管理（parsing-ui）不重叠**：解析管理做**块 / bbox 级**修正与判定（版面真伪、文字正确性）；文档分析处理做**语义级**知识点抽取、链路编排、习题关联（内容含义与学习组织）。前者管「解析对不对」，后者管「怎么变成可学的」。
 - **与学习中心不重叠**：本模块只**生产**成品，不承载面向学习者的引导 / 作答交互；学习中心只**消费**成品。
-- **学习面过程性内容不得回流**（2026-10-18 随 [REQ-117 §V2.6／C23](../history/plans/2026-10/2026-10-15-learn-course-study-redesign.md) intake）：「整理中／整理失败／无可读教材／章内零知识点」四类处理情况说明只在本模块与解析管理呈现，学习面目录一律不显示；目录未就绪与知识点缺位的**生产与运维**归本屏，学习面只给消费侧降级话术。
-- **学习者备注不作提升来源**（2026-10-17 由 [REQ-117 壳 §V2.12／C26](../history/plans/2026-10/2026-10-15-learn-course-study-redesign.md) 随步增补）：候选池 `qe_learn_kp_detail` 里 `payload.kind='note'`／`gen_batch='learn-note'` 的行＝学习面「备注」段的学习者自记内容（`gen_status=draft`），只供学习者回看；**本模块的确认队列不得把它们列为知识点提升候选**——服务端 `confirm_detail` 只拒 `rejected`（draft 亦可提升），隔离靠本边界＋确认队列按 `gen_status=candidate` 过滤，契约口径见 [api-contracts.md](../architecture/api-contracts.md) 的 `POST /learn/kp-details` 行。
+- **学习面过程性内容不得回流**（2026-10-18 随 [REQ-117 §V2.6／C23](../2026-10/2026-10-15-learn-course-study-redesign.md) intake）：「整理中／整理失败／无可读教材／章内零知识点」四类处理情况说明只在本模块与解析管理呈现，学习面目录一律不显示；目录未就绪与知识点缺位的**生产与运维**归本屏，学习面只给消费侧降级话术。
+- **学习者备注不作提升来源**（2026-10-17 由 [REQ-117 壳 §V2.12／C26](../2026-10/2026-10-15-learn-course-study-redesign.md) 随步增补）：候选池 `qe_learn_kp_detail` 里 `payload.kind='note'`／`gen_batch='learn-note'` 的行＝学习面「备注」段的学习者自记内容（`gen_status=draft`），只供学习者回看；**本模块的确认队列不得把它们列为知识点提升候选**——服务端 `confirm_detail` 只拒 `rejected`（draft 亦可提升），隔离靠本边界＋确认队列按 `gen_status=candidate` 过滤，契约口径见 [api-contracts.md](../../../architecture/api-contracts.md) 的 `POST /learn/kp-details` 行。
 - **跨项目归属**：根侧持前端可见设计稿；分析算法、后端端点、知识点两表写入、习题讲解来源等**后续细节由 Axiom-Flow 负责**（按其仓库门禁与 ADR）。
 
 ### 前端展示（路由与命名已定·形态待细化）
@@ -70,8 +70,8 @@
 | --- | --- | --- |
 | W1 | 设计稿落 `plans/`（本文「设计本体」节，自 REQ-115 demo 门的 doc-analysis.md 迁入并应用用户裁决） | 已完成（2026-10-15） |
 | W2 | 用户确认路由（拟 `#/admin/analysis`）与模块中文命名 | 已完成（2026-10-18 裁决＝路由 `#/admin/analysis`、中文名沿用「文档分析处理」；本壳「前端展示」节与前端总设计、design/index、todo 行指针同批回填） |
-| W3 | 向 Axiom-Flow 移交后续细节承接（分析算法 / 后端端点 / 知识点两表写入 / 习题讲解来源），登记请求与回执口径 | 待移交 |
-| W4 | 路由 / 命名确认 + Axiom-Flow 承接口径回填后，晋升 `design/frontend/doc-analysis.md`（补元数据、纳入 test_design_documents 守护） | 未开始 |
+| W3 | 向 Axiom-Flow 移交后续细节承接（分析算法 / 后端端点 / 知识点两表写入 / 习题讲解来源），登记请求与回执口径 | 已作废 2026-11-06（四职责已由现行行承接：根侧 REQ-141／REQ-143／REQ-146／REQ-150，处理侧 Axiom-Flow 知识梳理轮 ARCH-035~ARCH-041，不再单发移交函） |
+| W4 | 路由 / 命名确认 + Axiom-Flow 承接口径回填后，晋升 `design/frontend/doc-analysis.md`（补元数据、纳入 test_design_documents 守护） | 已作废 2026-11-06（独立「文档分析处理」屏不再是交付目标；梳理屏正本＝`docs/design/frontend/kp-review-ui.md`、路由 `#/admin/kp-review` 在册，本壳不晋升） |
 | W5 | 承 REQ-117 移交把「生成 / 人工修正课本目录」补进设计本体（四职责 + 输入输出 + 边界） | 已完成（2026-10-18） |
 
 ## 过程与证据
@@ -81,9 +81,9 @@
 - 2026-10-18（台账行第④轮整理，用户裁决＝「本轮补 intake + 定名」）：只落两件不依赖回执的事。① **intake**——REQ-117 已 Achieved，其 C2／V2.2（目录自动生成与人工修正腿移交）、C1／C14／B6／C25~C28（确认／驳回唯一写面归后台）、§V2.6／C23（处理进度说明归后台）三条移交本轮补进设计本体：「三职责」升为「四职责」、输入输出表加目录行、边界加「学习面过程性内容不得回流」。② **定名**——用户裁决路由＝`#/admin/analysis`、中文名沿用「文档分析处理」，随步回填本壳「前端展示」节、前端总设计 §4 ③ 清单／§5 后台管理表／§7 拆出句、design/index 待晋升段、learning-course-ui 承接方注记，以及 todo REQ-116 行的壳标题与任务描述（镜像守护要求链接标题与壳首行逐字一致）。todo 行状态保持 In Progress；成功标准列按 ADR 0023 冻结不改写，S1 的「三职责」属立项口径，intake 是用户裁决的既定移交、不视为改判。
 - 2026-10-18：W3（向 Axiom-Flow 发分析处理承接请求稿）与 W4（晋升 `design/frontend/doc-analysis.md`）按裁决留下轮——晋升前需先有对方承接口径回填，避免暂定形态先行冻结。门禁：`pytest tests/contract` **89 passed**、`pytest tests` **814 passed**、`ruff check backend tests` All checks passed（本轮纯文档，无代码改动）。
 
-- 2026-10-20：用户裁决把「文档知识点／后端归属」相关任务整合起来先出总纲，本壳作为**集群的命名与边界正本**纳入[文档知识生产线集群总纲](2026-10-20-doc-knowledge-cluster-master-outline.md)（成员＝REQ-116 / ARCH-027-M4 / REQ-130，另含 ARCH-027-M3 归并进 ARCH-028 的合轮裁定）。与本壳直接相关的两枚待裁点＝模块数量与命名（合一 vs 并列，C-1）、后端归属三案（C-2）；**本壳已裁事实（`#/admin/analysis`、四职责、根侧不实现分析算法与后端端点）在批复前仍是正本**，批复改判前不外发移交稿。行 S1~S4 一字未改。
+- 2026-10-20：用户裁决把「文档知识点／后端归属」相关任务整合起来先出总纲，本壳作为**集群的命名与边界正本**纳入[文档知识生产线集群总纲](../../../plans/2026-10-20-doc-knowledge-cluster-master-outline.md)（成员＝REQ-116 / ARCH-027-M4 / REQ-130，另含 ARCH-027-M3 归并进 ARCH-028 的合轮裁定）。与本壳直接相关的两枚待裁点＝模块数量与命名（合一 vs 并列，C-1）、后端归属三案（C-2）；**本壳已裁事实（`#/admin/analysis`、四职责、根侧不实现分析算法与后端端点）在批复前仍是正本**，批复改判前不外发移交稿。行 S1~S4 一字未改。
 
-- 2026-10-24（归属改判，用户裁决）：本行由普通任务轮 ARCH-035 节整行移入 [ARCH-025 壳](2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md) 节·方向 2「知识点梳理后端部分开发」，与 REQ-139／REQ-141 同段——三方向重划的原话与全轮记录见该壳「2026-10-24 三向重划」条。六列内容与 S1~S4 判据一字未改，只改节归属与本壳「关联 Tracker」；本壳的设计本体四职责与 `#/admin/analysis` 定名仍是正本。
+- 2026-10-24（归属改判，用户裁决）：本行由普通任务轮 ARCH-035 节整行移入 [ARCH-025 壳](../../../plans/2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md) 节·方向 2「知识点梳理后端部分开发」，与 REQ-139／REQ-141 同段——三方向重划的原话与全轮记录见该壳「2026-10-24 三向重划」条。六列内容与 S1~S4 判据一字未改，只改节归属与本壳「关联 Tracker」；本壳的设计本体四职责与 `#/admin/analysis` 定名仍是正本。
 
 ## 验证与验收
 
@@ -96,4 +96,14 @@
 
 ## 关闭与归档
 
-- S1~S4 全达成（设计稿定稿 + 路由命名确认 + Axiom-Flow 移交回执 + 晋升 design/frontend/）且用户确认关闭后：todo REQ-116 行原子移出 → `completed.md`（关闭结果 + 证据）；本壳按 Retain 归档 `history/plans/2026-10/`。
+**关闭结果：Not Applicable（2026-11-06）**。关闭动因＝用户 2026-11-06 裁决批 B（按「一本书的六段」主线重排
+知识点梳理段台账）。**取代关系**：① 设计本体四职责的现行承载＝根侧 REQ-141（梳理屏与 8900 透传）／
+REQ-143（目录与内容生成腿）／REQ-146（习题链）／REQ-150（内容面与序列对账），处理侧＝Axiom-Flow 2026-11-06
+重组的「知识梳理轮」ARCH-035（聚合行）／ARCH-036（底座：种类与流程判据）／ARCH-037（目录探索）／
+ARCH-038（内容解析）／ARCH-039（知识点详情）／ARCH-040（全流程联调验收）／ARCH-041（习题集题目腿与跨书挂章）；
+② 独立屏与晋升位作废——梳理屏正本 `docs/design/frontend/kp-review-ui.md` 在册、路由 `#/admin/kp-review` 已落，
+`design/frontend/doc-analysis.md` 从未建立；③ 按 task-lifecycle「Not Applicable＝需求已被取代」取值，S3／S4
+两枚从未开始的判据随取代关系一并失效，S1／S2 的成品（设计本体与 `#/admin/analysis` 定名）原文留档备查。
+
+**归档落点**＝`docs/history/plans/2026-11/`（`git mv` 移入，出站内链按新深度重算）；todo 行已随同批移入
+`docs/trackers/completed.md`。归档判定 Retain（四职责定名与三次归属改判的沿革属不可替代的过程记录）。

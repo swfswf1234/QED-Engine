@@ -1,8 +1,8 @@
 # 知识点梳理屏前端与 8900 梳理透传（kp-review-screen-and-kp-passthrough）
 
-状态：Accepted
+状态：In Progress
 任务类型：B
-最后更新：2026-10-25
+最后更新：2026-11-06
 关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900，故 `af_kp` 面必须经根侧透传而非直连 8902）、
 [ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析与分析能力归 Axiom-Flow，渲染与门面无）、
 [ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
@@ -14,10 +14,10 @@
 [REQ-139 壳](2026-10-23-kp-review-af-request.md)（对方面 N1~N3 与 C7 的请求正文与核对读数）、
 Axiom-Flow [api.md](../../Axiom-Flow/docs/architecture/api.md) ④（七条 `kp` 端点的参数与响应形状＝透传的正本）、
 Axiom-Flow [knowledge-analysis.md](../../Axiom-Flow/docs/design/knowledge-analysis.md)（`KA-8`／`KA-11`／`KA-14`／`KA-17`／`KA-19` 的写域与确认语义）、
-[REQ-116 壳](2026-10-15-doc-analysis-processing.md)（四职责定名在册正本）、
+[REQ-116 壳](../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)（四职责定名在册正本）、
 本仓库 [api-contracts.md](../architecture/api-contracts.md) §⑥、[code-map.md](../architecture/code-map.md)、
 [frontend-overview.md](../design/frontend/frontend-overview.md)
-关联 Tracker：docs/trackers/todo.md（REQ-141 任务行登记在普通任务轮 ARCH-035 节，分线归属＝ARCH-025-L2（根侧事项行）；2026-10-24 曾按三方向重划移入 ARCH-025 节，2026-10-25 按「一总线＋三分线、小任务归普通轮」裁决回到本节）
+关联 Tracker：docs/trackers/todo.md（REQ-141 任务行登记在普通任务轮 ARCH-035 节，归属＝知识点梳理段（模块总任务行 REQ-151；根侧事项行）；2026-10-24 曾按三方向重划移入 ARCH-025 节，2026-10-25 按「一总线＋三分线、小任务归普通轮」裁决回到本节，2026-11-06 起随知识点梳理独立任务改挂知识点梳理段）
 归档判定：Retain（透传一比一的对账读数、三栏形态的现场取证与「屏不依赖生成腿」这一取舍的证据属不可替代的过程记录；
 实施结论晋升 `design/frontend/kp-review-ui.md` 后本壳仍作「裁决—落地—现网不可达时的降级形态」三件事的对账凭据）
 
@@ -364,8 +364,17 @@ v5 首版只给目录 340／详情 360 两档，视口 1050 实测 `[246, 111, 2
 | `GET /api/v1/books/{id}/kp` | 同 | `getKpWorkspace` | 左栏目录＋右栏点列表＋`review_flags` 的唯一来源（整册不分页） |
 | `PATCH /api/v1/kp/nodes/{node_id}` | 同 | `patchKpNode` | 右栏的背书域编辑（名称／挂父／`links`／`anchors`／`role`／`type`／`summary`），带 `if_rev` |
 | `POST /api/v1/kp/nodes/{node_id}/confirm` | 同 | `confirmKpNode` | 确认与撤回（置位跑可回指校验，撤回永远可执行） |
+| `POST /api/v1/kp/nodes/{node_id}/summary` | 同 | `regenerateKpSummary` | 详情面「一键生成／重新生成」的**总结腿**（2026-11-06 补入：原表漏此腿） |
+| `POST /api/v1/kp/nodes/{node_id}/narrative/generate` | 同 | `generateKpNarrative` | 章导读单点生成（**导读腿**，随 [REQ-143](2026-10-26-kp-generation-leg-and-one-click-summary.md) 补入） |
+| `PUT /api/v1/kp/nodes/{node_id}/narrative` | 同 | `putKpNarrative` | 长文写腿（根侧「一键详解」写入落书目录并写指针列）（2026-11-06 补入） |
+| `GET /api/v1/kp/nodes/{node_id}/narrative` | 同 | `getKpNarrative` | 长文读回（缺文件是 200 带 `exists=false`）（2026-11-06 补入） |
 | `PUT /api/v1/books/{id}/kp/outline` | 同 | `putKpOutline` | 左栏目录的整批声明（缺席只降级、幂等、无 `depth`／`name` 键） |
 | `GET /api/v1/books/{id}/kp/export` | 同 | `getKpExport` | 「已确认视图」的对照面（提升腿的读面，根侧只读不写） |
+
+- **腿数以现网路由为准**：上表 11 条＝`backend/qed_engine/api/axiom.py` 现网 11 条 `kp` 路由，
+  与 `docs/architecture/api-contracts.md` §④ 11 行逐名对账；其中 10 条属本壳 W2，第 11 条
+  `POST …/narrative/generate` 属 REQ-143 的导读腿。台账行 S1 的「七枚」是立项口径，
+  按 ADR 0029 L6 不改写，以本表与契约表为现网事实。
 
 - 一比一镜像是刻意的：**镜像本身可守护**（一条用例断言 8900 路由集与 `api-contracts.md` §⑥ 行、与对方 `api.md` ④
   三条互等），起别名或改形状就等于把漂移藏进映射里。
@@ -380,12 +389,12 @@ v5 首版只给目录 340／详情 360 两档，视口 1050 实测 `[246, 111, 2
 | 条目 | 内容 | 状态 |
 | --- | --- | --- |
 | W1 | **demo 门（一壳一门，ADR 0024 决定 2）**＝在 8903 的 `#/admin/kp-review` 上端到端走通最短黄金路径：选一本真书 → 左栏出目录（空态合法且可见）→ 中栏按某一节派生页区间并拼出该节正文（无页框、与 `BlockList` 消费同源）→ 右栏人工直登记一条知识点（打根侧自有面）→ 经 8900 读回其长文正文 → 对该条点确认（`confirmed` 置位或 422 的 `missing` 逐条显示）→ 撤认后主表行可见降级。真浏览器取证逐条留 DOM 读数；对方 N1／N2 未到位时**生成腿以拒绝形态取证**（按钮按下可见地报 503／404，不静默）；到门暂停待人工验收 | 未开始（本壳三案已由用户 2026-10-24 裁定，待放行开工；2026-10-25 T2 裁甲 ⇒ 本道门的**中栏段前置＝REQ-140 的几何版式腿落地**） |
-| W2 | 8900 透传腿：先改 `api-contracts.md` §⑥ 与端点总表（七行），再按 TDD 落 `axiom_client.py` 七方法＋`api/axiom.py` 七路由；契约用例断言一比一镜像、错误码归一（上游 404／409／422／503 透传语义不降级成 500）、密钥与超时口径沿用既有 `_call` 写法 | 未开始 |
+| W2 | 8900 透传腿：先改 `api-contracts.md` §⑥ 与端点总表（七行），再按 TDD 落 `axiom_client.py` 七方法＋`api/axiom.py` 七路由；契约用例断言一比一镜像、错误码归一（上游 404／409／422／503 透传语义不降级成 500）、密钥与超时口径沿用既有 `_call` 写法 | **已实施 2026-11-06 复核**＝本壳交付的 10 条腿全部在网（`backend/qed_engine/api/axiom.py` 的 `kp-jobs`／进度／工作区／`PATCH`／`confirm`／`summary`／`narrative` 写与读／`outline`／`export`），第 11 条 `narrative/generate` 随 REQ-143 补入；`tests/test_api.py::test_kp_passthrough_is_a_verbatim_mirror_of_8902` 一比一镜像绿、`api-contracts.md` §④ 11 行与路由表逐名对账；用例 docstring 的「十条腿」为旧标签，现网 11 条（见「透传面」节末注） |
 | W3 | 前端 api 与 store：`api/kp.ts` 七函数＋两枚自有写面函数；`stores/kpReview.ts` 承载工作区读、目录声明、背书编辑与确认／撤回，`rev` 乐观并发在 store 内单点收口（屏不各自记 `rev`）；store 用例先红后绿 | 部分执行（批次 F 形态，2026-10-25）＝`api/kp.ts` 七条镜像形状与 `stores/kpReview.ts` 已落，store 用例 12 条绿；**`rev` 收口随批次 B 的工作区读一起**（本批无 `af_kp` 数据来源，先记账即空转，理由写在 store 头注释） |
 | W4 | 三栏屏装配：`App.tsx` 路由＋`AdminLayout.tsx` 菜单与 `selectedKey` **同批两处改**；`pages/KpReview.tsx` 复用学习面 `Pane` 与断点函数、复用 `BookTree` 选书；窄屏不塌为不可用；目录编辑模式的交互粒度按 T1 | 已执行（批次 F 形态，2026-10-25）＝两处同改已落（`App.tsx` 子路由＋`MENU_ITEMS` 第六枚＋`selectedKey` 前缀判定），导航守护双向绿；`BookTree.tsx` 加可选 `onSelectBook`／`selectedBookId` 以复用选书而不触发解析工作台的任务轮询；T1 按暂定甲实现（上下移＋改挂父下拉，一次一条） |
 | W5 | 中栏拼章：Q4 甲案读时派生页区间（`anchors[].page` min/max）→ 逐页取正文拼节（现只有单页端点，批量腿挂对方 C7，本壳先按 8 页／批的既有节奏）；**拼节出的渲染＝与 [REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md) 共用同一版式腿（T2 已于 2026-10-25 裁甲）**，本壳不另造段落流渲染；派生不出的节走人工补起止页并在界面上标注「人工补」；两枚失效形态（零 point 行派生不出、末节边界越界进致谢／附录）各出用例 | 部分执行（批次 F 形态，2026-10-25）＝拼节腿已落并真机对账（b05 第 9–16 页＝203 块／9185 字，与逐页直读逐页相加相等）；渲染直接消费 `BlockList.tsx` 的版式分支（T2 甲在本批即成立）；**`anchors[].page` 读时派生属批次 B**（根侧目录行自带整数页区间，见「批次 F 的三档数据源」实况一），本批的失效形态＝行缺 `page_start`／`page_end` ⇒ 中栏出「补起止页」提示且行标「缺起止页」，各出一条用例 |
 | W6 | 确认与复核呈现：置位／撤回的 200／409／422 三形可显示（422 与 200 同形 ⇒ 判 `missing` 而非判状态码）；`review_flags` 只标记只点名不改数据；空态（书存在但 `nodes` 为空）按合法现状渲染而非报错 | 部分执行（批次 F 形态，2026-10-25）＝本批只交付**置灰形态**（「确认」「撤回」「逐条点名」「导出对照」四枚控件 `disabled`＋归属文案，用例逐条点名）；三形可显示与 `missing` 逐条显示属门 B；空态以真机读数收＝切到零目录行的课程（复变函数）出显式文案、无 Alert、不白屏 |
-| W7 | 文档随步与晋升：`design/frontend/kp-review-ui.md` 出正本、`code-map.md` 模块行、`api-contracts.md` 端点表、`frontend-overview.md` 新增一格、`cross-project-contracts.md` §4 透传口径、REQ-131 壳的 C-1 两半项定档回填；REQ-138 壳的 W1／W3／W5 屏面腿随步改判为指向本壳的指针（2026-10-24 已执行） | 部分执行＝随步移交已落 REQ-138 壳（其 Q1／P7／命名随步节／W1／W3／W4／W5／交叠划清表七处同批改判）；本壳自有的正本文档未开始 |
+| W7 | 文档随步与晋升：`design/frontend/kp-review-ui.md` 出正本、`code-map.md` 模块行、`api-contracts.md` 端点表、`frontend-overview.md` 新增一格、`cross-project-contracts.md` §4 透传口径、REQ-131 壳的 C-1 两半项定档回填；REQ-138 壳的 W1／W3／W5 屏面腿随步改判为指向本壳的指针（2026-10-24 已执行） | 部分执行＝随步移交已落 REQ-138 壳（七处同批改判）；**本壳自有正本已出 2026-11-06**＝`docs/design/frontend/kp-review-ui.md`（设计状态 Accepted／实现状态 In Progress／确认状态 暂定），`frontend-overview.md` 的梳理屏一格与 `code-map.md` 的 `axiom.py` 行、`cross-project-contracts.md` §4 已在册；余＝该正本待按 doc-governance 转「已确认」 |
 
 ### 待定项与已裁项（未裁者本壳不默认采纳）
 
@@ -532,6 +541,7 @@ v5 首版只给目录 340／详情 360 两档，视口 1050 实测 `[246, 111, 2
 
 | 日期 | 事件 | 证据与结论 |
 | --- | --- | --- |
+| 2026-11-06 | 用户裁决批 B 后的本壳复核（六段主线重排随步） | 本批不改判据、不改码，只把透传面按现网读数对齐：① **腿数**＝`backend/qed_engine/api/axiom.py` 现网 11 条 kp 路由（`:401`／`:413`／`:511`／`:535`／`:541`／`:549`／`:566`／`:583`／`:593`／`:599`／`:605`），其中 10 条属本壳批次 B（W2），第 11 条 `…/narrative/generate` 由 REQ-143 承载；`api-contracts.md` §④ 亦有对应 11 行 ⇒ 镜像表由七行扩到十一行，行内 S1 的「七枚」按 ADR 0029 L6 冻结不改写，只在表头注明「腿数以现网路由为准」。② **函数名逐枚实核**＝`web-ui/src/api/kp.ts` 导出 `createKpJob`／`getKpJobProgress`／`getKpWorkspace`／`patchKpNode`／`confirmKpNode`／`regenerateKpSummary`／`generateKpNarrative`／`putKpNarrative`／`getKpNarrative`／`putKpOutline`／`getKpExport`（初稿误写 `generateKpSummary`／`writeKpNarrative`，已按源文件更正）。③ **一处留痕不改码**＝`api/axiom.py:15-17` 的模块注释仍写「十条腿」，与现网 11 条路由差一条（第 11 条系 REQ-143 后加），本批零代码动不得，登记于此待下次动该文件时随步。④ **W7 由未开始改「部分执行」**＝本屏自有设计正本 `docs/design/frontend/kp-review-ui.md` 已于本日成文（暂定），晋固定文档仍待人工评审。⑤ 本壳状态 Accepted → In Progress（门 F 已过、批次 B 的透传面已部分实施）。本批零代码、零 DDL、零库内写、零 git。 |
 | 2026-10-24 | 用户三案裁定与立项（qed-intake／qed-plan） | 指令原文＝「现在我们有内容了，就先进入『知识点梳理』界面的开发，我们这部分做前端，Axiom-flow做后端，可先总结一下进度然后分配一下工作，我授权你改Axiom-flow文档（todo+plans计划）」，随后三枚问答取值＝写面归属**甲・现在就接透传面**、导航落点**甲・管理台新菜单＋独立路由**、立项方式**甲・新立 REQ-141 行＋实施壳**。据此本壳成立，Q3 的「阶段一走根侧自有写面」缩窄为**仅人工直登记一条腿**。 |
 | 2026-10-24 | 分配前的两侧实核 | 六组读数在 [REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md) 同日「过程与证据」行与 [REQ-139 壳](2026-10-23-kp-review-af-request.md) 同日核对行，本壳不重复：对方 W1~W8 已执行／W9 待开始、现网 `openapi.json` 零枚 kp、404 归因于进程早于改动且未提交、文本槽位空⇒恒 503、无创建端点、根侧 `grep` 后端零命中、根侧自有面 `api/learn.py:1018`／`:1307` 在位而 `api/learn.ts` 缺写面函数。 |
 | 2026-10-24 | 一比一镜像的定档理由 | 用户在甲案里接受「屏不依赖生成腿、空态先交付」的代价，因此透传面的**可守护性**优先于命名好看：镜像表七行逐行可断言 8900 路由集 ↔ `api-contracts.md` §⑥ ↔ 对方 `api.md` ④ 三者互等；一旦起别名，漂移只能在真机发现，而真机现在不可达。 |

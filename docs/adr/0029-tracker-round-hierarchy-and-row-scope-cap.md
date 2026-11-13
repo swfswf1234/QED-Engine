@@ -65,4 +65,4 @@ ADR 0023 把「证据/下一条件」列退役、把过程赶到壳里，但**�
 - 守护：`tests/contract/test_tracker_governance.py`（新增 G8 四断言与 `_todo_sections()` 节解析）
 - 入口：根 `AGENTS.md`「变更分级与边界」指针不变
 - 壳：[普通任务轮滚动记录](../plans/2026-09-29-ordinary-tasks-round.md)（本轮承载条目）、
-  [知识点梳理模块总任务](../plans/2026-11-03-kp-curation-module-master-task.md)（L2 形态的新登总任务壳）
+  [知识点梳理模块总任务](../history/plans/2026-11/2026-11-03-kp-curation-module-master-task.md)（L2 形态的新登总任务壳）

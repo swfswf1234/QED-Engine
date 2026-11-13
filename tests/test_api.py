@@ -1600,6 +1600,32 @@ def test_axiom_manifest_via_gateway(monkeypatch):
     assert client.get("/api/v1/books/01-rudin/manifest").json()[0]["path"] == "p0001.md"
 
 
+def test_axiom_page_states_via_gateway(monkeypatch):
+    """GET /api/v1/books/{id}/pages：逐页状态清单透传（未完成页集合的数据源）。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v1/books/01-rudin/pages"
+        return httpx.Response(
+            200,
+            json={
+                "book_id": "01-rudin",
+                "job_id": "j1",
+                "scope": "active",
+                "total": 2,
+                "pages": [
+                    {"page_no": 1, "status": "parsed", "has_artifact": True, "error": "", "edit_count": 0},
+                    {"page_no": 2, "status": "failed", "has_artifact": False, "error": "超时", "edit_count": 0},
+                ],
+            },
+        )
+
+    client = _client(monkeypatch, axiom=_axiom_client(handler))
+    data = client.get("/api/v1/books/01-rudin/pages").json()
+    assert data["scope"] == "active"
+    assert [page["page_no"] for page in data["pages"]] == [1, 2]
+    assert data["pages"][1]["status"] == "failed"
+
+
 def test_axiom_page_image_proxy(monkeypatch):
     """GET /books/{id}/pages/{no}/image：8900 代理 8902 页图字节流（浏览器只连 8900）。"""
 
@@ -1840,6 +1866,7 @@ def test_axiom_sync_books_via_gateway(monkeypatch):
                     "sha256": "ab" * 32,
                     "relative_path": "raw/books/...",
                     "page_count": 342,
+                    "roles": ["textbook"],
                     "status": "verified",
                 },
                 {
@@ -1868,6 +1895,8 @@ def test_axiom_sync_books_via_gateway(monkeypatch):
         assert "sha256" not in body[0]
         assert "page_count" not in body[0]
         assert body[0]["authors"] == [{"name": "Rudin", "role": "author"}]
+        # ADR 0019：`roles` 原样转发，8902 据此派生 `doc_kind`（缺省即未声明，梳理屏不列）
+        assert body[0]["roles"] == ["textbook"]
         return httpx.Response(200, json={"synced": 1, "updated": 0, "books": []})
 
     client = _client(
@@ -2249,6 +2278,10 @@ def test_kp_passthrough_is_a_verbatim_mirror_of_8902(monkeypatch):
         "POST /api/v1/kp/nodes/afkp-1/summary": (
             200, {"node_id": "afkp-1", "summary": "重写过的总结", "rev": 5}
         ),
+        "POST /api/v1/kp/nodes/afkp-1/narrative/generate": (
+            200, {"node_id": "afkp-1", "narrative_ref": "afkp-1.md", "exists": True,
+                  "content": "本章导读：先看总问题，再逐点推进。", "bytes": 51, "rev": 6}
+        ),
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -2277,7 +2310,14 @@ def test_kp_passthrough_is_a_verbatim_mirror_of_8902(monkeypatch):
         json={"declarations": [{"node_id": "afkp-1", "parent_id": None, "order_hint": 1}]},
     )
     exported = client.get("/api/v1/books/b05/kp/export")
-    regenerated = client.post("/api/v1/kp/nodes/afkp-1/summary", json={"if_rev": 4})
+    regenerated = client.post(
+        "/api/v1/kp/nodes/afkp-1/summary",
+        json={"if_rev": 4, "revision_note": "参照已有内容，做简化和通俗化处理"},
+    )
+    narrative_generated = client.post(
+        "/api/v1/kp/nodes/afkp-1/narrative/generate",
+        json={"if_rev": 5, "revision_note": "少用术语，多举一个例子"},
+    )
 
     assert [key for key, _ in seen] == list(canned)
     assert seen[0][1] == {
@@ -2298,8 +2338,208 @@ def test_kp_passthrough_is_a_verbatim_mirror_of_8902(monkeypatch):
     assert narrative_read.json()["narrative_ref"] == "afkp-1.md"
     assert outline.json()["detached_points"] == 2
     assert exported.json()["total"] == 0
-    assert seen[9][1] == {"if_rev": 4}
+    assert seen[9][1] == {"if_rev": 4, "revision_note": "参照已有内容，做简化和通俗化处理"}
     assert (regenerated.status_code, regenerated.json()["summary"]) == (200, "重写过的总结")
+    assert seen[10][1] == {"if_rev": 5, "revision_note": "少用术语，多举一个例子"}
+    assert (narrative_generated.status_code, narrative_generated.json()["rev"]) == (200, 6)
+
+
+def _kp_workspace_client(monkeypatch, nodes, ledger_result, review_flags=None):
+    """工作区派生两腿的假上游：`/kp` 回工作区，`/kp-jobs/{batch}` 回目录批次账面。"""
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        calls.append(path)
+        if "/kp-jobs/" in path:
+            return httpx.Response(
+                200,
+                json={
+                    "book_id": "b05",
+                    "gen_batch": "afkp-1",
+                    "in_flight": False,
+                    "counts": {},
+                    "ledger": {"result": ledger_result},
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "book_id": "b05",
+                "in_flight_batch": None,
+                "nodes": nodes,
+                "review_flags": review_flags or [],
+            },
+        )
+
+    return _client(monkeypatch, axiom=_axiom_client(handler)), calls
+
+
+def _kp_node(node_type, summary="有总结", confirmed=1, page=10, status="candidate"):
+    return {
+        "node_id": f"afkp-{node_type}-{page}-{confirmed}",
+        "node_type": node_type,
+        "gen_status": status,
+        "summary": summary,
+        "confirmed": confirmed,
+        "anchors": [{"kind": "page_block", "page": page}],
+        "gen_batch": "afkp-1",
+    }
+
+
+def test_kp_workspace_derives_book_stage_from_current_rows(monkeypatch):
+    """三态判别的分子分母只认在册章/点：习题与驳回行不入统计域，空总结与未确认都使 `done` 为假。"""
+    nodes = [
+        _kp_node("chapter"),
+        _kp_node("point", summary="  ", confirmed=0, page=11),
+        _kp_node("exercise", summary="", confirmed=0, page=8),
+        _kp_node("point", summary="", confirmed=0, page=8, status="rejected"),
+    ]
+    client, calls = _kp_workspace_client(
+        monkeypatch, nodes, {"outline_toc_pages": [7, 8, 9]}
+    )
+
+    response = client.get("/api/v1/books/b05/kp")
+
+    assert response.status_code == 200
+    assert response.json()["stage"] == {
+        "rows": 2,
+        "endorsed_rows": 1,
+        "blank_summaries": 1,
+        "unlocated_rows": 0,
+        "done": False,
+    }
+    assert calls == ["/api/v1/books/b05/kp", "/api/v1/books/b05/kp-jobs/afkp-1"]
+
+
+def test_kp_workspace_stage_done_requires_all_three_conditions(monkeypatch):
+    """`done` 是全覆盖·全确认·零未定位三条合取：干净的三行给真，锚停目录页的一行给假。"""
+    clean = [
+        _kp_node("chapter", page=10),
+        _kp_node("point", page=11),
+        _kp_node("point", page=12),
+    ]
+    client, _ = _kp_workspace_client(monkeypatch, clean, {"outline_toc_pages": [7, 8, 9]})
+    assert client.get("/api/v1/books/b05/kp").json()["stage"]["done"] is True
+
+    unlocated = [
+        _kp_node("chapter", page=10),
+        _kp_node("point", page=11),
+        _kp_node("point", page=8),
+    ]
+    client, _ = _kp_workspace_client(monkeypatch, unlocated, {"outline_toc_pages": [7, 8, 9]})
+    stage = client.get("/api/v1/books/b05/kp").json()["stage"]
+    assert stage["unlocated_rows"] == 1 and stage["done"] is False
+
+
+def test_kp_workspace_leaves_af_stage_untouched_and_skips_when_unknown(monkeypatch):
+    """AF 已回 `stage` 时原样让位（不再读批次）；取不到目录页集合时不补键——宁可黄、不假绿。"""
+    nodes = [_kp_node("chapter")]
+    calls: list[str] = []
+    provided = {
+        "book_id": "b05",
+        "in_flight_batch": None,
+        "nodes": nodes,
+        "review_flags": [],
+        "stage": {"rows": 1, "endorsed_rows": 1, "blank_summaries": 0,
+                  "unlocated_rows": 0, "done": True},
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(200, json=provided)
+
+    client = _client(monkeypatch, axiom=_axiom_client(handler))
+    body = client.get("/api/v1/books/b05/kp").json()
+    assert body["stage"]["done"] is True
+    assert calls == ["/api/v1/books/b05/kp"]
+
+    client, calls = _kp_workspace_client(monkeypatch, nodes, {})
+    body = client.get("/api/v1/books/b05/kp").json()
+    assert "stage" not in body
+    assert calls == ["/api/v1/books/b05/kp", "/api/v1/books/b05/kp-jobs/afkp-1"]
+
+
+def _kp_shape_node(node_id, name, node_type, depth, parent_id, order_hint, page=10):
+    return {
+        "node_id": node_id, "name": name, "node_type": node_type,
+        "depth": depth, "parent_id": parent_id, "order_hint": order_hint,
+        "gen_status": "candidate", "summary": "有总结", "confirmed": 1,
+        "anchors": [{"kind": "page_block", "page": page}],
+    }
+
+
+def test_kp_workspace_projects_section_row_into_previous_chapter(monkeypatch):
+    """b14 真机两例（2026-11-12）：目录续页把「§3」报成一层的章、附录没带身份位。
+
+    读面兜底＝`§N` 一层的行挂回书序前一枚章并改判知识点，其纯编号子行（746–751 这类
+    按页切出来的三级细目）整棵撤下；附件名行仍是章节类型时改判 `other`，其下子行同撤
+    （752–762 同理）。AF 修好后本投影是恒等变换。
+    """
+    nodes = [
+        _kp_shape_node("afkp-ch20", "二十章 傅里叶级数 (续)", "chapter", 1, None, 1, 486),
+        _kp_shape_node("afkp-sec1", "§1. 傅里叶级数的收敛性", "point", 2, "afkp-ch20", 2, 486),
+        _kp_shape_node("afkp-sec3", "§3. 函数的三角展开式的唯一性", "chapter", 1, None, 3, 519),
+        _kp_shape_node("afkp-746", "746. 关于广义导数的辅助命题", "point", 2, "afkp-sec3", 4, 519),
+        _kp_shape_node("afkp-747", "747. 推广", "point", 2, "afkp-sec3", 5, 522),
+        _kp_shape_node("afkp-app", "附录 极限的一般观点", "chapter", 1, None, 6, 534),
+        _kp_shape_node("afkp-752", "752. 在分析中所遇到的极限的各种类型", "point", 2, "afkp-app", 7, 534),
+        _kp_shape_node("afkp-idx", "索 索引", "other", 1, None, 8, 552),
+    ]
+    client, _ = _kp_workspace_client(
+        monkeypatch,
+        nodes,
+        {},
+        review_flags=[
+            {"node_id": "afkp-746", "page": 519, "reason": "层级可疑"},
+            {"node_id": "afkp-ch20", "page": 486, "reason": "页区间"},
+        ],
+    )
+
+    body = client.get("/api/v1/books/b05/kp").json()
+    rows = {row["node_id"]: row for row in body["nodes"]}
+
+    assert rows["afkp-sec3"]["depth"] == 2
+    assert rows["afkp-sec3"]["parent_id"] == "afkp-ch20"
+    assert rows["afkp-sec3"]["node_type"] == "point"
+    assert "afkp-746" not in rows
+    assert "afkp-747" not in rows
+    assert rows["afkp-app"]["node_type"] == "other"
+    assert "afkp-752" not in rows
+    assert rows["afkp-ch20"]["node_type"] == "chapter"
+    assert rows["afkp-idx"]["node_type"] == "other"
+    assert [flag["node_id"] for flag in body["review_flags"]] == ["afkp-ch20"]
+
+
+def test_kp_workspace_projection_keeps_numbered_points_under_a_real_chapter(monkeypatch):
+    """编号点行挂在真章下是正常两级目录，不是三级细目——只撤被降节 `§` 行与附件的子行。"""
+    nodes = [
+        _kp_shape_node("afkp-ch1", "第一章 集合", "chapter", 1, None, 1),
+        _kp_shape_node("afkp-p1", "1. 集合的运算", "point", 2, "afkp-ch1", 2),
+        _kp_shape_node("afkp-p2", "2. 映射", "point", 2, "afkp-ch1", 3),
+    ]
+    client, _ = _kp_workspace_client(monkeypatch, nodes, {})
+
+    rows = {row["node_id"]: row for row in client.get("/api/v1/books/b05/kp").json()["nodes"]}
+
+    assert set(rows) == {"afkp-ch1", "afkp-p1", "afkp-p2"}
+    assert rows["afkp-p2"]["parent_id"] == "afkp-ch1"
+
+
+def test_kp_workspace_structure_projection_is_identity_when_af_is_clean(monkeypatch):
+    """AF 已按确定性后置给出正确形状时投影不动任何键（编号起头的节不误判成附件）。"""
+    nodes = [
+        _kp_shape_node("afkp-ch1", "第一章 集合", "chapter", 1, None, 1),
+        _kp_shape_node("afkp-sec1", "§1. 引言", "point", 2, "afkp-ch1", 2),
+        _kp_shape_node("afkp-app", "附录 极限的一般观点", "other", 1, None, 3),
+    ]
+    client, _ = _kp_workspace_client(monkeypatch, nodes, {})
+
+    rows = {row["node_id"]: row for row in client.get("/api/v1/books/b05/kp").json()["nodes"]}
+
+    assert rows["afkp-sec1"] == _kp_shape_node("afkp-sec1", "§1. 引言", "point", 2, "afkp-ch1", 2)
+    assert rows["afkp-app"]["node_type"] == "other"
+    assert rows["afkp-app"]["depth"] == 1
 
 
 def test_narrative_relay_moves_the_body_verbatim_and_adds_no_gate(monkeypatch):
@@ -2347,10 +2587,10 @@ def test_narrative_relay_moves_the_body_verbatim_and_adds_no_gate(monkeypatch):
 
 
 def test_kp_regenerate_leg_gets_a_longer_upstream_timeout(monkeypatch):
-    """单点重生成是同步腿（一次百秒级模型调用）：只有它显式放长上流超时，其余梳理腿沿用客户端缺省。
+    """两枚同步生成腿（单点重生成、章导读生成）各一次百秒级模型调用：只有它们显式放长上流超时，其余梳理腿沿用客户端缺省。
 
     30s 缺省会在模型还没答完时就断开，而 8902 那边总结已经写进库——人看到失败、行其实变了，
-    这比慢更坏。上限取 8902 网关自身的 360s（再长也等不到）。
+    这比慢更坏。上限与全链同档 600s（网关上游 `QED_LLM_TIMEOUT`、8902 适配器、本侧与前端客户腿）。
     """
     seen: list[dict] = []
 
@@ -2368,10 +2608,13 @@ def test_kp_regenerate_leg_gets_a_longer_upstream_timeout(monkeypatch):
     client = _client(monkeypatch, axiom=axiom)
     client.get("/api/v1/books/b05/kp")
     regenerated = client.post("/api/v1/kp/nodes/afkp-1/summary", json={"if_rev": 4})
+    narrative = client.post("/api/v1/kp/nodes/afkp-1/narrative/generate", json={"if_rev": 5})
 
     assert regenerated.status_code == 200
+    assert narrative.status_code == 200
     assert "timeout" not in seen[0]
-    assert seen[1]["timeout"] == 360.0
+    assert seen[1]["timeout"] == 600.0
+    assert seen[2]["timeout"] == 600.0
 
 
 def test_kp_passthrough_keeps_upstream_status_and_body_shape(monkeypatch):

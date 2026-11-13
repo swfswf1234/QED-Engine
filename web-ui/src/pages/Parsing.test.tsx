@@ -89,7 +89,7 @@ const resetStore = () =>
     compareBookId: null, compareBook: null, comparePageNo: 1,
     pages: {}, selectedBlock: -1, editMode: false, editPane: 'box', drawMode: false,
     scrollMode: 'single', renderMode: 'stream', syncScroll: true,
-    activeJob: null, jobError: null, jobSubmitting: false, ingestBusy: {},
+    activeJob: null, lastFullJob: null, jobError: null, jobSubmitting: false, ingestBusy: {},
     edits: {}, editSubmitting: false,
   });
 
@@ -434,8 +434,10 @@ describe('文档解析管理 Parsing（#/admin/parsing · 单屏左树+右对照
     const user = userEvent.setup();
     await user.click(screen.getByText(TITLE_A));
     await screen.findByText('#2 · 段落');
-    expect(await screen.findByText('3/20')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '全本解析' })).toBeDisabled();
+    expect(await screen.findByText('已完成 3 / 总 20 页')).toBeInTheDocument();
+    // 在飞全本任务期间：未完成态按钮组整体禁用（不消失、不置灰于「未完成」本身，而在飞期禁提交防重复建任务）
+    expect(screen.getByRole('button', { name: '解析全部未完成页' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '重新全部解析' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '重新解析本页' })).toBeDisabled();
     await waitFor(() => expect(useParsingStore.getState().activeJob?.id).toBe('j9'));
     // store 级双保险：即便绕过按钮直接提交也被在飞闸门拦下

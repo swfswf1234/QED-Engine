@@ -1,8 +1,8 @@
-# 知识点梳理模块 Axiom-Flow 承接请求（分析模块条文·写者与端点三面，挂 ARCH-025 方向 2）（kp-review-af-request）
+# 知识点梳理模块 Axiom-Flow 承接请求（分析模块条文·写者与端点三面，归知识点梳理段）（kp-review-af-request）
 
 状态：In Progress
 任务类型：A
-最后更新：2026-10-24
+最后更新：2026-11-06
 关联 ADR：[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析与分析能力及其 `af_*` 表族归 Axiom-Flow）、
 [ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行，本壳只发请求不重述判据）、
 [ADR 0024](../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前重建档位——本函全部零 ALTER、零新迁移：原条件项 X1 已于
@@ -16,7 +16,7 @@
 [api.md](../../Axiom-Flow/docs/architecture/api.md)（8902 端点表，其 `:166` 自陈「`af_kp` 本轮没有任何公开端点读写其内容」）；
 根侧消费面＝[cross-project-contracts.md](../design/cross-project-contracts.md) §4／§6 与
 [database-design.md](../architecture/database-design.md) 的 `qed_knowledge_point` 提升契约
-关联 Tracker：docs/trackers/todo.md（REQ-139 登记在普通任务轮 ARCH-035 节，分线归属＝ARCH-025-L2（对方承接行）；本函由 REQ-138 核查轮 W7 派生；「轮线 2」「节·方向 2」两代表述随 2026-10-25「一总线＋三分线」裁决统一改指分线行 ARCH-025-L2）
+关联 Tracker：docs/trackers/todo.md（REQ-139 登记在普通任务轮 ARCH-035 节，归属＝知识点梳理段（模块总任务行 REQ-151；对方承接行）；本函由 REQ-138 核查轮 W7 派生；「轮线 2」「节·方向 2」两代表述随 2026-10-25「一总线＋三分线」裁决统一改指分线行 ARCH-025-L2，2026-11-06 起随知识点梳理独立任务改挂知识点梳理段、该分线行撤销）
 归档判定：Retain（三面请求的判据锚、页区间条件项 X1 的提出与作废经过、「不新建对方 plans 壳」的守护依据属不可替代过程证据）
 
 ## 对接信息（跨项目协作规范·计划文档模板）

@@ -13,7 +13,7 @@ import time
 import httpx
 
 # 客户端级兜底超时（仅直接调用 client 函数时生效）；网关一律透传 Settings.qed_llm_timeout
-# （env QED_LLM_TIMEOUT，默认 300s——REQ-061：60s 对长生成不够）。
+# （env QED_LLM_TIMEOUT，默认 600s——与 8902 适配器、kp 同步透传、前端客户腿全链同值）。
 DEFAULT_TIMEOUT = 60.0
 
 # 厂商注册表：api 模式路由的唯一事实源（地址/默认模型；deepseek/glm 为预留）。
@@ -59,13 +59,21 @@ def resolve_vision(provider: str, configured_model: str) -> tuple[str, str] | No
     return spec["vision_base_url"], model
 
 
+class LlmHttpError(RuntimeError):
+    """上游非 200（带状态码）：供适配层识别「JSON 模式被拒」并剥参数重试（A-3）。"""
+
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"模型调用失败：HTTP {status_code}")
+        self.status_code = status_code
+
+
 def _post_json(client: httpx.Client, url: str, headers: dict, payload: dict) -> dict:
     try:
         response = client.post(url, headers=headers, json=payload)
     except httpx.HTTPError as exc:
         raise RuntimeError(f"模型调用失败：{type(exc).__name__}") from exc
     if response.status_code != 200:
-        raise RuntimeError(f"模型调用失败：HTTP {response.status_code}")
+        raise LlmHttpError(response.status_code)
     return response.json()
 
 

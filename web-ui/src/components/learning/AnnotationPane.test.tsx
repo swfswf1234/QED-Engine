@@ -2,8 +2,9 @@
  * 右栏「批注」四段闭集单测（REQ-144 W5·设计正本 §6）：
  * 段① 本章总结＝章行 `summary` 直读／段② 本章学习导读＝章行提升锚 `from_detail_id` 走 8900 透传读腿／
  * 段③ 知识点总结＝该 point 行 `summary`（选中整章不出现）／段④ 记录＝kp 行 `learner_note`（唯一可写段）。
- * 口径：缺位整段不渲染——零占位句、零下一步话术、零生成入口、零提问入口；
- * 段② 的门与取数键同一个锚，锚空即不发请求，透传回 `exists=false` 或读腿失败也整段不渲染。
+ * 学习面只展示（2026-11-05 用户令）：成品缺位时整段（含段题）不渲染——零占位句、零生成钮、零写入；
+ * 三处成品的生成与修改全归知识点梳理屏详情面。
+ * 段② 的门与取数键同一个锚，锚空即整段不出现，透传回 `exists=false` 或读腿失败只藏正文。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -34,7 +35,7 @@ function point(overrides: Partial<PointUnit> = {}): PointUnit {
     node_kind: 'point', unit_id: 'kp:p1', parent_id: 'kp:c1', chapter_kp_id: 'c1', kp_id: 'p1',
     name: '实数的运算', title: '实数的运算', sort_order: 0, type: 'concept', book_ref: 'b05',
     source_ref: { ref_id: 'b05', page_start: 5, page_end: 9 }, window_source: 'point',
-    summary: '先定义绝对值，再列它的三条性质', angles: [], learner: {
+    summary: hub.pointSummary, angles: [], learner: {
       kp_id: 'p1', status: 'done', qualitative_passed: null, qualitative_note: '',
       assessed_by: 'learner', assessed_at: '', learner_note: '上次记的一句', updated_at: '2026-10-20T00:00:00',
     },
@@ -46,6 +47,9 @@ const hub = {
   note: '上次记的一句',
   status: 'done' as 'done' | 'pending',
   posted: null as Record<string, unknown> | null,
+  /** 章级与条级成品位：本面只读，改动只来自梳理屏 */
+  chapterSummary: '本章把实数分成序与完备两条线',
+  pointSummary: '先定义绝对值，再列它的三条性质',
   /** 段② 读腿回执：默认可读的章导读正文 */
   narrative: () => jsonResponse({
     node_id: 'afkp-c1', narrative_ref: 'intro.md', exists: true, content: '本章从实数的三条线讲起', bytes: 30, rev: 1,
@@ -64,11 +68,22 @@ function pointWithLearner(): PointUnit {
   });
 }
 
+function chapterWithSummary(): PointChapter {
+  return { ...CHAPTER, summary: hub.chapterSummary };
+}
+
+/** 生成腿与目录写入：本面零命中才算只读 */
+function writeCalls(): string[] {
+  return calls.filter((call) => call.startsWith('POST') || call.includes('/generate') || call.includes('/sync'));
+}
+
 function routes() {
   calls.length = 0;
   hub.note = '上次记的一句';
   hub.status = 'done';
   hub.posted = null;
+  hub.chapterSummary = '本章把实数分成序与完备两条线';
+  hub.pointSummary = '先定义绝对值，再列它的三条性质';
   hub.narrative = () => jsonResponse({
     node_id: 'afkp-c1', narrative_ref: 'intro.md', exists: true, content: '本章从实数的三条线讲起', bytes: 30, rev: 1,
   });
@@ -88,7 +103,7 @@ function routes() {
       return jsonResponse({
         course: { course_id: 'ma', name: '数学分析', track: '分析学', domain_id: 'math', description: '' },
         points: [pointWithLearner()], total: 1,
-        sequence: { enrolled: true, units: [pointWithLearner()], chapters: [], kp_path: [] },
+        sequence: { enrolled: true, units: [pointWithLearner()], chapters: [chapterWithSummary()], kp_path: [] },
       });
     }
     return Promise.reject(new TypeError(`no route: ${url}`));
@@ -99,7 +114,7 @@ function presetState(patch: Record<string, unknown> = {}) {
   useLearnWorkbenchStore.setState({
     courseId: 'ma', learnCourse: { learn_course_id: 'ma', name: '数学分析' } as LearnCourse,
     bookId: 'b05', selected: { kind: 'point', kpId: 'p1' }, selectedKpId: 'p1',
-    selectedPoint: point(), pointUnits: [point()], chapters: [{ ...CHAPTER, summary: '本章把实数分成序与完备两条线' }],
+    selectedPoint: point(), pointUnits: [point()], chapters: [chapterWithSummary()],
     busy: false, notice: null,
     ...patch,
   });
@@ -111,24 +126,33 @@ function withProvider(node: React.ReactNode) {
 
 describe('段① 本章总结（直读章行 summary，缺位整段不渲染）', () => {
   beforeEach(() => {
-    presetState();
     routes();
+    presetState();
   });
 
-  it('章行有总结即直读，段内不出现生成入口也不发生成请求', () => {
+  it('章行有总结即直读；段内零生成钮、零生成请求', () => {
     withProvider(<ChapterNotePane />);
     expect(screen.getByText('本章总结')).toBeInTheDocument();
     expect(screen.getByTestId('chapter-summary')).toHaveTextContent('本章把实数分成序与完备两条线');
     expect(screen.queryByRole('button', { name: /生成/ })).toBeNull();
-    expect(calls.filter((c) => c.includes('/annotations/generate'))).toHaveLength(0);
+    expect(writeCalls()).toHaveLength(0);
   });
 
-  it('章行没有总结＝整段不渲染，不写「还没有总结」一类占位句', () => {
-    presetState({ chapters: [{ ...CHAPTER, summary: '' }] });
+  it('章行没有总结＝段①整段不出现（段题也不渲染），不写「还没有总结」一类占位句', () => {
+    presetState({ chapters: [{ ...CHAPTER, summary: '', from_detail_id: '' }] });
     withProvider(<ChapterNotePane />);
     expect(screen.queryByText('本章总结')).toBeNull();
+    expect(screen.queryByTestId('chapter-summary')).toBeNull();
     expect(screen.queryByText(/还没有总结/)).toBeNull();
     expect(screen.queryByText(/先在左栏/)).toBeNull();
+  });
+
+  it('总结缺位但导读在＝只有段②渲染，段①不占位', async () => {
+    presetState({ chapters: [{ ...CHAPTER, summary: '' }] });
+    withProvider(<ChapterNotePane />);
+    expect(await screen.findByTestId('chapter-intro')).toHaveTextContent('本章从实数的三条线讲起');
+    expect(screen.queryByText('本章总结')).toBeNull();
+    expect(screen.queryByTestId('chapter-summary')).toBeNull();
   });
 
   it('没选中任何一行＝右栏不渲染任何章级段，也不给归属话术', () => {
@@ -139,7 +163,7 @@ describe('段① 本章总结（直读章行 summary，缺位整段不渲染）'
   });
 
   it('「学习要点」位退出本面：段内不再渲染要点清单', () => {
-    presetState({ chapters: [{ ...CHAPTER, key_points: ['确界原理', '单调有界原理'] }] });
+    presetState({ chapters: [{ ...CHAPTER, summary: '本章把实数分成序与完备两条线', key_points: ['确界原理', '单调有界原理'] }] });
     withProvider(<ChapterNotePane />);
     expect(screen.queryByText('学习要点')).toBeNull();
     expect(screen.queryByTestId('chapter-key-points')).toBeNull();
@@ -148,8 +172,8 @@ describe('段① 本章总结（直读章行 summary，缺位整段不渲染）'
 
 describe('段② 本章学习导读（取数键与门同为章行提升锚 `from_detail_id`）', () => {
   beforeEach(() => {
-    presetState();
     routes();
+    presetState();
   });
 
   it('锚在、正文在：按锚打透传读腿并渲染正文', async () => {
@@ -158,42 +182,54 @@ describe('段② 本章学习导读（取数键与门同为章行提升锚 `from
     expect(calls.some((c) => c.includes('/kp/nodes/afkp-c1/narrative'))).toBe(true);
   });
 
-  it('锚空（人工目录章）＝整段不渲染且零请求', async () => {
+  it('锚空（人工目录章）＝段②整段不出现且零请求', async () => {
     presetState({ chapters: [{ ...CHAPTER, summary: '本章把实数分成序与完备两条线', from_detail_id: '' }] });
     withProvider(<ChapterNotePane />);
     await waitFor(() => expect(screen.getByTestId('chapter-summary')).toBeInTheDocument());
+    expect(screen.queryByText('本章学习导读')).toBeNull();
     expect(screen.queryByTestId('chapter-intro')).toBeNull();
     expect(calls.filter((c) => c.includes('/kp/nodes/'))).toHaveLength(0);
   });
 
-  it('透传回 exists=false（指针悬空）＝整段不渲染，不显示矛盾正文', async () => {
+  it('透传回 exists=false（指针悬空）＝段②不渲染，段①照常', async () => {
     hub.narrative = () => jsonResponse({
       node_id: 'afkp-c1', narrative_ref: 'gone.md', exists: false, content: '', bytes: 0, rev: 1,
     });
     withProvider(<ChapterNotePane />);
     await waitFor(() => expect(screen.getByTestId('chapter-summary')).toBeInTheDocument());
-    expect(screen.queryByTestId('chapter-intro')).toBeNull();
     expect(screen.queryByText('本章学习导读')).toBeNull();
+    expect(screen.queryByTestId('chapter-intro')).toBeNull();
   });
 
-  it('读腿不可达＝整段不渲染、不白屏，本章总结照常', async () => {
+  it('读腿不可达＝只藏正文、不白屏，本章总结照常', async () => {
     hub.narrative = () => jsonResponse({ detail: '无法连接' }, 503);
     withProvider(<ChapterNotePane />);
     await waitFor(() => expect(screen.getByTestId('chapter-summary')).toBeInTheDocument());
     expect(screen.queryByTestId('chapter-intro')).toBeNull();
+    expect(screen.queryByText('本章学习导读')).toBeNull();
+    expect(document.body.textContent).not.toContain('503');
+  });
+
+  it('段②零生成钮、零生成请求（生成归知识点梳理屏）', async () => {
+    withProvider(<ChapterNotePane />);
+    await screen.findByTestId('chapter-intro');
+    expect(screen.queryByRole('button', { name: /生成/ })).toBeNull();
+    expect(calls.some((c) => c.includes('/narrative/generate'))).toBe(false);
   });
 });
 
 describe('段③ 知识点总结（仅选中知识点时出现，直读该 point 行 summary）', () => {
   beforeEach(() => {
-    presetState();
     routes();
+    presetState();
   });
 
-  it('选中知识点且有总结＝渲染这一段的总结', () => {
+  it('选中知识点且有总结＝渲染这一段的总结，段内零生成钮零生成请求', () => {
     withProvider(<AnnotationPane />);
     expect(screen.getByText('知识点总结')).toBeInTheDocument();
     expect(screen.getByTestId('point-summary')).toHaveTextContent('先定义绝对值，再列它的三条性质');
+    expect(screen.queryByRole('button', { name: /生成/ })).toBeNull();
+    expect(writeCalls()).toHaveLength(0);
   });
 
   it('整章阅读＝条级总结不出现', () => {
@@ -202,10 +238,11 @@ describe('段③ 知识点总结（仅选中知识点时出现，直读该 point
     expect(screen.queryByText('知识点总结')).toBeNull();
   });
 
-  it('该条没有总结＝整段不渲染，不出占位句也不出注解位', () => {
+  it('该条没有总结＝段③整段不出现（段题也不渲染），不出占位句也不出注解位', () => {
     presetState({ selectedPoint: point({ summary: '' }) });
     withProvider(<AnnotationPane />);
     expect(screen.queryByText('知识点总结')).toBeNull();
+    expect(screen.queryByTestId('point-summary')).toBeNull();
     expect(screen.queryByText(/还没有/)).toBeNull();
     expect(screen.queryByTestId('detail-list')).toBeNull();
   });
@@ -222,8 +259,8 @@ describe('段③ 知识点总结（仅选中知识点时出现，直读该 point
 
 describe('段④ 记录（唯一可写段＝kp 行 learner_note·人工位）', () => {
   beforeEach(() => {
-    presetState();
     routes();
+    presetState();
   });
 
   it('进场直读已写过的记录：正文框预填同一句并在段内回看', () => {

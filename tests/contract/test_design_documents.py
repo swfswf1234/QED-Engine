@@ -31,6 +31,7 @@ CURRENT_DOCUMENTS = {
     "frontend/learning-practice-ui.md",
     "frontend/learning-course-ui.md",
     "frontend/knowledge-point-exploration-ui.md",
+    "frontend/kp-review-ui.md",
 }
 VALID_DESIGN_STATUSES = {"Draft", "Proposed", "Accepted", "Rejected", "Superseded", "Historical"}
 VALID_IMPLEMENTATION_STATUSES = {

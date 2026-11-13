@@ -3,7 +3,7 @@
 状态：In Progress
 任务类型：A
 最后更新：2026-09-14
-关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）
+关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）
 关联设计：[前端架构](../../../architecture/frontend-architecture.md)（8903 信息架构与视觉规范）、
 [与 Axiom-Flow 交互全链路](2026-09-14-parsing-management-axiom-flow-chain.md)（数据来源与端点契约）、
 [downloads-ui.md](../../../design/frontend/downloads-ui.md)（左树与状态点风格参照）

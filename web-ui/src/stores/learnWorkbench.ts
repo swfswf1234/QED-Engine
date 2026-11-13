@@ -9,7 +9,7 @@
  * - 推进不在右栏：中栏卡片底部居中三枚（上一条／下一条／已掌握并下一条，同一条再点＝撤销）
  * - 页头「刷新」＝同步＋重取（REQ-144 裁乙的唯一同步入口，进场不触发）：先 `POST …/knowledge-points/sync`
  *   把整理好的内容提升到本课目录，再重取目录／序列／进度；同步没跑通只出 `syncError` 一条提示，三栏形态不动
- * - 目录为空者进场自动定位目录页并整树写入（§7 步 0），置信不足即不写猜测值
+ * - 目录为空者只出空态：本面零目录写入（生成与修正归知识点梳理屏，2026-11-05 用户令）
  * - 数据一律经 8900（ADR 0007）；写后整体重取，不做乐观更新（判例 stores/courseKnowledge）
  */
 import { create } from 'zustand';
@@ -17,20 +17,14 @@ import { getBookPage, listBooks, type Block, type BookMeta, type PageData } from
 import { ApiError, describeError } from '../api/client';
 import {
   getCourseKnowledge, getLearnProgress, syncCourseKnowledge,
-  getOutline, getStarMap, listLearnCourses, putOutline, setLearnProgress,
-  type KpSourceRef, type LearnCourse, type LearnProgress,
+  getOutline, getStarMap, listLearnCourses, setLearnProgress,
+  type KpSourceRef, type KpSyncResponse, type LearnCourse, type LearnProgress,
   type OutlineRow, type PointChapter, type PointUnit,
 } from '../api/learn';
 import { assignRoles, layoutUnits } from '../components/parsing/typography';
-import { blocksOf } from '../components/parsing/CompareView';
-import { blockText } from '../components/parsing/blocks';
-import { autoLocateToc, toOutlinePayload, type BodyPageText } from '../tocParse';
 
 /** 中栏每批懒取页数（一章 ~20 页，不整章一次拉完） */
 export const PAGE_BATCH = 8;
-
-/** 自动定位目录页的扫描页数上限（封面/扉页之后目录必在其内，超限即降级人工） */
-export const TOC_SCAN_PAGES = 20;
 
 /** 知识点推进键前缀（服务端同口径，§V2.3 派生键） */
 export const POINT_KEY_PREFIX = 'kp:';
@@ -67,8 +61,6 @@ export interface WorkbenchText {
   active: boolean;
   pageCount: number | null;
 }
-
-export type TocPhase = 'ready' | 'generating' | 'failed';
 
 /** 选中位：知识点（常规）或整章（该章还在整理时的次级入口，§V2.10 待裁项③） */
 export interface Selection {
@@ -127,10 +119,17 @@ export function nonTextbookRefs(learnCourse: LearnCourse | null): Set<string> {
   );
 }
 
-/** 序列按书切（T4）：`sequence` 是课程级返回，本面只留归本位等于当前这本的行；无书可切＝整条课程级序列 */
-export function withinBook<T extends { book_ref?: string | null }>(rows: readonly T[], bookId: string | null): T[] {
+/** 序列按书切（T4）：`sequence` 是课程级返回，本面只留归本位覆盖当前这本的行；无书可切＝整条课程级序列 */
+export function withinBook<T extends { book_ref?: string | null; book_refs?: string[] | null }>(
+  rows: readonly T[],
+  bookId: string | null,
+): T[] {
   if (!bookId) return [...rows];
-  return rows.filter((row) => (row.book_ref ?? '') === bookId);
+  return rows.filter((row) =>
+    row.book_refs && row.book_refs.length > 0
+      ? row.book_refs.includes(bookId)
+      : (row.book_ref ?? '') === bookId,
+  );
 }
 
 export interface FlowPage {
@@ -169,7 +168,6 @@ export interface LearnWorkbenchStore {
   learnCourse: LearnCourse | null;
   texts: WorkbenchText[];
   outline: OutlineRow[];
-  tocPhase: Record<string, TocPhase>;
   bookId: string | null;
   /** 知识点推进序列（主表 point 行 × kp 行的读时投影，落笔态在 `unit.learner`） */
   pointUnits: PointUnit[];
@@ -195,6 +193,8 @@ export interface LearnWorkbenchStore {
   notice: string | null;
   /** 页头「刷新」的同步腿没跑通（只出一条提示，三栏仍按上一次的结果；§10） */
   syncError: string | null;
+  /** 最近一次跑通的同步逐本读数（REQ-150 W2 对账；没刷新过＝null） */
+  syncReport: KpSyncResponse | null;
   fetchCourse: (urlParam: string, initialBookId?: string) => Promise<void>;
   reloadOutline: () => Promise<void>;
   /** 重取推进序列（自己的勾选与记录都随这一路回来） */
@@ -315,38 +315,12 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
     });
   };
 
-  /** 进场自动定位目录页并整树写入（§7 步 0：只读已解析块文本，未命中即降级人工） */
-  const autoGenerateToc = async (courseId: string, text: WorkbenchText) => {
-    set((s) => ({ tocPhase: { ...s.tocPhase, [text.bookId]: 'generating' } }));
-    try {
-      const fetched = await Promise.all(
-        Array.from({ length: TOC_SCAN_PAGES }, (_, i) => getBookPage(text.bookId, i + 1).catch(() => null)),
-      );
-      const pages: BodyPageText[] = [];
-      fetched.forEach((data, index) => {
-        if (data) pages.push({ page: index + 1, text: blocksOf(data).map((block) => blockText(block)).join('\n') });
-      });
-      const located = autoLocateToc(pages);
-      const pageCount = text.pageCount;
-      if (!located.ok || located.tree.length === 0 || located.offset === null || !pageCount) {
-        set((s) => ({ tocPhase: { ...s.tocPhase, [text.bookId]: 'failed' } }));
-        return;
-      }
-      const tree = toOutlinePayload(located.tree, located.offset, pageCount);
-      await putOutline(courseId, { book_ref: text.bookId, tree });
-      set((s) => ({ tocPhase: { ...s.tocPhase, [text.bookId]: 'ready' } }));
-    } catch {
-      set((s) => ({ tocPhase: { ...s.tocPhase, [text.bookId]: 'failed' } }));
-    }
-  };
-
   return {
     courseId: null,
     course: null,
     learnCourse: null,
     texts: [],
     outline: [],
-    tocPhase: {},
     bookId: null,
     pointUnits: [],
     chapters: [],
@@ -365,9 +339,10 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
     error: null,
     notice: null,
     syncError: null,
+    syncReport: null,
 
     fetchCourse: async (urlParam, initialBookId) => {
-      set({ loading: true, error: null, progressError: null, syncError: null });
+      set({ loading: true, error: null, progressError: null, syncError: null, syncReport: null });
       let learnCourse: LearnCourse | null = null;
       // 深链参数＝共享课程 ID（D4 后与学习课程 ID 同源，不再有两套坐标）
       const courseId = urlParam;
@@ -426,30 +401,16 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
       const { courseId, texts } = get();
       // 无教材可取＝没有可重建的目录：保持现有选择与候选，不写空值
       if (!courseId || texts.length === 0) return;
-      const tocPhase = { ...get().tocPhase };
       const rows: OutlineRow[] = [];
       for (const text of texts) {
         if (!text.active) continue;
-        let outline: OutlineRow[] = [];
         try {
-          outline = (await getOutline(courseId, text.bookId)).outline;
+          rows.push(...(await getOutline(courseId, text.bookId)).outline);
         } catch {
           set({ notice: '目录这次没有取到，点右上「刷新」可以再取一次。' });
         }
-        if (outline.length === 0 && tocPhase[text.bookId] !== 'failed' && tocPhase[text.bookId] !== 'generating') {
-          await autoGenerateToc(courseId, text);
-          if (get().tocPhase[text.bookId] === 'ready') {
-            outline = (await getOutline(courseId, text.bookId)).outline;
-            tocPhase[text.bookId] = 'ready';
-          } else {
-            tocPhase[text.bookId] = get().tocPhase[text.bookId] ?? 'failed';
-          }
-        } else if (outline.length > 0) {
-          tocPhase[text.bookId] = 'ready';
-        }
-        rows.push(...outline);
       }
-      set({ outline: rows, tocPhase });
+      set({ outline: rows });
     },
 
     reloadPoints: async () => {
@@ -606,10 +567,10 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
       // 同步失败不改三栏形态——目录与正文仍按上一次结果显示，只出一条提示（设计正本 §10 末二行）；
       // 提示位在每次刷新开头清掉，下一次刷新成功即撤下。
       const { courseId } = get();
-      set({ syncError: null });
+      set({ syncError: null, syncReport: null });
       if (courseId) {
         try {
-          await syncCourseKnowledge(courseId);
+          set({ syncReport: await syncCourseKnowledge(courseId) });
         } catch (err) {
           set({ syncError: describeError(err) });
         }

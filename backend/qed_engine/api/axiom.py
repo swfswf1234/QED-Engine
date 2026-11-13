@@ -4,6 +4,7 @@
 本模块暴露，内部经 clients/axiom_client.py 适配 8902。契约按 Axiom-Flow
 docs/architecture/api.md（v2 冻结契约）与其 REQ-001（8900 侧适配）：
 GET /books、GET /books/{id}（单本详情）、GET /books/{id}/file（源 PDF inline 流，数据根边界校验）、
+GET /books/{id}/pages（逐页状态清单透传，未完成页集合的数据源）、
 GET /books/{id}/pages/{no}（8900 补写 page_no、重写 image_url 为 8900 代理绝对地址）、
 GET /books/{id}/manifest、POST /parse-jobs（engine 字段）、GET /parse-jobs（列表，book_id/status 过滤透传）、
 GET /parse-jobs/{id}、
@@ -17,6 +18,11 @@ kp/nodes/{id} 的 PATCH 与 confirm、kp/nodes/{id}/summary（单点重生成）
 的写与读（长文两条腿）、books/{id}/kp/outline、books/{id}/kp/export 十条腿
 **一比一镜像** 8902 路径，状态码与正文原样回、请求体不预检（接口与库变更全归 Axiom-Flow，
 判定序／闭集／列域正本都在 8902）；本组只映射「连接失败 → 503 不可达」。
+唯一例外是 `GET /books/{id}/kp` 的两条读面派生：① 书级三态——AF 未在同回包给 `stage` 时，本层按
+REQ-156 的统计域就地派生（素材全在回包内，目录页集合取自本书目录批次账面）；AF 给了就原样让位，
+取不到目录页集合时不补——宁可黄、不假绿。② 目录结构兜底——模型整理腿把节报成一层的 `§N` 行读面
+挂回书序前一枚章并改判知识点、书级附件名行仍为章节类型时改判 `other`（b14 真机两例）；改的是回包
+不改库，AF 在源侧给出正确层级后该投影即是恒等变换。
 
 错误映射：8902 返回 4xx（400 参数非法 / 404 book/page 不存在）→ 同码透传 detail；
 连接失败/5xx → 503 + 明确提示（前端据此降级显示，独立性铁律：8902 离线不破坏其他界面）。
@@ -28,12 +34,14 @@ Axiom-Flow docs/architecture/api.md）
 关联测试：tests/test_api.py
 """
 
+import json
+import re
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from qed_engine.clients.axiom_client import API_PREFIX, AxiomClient, AxiomError
 from qed_engine.clients.tracker_client import TrackerClient, TrackerError
@@ -43,9 +51,9 @@ router = APIRouter(prefix="/api/v1", tags=["data"])
 # 8902 返回 5xx 时统一映射 503（上游不可用），4xx 原样透传。
 _UPSTREAM_UNAVAILABLE = 503
 
-# 单点重生成是同步腿（一次百秒级模型调用），30s 缺省超时先于模型返回就断；取 8902 网关自身
-# 的 360s 上限为界——根侧再长也等不到，只会让上游已经写完的总结被本层当成失败。
-_KP_SYNC_TIMEOUT = 360.0
+# 单点重生成是同步腿（一次百秒级模型调用），30s 缺省超时先于模型返回就断；全链同档 600s
+# （网关上游 `QED_LLM_TIMEOUT`、8902 适配器、根侧三条 kp 透传与前端客户腿四处同值，不留余量差）。
+_KP_SYNC_TIMEOUT = 600.0
 
 
 class ParseJobCreateBody(BaseModel):
@@ -143,6 +151,8 @@ def _verified_books_from_tracker(request: Request) -> list[dict]:
                     "display_title": b.get("display_title") or "",
                     "authors": _normalize_authors(b.get("authors") or []),
                     "file_path": b.get("file_path") or b.get("relative_path") or "",
+                    # ADR 0019：种类只由 8902 从 `roles` 派生（`doc_kind`），8900 只搬运不改写
+                    "roles": [str(role) for role in (b.get("roles") or [])],
                 }
             )
     return books
@@ -202,6 +212,16 @@ def sync_books(request: Request) -> dict:
             detail=f"QED-Tracker 服务不可达（同步取数失败）：{exc}",
         ) from exc
     return _call(request, _axiom(request).sync_books, books)
+
+
+@router.get("/books/{book_id}/pages")
+def list_book_pages(book_id: str, request: Request) -> dict:
+    """逐页状态清单（只读，8902 PageListOut 原样透传）。
+
+    解析管理「解析全部未完成页」据此算未解析/失败页集合（无可读产物的页），
+    取代 1..page_count 逐页试错。
+    """
+    return _call(request, _axiom(request).list_page_states, book_id)
 
 
 @router.get("/books/{book_id}/pages/{page_no}")
@@ -414,10 +434,230 @@ def get_kp_job(book_id: str, gen_batch: str, request: Request) -> Response:
     )
 
 
+# 统计域：在册（`candidate`）且类型为章或点的活行；习题与「其他」不入分子分母。
+_KP_STAGE_TYPES = {"chapter", "point"}
+
+
+def _anchors_on_toc(node: dict, toc_pages: set[int]) -> bool:
+    """锚点非空且全部停在目录页＝未定位；空锚是人工直填行，不在未定位之列。"""
+    pages = [
+        anchor.get("page")
+        for anchor in (node.get("anchors") or [])
+        if isinstance(anchor.get("page"), int)
+    ]
+    return bool(pages) and all(page in toc_pages for page in pages)
+
+
+def _kp_stage(nodes: list[dict], toc_pages: set[int]) -> dict:
+    """书级三态派生读数（REQ-156）：行数·确认数·空总结数·未定位数＋三条件合取的 `done`。"""
+    domain = [
+        node
+        for node in nodes
+        if node.get("gen_status") == "candidate" and node.get("node_type") in _KP_STAGE_TYPES
+    ]
+    rows = len(domain)
+    endorsed = sum(1 for node in domain if node.get("confirmed") == 1)
+    blank = sum(1 for node in domain if not str(node.get("summary") or "").strip())
+    unlocated = sum(1 for node in domain if _anchors_on_toc(node, toc_pages))
+    return {
+        "rows": rows,
+        "endorsed_rows": endorsed,
+        "blank_summaries": blank,
+        "unlocated_rows": unlocated,
+        "done": rows > 0 and endorsed == rows and blank == 0 and unlocated == 0,
+    }
+
+
+def _kp_toc_pages(request: Request, book_id: str, nodes: list[dict]) -> set[int] | None:
+    """本书目录页集合：读书目录批次的账面（`outline_toc_pages` 优先、`outline_fallback_pages` 兜底）。
+
+    目录页是书的稳定事实、不随内容批次变化；取不到（旧批次没这两键、或记账腿不可达）即返回
+    `None`，调用方不补 `stage`——屏上维持梳理中，不用弱口径造过渡假绿。
+    """
+    batches: list[str] = []
+    for node in nodes:
+        batch = node.get("gen_batch")
+        if isinstance(batch, str) and batch and batch not in batches:
+            batches.append(batch)
+    for batch in batches[:3]:
+        try:
+            status_code, content, _ = _axiom(request).kp_relay(
+                "GET", f"{API_PREFIX}/books/{_seg(book_id)}/kp-jobs/{_seg(batch)}"
+            )
+        except AxiomError:
+            return None
+        if status_code != 200:
+            continue
+        try:
+            payload = json.loads(content)
+        except (TypeError, ValueError):
+            continue
+        result = ((payload.get("ledger") or {}).get("result")) or {}
+        for key in ("outline_toc_pages", "outline_fallback_pages"):
+            pages = result.get(key)
+            if isinstance(pages, list) and pages:
+                return {page for page in pages if isinstance(page, int)}
+    return None
+
+
+# 目录结构读面兜底（b14 真机两例，2026-11-12）：`§N` 一层的行是模型把节报错了层级，
+# 书级附件（附录／索引／后记…）的名行在模型腿上没带身份位。两枚形状与 `api/learn.py`
+# 的提升腿读时兜底同口径（`_KP_SECTION_SHAPE`／`_KP_REFERENCE_NAME_SHAPES`）。
+_STRUCT_SECTION_SHAPE = re.compile(r"^§\s*[0-9]")
+_STRUCT_REFERENCE_SHAPES = (
+    re.compile(r"符号表|记号表|重要符号"),
+    re.compile(r"^\s*附\s*录|^\s*appendix", re.IGNORECASE),
+    re.compile(r"参考文献|书目|参考书目"),
+    re.compile(r"索\s*引|^\s*index", re.IGNORECASE),
+    re.compile(r"(?:校订|译|编)?后\s*记|^\s*跋"),
+)
+#: 编号起头的行是正文条目，不是附件（`§1. 引言` 是节，`746. …` 是细目）。
+_STRUCT_NUMBER_PREFIX = re.compile(r"^(?:§\s*)?[0-9]+[ \t.．·](?![0-9])")
+
+
+def _struct_reference_name(name: str) -> bool:
+    text = (name or "").lstrip()
+    if not text or _STRUCT_NUMBER_PREFIX.match(text):
+        return False
+    folded = text.casefold()
+    return any(shape.search(folded) for shape in _STRUCT_REFERENCE_SHAPES)
+
+
+def _project_structure(payload: dict) -> bool:
+    """工作区回包的结构派生（只读，不写库）：`§N` 一层行挂回书序前一枚章并改判知识点，
+    其纯编号子行（三级细目，模型按页切出来的）整棵从目录撤下；附件名行仍是章节类型时改判
+    `other`，其下子行同撤（附件不是课程骨架）。AF 在源侧修好后本函数是恒等变换。"""
+    nodes = payload.get("nodes")
+    if not isinstance(nodes, list):
+        return False
+
+    def order(node: dict) -> tuple[int, str]:
+        hint = node.get("order_hint")
+        return (hint if isinstance(hint, int) else 9999, str(node.get("node_id") or ""))
+
+    rows = [node for node in nodes if isinstance(node, dict)]
+    tops = sorted((node for node in rows if node.get("depth") == 1), key=order)
+    children: dict[str, list[dict]] = {}
+    for node in rows:
+        children.setdefault(str(node.get("parent_id") or ""), []).append(node)
+
+    chapter_id = ""
+    changed = False
+    drop: set[str] = set()
+    drop_roots: set[str] = set()
+    for node in tops:
+        name = str(node.get("name") or "")
+        node_id = str(node.get("node_id") or "")
+        if _STRUCT_SECTION_SHAPE.match(name.lstrip()) and chapter_id:
+            node["depth"] = 2
+            node["parent_id"] = chapter_id
+            node["node_type"] = "point"
+            for child in children.get(node_id, ()):
+                child_id = str(child.get("node_id") or "")
+                if child.get("depth") != 2:
+                    continue
+                if _STRUCT_NUMBER_PREFIX.match(str(child.get("name") or "").lstrip()):
+                    drop_roots.add(child_id)
+                else:
+                    child["parent_id"] = chapter_id
+            changed = True
+            continue
+        if _struct_reference_name(name):
+            if str(node.get("node_type") or "") == "chapter":
+                node["node_type"] = "other"
+                changed = True
+            for child in children.get(node_id, ()):
+                drop_roots.add(str(child.get("node_id") or ""))
+            continue
+        chapter_id = node_id
+
+    drop: set[str] = {node_id for node_id in drop_roots if node_id}
+    stack = list(drop)
+    while stack:
+        current = stack.pop()
+        for child in children.get(current, ()):
+            child_id = str(child.get("node_id") or "")
+            if child_id and child_id not in drop:
+                drop.add(child_id)
+                stack.append(child_id)
+    if drop:
+        payload["nodes"] = [
+            node
+            for node in nodes
+            if not (isinstance(node, dict) and str(node.get("node_id") or "") in drop)
+        ]
+        flags = payload.get("review_flags")
+        if isinstance(flags, list):
+            payload["review_flags"] = [
+                flag
+                for flag in flags
+                if not (isinstance(flag, dict) and str(flag.get("node_id") or "") in drop)
+            ]
+        changed = True
+    return changed
+
+
+def _projected_payload(content: bytes) -> tuple[bytes, bool]:
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return content, False
+    if not isinstance(payload, dict) or not _project_structure(payload):
+        return content, False
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8"), True
+
+
+def _with_derived_stage(request: Request, book_id: str, content: bytes) -> dict | None:
+    """给工作区回包补 `stage`：AF 已给则不动，统计域零行直接给零读数，否则取目录页集合再算。"""
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict) or "stage" in payload:
+        return None
+    nodes = payload.get("nodes")
+    if not isinstance(nodes, list):
+        return None
+    if not any(
+        node.get("gen_status") == "candidate" and node.get("node_type") in _KP_STAGE_TYPES
+        for node in nodes
+    ):
+        payload["stage"] = _kp_stage([], set())
+        return payload
+    toc_pages = _kp_toc_pages(request, book_id, nodes)
+    if toc_pages is None:
+        return None
+    payload["stage"] = _kp_stage(nodes, toc_pages)
+    return payload
+
+
 @router.get("/books/{book_id}/kp")
 def get_kp_workspace(book_id: str, request: Request) -> Response:
-    """整册梳理工作区（目录＋点＋未归档池＋复核标记，不分页）；空 `nodes` 是合法现状。"""
-    return _kp_relay(request, "GET", f"{API_PREFIX}/books/{_seg(book_id)}/kp")
+    """整册梳理工作区（目录＋点＋未归档池＋复核标记，不分页）；空 `nodes` 是合法现状。
+
+    书级三态是唯一在根侧加工的一条：AF 回 `stage` 就原样透传，没回则按 REQ-156 统计域派生
+    （`rows`／`endorsed_rows`／`blank_summaries`／`unlocated_rows`／`done`）。派生只读同一份
+    回包与本书目录批次账面，不写库、不加端点；取不到目录页集合时不补，屏上维持金边。
+    """
+    try:
+        status_code, content, media_type = _axiom(request).kp_relay(
+            "GET", f"{API_PREFIX}/books/{_seg(book_id)}/kp"
+        )
+    except AxiomError as exc:
+        raise HTTPException(
+            status_code=_UPSTREAM_UNAVAILABLE,
+            detail=f"Axiom-Flow 服务不可达：{exc}",
+        ) from exc
+    if status_code == 200:
+        projected, changed = _projected_payload(content)
+        staged = _with_derived_stage(request, book_id, projected)
+        if staged is not None:
+            return JSONResponse(staged, status_code=200)
+        if changed:
+            return Response(
+                content=projected, status_code=200, media_type="application/json"
+            )
+    return Response(content=content, status_code=status_code, media_type=media_type)
 
 
 @router.patch("/kp/nodes/{node_id}")
@@ -446,6 +686,23 @@ def regenerate_kp_summary(node_id: str, request: Request, payload: dict) -> Resp
         request,
         "POST",
         f"{API_PREFIX}/kp/nodes/{_seg(node_id)}/summary",
+        payload,
+        timeout=_KP_SYNC_TIMEOUT,
+    )
+
+
+@router.post("/kp/nodes/{node_id}/narrative/generate")
+def generate_kp_narrative(node_id: str, request: Request, payload: dict) -> Response:
+    """章导读单点生成（`KA-47`）＝学习面「生成本章导读」的落点。
+
+    请求体只有 `if_rev`；「只有章节可生成」「在飞批次 409」「空导读不写」全判在 8902。这一腿与
+    单点重生成同属同步生成腿（一次章级模型调用），故同一档放长上流超时；本层只搬状态码与正文，
+    不预检、不重判。
+    """
+    return _kp_relay(
+        request,
+        "POST",
+        f"{API_PREFIX}/kp/nodes/{_seg(node_id)}/narrative/generate",
         payload,
         timeout=_KP_SYNC_TIMEOUT,
     )

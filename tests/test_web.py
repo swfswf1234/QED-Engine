@@ -177,6 +177,7 @@ def test_console_message_feedback():
 # --- 前端源码 ↔ 设计正本互指（REQ-117 C22~C24 复发防护，2026-10-18 随课程学习详设晋升改指详设档） ---
 
 LEARN_UI_DESIGN = ROOT / "docs" / "design" / "frontend" / "learning-course-ui.md"
+EXPLORATION_DESIGN = ROOT / "docs" / "design" / "frontend" / "knowledge-point-exploration-ui.md"
 
 
 def test_learn_workbench_source_declares_design_reference():
@@ -206,3 +207,16 @@ def test_learn_plane_form_shape_pinned_to_single_source_constant():
     for token in ("outlineRowStyle", "OUTLINE_INDENT_PX"):
         assert token in src, f"LearnWorkbench.tsx 应定义目录行形态单一来源：{token}"
         assert token in design, f"设计正本 learning-course-ui.md 应点名形态单一来源：{token}"
+
+
+def test_knowledge_exploration_sources_carry_no_book_wording():
+    """课程级探索面三文件源码零 `book` 字样（REQ-145 W5／REQ-162 W6）：
+
+    书在探索面完全透明——书名、`book_ref`、`?book=` 一律不出现在渲染与布局源码里；
+    探索面只画一套课程级骨架。断言与设计正本 §11 的三条守护规则一一对应。
+    """
+    design = EXPLORATION_DESIGN.read_text(encoding="utf-8")
+    assert "三文件源码零 `book`" in design, "设计正本应保留零 book 字样守护口径"
+    for rel in ("pages/CourseKnowledge.tsx", "components/kpTreeLayout.ts", "components/KpTreeGraph.tsx"):
+        src = (SRC / rel).read_text(encoding="utf-8")
+        assert "book" not in src.lower(), f"{rel} 出现 book 字样：课程级探索面必须与书无关"

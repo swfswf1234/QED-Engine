@@ -172,16 +172,21 @@ def derive_progress(units: list[dict[str, Any]], rows: dict[str, dict[str, Any]]
 def derive_books_progress(
     units: list[dict[str, Any]], rows: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """教材级进度：计数单位行按取材 `source_ref.ref_id` 归集（书架清单卡片，REQ-117 W8/C9）。"""
+    """教材级进度：计数单位行按归本位归集（`book_refs` 优先，缺省回落取材 `source_ref.ref_id`）。
+
+    合并后的知识点被多本书覆盖时在每本书各计一次（REQ-117 W8/C9，REQ-162 起多本承载）。
+    """
     grouped: dict[str, dict[str, int]] = {}
     for unit in units:
-        ref_id = str((unit.get("source_ref") or {}).get("ref_id") or "")
-        if not ref_id:
-            continue
-        bucket = grouped.setdefault(ref_id, {"total": 0, "done": 0})
-        bucket["total"] += 1
-        if rows.get(str(unit.get("kp_id") or ""), {}).get("status") == "done":
-            bucket["done"] += 1
+        refs = [str(ref) for ref in (unit.get("book_refs") or []) if ref]
+        if not refs:
+            ref_id = str((unit.get("source_ref") or {}).get("ref_id") or "")
+            refs = [ref_id] if ref_id else []
+        for ref_id in refs:
+            bucket = grouped.setdefault(ref_id, {"total": 0, "done": 0})
+            bucket["total"] += 1
+            if rows.get(str(unit.get("kp_id") or ""), {}).get("status") == "done":
+                bucket["done"] += 1
     return [
         {
             "ref_id": ref_id,

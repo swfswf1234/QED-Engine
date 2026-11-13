@@ -221,6 +221,28 @@ def test_point_registration_rejects_duplicate_norm_key(client):
     assert _add_point(client, course_id="real_analysis")["course_id"] == "real_analysis"
 
 
+def test_merge_key_strips_numbering_and_punctuation():
+    """归并键＝norm_key 之上再剥章节编号与非字母数字：写法差命中、称谓差不命中（REQ-145 W2）。"""
+    from qed_engine.services.learn.knowledge import merge_key
+
+    pairs = [
+        ("函数的极限", "§ 5. 函数的极限"),
+        ("中值定理", "§ 3. 中值定理"),
+        ("泰勒公式", "§ 6. 泰勒公式"),
+        ("幂级数", "§ 5. 幂级数"),
+        ("变量代换", "§ 4. 变量代换"),
+        ("面积的计算法", "§ 2. 面积的计算法"),
+        ("体积的计算法", "§ 3. 体积的计算法"),
+        ("第1章 实数", "第一章 实数"),
+        ("第1章 实数", "1. 实数"),
+        ("Ｈｅｉｎｅ-Ｂｏｒｅｌ 定理", "heine borel 定理"),
+    ]
+    for left, right in pairs:
+        assert merge_key(left) == merge_key(right), (left, right)
+    assert merge_key("第9章 多元函数") != merge_key("第六章 多元函数微分学")
+    assert merge_key("") == ""
+
+
 def test_norm_key_normalises_fullwidth_whitespace_and_case(client):
     assert _add_point(client, name="Ｂｏｒｅｌ  有限覆盖")["norm_key"] == "borel 有限覆盖"
     assert _add_point(client, name="  Heine-Borel 定理 ")["norm_key"] == "heine-borel 定理"
@@ -465,9 +487,18 @@ def test_course_points_read_cap_reports_truncation_honestly(client, monkeypatch)
     assert other["truncated"] is False
 
 
-def test_point_queries_exclude_outline_rows_by_default(client):
-    _put_outline(client)
-    chapters = {r["name"]: r["kp_id"] for r in _get_outline(client)}
+def test_point_queries_exclude_outline_rows_by_default(client, store):
+    """探索/检索读课程层：章骨架由梳理成果落课程层（书目层章行不进这两条读腿）。"""
+    store.upsert_outline(
+        "math_analysis", "b05",
+        [
+            {"name": "第1章 实数与函数", "page_start": 9, "page_end": 40},
+            {"name": "第2章 极限", "page_start": 41, "page_end": 90},
+        ],
+        domain_id="math-advanced", domain_label="数学（高等数学）", course_label="数学分析",
+    )
+    chapters = {r["name"]: r["kp_id"] for r in store.list_outline(
+        "math_analysis", plane="course")}
     _add_point(client, name="闭区间性质", parent_kp_id=chapters["第1章 实数与函数"])
     _add_point(client, name="数列极限", course_id="real_analysis")
 
@@ -482,7 +513,7 @@ def test_point_queries_exclude_outline_rows_by_default(client):
         "/api/v1/learn/courses/math_analysis/knowledge-points?include_outline=true"
     ).json()
     assert {p["name"] for p in with_outline["points"]} == {
-        "闭区间性质", "第1章 实数与函数", "1.1 实数及其运算", "1.2 数轴与绝对值", "第2章 极限"
+        "闭区间性质", "第1章 实数与函数", "第2章 极限"
     }
 
     star = client.get("/api/v1/learn/star-map").json()
@@ -492,22 +523,61 @@ def test_point_queries_exclude_outline_rows_by_default(client):
     assert node["kp_confirmed"] == 1
 
 
-def test_star_map_counts_only_point_rows_not_outline(client):
-    """章名行（outline）不进知识点数：星图徽标＝可登记的细知识点数。"""
-    _put_outline(client)
-    _add_point(client, parent_kp_id=_get_outline(client)[0]["kp_id"])
+def test_course_points_book_param_reads_book_plane(client, store):
+    """合并弹窗的目录预览：给 `book` 时读该书书目层，缺省仍读课程层。"""
+    store.upsert_book_catalog(
+        "math_analysis", "b05",
+        [{"name": "第1章 实数系", "page_start": 9, "page_end": 40}],
+        domain_id="math-advanced", domain_label="数学（高等数学）", course_label="数学分析",
+    )
+    book_chapter = store.list_outline("math_analysis", "b05", plane="book")[0]
+    store.add_point(
+        course_id="math_analysis", name="书目层点", parent_kp_id=book_chapter["kp_id"],
+        plane="book", book_ref="b05",
+    )
+    store.upsert_outline(
+        "math_analysis", "b05",
+        [{"name": "第1章 实数与函数", "page_start": 9, "page_end": 40}],
+    )
+    course_chapter = store.list_outline("math_analysis", plane="course")[0]
+    _add_point(client, name="课程层点", parent_kp_id=course_chapter["kp_id"])
+
+    book_body = client.get(
+        "/api/v1/learn/courses/math_analysis/knowledge-points",
+        params={"include_outline": "true", "book": "b05"},
+    ).json()
+    assert {p["name"] for p in book_body["points"]} == {"第1章 实数系", "书目层点"}
+
+    course_body = client.get(
+        "/api/v1/learn/courses/math_analysis/knowledge-points",
+        params={"include_outline": "true"},
+    ).json()
+    assert {p["name"] for p in course_body["points"]} == {"第1章 实数与函数", "课程层点"}
+
+
+def test_star_map_counts_only_point_rows_not_outline(client, store):
+    """章名行（outline）不进知识点数：星图徽标＝可登记的细知识点数（课程层）。"""
+    store.upsert_outline(
+        "math_analysis", "b05",
+        [{"name": "第1章 实数与函数", "page_start": 9, "page_end": 40}],
+    )
+    chapter = store.list_outline("math_analysis", plane="course")[0]
+    _add_point(client, parent_kp_id=chapter["kp_id"])
     node = _star_course(client)
     assert node["kp_total"] == 1 and node["kp_confirmed"] == 1
 
 
-def test_star_map_two_keys_tell_two_different_facts(client):
+def test_star_map_two_keys_tell_two_different_facts(client, store):
     """`kp_total`＝机器整理出来的点数、`kp_confirmed`＝人真背过的点数（ADR 0027 D4）。
 
     现网 93 行全 `unconfirmed`——若仍按旧义把 point 行数塞进 `kp_confirmed`，「已确认」就成了
     谎话；若反过来按 confirmed 过滤，REQ-147 刚点亮的整理度图元会整体熄灭。两键分开的正是这两头。
     """
-    _put_outline(client)
-    chapter = _get_outline(client)[0]["kp_id"]
+    store.upsert_outline(
+        "math_analysis", "b05",
+        [{"name": "第1章 实数与函数", "page_start": 9, "page_end": 40}],
+    )
+    chapter = store.list_outline("math_analysis", plane="course")[0]["kp_id"]
     signed = _add_point(client, parent_kp_id=chapter, name="确界原理")
     withdrawn = _add_point(client, parent_kp_id=chapter, name="单调有界原理")
     client.patch(
@@ -521,11 +591,14 @@ def test_star_map_two_keys_tell_two_different_facts(client):
     assert node["kp_confirmed"] == 0
 
 
-def test_rejected_rows_leave_the_learner_reads(client):
+def test_rejected_rows_leave_the_learner_reads(client, store):
     """D3 读面判据＝排除 `rejected` 其余照画：检索列表、课内总览、目录三处同闸；
     单行翻案不经本闸——被驳回者仍可按 `kp_id` PATCH 回来（人工通道要能触到驳回行）。"""
-    _put_outline(client)
-    chapter = _get_outline(client)[0]
+    store.upsert_outline(
+        "math_analysis", "b05",
+        [{"name": "第1章 实数与函数", "page_start": 9, "page_end": 40}],
+    )
+    chapter = store.list_outline("math_analysis", plane="course")[0]
     kept = _add_point(client, parent_kp_id=chapter["kp_id"], name="确界原理")
     dropped = _add_point(client, parent_kp_id=chapter["kp_id"], name="单调有界原理")
     client.patch(
@@ -547,7 +620,8 @@ def test_rejected_rows_leave_the_learner_reads(client):
     ).json()
     assert "第1章 实数与函数" not in {p["name"] for p in with_outline["points"]}
 
-    assert chapter["kp_id"] not in {row["kp_id"] for row in _get_outline(client)}
+    course_outline = client.get("/api/v1/learn/courses/math_analysis/outline").json()["outline"]
+    assert chapter["kp_id"] not in {row["kp_id"] for row in course_outline}
     assert _star_course(client)["kp_total"] == 1
 
     revived = client.patch(
@@ -716,7 +790,9 @@ def test_outline_points_hang_on_chapter_and_count_per_node(client):
     chapters = {r["name"]: r["kp_id"] for r in _get_outline(client, book="b05")}
     point = _add_point(client, name="确界原理", parent_kp_id=chapters["第1章 实数与函数"])
     assert point["parent_kp_id"] == chapters["第1章 实数与函数"]
-    assert point["node_kind"] == "point" and point["book_ref"] is None
+    # 挂在书目层章下的点随父落书目层（ADR 0030：点与父同平面同书）
+    assert point["node_kind"] == "point" and point["book_ref"] == "b05"
+    assert point["plane"] == "book"
 
     rows = {r["kp_id"]: r for r in _get_outline(client)}
     assert rows[chapters["第1章 实数与函数"]]["point_count"] == 1
@@ -732,7 +808,7 @@ def test_outline_points_hang_on_chapter_and_count_per_node(client):
     assert rows[chapters["第1章 实数与函数"]]["point_count"] == 1
 
 
-def test_reimport_outline_reuses_kp_id_and_orphans_dropped_points(client):
+def test_reimport_outline_reuses_kp_id_and_orphans_dropped_points(client, store):
     _put_outline(client)
     first = {r["name"]: r["kp_id"] for r in _get_outline(client)}
     point = _add_point(client, name="单调有界原理", parent_kp_id=first["第2章 极限"])
@@ -743,9 +819,9 @@ def test_reimport_outline_reuses_kp_id_and_orphans_dropped_points(client):
     assert rows[0]["kp_id"] == first["第1章 实数与函数"]
     assert rows[0]["source_ref"]["page_end"] == 30
 
-    kept = client.get("/api/v1/learn/knowledge-points?course=math_analysis").json()["points"]
-    assert [p["kp_id"] for p in kept] == [point["kp_id"]]
-    assert kept[0]["parent_kp_id"] is None  # 失父 → 归未归档池，不删学习痕迹
+    kept = store.get_point(point["kp_id"])
+    assert kept["parent_kp_id"] is None  # 失父 → 归未归档池，不删学习痕迹
+    assert kept["plane"] == "book" and kept["book_ref"] == "b05"
 
 
 def test_outline_and_point_endpoints_error_codes(client):
@@ -1061,13 +1137,17 @@ def test_patch_point_writes_summary_with_length_guard(client):
     assert {r["kp_id"]: r["summary"] for r in _get_outline(client)}[chapter] == "章级介绍：实数系与函数。"
 
 
-def test_course_points_with_outline_carry_summary(client):
-    """S3：`include_outline=true` 的 outline 行带 `summary`，且与 point 行同形状（零新增字段）。"""
-    _put_outline(client, CHAPTER_TREE_WITH_SUMMARY)
+def test_course_points_with_outline_carry_summary(client, store):
+    """S3：`include_outline=true` 的 outline 行带 `summary`，且与 point 行同形状（零新增字段）。
+
+    探索面读课程层：单元骨架由课程级 upsert 落课程层，点随父同平面。
+    """
+    store.upsert_outline("math_analysis", "b05", CHAPTER_TREE_WITH_SUMMARY)
     point = _add_point(
         client,
         name="确界原理",
-        parent_kp_id={r["name"]: r["kp_id"] for r in _get_outline(client)}["第1章 实数与函数"],
+        parent_kp_id={r["name"]: r["kp_id"] for r in store.list_outline(
+            "math_analysis", plane="course")}["第1章 实数与函数"],
     )
     resp = client.get(
         "/api/v1/learn/courses/math_analysis/knowledge-points?include_outline=true"
@@ -1112,18 +1192,20 @@ def test_point_and_outline_share_coords(client):
 
 
 def test_main_table_ddl_declares_v1_shape():
-    """DDL 定档：26 列含三枚 v1.0 新列与 `confirm_state`，去重索引按 (course_id,node_kind,norm_key)，book_ref 去空串哨兵，审计两列齐备。"""
+    """DDL 定档：27 列含三枚 v1.0 新列、`confirm_state` 与 `plane`，去重索引按 (course_id,node_kind,norm_key)，book_ref 去空串哨兵，审计两列齐备。"""
     from qed_engine.services.learn.knowledge import _POINT_COLUMNS, CREATE_TABLE_SQL
 
-    assert len(_POINT_COLUMNS.split(",")) == 26
+    assert len(_POINT_COLUMNS.split(",")) == 27
     for column in (
         "aliases JSON",
         "narrative_ref VARCHAR(500) NOT NULL DEFAULT " + chr(39) + chr(39),
         "angles JSON",
         "confirm_state VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "unconfirmed" + chr(39),
+        "plane VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "course" + chr(39),
     ):
         assert column in CREATE_TABLE_SQL, column
     assert "KEY idx_kp_course_kind_norm (course_id, node_kind, norm_key)" in CREATE_TABLE_SQL
+    assert "KEY idx_kp_plane (course_id, plane, book_ref, node_kind)" in CREATE_TABLE_SQL
     assert "idx_kp_course_book_norm" not in CREATE_TABLE_SQL
     assert "created_by VARCHAR(16) NOT NULL DEFAULT " + chr(39) + chr(39) in CREATE_TABLE_SQL
     assert "updated_by VARCHAR(16) NOT NULL DEFAULT " + chr(39) + chr(39) in CREATE_TABLE_SQL
@@ -1136,13 +1218,18 @@ def test_main_table_ddl_declares_v1_shape():
 
 
 def test_point_row_carries_null_book_ref_not_empty_sentinel(client):
-    """去哨兵落地：point 行 book_ref＝NULL（来源书留在 anchors，主表不再用空串表意）。"""
+    """去哨兵落地：课程层 point 行 book_ref＝NULL，书目层＝真书 id，两处都不用空串表意。"""
     _put_outline(client)
-    point = _add_point(client, parent_kp_id=_get_outline(client)[0]["kp_id"],
-                       anchors=[{"kind": "book", "ref_id": "b05", "page": 21}])
-    assert point["node_kind"] == "point"
-    assert point["book_ref"] is None
-    assert point["anchors"][0]["ref_id"] == "b05"
+    book_point = _add_point(client, parent_kp_id=_get_outline(client)[0]["kp_id"],
+                            anchors=[{"kind": "book", "ref_id": "b05", "page": 21}])
+    assert book_point["node_kind"] == "point"
+    assert book_point["book_ref"] == "b05" and book_point["plane"] == "book"
+    assert book_point["anchors"][0]["ref_id"] == "b05"
+
+    course_point = _add_point(client, name="未归档的课程层点",
+                              anchors=[{"kind": "book", "ref_id": "b05", "page": 21}])
+    assert course_point["book_ref"] is None and course_point["plane"] == "course"
+    assert course_point["anchors"][0]["ref_id"] == "b05"
 
 
 def test_candidate_pool_table_and_routes_are_retired(client):
@@ -1166,28 +1253,39 @@ def test_candidate_pool_table_and_routes_are_retired(client):
 
 
 def test_ensure_columns_backfills_confirm_state_idempotently(monkeypatch):
-    """追加式补列守护（ADR 0027 D7）：缺列才 ALTER、已存在零动作，绝不隐式 DROP。"""
+    """追加式补列／补索引守护（ADR 0027 D7、ADR 0030 D8）：缺才 ALTER、已存在零动作，绝不隐式 DROP。"""
     from types import SimpleNamespace
 
     from qed_engine.services.learn import knowledge as knowledge_module
 
     settings = SimpleNamespace(qed_db_name="qed_test")
-    absent = _RecordingConn([])
+    absent = _RecordingConn([], [])
     monkeypatch.setattr(knowledge_module, "_connect", lambda _settings: absent)
-    assert knowledge_module.ensure_columns(settings) == ["confirm_state"]
+    assert knowledge_module.ensure_columns(settings) == ["confirm_state", "plane", "idx_kp_plane"]
     added = [sql for sql in absent.executed if sql.startswith("ALTER TABLE")]
-    assert len(added) == 1
+    assert len(added) == 3
     assert "ADD COLUMN confirm_state VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "unconfirmed" in added[0]
+    assert "ADD COLUMN plane VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "course" in added[1]
+    assert "ADD INDEX idx_kp_plane (course_id, plane, book_ref, node_kind)" in added[2]
 
-    present = _RecordingConn([("kp_id",), ("confirm_state",)])
+    present = _RecordingConn(
+        [("kp_id",), ("confirm_state",), ("plane",)], [("idx_kp_plane",)]
+    )
     monkeypatch.setattr(knowledge_module, "_connect", lambda _settings: present)
     assert knowledge_module.ensure_columns(settings) == []
     assert not [sql for sql in present.executed if sql.startswith("ALTER TABLE")]
+
+    no_index = _RecordingConn(
+        [("kp_id",), ("confirm_state",), ("plane",)], [("PRIMARY",)]
+    )
+    monkeypatch.setattr(knowledge_module, "_connect", lambda _settings: no_index)
+    assert knowledge_module.ensure_columns(settings) == ["idx_kp_plane"]
 
 
 class _RecordingCursor:
     def __init__(self, conn: "_RecordingConn") -> None:
         self._conn = conn
+        self._sql = ""
 
     def __enter__(self) -> "_RecordingCursor":
         return self
@@ -1197,16 +1295,20 @@ class _RecordingCursor:
 
     def execute(self, sql: str, params: object = None) -> None:
         self._conn.executed.append(sql)
+        self._sql = sql
 
     def fetchall(self) -> list[tuple[str, ...]]:
-        return self._conn.rows
+        return self._conn.indexes if "STATISTICS" in self._sql else self._conn.columns
 
 
 class _RecordingConn:
     """假连接：只记录执行过的语句，供 `ensure_columns` 的幂等判据取证（不触真实库）。"""
 
-    def __init__(self, rows: list[tuple[str, ...]]) -> None:
-        self.rows = rows
+    def __init__(
+        self, columns: list[tuple[str, ...]], indexes: list[tuple[str, ...]]
+    ) -> None:
+        self.columns = columns
+        self.indexes = indexes
         self.executed: list[str] = []
 
     def cursor(self) -> _RecordingCursor:
@@ -1464,7 +1566,7 @@ def test_sync_promotes_only_clean_chapters_and_points(monkeypatch, store):
     body = _sync(_sync_client(monkeypatch, store))
     book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
     assert book["ok"] is True
-    assert book["chapters"]["created"] == 1 and book["chapters"]["reused"] == 0
+    assert book["chapters"]["created"] == 1 and book["chapters"]["hit"] == 0
     assert book["points"]["created"] == 2
     assert book["excluded"] == {"rejected": 1, "reference": 1, "exercise": 0, "point_rows": 1}
     assert book["detached"] == 1
@@ -1474,6 +1576,100 @@ def test_sync_promotes_only_clean_chapters_and_points(monkeypatch, store):
     ]
     names = sorted(row["name"] for row in store.points.values() if row["node_kind"] == "point")
     assert names == ["单调有界原理", "确界原理"]
+
+
+def test_sync_demotes_section_row_and_drops_reference_named_rows(monkeypatch, store):
+    """b14 真机两例（2026-11-12）：目录续页把「§3」报成一层的节、附录与索引没带身份位。
+
+    `§N` 行按名字形状降为书序前一枚章下的节（其子行按三级细目折入，不入点）；
+    名字是书级附件的行不入骨架（算 `reference`，与 AF 读面 `toc_role` 同一分类）。
+    """
+    ws = {
+        SYNC_BOOK_A: [
+            _af("afkp-ch20", "二十章 傅里叶级数 (续)", depth=1, pages=(486, 486),
+                order_hint=1, summary="章总结", narrative_ref="afkp-ch20.md"),
+            _af("afkp-s1", "§1. 傅里叶级数的收敛性", depth=2, parent_id="afkp-ch20",
+                pages=(486, 507), order_hint=2),
+            _af("afkp-s2", "§2. 傅里叶级数的各种应用", depth=2, parent_id="afkp-ch20",
+                pages=(507, 519), order_hint=3),
+            _af("afkp-s3", "§3. 函数的三角展开式的唯一性", depth=1, pages=(519, 519),
+                order_hint=4, summary="节总结"),
+            _af("afkp-746", "746. 关于广义导数的辅助命题", depth=2, parent_id="afkp-s3",
+                pages=(519, 522), order_hint=5),
+            _af("afkp-747", "747. 三角级数的黎曼求和法", depth=2, parent_id="afkp-s3",
+                pages=(522, 525), order_hint=6),
+            _af("afkp-app", "附录 极限的一般观点", depth=1, pages=(534, 534), order_hint=7),
+            _af("afkp-app1", "752. 在分析中所遇到的极限的各种类型", depth=2,
+                parent_id="afkp-app", pages=(534, 535), order_hint=8),
+            _af("afkp-idx", "索 索引", depth=1, pages=(552, 556), order_hint=9),
+        ],
+        SYNC_BOOK_B: [],
+    }
+    body = _sync(_sync_client(monkeypatch, store, workspace=ws))
+    book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
+    assert [row["name"] for row in store.list_outline("math_analysis", SYNC_BOOK_A)] == [
+        "二十章 傅里叶级数 (续)"
+    ]
+    points = sorted(
+        str(row["name"]) for row in store.points.values()
+        if row.get("node_kind") == "point"
+        and str((row.get("source_ref") or {}).get("ref_id") or "") == SYNC_BOOK_A
+    )
+    assert points == [
+        "§1. 傅里叶级数的收敛性",
+        "§2. 傅里叶级数的各种应用",
+        "§3. 函数的三角展开式的唯一性",
+    ]
+    assert book["folded"] == 2
+    assert book["excluded"]["reference"] == 2
+    assert book["detached"] == 1
+
+
+def test_sync_reports_reconcile_readings(monkeypatch, store):
+    """W2 对账读数：源行按 node_type 四值分档、最近提升时间、页窗不一致（提升前对拍）。
+
+    页窗读数取**本次提升写库前**的主表行：它回答「这次刷新前库存与工作区差在哪」，
+    同步本身照旧按工作区刷新页窗（读数不改动计数以外的数据）。
+    """
+    ws = {
+        SYNC_BOOK_A: [
+            _af("afkp-ch1", "第1章 实数", depth=1, pages=(9, 40), node_type="chapter"),
+            _af("afkp-p1", "确界原理", depth=2, parent_id="afkp-ch1", pages=(9, 9),
+                node_type="point"),
+            _af("afkp-p2", "单调有界原理", depth=2, parent_id="afkp-ch1", pages=(10, 12),
+                node_type="point"),
+            _af("afkp-ex", "习题 1.2", depth=2, parent_id="afkp-ch1", pages=(38, 40),
+                node_type="exercise", toc_kind="exercise"),
+            _af("afkp-ref", "符号表", depth=1, role="reference", pages=(200, 201),
+                node_type="other"),
+            _af("afkp-rej", "被驳回的节", depth=2, parent_id="afkp-ch1", node_type="point",
+                status="rejected"),
+        ],
+        SYNC_BOOK_B: [],
+    }
+    body = _sync(_sync_client(monkeypatch, store, workspace=ws))
+    book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
+    assert book["source"] == {
+        "total": 6,
+        "live": 5,
+        "by_type": {"chapter": 1, "point": 3, "exercise": 1, "other": 1},
+    }
+    assert book["page_window_mismatch"] == {"chapters": 0, "points": 0}
+    stamp = book["last_promoted_at"]
+    assert isinstance(stamp, str) and stamp
+    rows = [row for row in store.points.values() if row["course_id"] == "math_analysis"]
+    assert stamp == max(str(row["updated_at"]) for row in rows)
+
+    # 第二次提升前改掉工作区章／点页窗：对拍读数出 1＋1，落笔后主表按工作区刷新
+    ws[SYNC_BOOK_A][0]["page_start"], ws[SYNC_BOOK_A][0]["page_end"] = 9, 41
+    ws[SYNC_BOOK_A][1]["page_start"], ws[SYNC_BOOK_A][1]["page_end"] = 9, 10
+    body = _sync(_sync_client(monkeypatch, store, workspace=ws))
+    book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
+    assert book["page_window_mismatch"] == {"chapters": 1, "points": 1}
+    chapter = store.list_outline("math_analysis", SYNC_BOOK_A)[0]
+    assert (chapter["source_ref"]["page_start"], chapter["source_ref"]["page_end"]) == (9, 41)
+    promoted = {row["name"]: row for row in store.points.values() if row["node_kind"] == "point"}
+    assert promoted["确界原理"]["source_ref"]["page_end"] == 10
 
 
 def test_sync_mirrors_upstream_confirm_flag_up_only(monkeypatch, store):
@@ -1509,8 +1705,9 @@ def test_demo_gate_machine_to_human_end_to_end(monkeypatch, store):
     """REQ-148 W1 demo 门＝一行知识点从「机器整理出来」走到「人真背过」再被驳回的整链读数。
 
     每步只换一个动作，判据一律从端点取（不读 store 内部）：提升腿（上游未背书）落
-    `unconfirmed` → 星图两键 1/0 → `PATCH confirmed` → 两键 1/1 → `PATCH rejected` →
-    学习面与两键一起退场 → `PATCH unconfirmed` 翻案回场（人工通道要能触到驳回行）。
+    `unconfirmed` → `PATCH confirmed` → `PATCH rejected` 学习面退场 → `PATCH unconfirmed`
+    翻案回场（人工通道要能触到驳回行）。提升行走书目层（ADR 0030），故判据读学习序列；
+    星图两键只数课程层，书目层提升行不该出现在探索面计分里。
     """
     client = _sync_client(monkeypatch, store, workspace={
         SYNC_BOOK_A: [
@@ -1521,39 +1718,31 @@ def test_demo_gate_machine_to_human_end_to_end(monkeypatch, store):
     })
     _sync(client)
 
-    def _course_point(name):
-        body = client.get(
-            "/api/v1/learn/courses/math_analysis/knowledge-points?include_outline=true"
-        ).json()
-        return next(p for p in body["points"] if p["name"] == name)
+    def _sequence_point(name):
+        return next(u for u in _sequence(client)["units"] if u["title"] == name)
 
-    point = _course_point("确界原理")
+    point = _sequence_point("确界原理")
     assert point["confirm_state"] == "unconfirmed", "机器提升、上游没背书＝不得自称已确认"
     node = _star_course(client)
-    assert (node["kp_total"], node["kp_confirmed"]) == (1, 0), "整理度照数，背书数归零"
+    assert (node["kp_total"], node["kp_confirmed"]) == (0, 0), "书目层提升行不进课程层计分"
 
     signed = client.patch(
         f"/api/v1/learn/knowledge-points/{point['kp_id']}", json={"confirm_state": "confirmed"}
     ).json()
     assert signed["confirm_state"] == "confirmed"
-    node = _star_course(client)
-    assert (node["kp_total"], node["kp_confirmed"]) == (1, 1), "两键各说各事，人签字才进第二键"
+    assert _sequence_point("确界原理")["confirm_state"] == "confirmed"
 
     rejected = client.patch(
         f"/api/v1/learn/knowledge-points/{point['kp_id']}", json={"confirm_state": "rejected"}
     ).json()
     assert rejected["confirm_state"] == "rejected"
-    assert client.get("/api/v1/learn/knowledge-points?course=math_analysis").json()["total"] == 0
-    node = _star_course(client)
-    assert (node["kp_total"], node["kp_confirmed"]) == (0, 0), "驳回行既不进列表也不进整理度"
+    assert "确界原理" not in {u["title"] for u in _sequence(client)["units"]}, "驳回即离学习面"
 
     revived = client.patch(
         f"/api/v1/learn/knowledge-points/{point['kp_id']}", json={"confirm_state": "unconfirmed"}
     ).json()
     assert revived["confirm_state"] == "unconfirmed"
-    node = _star_course(client)
-    assert (node["kp_total"], node["kp_confirmed"]) == (1, 0), "翻案后回到未背书但照画的状态"
-    assert _course_point("确界原理")["kp_id"] == point["kp_id"], "全链只动一列，行本身不换身份"
+    assert _sequence_point("确界原理")["kp_id"] == point["kp_id"], "全链只动一列，行本身不换身份"
 
 
 def test_sync_excludes_exercise_rows_by_node_type(monkeypatch, store):
@@ -1651,7 +1840,7 @@ def test_rejected_points_leave_the_course_sequence(monkeypatch, store):
 
 
 def test_sync_sequence_rows_belong_to_their_own_book(monkeypatch, store):
-    """两本混排时每行归本＝所属章的 `book_ref`（工作台按书切 T4 的取数依据，主表 point 行本身不带）。"""
+    """两本混排时每行归本＝覆盖该书目录的 `book_refs`（工作台按书切 T4 的取数依据）。"""
     book_b = [
         _af("afkp-b-ch", "第2章 极限", depth=1, pages=(41, 90), book=SYNC_BOOK_B),
         _af("afkp-b-p1", "数列极限", depth=2, parent_id="afkp-b-ch", pages=(41, 41),
@@ -1660,11 +1849,13 @@ def test_sync_sequence_rows_belong_to_their_own_book(monkeypatch, store):
     client = _sync_client(monkeypatch, store, workspace={**_clean_workspace(), SYNC_BOOK_B: book_b})
     _sync(client)
     sequence = _sequence(client)
-    book_of_chapter = {row["kp_id"]: row["book_ref"] for row in sequence["chapters"]}
-    assert set(book_of_chapter.values()) == {SYNC_BOOK_A, SYNC_BOOK_B}
-    assert {unit["book_ref"] for unit in sequence["units"]} == {SYNC_BOOK_A, SYNC_BOOK_B}
+    book_of_chapter = {row["kp_id"]: row["book_refs"] for row in sequence["chapters"]}
+    assert {tuple(row["book_refs"]) for row in sequence["chapters"]} == {
+        (SYNC_BOOK_A,), (SYNC_BOOK_B,)
+    }
     for unit in sequence["units"]:
-        assert unit["book_ref"] == book_of_chapter[unit["chapter_kp_id"]]
+        assert unit["book_ref"] == book_of_chapter[unit["chapter_kp_id"]][0]
+        assert unit["book_ref"] in unit["book_refs"]
     assert [unit["title"] for unit in sequence["units"] if unit["book_ref"] == SYNC_BOOK_B] == [
         "数列极限"
     ]
@@ -1683,8 +1874,8 @@ def test_sync_is_idempotent_and_refreshes_summaries(monkeypatch, store):
 
     second = _sync(client)
     book = next(item for item in second["books"] if item["book_ref"] == SYNC_BOOK_A)
-    assert book["chapters"] == {"created": 0, "reused": 1, "dropped": 0, "orphaned_points": 0}
-    assert book["points"]["created"] == 0 and book["points"]["reused"] == 2
+    assert book["chapters"]["hit"] == 1 and book["chapters"]["created"] == 0
+    assert book["points"]["created"] == 0 and book["points"]["hit"] == 2
     assert store.list_outline("math_analysis", SYNC_BOOK_A)[0]["kp_id"] == chapter_id
     assert {
         row["from_detail_id"]: row["kp_id"]
@@ -1699,7 +1890,8 @@ def test_sync_is_idempotent_and_refreshes_summaries(monkeypatch, store):
     assert store.get_point(point_ids["afkp-p1"])["summary"] == "点总结二"
 
 
-def test_sync_drops_chapter_removed_upstream_and_orphans_its_points(monkeypatch, store):
+def test_sync_keeps_chapter_removed_upstream_instead_of_dropping(monkeypatch, store):
+    """上游撤回一章＝课程级骨架不物删（R4）：章与其点仍在，学习序列不缩水。"""
     workspace = _clean_workspace()
     client = _sync_client(monkeypatch, store, workspace)
     _sync(client)
@@ -1709,16 +1901,20 @@ def test_sync_drops_chapter_removed_upstream_and_orphans_its_points(monkeypatch,
     workspace[SYNC_BOOK_A][1]["gen_status"] = "rejected"
     body = _sync(client)
     book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
-    assert book["chapters"]["dropped"] == 1 and book["chapters"]["orphaned_points"] == 2
-    assert store.get_point(point["kp_id"])["parent_kp_id"] is None
-    assert _sequence(client)["units"] == []
+    assert book["chapters"]["dropped"] == 0 and book["chapters"]["orphaned_points"] == 0
+    assert store.get_point(point["kp_id"])["parent_kp_id"] == point["parent_kp_id"]
+    assert len(_sequence(client)["units"]) == 2
+    # 本腿从没写过章骨架的行才整本跳过；这里已有本章的笔迹，故不是 skipped_empty
+    assert book["skipped_empty"] is False
 
 
-def test_sync_skips_cross_book_name_collision_without_failing_batch(monkeypatch, store):
+def test_sync_keeps_same_name_in_separate_book_rows(monkeypatch, store):
+    """书目层不跨书并名（ADR 0030 D2）：两本各自唯一一份目录，同名点各是各的行；
+    跨书同物异写归课程层梳理（W5）处理，提升腿只做本书幂等。"""
     workspace = _clean_workspace()
     workspace[SYNC_BOOK_B] = [
         _af("afkp-b-ch", "第2章 极限", depth=1, pages=(41, 90), book=SYNC_BOOK_B),
-        _af("afkp-b-p1", "确界原理", depth=2, parent_id="afkp-b-ch", pages=(41, 42),
+        _af("afkp-b-p1", "§ 1. 确界原理", depth=2, parent_id="afkp-b-ch", pages=(41, 42),
             summary="另一本的同号节", book=SYNC_BOOK_B),
         _af("afkp-b-p2", "子列", depth=2, parent_id="afkp-b-ch", pages=(43, 44),
             book=SYNC_BOOK_B),
@@ -1726,11 +1922,55 @@ def test_sync_skips_cross_book_name_collision_without_failing_batch(monkeypatch,
     client = _sync_client(monkeypatch, store, workspace)
     body = _sync(client)
     book_b = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_B)
-    assert book_b["points"] == {"created": 1, "reused": 0, "skipped": 1}
+    assert book_b["points"] == {
+        "hit": 0, "aliased": 0, "anchored": 0, "created": 2,
+        "reused": 0, "skipped": 0, "unmatched_outline": 0,
+    }
     assert book_b["detached"] == 0
     rows = [row for row in store.points.values() if row["node_kind"] == "point"]
-    assert {row["name"] for row in rows} == {"确界原理", "单调有界原理", "子列"}
-    assert all(row["name"] != "确界原理" or row["from_detail_id"] == "afkp-p1" for row in rows)
+    assert len(rows) == 4
+    book_a_point = next(
+        row for row in rows if row["name"] == "确界原理" and row["book_ref"] == SYNC_BOOK_A
+    )
+    book_b_point = next(
+        row for row in rows if row["name"] == "§ 1. 确界原理" and row["book_ref"] == SYNC_BOOK_B
+    )
+    assert book_a_point["aliases"] == [] and book_b_point["aliases"] == []
+    assert book_a_point["summary"] == "点总结一"
+    assert book_b_point["summary"] == "另一本的同号节"
+    assert book_b_point["plane"] == "book"
+    assert book_a_point["kp_id"] != book_b_point["kp_id"]
+
+    again = _sync(client)
+    book_b = next(item for item in again["books"] if item["book_ref"] == SYNC_BOOK_B)
+    assert book_b["points"]["created"] == 0 and book_b["points"]["hit"] == 2
+    assert len([row for row in store.points.values() if row["node_kind"] == "point"]) == 4
+
+
+def test_book_plane_allows_same_name_with_distinct_node_ids(store):
+    """书目层行身份＝`from_detail_id`：同一本书两个章节里各有一枚「幂级数」是两条目录行，
+    不该被课程层去重闸拦下；课程层仍按 norm_key 拦（ADR 0030 D2/D3）。"""
+    from qed_engine.services.learn.base import LearnConflict
+
+    store.upsert_book_catalog("math_analysis", "b05", [
+        {"name": "第1章 幂级数", "page_start": 1, "page_end": 9, "node_id": "ch-1"},
+        {"name": "第2章 幂级数续", "page_start": 10, "page_end": 19, "node_id": "ch-2"},
+    ])
+    chapters = store.list_outline("math_analysis", "b05", plane="book")
+    first = store.add_point(
+        course_id="math_analysis", name="幂级数", plane="book", book_ref="b05",
+        from_detail_id="n-1", parent_kp_id=chapters[0]["kp_id"],
+    )
+    second = store.add_point(
+        course_id="math_analysis", name="幂级数", plane="book", book_ref="b05",
+        from_detail_id="n-2", parent_kp_id=chapters[1]["kp_id"],
+    )
+    assert first["kp_id"] != second["kp_id"]
+    assert {first["book_ref"], second["book_ref"]} == {"b05"}
+
+    store.add_point(course_id="math_analysis", name="幂级数", plane="course")
+    with pytest.raises(LearnConflict):
+        store.add_point(course_id="math_analysis", name="幂级数", plane="course")
 
 
 def test_sync_isolates_book_without_workspace_and_503_when_upstream_offline(monkeypatch, store):
@@ -1792,7 +2032,10 @@ def test_sync_skips_exercise_book_whole_and_writes_nothing(monkeypatch, store):
     book_b = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_B)
     assert book_b["ok"] is True and book_b["skipped_role"] is True
     assert book_b["skipped_empty"] is False
-    assert book_b["chapters"] == {"created": 0, "reused": 0, "dropped": 0, "orphaned_points": 0}
+    assert book_b["chapters"] == {
+        "hit": 0, "aliased": 0, "anchored": 0, "created": 0,
+        "dropped": 0, "orphaned_points": 0,
+    }
     assert store.list_outline("math_analysis", SYNC_BOOK_B) == []
     book_a = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
     assert book_a["chapters"]["created"] == 1

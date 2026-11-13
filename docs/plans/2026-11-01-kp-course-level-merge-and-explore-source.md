@@ -2,7 +2,7 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-11-01
+最后更新：2026-11-12
 关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
 [ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行、进展只落本壳）、
@@ -127,6 +127,22 @@ b07＝8 章＋82 点）：
 - 另两条先前已答（同一轮问答）：「书要透明，不要在知识探索中出现」；「不做展示，没有梳理就是空，
   而且共享表不关心具体的教材」。
 
+## 改判（2026-11-12 用户令，ADR 0030）
+
+用户 2026-11-12 三点令要求「每本书自己的目录存共享表，供 8900 独立支撑按书学习（每套书唯一一份
+目录）／课程梳理成果用独立判别位供知识探索展示知识点与关系／先写标准答案再由模型迭代」。据此本壳
+原裁三条按下列口径改判，S 判据字面不改、关闭时按改判后归属逐条对照：
+
+- **R3「`book_ref` 完全退役」的范围收窄为课程层**：`book_ref` 在书目层（`plane='book'`）复兴为
+  行身份键（一套书一套目录），课程层（`plane='course'`）仍不写不筛。原「全表恒 NULL」的守护断言
+  随 ADR 0030 D5 改判，不再有效。
+- **S4 的学习面一半让位**：原判「归本位由 `anchors` 派生、可观察行为不变」改由
+  [REQ-165](2026-11-12-kp-two-plane-book-course-catalog.md) 承接——学习面改读**所选书的书目层
+  目录**，不再从课程层行反推归属；REQ-144 T4「只列所选这本、换书回书架」的行为口径一字不改。
+- **S1~S3、S5 不受影响**：课程级归并判据、幂等与屏面口径继续有效，其产物就是课程层。
+- 承载选择＝新建支线行 REQ-165（不改本行 S 判据、不挤 REQ-162 的合并机制）；本行在课程层交付后
+  按剩余 S 条目关闭，关闭证据引用 REQ-162 W0 与本行 W6 的读数。
+
 ## 目标形态：共享表＝课程级一套结构（承载语义）
 
 一行＝**课程级的一个「物」**（一个章或一个知识点），不是一本书的目录条目。逐列用处：
@@ -233,8 +249,8 @@ POST /learn/courses/{course_id}/knowledge-points/sync      （唯一入口，页
 | --- | --- | --- |
 | W1 | **demo 门**＝核心场景最小可跑：以 `qed_test` 现网 `math_analysis` 为场，b05 作骨架本提升（现网已在册），再取**第二本真 payload**（`tmp/afkp_b07.json` 的 8 章＋82 点真行）走同一条归并腿，断言＝章骨架仍 11 行、命中的 7 对合成一行且 `aliases` 有值、`anchors` 两本都在、`created` 只等于真新建数、重跑一次零增长；8903 `#/knowledge?course=math_analysis` 仍只一套虚框、三档宽度（1600/1200/860）零书影读数。到门暂停待人工验收。**真数据双本的现网段**（b05＋b12 两本真教材）前置＝b12 梳理完成，登记在 W6 补测，不作本门前置 | 未开始（待「开始执行」＋写库人工发令） |
 | W2 | 归并判据成文与落点：`merge_key` 纯函数落 `services/learn/knowledge.py`（`norm_key` 口径不改），`meta.merge.{key,sources,source_outline}` 三键契约与承载表进 `database-design.md`；单元用例含实测 7 对真数据样本与「称谓差不命中」反例 | 成文段**已达成**（2026-11-01 四正本随步）；函数与用例段未开始（待「开始执行」） |
-| W3 | 提升腿改道：`_sync_book_knowledge` 章层课程级骨架 upsert＋点层 `merge_key` 命中即合；`replace_outline` 作用域改道（或另立课程级 upsert 腿）；逐本报数扩键；`tests/test_learn_knowledge.py` 契约用例先行 | 未开始 |
-| W4 | `book_ref` 退役：写入面停写（`flatten_outline`／`add_point`／`replace_outline`）、读面停筛（`list_outline` 的 `book_ref` 过滤、`owned` 判定改按 `meta.merge.sources`）、`_course_tree` 归本位改 `anchors` 派生；**响应键随步**＝`…/knowledge-points` 的 `chapters[]` 与 `…/outline` 顶层及行内该列；**`GET|PUT …/outline` 端点对的去书化按 U4 取值落地**（含前端 `getOutline`／`putOutline` 与自动生成旧通路，一次整树重写＝覆写全课骨架的风险在此收）；守护断言该列恒 NULL；U3 取值落地 | 未开始（契约与设计侧的**登记段**已于 2026-11-01 随步，含 U3／U4 指针） |
+| W3 | 提升腿改道：`_sync_book_knowledge` 章层课程级骨架 upsert＋点层 `merge_key` 命中即合；`replace_outline` 作用域改道（或另立课程级 upsert 腿）；逐本报数扩键；`tests/test_learn_knowledge.py` 契约用例先行 | 移交 [REQ-162](2026-11-10-kp-course-merge-standard-and-llm-curation.md) W0（2026-11-10 R1＝甲，代码只在彼处写一份；本壳按 S2 判据回填其交付证据后关闭） |
+| W4 | `book_ref` 退役：写入面停写（`flatten_outline`／`add_point`／`replace_outline`）、读面停筛（`list_outline` 的 `book_ref` 过滤、`owned` 判定改按 `meta.merge.sources`）、`_course_tree` 归本位改 `anchors` 派生；**响应键随步**＝`…/knowledge-points` 的 `chapters[]` 与 `…/outline` 顶层及行内该列；**`GET|PUT …/outline` 端点对的去书化按 U4 取值落地**（含前端 `getOutline`／`putOutline` 与自动生成旧通路，一次整树重写＝覆写全课骨架的风险在此收）；守护断言该列恒 NULL；U3 取值落地 | 移交 [REQ-162](2026-11-10-kp-course-merge-standard-and-llm-curation.md) W0（2026-11-10 R1＝甲；契约与设计侧的**登记段**已于 2026-11-01 随步）；**学习面归本位改读由 [REQ-165](2026-11-12-kp-two-plane-book-course-catalog.md) 承接**（2026-11-12 改判，见「改判」节） |
 | W5 | 探索面与学习面正本随步＋守护：源码级零 `book` 断言（三文件）、`knowledge-point-exploration-ui.md` §9／§10／§11 补「一套骨架来自课程级归并」与「写法差可合、称谓差留后续」的可见口径，`learning-course-ui.md` §5.1／§10 改归本位派生链与「共行同现于两本」推论 | 正本随步段**已达成**（2026-11-01，含 §11 三条新守护规则与降级矩阵新行）；源码级守护用例未开始（待「开始执行」） |
 | W6 | 现网真双本复跑（b05＋b12，b12 梳理完成后）：只读清单 → 备份 → 提升 → 读数回填壳；写库归人工发令 | 后置（待 b12 梳理与人工窗口） |
 
@@ -275,12 +291,23 @@ POST /learn/courses/{course_id}/knowledge-points/sync      （唯一入口，页
   会抹掉归并结果）→ 壳内待裁点＋契约 PUT 行＋学习面 §11 待复核 ④ 各留指针，不预设取值。
 - 2026-11-01｜壳状态 Accepted → In Progress（成文与随步段随本次文档晋升达成，函数／用例／改码段仍等
   「开始执行」）；**U1~U4 全部未裁**，未答者不默认采纳。
-- 2026-11-01｜收尾随步＝① 在途的 [REQ-144 壳](2026-10-30-learn-course-clean-reading-core.md)「过程与证据」
+- 2026-11-01｜收尾随步＝① 在途的 [REQ-144 壳](../history/plans/2026-11/2026-10-30-learn-course-clean-reading-core.md)「过程与证据」
   补一枚指针（归本位承载源改道、三级回落随之删除，但 T4「按书名读、换书回书架」的用户令一字未改；
   共行推论使归本位成为**多值**；U4 未裁前该壳既有通路照常运行），防后来者照旧判据重做回落腿；
   ② [project-status.md](../trackers/project-status.md)「当前主线」新增本轮定档条目。
   门禁＝`pytest tests/contract -q` **89 passed**／`pytest tests -q` **909 passed**／`ruff check backend tests` 净；
   前端本轮零改动，三门禁未跑。
+- 2026-11-10｜本壳非目标点名「称谓差归后续『知识点合并梳理功能』」的那枚功能已立行
+  [REQ-162](2026-11-10-kp-course-merge-standard-and-llm-curation.md)（标准本目录＋LLM 增改删＋
+  章级总结导读），其 S1~S6 与 W1~W7 在本壳之外、**不扩本壳判据**；两壳的代码交界＝本壳 W3／W4
+  的课程级 upsert 与 `book_ref` 退役（REQ-162 以之为硬前置，承载关系见其 R1 待裁）。本轮零改码。
+- 2026-11-10｜用户 R1 裁定＝**甲**：本壳 W3／W4 的代码落点并入 REQ-162 **W0**，代码只写一份，本壳
+  不再另写；两行状态改「移交 REQ-162 W0」，S2／S4 的达成证据从 W0 交付回填，W6 的双本真机复跑仍
+  在本壳后置。本壳 S1（判据成文）、S3（幂等与写法差样本）、S5（屏面与门禁）不受影响。本轮零改码。
+- 2026-11-12｜**改判登记（ADR 0030）**：用户三点令要求书目层按书入共享表、课程层另立判别位并承载
+  知识点与关系；据此本壳 R3 的 `book_ref` 退役收窄为课程层、S4 的学习面归本位改由
+  [REQ-165](2026-11-12-kp-two-plane-book-course-catalog.md) 承接（读所选书书目层）。本壳 S 判据
+  一字不改；W4 其余代码段（停写停筛、响应键、U4）仍按 REQ-162 W0 口径有效。本轮零改码零写库。
 
 ## 验证与验收
 

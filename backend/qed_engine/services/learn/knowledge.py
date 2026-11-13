@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   from_detail_id VARCHAR(64) COMMENT '提升幂等锚=Axiom-Flow af_kp.node_id（梳理侧节点稳定身份，一经发放不可变）',
   meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升为实体列并清空对应键',
   confirm_state VARCHAR(16) NOT NULL DEFAULT 'unconfirmed' COMMENT '人工确认位 闭集 unconfirmed/confirmed/rejected（人背书位；提升腿按上游 af_kp.confirmed 镜像只升不降，机器路径不写 rejected）',
+  plane VARCHAR(16) NOT NULL DEFAULT 'course' COMMENT '承载面 闭集 book=每本教材自己唯一一份目录（学习面读，book_ref 为身份键） / course=课程级梳理脉络（知识探索读，book_ref 恒 NULL）；与 type 正交',
   created_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '创建写入方标识（qed_engine）',
   updated_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '最近写入方标识（qed_engine）',
   created_at DATETIME NOT NULL COMMENT 'UTC 创建时间',
@@ -74,7 +75,8 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   KEY idx_kp_course_kind_norm (course_id, node_kind, norm_key),
   KEY idx_kp_parent (parent_kp_id),
   KEY idx_kp_course_kind (course_id, node_kind),
-  KEY idx_kp_domain (domain_id)
+  KEY idx_kp_domain (domain_id),
+  KEY idx_kp_plane (course_id, plane, book_ref, node_kind)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='知识点主数据（领域→课程→章节(outline)→知识点(point) 层级；人工确认态由 confirm_state 列承载，别名/长文指针/角度索引同表承载；结构由 QED-Engine 根定义）';
 """
@@ -82,9 +84,13 @@ COMMENT='知识点主数据（领域→课程→章节(outline)→知识点(poin
 _POINT_COLUMNS = (
     "kp_id, domain_id, domain_label, course_id, course_label, node_kind, parent_kp_id, depth, "
     "book_ref, name, aliases, norm_key, type, order_hint, summary, narrative_ref, angles, "
-    "source_ref, anchors, from_detail_id, meta, confirm_state, created_by, updated_by, "
+    "source_ref, anchors, from_detail_id, meta, confirm_state, plane, created_by, updated_by, "
     "created_at, updated_at"
 )
+# 承载面闭集（ADR 0030 D1）：book＝每本教材自己唯一一份目录；course＝课程级梳理脉络
+PLANE_BOOK = "book"
+PLANE_COURSE = "course"
+PLANES = (PLANE_BOOK, PLANE_COURSE)
 _JSON_COLUMNS = ("anchors", "aliases", "angles")
 
 
@@ -98,7 +104,14 @@ def _create_column_ddl(name: str) -> str:
 
 
 # 追加式补列清单：库内缺哪列就 ALTER 哪列（绝不隐式 DROP）；新列定档即在此登记
-_ADDABLE_COLUMNS = {"confirm_state": _create_column_ddl("confirm_state")}
+_ADDABLE_COLUMNS = {
+    "confirm_state": _create_column_ddl("confirm_state"),
+    "plane": _create_column_ddl("plane"),
+}
+# 追加式补索引清单：旧库补列后一并收敛到同一形状（普通索引，非唯一）
+_ADDABLE_INDEXES = {
+    "idx_kp_plane": "ADD INDEX idx_kp_plane (course_id, plane, book_ref, node_kind)",
+}
 
 
 def norm_key(name: str) -> str:
@@ -115,6 +128,85 @@ def norm_key(name: str) -> str:
     if len(key) <= 200:
         return key
     return f"{key[:180]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}"
+
+
+_NUMBERING_PREFIXES = (
+    re.compile(r"^第[0-9一二三四五六七八九十百千零〇两]+[章节篇部卷讲课]"),
+    re.compile(r"^§+\s*[0-9]+(?:\.[0-9]+)*\.?"),
+    re.compile(r"^[0-9]+(?:\.[0-9]+)*(?=[.、)）\s])"),
+    re.compile(r"^[（(][0-9一二三四五六七八九十百]+[)）]"),
+    re.compile(r"^[一二三四五六七八九十百]+[、.．]"),
+    re.compile(r"^(?:chapter|part|section)\s+[0-9ivxlcdm]+\.?"),
+)
+
+
+def merge_key(name: str) -> str:
+    """归并键＝norm_key 之上再剥章节编号与非字母数字字符（课程级归并的命中判据）。
+
+    只吃**写法差**（`§ 5. 函数的极限` 与 `函数的极限` 同键），不吃**称谓差**
+    （`第9章 多元函数` 与 `第六章 多元函数微分学` 不同键）——后者留给合并梳理功能的
+    LLM 判定，字面键不得假装已解决。
+    """
+    key = norm_key(name)
+    changed = True
+    while changed:
+        changed = False
+        for pattern in _NUMBERING_PREFIXES:
+            stripped = pattern.sub("", key, count=1).strip()
+            if stripped != key:
+                key, changed = stripped, True
+    squashed = re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", key)
+    return squashed or key
+
+
+def _anchor_marker(anchor: dict[str, Any]) -> tuple[str, str]:
+    page = anchor.get("page")
+    return (str(anchor.get("ref_id") or ""), "" if page is None else str(page))
+
+
+def merge_anchors(*groups: Any) -> list[dict[str, Any]]:
+    """多来源锚合并：按 `(ref_id,page)` 去重、先到先留（顺序＝首来源在前的稳定序）。"""
+    merged: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for group in groups:
+        for anchor in group or []:
+            if not isinstance(anchor, dict):
+                continue
+            marker = _anchor_marker(anchor)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            merged.append(dict(anchor))
+    return merged
+
+
+def merge_sources(
+    existing: Any, book_id: str, node_id: str
+) -> list[dict[str, str]]:
+    """`meta.merge.sources` 幂等追加：按 `(book_id,node_id)` 去重。"""
+    sources = [dict(item) for item in (existing or []) if isinstance(item, dict)]
+    if book_id and node_id and not any(
+        str(item.get("book_id") or "") == book_id and str(item.get("node_id") or "") == node_id
+        for item in sources
+    ):
+        sources.append({"book_id": book_id, "node_id": node_id})
+    return sources
+
+
+def covered_books(row: dict[str, Any]) -> set[str]:
+    """归本位派生：`anchors[].ref_id` ∪ `source_ref.ref_id`（`book_ref` 只作未迁移行回落）。"""
+    books = {
+        str(anchor.get("ref_id") or "")
+        for anchor in (row.get("anchors") or [])
+        if isinstance(anchor, dict)
+    }
+    ref_id = (row.get("source_ref") or {}).get("ref_id")
+    if ref_id:
+        books.add(str(ref_id))
+    if row.get("book_ref"):
+        books.add(str(row["book_ref"]))
+    books.discard("")
+    return books
 
 
 def _now() -> datetime:
@@ -160,6 +252,13 @@ def flatten_outline(tree: list[dict[str, Any]], book_ref: str) -> list[dict[str,
             if node.get("summary") is not None:
                 # 只有显式提交 summary 的节点才带该键：整树重写据此保持未提交节点原值
                 flat[idx]["summary"] = str(node["summary"])
+            if node.get("node_id"):
+                # 梳理侧节点身份：课程级 upsert 据此写 meta.merge.sources 与首建提升锚
+                flat[idx]["node_id"] = str(node["node_id"])
+            if node.get("anchors"):
+                flat[idx]["anchors"] = [
+                    dict(anchor) for anchor in node["anchors"] if isinstance(anchor, dict)
+                ]
             _walk(node.get("children") or [], idx, depth + 1)
 
     _walk(tree, None, 1)
@@ -211,7 +310,10 @@ class MySQLKnowledgeStore:
         order_hint: int | None = None,
         from_detail_id: str = "",
         source_ref: dict[str, Any] | None = None,
+        meta: dict[str, Any] | None = None,
         confirm_state: str = CONFIRM_CONFIRMED,
+        plane: str = PLANE_COURSE,
+        book_ref: str | None = None,
     ) -> dict[str, Any]:
         """直登记一条 point 行＝候选池退役后主表的唯一产面（ADR 0026 D10）。
 
@@ -231,13 +333,20 @@ class MySQLKnowledgeStore:
             raise LearnConflict(f"type 必须是 {KP_TYPES} 之一")
         if confirm_state not in CONFIRM_STATES:
             raise LearnConflict(f"confirm_state 必须是 {CONFIRM_STATES} 之一")
+        if plane not in PLANES:
+            raise LearnConflict(f"plane 必须是 {PLANES} 之一")
+        if plane == PLANE_BOOK and not str(book_ref or "").strip():
+            raise LearnConflict("书目层 point 行必须带 book_ref")
+        if plane == PLANE_COURSE:
+            book_ref = None
         key = norm_key(name)
         conn = self._connect()
         try:
             with conn.cursor(pymysql.cursors.DictCursor) as cursor:
                 if parent_kp_id:
                     cursor.execute(
-                        "SELECT node_kind, course_id FROM qed_knowledge_point WHERE kp_id=%s",
+                        "SELECT node_kind, course_id, plane, book_ref FROM qed_knowledge_point "
+                        "WHERE kp_id=%s",
                         (parent_kp_id,),
                     )
                     parent = cursor.fetchone()
@@ -245,13 +354,21 @@ class MySQLKnowledgeStore:
                         raise LearnNotFound(f"父级知识点不存在：{parent_kp_id}")
                     if parent["node_kind"] != "outline" or parent["course_id"] != course_id:
                         raise LearnConflict("point 行的父级必须是同课程下的 outline 行")
-                cursor.execute(
-                    "SELECT kp_id FROM qed_knowledge_point "
-                    "WHERE course_id=%s AND node_kind='point' AND norm_key=%s",
-                    (course_id, key),
-                )
-                if cursor.fetchone():
-                    raise LearnConflict(f"该课程下同名知识点已存在（norm_key={key}），请走合并")
+                    if parent["plane"] != plane or (
+                        plane == PLANE_BOOK and parent["book_ref"] != book_ref
+                    ):
+                        raise LearnConflict("point 行的父级必须与自身同平面、同书")
+                # 书目层行身份＝from_detail_id（同书同目录内可有同名节点，各是各的行）；
+                # 课程层身份＝课程内 norm_key＋层级，脏同形在此闸住（ADR 0030 D2/D3）
+                if plane == PLANE_COURSE or not from_detail_id:
+                    cursor.execute(
+                        "SELECT kp_id FROM qed_knowledge_point "
+                        "WHERE course_id=%s AND node_kind='point' AND plane=%s "
+                        "AND norm_key=%s AND ((book_ref=%s) OR (book_ref IS NULL AND %s IS NULL))",
+                        (course_id, plane, key, book_ref, book_ref),
+                    )
+                    if cursor.fetchone():
+                        raise LearnConflict(f"该课程下同名知识点已存在（norm_key={key}），请走合并")
                 kp_id = f"kp-{uuid.uuid4().hex[:12]}"
                 now = _now()
                 cursor.execute(
@@ -259,12 +376,13 @@ class MySQLKnowledgeStore:
                     "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
                     " parent_kp_id, depth, book_ref, name, aliases, norm_key, type, order_hint, "
                     " summary, narrative_ref, angles, source_ref, anchors, from_detail_id, meta, "
-                    " confirm_state, created_by, updated_by, created_at, updated_at) "
+                    " confirm_state, plane, created_by, updated_by, created_at, updated_at) "
                     "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
-                    " %(course_label)s, 'point', %(parent_kp_id)s, NULL, NULL, %(name)s, "
+                    " %(course_label)s, 'point', %(parent_kp_id)s, NULL, %(book_ref)s, %(name)s, "
                     " %(aliases)s, %(norm_key)s, %(type)s, %(order_hint)s, %(summary)s, "
                     " %(narrative_ref)s, NULL, %(source_ref)s, %(anchors)s, %(from_detail_id)s, "
-                    " NULL, %(confirm_state)s, %(writer)s, %(writer)s, %(now)s, %(now)s)",
+                    " %(meta)s, %(confirm_state)s, %(plane)s, %(writer)s, %(writer)s, "
+                    " %(now)s, %(now)s)",
                     {
                         "kp_id": kp_id,
                         "domain_id": domain_id,
@@ -272,6 +390,8 @@ class MySQLKnowledgeStore:
                         "course_id": course_id,
                         "course_label": course_label,
                         "parent_kp_id": parent_kp_id,
+                        "book_ref": book_ref,
+                        "plane": plane,
                         "name": name,
                         "aliases": _to_json(list(aliases or [])),
                         "norm_key": key,
@@ -282,6 +402,7 @@ class MySQLKnowledgeStore:
                         "source_ref": _to_json(source_ref),
                         "anchors": _to_json(anchors or []),
                         "from_detail_id": from_detail_id or None,
+                        "meta": _to_json(meta),
                         "confirm_state": confirm_state,
                         "writer": WRITER,
                         "now": now,
@@ -312,12 +433,20 @@ class MySQLKnowledgeStore:
         limit: int = 50,
         offset: int = 0,
         exclude_rejected: bool = False,
+        plane: str | None = None,
+        book: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         where: list[str] = []
         params: list[Any] = []
         if exclude_rejected:
             where.append("confirm_state<>%s")
             params.append(CONFIRM_REJECTED)
+        if plane:
+            where.append("plane=%s")
+            params.append(plane)
+        if book:
+            where.append("book_ref=%s")
+            params.append(book)
         if kind:
             where.append("node_kind=%s")
             params.append(kind)
@@ -348,7 +477,7 @@ class MySQLKnowledgeStore:
 
     def counts_by_course(self) -> dict[str, dict[str, int]]:
         """星图两键分桶（ADR 0027 D4）：`total`＝机器整理出来的点数（驳回行不数）、
-        `confirmed`＝人真背过的点数；只数 point 行，章名不计入。"""
+        `confirmed`＝人真背过的点数；只数课程层 point 行（书目层是各书目录，不参与探索面计数）。"""
         counts: dict[str, dict[str, int]] = {}
         with self._connect() as conn:
             with conn.cursor(pymysql.cursors.DictCursor) as cursor:
@@ -356,7 +485,8 @@ class MySQLKnowledgeStore:
                     "SELECT course_id, "
                     "SUM(confirm_state <> 'rejected') AS total, "
                     "SUM(confirm_state = 'confirmed') AS confirmed FROM qed_knowledge_point "
-                    "WHERE node_kind='point' GROUP BY course_id"
+                    "WHERE node_kind='point' AND plane=%s GROUP BY course_id",
+                    (PLANE_COURSE,),
                 )
                 for row in cursor.fetchall():
                     counts[row["course_id"]] = {
@@ -368,14 +498,18 @@ class MySQLKnowledgeStore:
     # ---------- 章节目录树（outline 行） ----------
 
     def list_outline(
-        self, course_id: str, book_ref: str | None = None, *, exclude_rejected: bool = False
+        self, course_id: str, book_ref: str | None = None, *,
+        exclude_rejected: bool = False, plane: str | None = None,
     ) -> list[dict[str, Any]]:
         where = ["node_kind='outline'", "course_id=%s"]
         params: list[Any] = [course_id]
         if exclude_rejected:
             where.append("confirm_state<>%s")
             params.append(CONFIRM_REJECTED)
-        if book_ref:
+        if plane:
+            where.append("plane=%s")
+            params.append(plane)
+        if book_ref and plane == PLANE_BOOK:
             where.append("book_ref=%s")
             params.append(book_ref)
         with self._connect() as conn:
@@ -386,6 +520,9 @@ class MySQLKnowledgeStore:
                     params,
                 )
                 rows = [_row_to_dict(row) for row in cursor.fetchall()]
+                if book_ref and plane != PLANE_BOOK:
+                    # 课程层归本位筛选＝来源覆盖（anchors∪source_ref）；书目层直接按 book_ref 列筛
+                    rows = [row for row in rows if book_ref in covered_books(row)]
                 cursor.execute(
                     "SELECT parent_kp_id, COUNT(*) AS n FROM qed_knowledge_point "
                     "WHERE node_kind='point' AND course_id=%s AND confirm_state<>%s "
@@ -417,7 +554,8 @@ class MySQLKnowledgeStore:
             with conn.cursor(pymysql.cursors.DictCursor) as cursor:
                 cursor.execute(
                     "SELECT kp_id, parent_kp_id, norm_key FROM qed_knowledge_point "
-                    "WHERE node_kind='outline' AND course_id=%s AND book_ref=%s",
+                    "WHERE node_kind='outline' AND course_id=%s AND book_ref=%s "
+                    "AND plane='book'",
                     (course_id, book_ref),
                 )
                 # 复用键含父级：跨章同名节各自成行（DEFECT-011 唯一键降级后由本映射承载口径）
@@ -438,12 +576,12 @@ class MySQLKnowledgeStore:
                             "INSERT INTO qed_knowledge_point "
                             "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
                             " parent_kp_id, depth, book_ref, name, norm_key, type, order_hint, summary, "
-                            " source_ref, anchors, from_detail_id, meta, "
+                            " source_ref, anchors, from_detail_id, meta, plane, "
                             " created_by, updated_by, created_at, updated_at) "
                             "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
                             " %(course_label)s, 'outline', %(parent)s, "
                             " %(depth)s, %(book_ref)s, %(name)s, %(norm_key)s, NULL, %(hint)s, %(summary)s, "
-                            " %(source_ref)s, NULL, NULL, NULL, %(writer)s, %(writer)s, "
+                            " %(source_ref)s, NULL, NULL, NULL, 'book', %(writer)s, %(writer)s, "
                             " %(now)s, %(now)s)",
                             {
                                 "kp_id": kp_id, "course_id": course_id, "parent": node["parent_kp_id"],
@@ -512,8 +650,299 @@ class MySQLKnowledgeStore:
             "orphaned_points": int(orphaned),
         }
 
+    def upsert_outline(
+        self,
+        course_id: str,
+        book_ref: str,
+        tree: list[dict[str, Any]],
+        *,
+        domain_id: str = "",
+        domain_label: str = "",
+        course_label: str = "",
+        standard_book_id: str = "",
+    ) -> dict[str, Any]:
+        """课程级章骨架 upsert（REQ-145 W3／REQ-162 W0）：`merge_key` 命中即合、未命中新建。
+
+        不做按书的整片替换、不删行（R4 不物删）——同课各来源共用一套骨架。`book_ref` 停写
+        （新行恒 NULL、命中行顺手退役该列），来源书与页窗只进 `source_ref`／`anchors`／
+        `meta.merge.sources`；命中行 `name` 不改（权威名归骨架本），异写法进 `aliases`，
+        `summary` 只补空或同源刷新。返回 `ids` 与 `flat` 同序，供调用方回挂知识点。
+        """
+        flat = flatten_outline(tree, book_ref)
+        now = _now()
+        stats = {"hit": 0, "aliased": 0, "anchored": 0, "created": 0, "dropped": 0,
+                 "orphaned_points": 0}
+        ids: list[str] = []
+        conn = self._connect()
+        try:
+            with conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                cursor.execute(
+                    "SELECT kp_id, parent_kp_id, depth, book_ref, name, norm_key, aliases, "
+                    "anchors, meta, source_ref, summary, order_hint FROM qed_knowledge_point "
+                    "WHERE node_kind='outline' AND course_id=%s AND plane='course' "
+                    "AND confirm_state<>%s FOR UPDATE",
+                    (course_id, CONFIRM_REJECTED),
+                )
+                buckets: dict[tuple[Any, str], dict[str, Any]] = {}
+                max_hint = 0
+                for raw in cursor.fetchall():
+                    row = _row_to_dict(raw)
+                    key = str(
+                        ((row.get("meta") or {}).get("merge") or {}).get("key")
+                        or merge_key(str(row.get("name") or ""))
+                    )
+                    buckets.setdefault((row.get("parent_kp_id"), key), row)
+                    hint = row.get("order_hint")
+                    if isinstance(hint, int) and hint > max_hint:
+                        max_hint = hint
+                for node in flat:
+                    node["parent_kp_id"] = (
+                        None if node["parent_idx"] is None else flat[node["parent_idx"]]["kp_id"]
+                    )
+                    key = merge_key(node["name"])
+                    window = {"kind": "book", "ref_id": book_ref,
+                              "page": node["source_ref"]["page_start"]}
+                    incoming = merge_anchors([window], node.get("anchors") or [])
+                    row = buckets.get((node["parent_kp_id"], key))
+                    node_id = str(node.get("node_id") or "")
+                    if row is None:
+                        kp_id = f"kp-{uuid.uuid4().hex[:12]}"
+                        max_hint += 1
+                        merge_meta: dict[str, Any] = {"key": key, "sources": []}
+                        if node_id:
+                            merge_meta["sources"] = [{"book_id": book_ref, "node_id": node_id}]
+                        if standard_book_id:
+                            merge_meta["standard_book_id"] = standard_book_id
+                        cursor.execute(
+                            "INSERT INTO qed_knowledge_point "
+                            "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
+                            " parent_kp_id, depth, book_ref, name, aliases, norm_key, type, "
+                            " order_hint, summary, narrative_ref, angles, source_ref, anchors, "
+                            " from_detail_id, meta, confirm_state, plane, "
+                            " created_by, updated_by, created_at, updated_at) "
+                            "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
+                            " %(course_label)s, 'outline', %(parent)s, %(depth)s, NULL, "
+                            " %(name)s, %(aliases)s, %(norm_key)s, NULL, %(hint)s, %(summary)s, "
+                            " '', NULL, %(source_ref)s, %(anchors)s, %(from_detail_id)s, "
+                            " %(meta)s, %(confirm_state)s, 'course', %(writer)s, %(writer)s, "
+                            " %(now)s, %(now)s)",
+                            {
+                                "kp_id": kp_id, "parent": node["parent_kp_id"],
+                                "domain_id": domain_id, "domain_label": domain_label,
+                                "course_id": course_id, "course_label": course_label,
+                                "depth": node["depth"], "name": node["name"],
+                                "aliases": _to_json([]), "norm_key": norm_key(node["name"]),
+                                "hint": max_hint, "summary": node.get("summary", ""),
+                                "source_ref": _to_json(node["source_ref"]),
+                                "anchors": _to_json(incoming),
+                                "from_detail_id": node_id or None,
+                                "meta": _to_json({"merge": merge_meta}),
+                                "confirm_state": CONFIRM_UNCONFIRMED,
+                                "writer": WRITER, "now": now,
+                            },
+                        )
+                        row = {
+                            "kp_id": kp_id, "parent_kp_id": node["parent_kp_id"],
+                            "book_ref": None, "name": node["name"],
+                            "norm_key": norm_key(node["name"]), "aliases": [],
+                            "anchors": incoming, "meta": {"merge": merge_meta},
+                            "source_ref": node["source_ref"],
+                            "summary": node.get("summary", ""), "order_hint": max_hint,
+                        }
+                        buckets[(node["parent_kp_id"], key)] = row
+                        node["kp_id"] = kp_id
+                        stats["created"] += 1
+                        ids.append(kp_id)
+                        continue
+                    kp_id = str(row["kp_id"])
+                    stats["hit"] += 1
+                    sets: list[str] = []
+                    params: dict[str, Any] = {"kp_id": kp_id, "writer": WRITER, "now": now}
+                    aliases = list(row.get("aliases") or [])
+                    if (
+                        norm_key(node["name"]) != str(row.get("norm_key") or "")
+                        and node["name"] not in aliases
+                    ):
+                        aliases.append(node["name"])
+                        sets.append("aliases=%(aliases)s")
+                        params["aliases"] = _to_json(aliases)
+                        stats["aliased"] += 1
+                    merged = merge_anchors(row.get("anchors") or [], incoming)
+                    if len(merged) > len(row.get("anchors") or []):
+                        sets.append("anchors=%(anchors)s")
+                        params["anchors"] = _to_json(merged)
+                        stats["anchored"] += 1
+                    ref = dict(row.get("source_ref") or {})
+                    if not ref.get("ref_id") or str(ref.get("ref_id")) == book_ref:
+                        ref = node["source_ref"]
+                        sets.append("source_ref=%(source_ref)s")
+                        params["source_ref"] = _to_json(node["source_ref"])
+                    meta = dict(row.get("meta") or {})
+                    current = dict(meta.get("merge") or {})
+                    next_merge = dict(current)
+                    next_merge["key"] = current.get("key") or key
+                    next_merge["sources"] = merge_sources(
+                        current.get("sources"), book_ref, node_id
+                    )
+                    if standard_book_id and not next_merge.get("standard_book_id"):
+                        next_merge["standard_book_id"] = standard_book_id
+                    if next_merge != current:
+                        meta["merge"] = next_merge
+                        sets.append("meta=%(meta)s")
+                        params["meta"] = _to_json(meta)
+                    if (
+                        str(node.get("summary") or "").strip()
+                        and (
+                            not str(row.get("summary") or "").strip()
+                            or str(ref.get("ref_id") or "") == book_ref
+                        )
+                    ):
+                        sets.append("summary=%(summary)s")
+                        params["summary"] = str(node["summary"])
+                    if row.get("book_ref"):
+                        sets.append("book_ref=NULL")
+                        row["book_ref"] = None
+                    if sets:
+                        sets += ["updated_by=%(writer)s", "updated_at=%(now)s"]
+                        cursor.execute(
+                            f"UPDATE qed_knowledge_point SET {', '.join(sets)} "
+                            f"WHERE kp_id=%(kp_id)s",
+                            params,
+                        )
+                    row.update({
+                        "aliases": aliases, "anchors": merged, "source_ref": ref,
+                        "meta": meta, "order_hint": row.get("order_hint"),
+                    })
+                    if "summary" in params:
+                        row["summary"] = params["summary"]
+                    node["kp_id"] = kp_id
+                    ids.append(kp_id)
+            conn.commit()
+        finally:
+            conn.close()
+        return {**stats, "ids": ids}
+
+    def upsert_book_catalog(
+        self,
+        course_id: str,
+        book_ref: str,
+        tree: list[dict[str, Any]],
+        *,
+        domain_id: str = "",
+        domain_label: str = "",
+        course_label: str = "",
+    ) -> dict[str, Any]:
+        """书目层章骨架：按 `(course_id, book_ref, from_detail_id)` 幂等 upsert＝一本书一份目录。
+
+        只读写本平面的行：不跨书并名、不删行（上游撤下的行保留最后值，人工处置归 D 类窗口）。
+        无 `node_id` 的节点（手工树）退化为 `(父级, norm_key)` 命中；命中行只更新结构与页窗，
+        不覆盖人工确认位。
+        """
+        flat = flatten_outline(tree, book_ref)
+        now = _now()
+        stats = {"hit": 0, "created": 0, "anchored": 0}
+        ids: list[str] = []
+        conn = self._connect()
+        try:
+            with conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                cursor.execute(
+                    "SELECT kp_id, parent_kp_id, from_detail_id, name, norm_key, anchors, "
+                    "source_ref, summary, order_hint FROM qed_knowledge_point "
+                    "WHERE node_kind='outline' AND course_id=%s AND book_ref=%s "
+                    "AND plane='book' FOR UPDATE",
+                    (course_id, book_ref),
+                )
+                rows = [_row_to_dict(row) for row in cursor.fetchall()]
+                by_anchor = {
+                    str(row["from_detail_id"]): row for row in rows if row.get("from_detail_id")
+                }
+                by_key = {(row.get("parent_kp_id"), row.get("norm_key")): row for row in rows}
+                for index, node in enumerate(flat):
+                    node["parent_kp_id"] = (
+                        None if node["parent_idx"] is None else flat[node["parent_idx"]]["kp_id"]
+                    )
+                    key = norm_key(node["name"])
+                    node_id = str(node.get("node_id") or "")
+                    row = by_anchor.get(node_id) if node_id else None
+                    if row is None:
+                        row = by_key.get((node["parent_kp_id"], key))
+                    if row is None:
+                        kp_id = f"kp-{uuid.uuid4().hex[:12]}"
+                        cursor.execute(
+                            "INSERT INTO qed_knowledge_point "
+                            "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
+                            " parent_kp_id, depth, book_ref, name, aliases, norm_key, type, "
+                            " order_hint, summary, narrative_ref, angles, source_ref, anchors, "
+                            " from_detail_id, meta, confirm_state, plane, "
+                            " created_by, updated_by, created_at, updated_at) "
+                            "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
+                            " %(course_label)s, 'outline', %(parent)s, %(depth)s, %(book_ref)s, "
+                            " %(name)s, %(aliases)s, %(norm_key)s, NULL, %(hint)s, %(summary)s, "
+                            " '', NULL, %(source_ref)s, %(anchors)s, %(from_detail_id)s, NULL, "
+                            " %(confirm_state)s, 'book', %(writer)s, %(writer)s, %(now)s, %(now)s)",
+                            {
+                                "kp_id": kp_id, "parent": node["parent_kp_id"],
+                                "domain_id": domain_id, "domain_label": domain_label,
+                                "course_id": course_id, "course_label": course_label,
+                                "depth": node["depth"], "book_ref": book_ref,
+                                "name": node["name"], "aliases": _to_json([]),
+                                "norm_key": key, "hint": index + 1,
+                                "summary": node.get("summary", ""),
+                                "source_ref": _to_json(node["source_ref"]),
+                                "anchors": _to_json(node.get("anchors") or []),
+                                "from_detail_id": node_id or None,
+                                "confirm_state": CONFIRM_UNCONFIRMED,
+                                "writer": WRITER, "now": now,
+                            },
+                        )
+                        row = {
+                            "kp_id": kp_id, "parent_kp_id": node["parent_kp_id"],
+                            "from_detail_id": node_id or None, "name": node["name"],
+                            "norm_key": key, "anchors": list(node.get("anchors") or []),
+                        }
+                        by_key[(node["parent_kp_id"], key)] = row
+                        if node_id:
+                            by_anchor[node_id] = row
+                        stats["created"] += 1
+                        ids.append(kp_id)
+                        continue
+                    kp_id = str(row["kp_id"])
+                    stats["hit"] += 1
+                    sets = [
+                        "parent_kp_id=%(parent)s", "depth=%(depth)s", "name=%(name)s",
+                        "norm_key=%(norm_key)s", "order_hint=%(hint)s",
+                        "source_ref=%(source_ref)s",
+                    ]
+                    params: dict[str, Any] = {
+                        "kp_id": kp_id, "parent": node["parent_kp_id"], "depth": node["depth"],
+                        "name": node["name"], "norm_key": key, "hint": index + 1,
+                        "source_ref": _to_json(node["source_ref"]),
+                        "writer": WRITER, "now": now,
+                    }
+                    merged = merge_anchors(row.get("anchors") or [], node.get("anchors") or [])
+                    if len(merged) > len(row.get("anchors") or []):
+                        sets.append("anchors=%(anchors)s")
+                        params["anchors"] = _to_json(merged)
+                        stats["anchored"] += 1
+                    if str(node.get("summary") or "").strip():
+                        sets.append("summary=%(summary)s")
+                        params["summary"] = str(node["summary"])
+                    if node_id and not row.get("from_detail_id"):
+                        sets.append("from_detail_id=%(from_detail_id)s")
+                        params["from_detail_id"] = node_id
+                    sets += ["updated_by=%(writer)s", "updated_at=%(now)s"]
+                    cursor.execute(
+                        f"UPDATE qed_knowledge_point SET {', '.join(sets)} WHERE kp_id=%(kp_id)s",
+                        params,
+                    )
+                    ids.append(kp_id)
+            conn.commit()
+        finally:
+            conn.close()
+        return {**stats, "ids": ids}
+
     def patch_point(self, kp_id: str, **fields: Any) -> dict[str, Any]:
-        """白名单改列（parent_kp_id / name / order_hint / summary / confirm_state），归属与改名不重开确认。
+        """白名单改列（parent_kp_id / name / order_hint / summary / type / confirm_state），归属与改名不重开确认。
 
         `confirm_state`＝人工确认位（三值闭集，`None`＝不改）：人工背书、驳回与翻案都走本键，
         提升腿只在镜像目标为 `confirmed` 时传入（只升不降，机器永不写 `rejected`）。
@@ -548,6 +977,14 @@ class MySQLKnowledgeStore:
                 if "summary" in fields:
                     sets.append("summary=%s")
                     params.append(fields["summary"])
+                if "type" in fields:
+                    # 课程级合并腿的 modify 可改类型（闭集已在 merge.validate_ops 校验）
+                    sets.append("type=%s")
+                    params.append(fields["type"])
+                if "aliases" in fields:
+                    # 机器腿专用（课程级归并的异名承载位）：请求侧 PointPatchBody 未声明
+                    sets.append("aliases=%s")
+                    params.append(_to_json(list(fields["aliases"] or [])))
                 if fields.get("confirm_state") is not None:
                     state = str(fields["confirm_state"])
                     if state not in CONFIRM_STATES:
@@ -612,9 +1049,9 @@ class MySQLKnowledgeStore:
 
 
 def ensure_columns(settings: Settings) -> list[str]:
-    """幂等补齐主表缺失列（判例 qed_llm_calls）；只做追加式 ADD COLUMN，绝不隐式 DROP。
+    """幂等补齐主表缺失列与索引（判例 qed_llm_calls）；只做追加式 ADD COLUMN／ADD INDEX，绝不隐式 DROP。
 
-    返回本次新增的列名。已存在的表不因本函数改形：列残留无害，删除列属破坏性变更。
+    返回本次新增的列名与索引名。已存在的表不因本函数改形：列残留无害，删除列属破坏性变更。
     """
     conn = _connect(settings)
     try:
@@ -630,6 +1067,16 @@ def ensure_columns(settings: Settings) -> list[str]:
                 if column not in existing:
                     cursor.execute(f"ALTER TABLE qed_knowledge_point ADD COLUMN {ddl}")
                     added.append(column)
+            cursor.execute(
+                "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS "
+                "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'qed_knowledge_point'",
+                (settings.qed_db_name,),
+            )
+            indexes = {row[0] for row in cursor.fetchall()}
+            for name, ddl in _ADDABLE_INDEXES.items():
+                if name not in indexes:
+                    cursor.execute(f"ALTER TABLE qed_knowledge_point {ddl}")
+                    added.append(name)
         conn.commit()
         return added
     finally:

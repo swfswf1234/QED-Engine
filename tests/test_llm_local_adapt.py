@@ -177,6 +177,37 @@ def test_json_mode_unsupported_retried_only_once_when_disabled(monkeypatch):
     assert len(calls) == 1  # 关闭态不重试、不拉黑（原样报错）
 
 
+def test_http_400_on_json_mode_retries_without_format(monkeypatch):
+    """上游以 HTTP 400 拒 `response_format`（LM Studio 实测形态）也按 JSON 模式不支持处理。"""
+    calls = []
+
+    def flaky_chat(**kwargs):
+        calls.append(kwargs.get("response_format"))
+        if kwargs.get("response_format"):
+            raise clients.LlmHttpError(400)
+        return '{"ok": true}'
+
+    monkeypatch.setattr(gateway.clients, "qwen_chat", flaky_chat)
+    result = gateway.call_text(_settings(**LOCAL), prompt="生成", response_format="json")
+    assert result["success"] is True
+    assert calls == [{"type": "json_object"}, None]
+    assert local_adapt.is_blacklisted("lmstudio", "qwen/qwen3.5-9b")
+
+
+def test_http_400_without_json_mode_not_retried(monkeypatch):
+    calls = []
+
+    def failing(**kwargs):
+        calls.append(kwargs.get("response_format"))
+        raise clients.LlmHttpError(400)
+
+    monkeypatch.setattr(gateway.clients, "qwen_chat", failing)
+    result = gateway.call_text(_settings(**LOCAL), prompt="生成")
+    assert result["success"] is False
+    assert calls == [None]
+    assert "HTTP 400" in result["error"]
+
+
 # --- A-4 thinking/scratchpad 清洗 ---
 
 OPEN = "<" + "think>"

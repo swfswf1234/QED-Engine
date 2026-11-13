@@ -9,7 +9,7 @@
 归档判定：Merge 倾向（开发完成后流程事实并入 docs/design/ 固定文档，计划壳归档 history/plans/）
 
 > **挂靠说明（2026-09-11 修订）**：本文档为技术架构参考；PLAN-023 已 Superseded 并归档
-> （[history/plans/2026-08](../../plans/2026-08/2026-08-27-download-ux-flow.md)），
+> （[history/plans/2026-08](../2026-08/2026-08-27-download-ux-flow.md)），
 > 状态机与交互事实源以 [design/downloads-flow.md](../../../design/downloads-flow.md) /
 > [downloads-ui.md](../../../design/frontend/downloads-ui.md) 为准；本文档保留三端架构图、数据访问双链路、降级策略等技术事实。
 >
@@ -24,7 +24,7 @@
 > - 降级策略（§降级策略）—— 运维参考
 > - 探索流程时序（§探索流程）—— 架构参考（**注意**：域探索弹窗流已被无弹窗直触取代）
 >
-> §B（8900 侧改造）和 §F（前端侧改造）已被 [REQ-067](../../plans/2026-08/2026-08-29-req067-downloads-optimization.md) 吸收：
+> §B（8900 侧改造）和 §F（前端侧改造）已被 [REQ-067](../2026-08/2026-08-29-req067-downloads-optimization.md) 吸收：
 > - B1/B2 旧端点清理 + 新端点 → 已落地（explore/confirm-name/import 路由已实现）
 > - B3 探索会话端点 → REQ-067 B2（REST 驱动，QED-Tracker 接管）
 > - B4 共享表直读写 → REQ-067 B8（exploration_stage 5状态模型）
