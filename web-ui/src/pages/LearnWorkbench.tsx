@@ -10,18 +10,19 @@
  * - 推进三枚固定在中栏卡片底部居中（上一条／下一条／已掌握并下一条），不在正文滚动容器内
  * - 返回两级（C22＋C29 改判）＝导航右上角「返回」回根页面（与书架／知识探索／练习三面同位同序）、课程正式名称右侧「返回书架」
  * - 标题只写课程正式名称，不显示进度；窄屏按断点收栏：≥1400 三栏／1000~1400 右栏改侧滑／<1000 左右两栏都改侧滑，正文始终优先
- * - 数据一律经 8900；服务离线时逐栏降级，不白屏；页头「刷新」＝先同步在册梳理成品再重取三栏
+ * - 数据一律经 8900：目录读共享表最新、正文读数据根（只读），运行时不依赖解析服务；
+ *   服务离线时逐栏降级，不白屏；页头「刷新」＝按共享表重取目录／序列／进度（零写入）
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Button, Card, Collapse, Drawer, Layout, Space, Spin, Typography,
+  Alert, Button, Card, Drawer, Layout, Space, Spin, Typography,
 } from 'antd';
 import { LeftOutlined, QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
 import HelpModal from '../components/HelpModal';
 import BlockList from '../components/parsing/BlockList';
-import { blocksOf } from '../components/parsing/CompareView';
+import { blocksOf, imageSizeOf } from '../components/parsing/CompareView';
 import { loadTypographyPrefs } from '../components/parsing/typography';
 import { blockText } from '../components/parsing/blocks';
 import ChapterNotePane from '../components/learning/ChapterNotePane';
@@ -29,8 +30,9 @@ import AnnotationPane from '../components/learning/AnnotationPane';
 import AdvancePane from '../components/learning/AdvancePane';
 import AnnotationForm from '../components/learning/AnnotationForm';
 import type {
-  KpSyncBook, LearnCourse, OutlineRow, PointChapter, PointUnit,
+  LearnCourse, OutlineRow, PointChapter, PointUnit,
 } from '../api/learn';
+import { cutBody } from '../stores/kpReview';
 import {
   POINT_KEY_PREFIX, flowPages, isCovered, pointsOfChapter, useLearnWorkbenchStore, withinBook,
 } from '../stores/learnWorkbench';
@@ -97,42 +99,6 @@ export function workbenchModeFor(width: number): WorkbenchMode {
 /** 页头标题＝课程正式名称（名称只在共享 `qed_course`，R5 引用不复制；读不到课程行为空串） */
 export function workbenchTitleOf(course: LearnCourse | null): string {
   return course?.name ?? '';
-}
-
-/** 同步读数里的时间：ISO 截到秒并按空格展示；没有落笔记录＝「无记录」 */
-function syncStamp(value: string | null | undefined): string {
-  return value ? value.slice(0, 19).replace('T', ' ') : '无记录';
-}
-
-/** 逐本对账读数的一行文字（REQ-150 W2：只报数，不改写任何主表状态） */
-export function syncBookLine(book: KpSyncBook): string {
-  if (book.skipped_role) return `非教材，整本未提升 · 最近提升 ${syncStamp(book.last_promoted_at)}`;
-  if (!book.ok) return `未提升：梳理侧返回 ${book.status ?? '未知状态'}`;
-  const source = book.source;
-  const excluded = book.excluded;
-  const parts = [
-    book.skipped_empty
-      ? '本册没有纯净章：整本跳过'
-      : `提升：章 新建 ${book.chapters.created}／合并 ${book.chapters.hit}，点 新建 ${book.points.created}／合并 ${book.points.hit}／复用 ${book.points.reused}`,
-    source
-      ? `源 ${source.total} 行（在册 ${source.live}）：章 ${source.by_type.chapter}／点 ${source.by_type.point}／习题 ${source.by_type.exercise}／其他 ${source.by_type.other}`
-      : '',
-    excluded
-      ? `未纳入：已排除 ${excluded.rejected}／非知识点 ${excluded.reference}／习题 ${excluded.exercise}／旧条目 ${excluded.point_rows}`
-      : '',
-    typeof book.detached === 'number' ? `游离 ${book.detached}` : '',
-    book.page_window_mismatch
-      ? `页码范围已更新：章 ${book.page_window_mismatch.chapters}／点 ${book.page_window_mismatch.points}`
-      : '',
-    `最近提升 ${syncStamp(book.last_promoted_at)}`,
-  ];
-  return parts.filter(Boolean).join(' · ');
-}
-
-/** 逐本读数的书名：课程素材里的标签优先，缺位回落书 id */
-export function syncBookLabel(course: LearnCourse | null, ref: string): string {
-  const row = (course?.resources ?? []).find((item) => item.kind === 'book' && item.ref_id === ref);
-  return row?.label || ref;
 }
 
 /** 左栏两级行：一章 + 章下已整理好的知识点 */
@@ -226,8 +192,8 @@ export default function LearnWorkbench() {
   const selectedBlock = useLearnWorkbenchStore((s) => s.selectedBlock);
   const loading = useLearnWorkbenchStore((s) => s.loading);
   const error = useLearnWorkbenchStore((s) => s.error);
-  const syncError = useLearnWorkbenchStore((s) => s.syncError);
-  const syncReport = useLearnWorkbenchStore((s) => s.syncReport);
+  const cut = useLearnWorkbenchStore((s) => s.cut);
+  const tail = useLearnWorkbenchStore((s) => s.tail);
   const fetchCourse = useLearnWorkbenchStore((s) => s.fetchCourse);
   const refresh = useLearnWorkbenchStore((s) => s.refresh);
   const selectPoint = useLearnWorkbenchStore((s) => s.selectPoint);
@@ -235,7 +201,8 @@ export default function LearnWorkbench() {
   const loadMorePages = useLearnWorkbenchStore((s) => s.loadMorePages);
   const selectBlock = useLearnWorkbenchStore((s) => s.selectBlock);
 
-  const typography = useMemo(() => loadTypographyPrefs(), []);
+  // 阅读面只借解析面的字号/字体偏好：页眉页脚与页码恒不渲染（与梳理屏同口径，§5.2 第 6 款）
+  const typography = useMemo(() => ({ ...loadTypographyPrefs(), showFurniture: false }), []);
   const [helpOpen, setHelpOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [annotationOpen, setAnnotationOpen] = useState(false);
@@ -259,13 +226,26 @@ export default function LearnWorkbench() {
     [pages],
   );
 
-  /** 跨页缝合后的逐页渲染单元（页只作归属，不作界面上的口径） */
+  /** 跨页缝合后的逐页渲染单元（页只作归属，不作界面上的口径）；起止两刀按选中那条的块序切 */
   const flowByPage = useMemo(() => {
     const parsed = pageNumbers
       .map((pageNo) => ({ pageNo, entry: pages[pageNo] }))
       .filter((item) => item.entry?.parsed && item.entry.data)
-      .map((item) => ({ page: item.pageNo, blocks: blocksOf(item.entry?.data ?? null) }));
+      .map((item) => ({
+        page: item.pageNo,
+        blocks: cutBody(blocksOf(item.entry?.data ?? null), item.pageNo, cut, tail),
+      }));
     return new Map(flowPages(parsed).map((group) => [group.page, group.blocks]));
+  }, [pages, pageNumbers, cut, tail]);
+
+  /** 页图像素尺寸（数据根 `image_size`）：图块按 bbox 占页宽比例出图，不铺满栏宽 */
+  const pageSizeByPage = useMemo(() => {
+    const out = new Map<number, { w: number; h: number }>();
+    for (const pageNo of pageNumbers) {
+      const size = imageSizeOf(pages[pageNo]?.data ?? null);
+      if (size) out.set(pageNo, size);
+    }
+    return out;
   }, [pages, pageNumbers]);
 
   const bodyLabel = selected?.kind === 'chapter'
@@ -306,30 +286,6 @@ export default function LearnWorkbench() {
             </Button>
           </Space>
         </div>
-        {syncReport && (
-          <div data-testid="sync-report" style={{ padding: '0 16px' }}>
-            <Collapse
-              ghost
-              size="small"
-              items={[{
-                key: 'report',
-                label: <Text type="secondary">对账读数</Text>,
-                children: (
-                  <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                    {syncReport.books.map((book) => (
-                      <div key={book.book_ref} data-testid={`sync-report-${book.book_ref}`}>
-                        <Text strong>{syncBookLabel(learnCourse, book.book_ref)}</Text>
-                        <div>
-                          <Text type="secondary" style={{ fontSize: 12 }}>{syncBookLine(book)}</Text>
-                        </div>
-                      </div>
-                    ))}
-                  </Space>
-                ),
-              }]}
-            />
-          </div>
-        )}
         {(!inlineOutline || !inlineAnnotation) && (
           <Space size={8} style={{ padding: '8px 16px 0' }}>
             {!inlineOutline && <Button size="small" onClick={() => setOutlineOpen(true)}>打开目录</Button>}
@@ -343,16 +299,6 @@ export default function LearnWorkbench() {
             showIcon
             message="工作台数据不可达"
             description="暂未能读到本课的学习数据。其他界面不受影响，稍后点右上「刷新」即可。"
-          />
-        )}
-        {syncError && (
-          <Alert
-            data-testid="sync-notice"
-            style={{ margin: '12px 16px' }}
-            type="warning"
-            showIcon
-            message="本课内容这次没有更新"
-            description="目录与正文仍按上一次的结果显示，稍后点右上「刷新」再试。"
           />
         )}
         <div style={{ display: 'flex', gap: 12, padding: 16, alignItems: 'flex-start' }}>
@@ -437,7 +383,7 @@ export default function LearnWorkbench() {
                       blocks={blocks}
                       edits={{}}
                       renderMode="layout"
-                      imageSize={null}
+                      imageSize={pageSizeByPage.get(pageNo) ?? null}
                       pageImageUrl={entry.data?.image_url ?? null}
                       typography={typography}
                       selectedIndex={selectedBlock?.page === pageNo ? selectedBlock.index : -1}

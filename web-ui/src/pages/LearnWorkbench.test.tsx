@@ -1,9 +1,10 @@
 /**
- * 学习工作台页用例（v1.0 三张化，ADR 0026）
- * 守护七件事：页头两处返回落点、标题只写课程正式名称（无后缀无进度）、左栏两级无「修改目录」且只列名称，
+ * 学习工作台页用例（v1.0 三张化，ADR 0026；REQ-167 学习面零 AF）
+ * 守护八件事：页头两处返回落点、标题只写课程正式名称（无后缀无进度）、左栏两级无「修改目录」且只列名称，
  * 左栏两档左缘对齐、中栏连续正文流无页码口径＋滚动续取＋末尾三枚推进，
  * 右栏「批注」四段闭集（本章总结／本章学习导读／知识点总结／记录；前三段纯展示、成品缺位整段不渲染，界面零生成入口），
- * 推进与记录一律写 kp 行（`qe_unit` 与候选池 `qe_kp_detail` 已退出，界面上不该再有它们的口径）。
+ * 推进与记录一律写 kp 行（`qe_unit` 与候选池 `qe_kp_detail` 已退出，界面上不该再有它们的口径），
+ * 正文读 8900 本地页腿、导读读本服务长文腿（运行时不依赖解析服务）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -25,23 +26,6 @@ function jsonResponse(body: unknown, status = 200) {
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
   );
 }
-
-const STAR = {
-  domains: [{
-    domain_id: 'math', name: '数学', level: 'undergrad',
-    tracks: [{
-      track: '分析学', kind: 'main', summary: '',
-      courses: [{ course_id: 'ma', name: '数学分析', track: '分析学', stage: '', sort_order: 1, kp_confirmed: 0 }],
-    }],
-  }],
-  edges: [],
-};
-
-/** b07 已备好正文、b01 未激活解析版本（不进目录与正文） */
-const BOOKS = [
-  { book_id: 'b07', title: '高等数学引论', page_count: 260, course_id: 'ma', active_job_id: 'job-7' },
-  { book_id: 'b01', title: '同课未激活', page_count: 100, course_id: 'ma', active_job_id: null },
-];
 
 const CHAPTERS: PointChapter[] = [
   {
@@ -146,7 +130,8 @@ function derivedOut(): LearnDerived {
     status: base.completed ? 'completed' : 'learning',
     books: [{
       ref_id: 'b07', label: '高等数学引论', total: base.total, done: base.done,
-      skipped: base.skipped, percent: base.percent,
+      skipped: base.skipped, percent: base.percent, stage: 'machine',
+      intro: '面向数学专业本科一年级的教材。', position: 'beginner', position_label: '入门', page_count: 260,
     }],
   };
 }
@@ -171,22 +156,36 @@ function routes() {
   mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`);
     const body = init?.body ? JSON.parse(String(init.body)) : null;
-    if (url.includes('/learn/star-map')) return jsonResponse(STAR);
+    if (url.includes('/learn/courses/ma/books/') && url.includes('/pages/')) {
+      const pageNo = Number(url.match(/\/books\/[^/]+\/pages\/(\d+)/)?.[1]);
+      if (pageNo === 25) return jsonResponse({ detail: '该页无解析产物' }, 404);
+      return jsonResponse({
+        page_no: pageNo,
+        image_url: `http://127.0.0.1:8900/api/v1/learn/courses/ma/books/b07/pages/${pageNo}/image`,
+        blocks: {
+          page: pageNo,
+          image_size: [1000, 2000],
+          blocks: [
+            { type: 'paragraph', bbox: [0, 0, 10, 10], text: pageText(pageNo) },
+            // 版心外的页眉／页码：学习面一律不显示（与梳理屏同口径，见 §5.2 第 6 款）
+            { type: 'header', bbox: [800, 60, 950, 100], text: '页眉样例' },
+            { type: 'page_number', bbox: [800, 1900, 900, 1950], text: '页码样例' },
+            // 图块占页宽 40%（bbox 400 / 页宽 1000）：屏上按页内比例出图，不铺满栏宽
+            ...(pageNo === 5
+              ? [{ type: 'image', bbox: [100, 200, 500, 400], text: '', path: 'pages/images/a.jpg' }]
+              : []),
+          ],
+        },
+      });
+    }
     if (url.includes('/outline')) {
       return jsonResponse({ course_id: 'ma', book_ref: 'b07', outline: outlineRows() });
     }
     if (url.endsWith('/narrative/generate')) {
       return jsonResponse({
-        node_id: 'af-c1', narrative_ref: 'knowledge/c1.md', exists: true,
+        node_id: 'c1', narrative_ref: 'parsed/ma/b07/kp/intro.md', exists: true,
         content: '本章导读：先看总问题，再逐点推进。', bytes: 39, rev: 2,
       });
-    }
-    if (url.includes('/kp/nodes/')) {
-      // 章级导读正文（§6 段②）取数腿：只有 af-c2 备好文，其余一律 exists=false（只藏正文）
-      const nodeId = decodeURIComponent(url.match(/\/kp\/nodes\/([^/]+)\/narrative/)?.[1] ?? '');
-      return jsonResponse(nodeId === 'af-c2'
-        ? { node_id: nodeId, narrative_ref: 'knowledge/c2.md', exists: true, content: '本章从完备性的三条等价表述讲起', bytes: 46, rev: 1 }
-        : { node_id: nodeId, narrative_ref: '', exists: false, content: '', bytes: 0, rev: 0 });
     }
     if (url.endsWith('/learn/annotations/generate')) {
       const kpId = String(body.kp_id);
@@ -201,30 +200,19 @@ function routes() {
       }
       return jsonResponse({ ok: true, target: { kind: String(body.target_kind), kp_id: kpId, name: '' } });
     }
-    if (url.endsWith('/knowledge-points/sync')) {
-      return jsonResponse({
-        course_id: 'ma',
-        books: [{
-          book_ref: 'b07', ok: true, skipped_empty: false,
-          chapters: { hit: 3, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
-          points: { hit: 8, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
-          detached: 1, excluded: { rejected: 2, reference: 3, exercise: 4, point_rows: 5 },
-          source: {
-            total: 118, live: 110,
-            by_type: { chapter: 11, point: 85, exercise: 13, other: 9 },
-          },
-          last_promoted_at: '2026-11-05T09:30:00',
-          page_window_mismatch: { chapters: 1, points: 3 },
-        }],
-        totals: {
-          chapters: { hit: 3, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
-          points: { hit: 8, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
-        },
-      });
-    }
     if (url.includes('/knowledge-points')) {
       if (url.includes('/narrative')) {
-        return jsonResponse({ kp_id: 'p1', narrative_ref: '', available: false, reason: '这一条没有长文正文', content: '' });
+        // 段② 导读长文：取数键＝章行 kp_id，只有 c2 备好文（其余 available=false＝只藏正文）
+        const kpId = decodeURIComponent(url.match(/\/knowledge-points\/([^/]+)\/narrative/)?.[1] ?? '');
+        return jsonResponse(kpId === 'c2'
+          ? {
+            kp_id: kpId, narrative_ref: 'parsed/ma/b07/kp/c2.md', available: true,
+            content: '本章从完备性的三条等价表述讲起', reason: '', bytes: 46,
+          }
+          : {
+            kp_id: kpId, narrative_ref: '', available: false,
+            content: '', reason: '这一条没有长文正文',
+          });
       }
       return jsonResponse({
         course: { course_id: 'ma', name: '数学分析', track: '分析学', domain_id: 'math', description: '' },
@@ -260,17 +248,6 @@ function routes() {
           unit_count: hub.points.length, derived: derivedOut(),
         } as LearnCourse],
       });
-    }
-    if (url.includes('/api/v1/books')) {
-      if (url.includes('/pages/')) {
-        const pageNo = Number(url.match(/\/books\/[^/]+\/pages\/(\d+)/)?.[1]);
-        if (pageNo === 25) return jsonResponse({ detail: '该页无解析产物' }, 404);
-        return jsonResponse({
-          page_no: pageNo, image_url: '', markdown: '',
-          blocks: { page: pageNo, blocks: [{ type: 'paragraph', bbox: [0, 0, 10, 10], text: pageText(pageNo) }] },
-        });
-      }
-      return jsonResponse(BOOKS);
     }
     return Promise.reject(new TypeError(`no route: ${url}`));
   });
@@ -368,64 +345,15 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'));
   });
 
-  it('页头「刷新」＝同步＋重取，进场不触发同步（REQ-144 裁乙的唯一同步入口）', async () => {
+  it('页头「刷新」＝纯重取（零同步腿、零生成），进场不发写请求', async () => {
     await readyScreen();
     expect(calls.filter((c) => c.includes('/knowledge-points/sync'))).toEqual([]);
     calls.length = 0;
     fireEvent.click(screen.getByRole('button', { name: /刷\s*新/ }));
-    await waitFor(() => expect(calls.some((c) => c.startsWith('POST') && c.includes('/knowledge-points/sync'))).toBe(true));
-    const at = calls.findIndex((c) => c.includes('/knowledge-points/sync'));
-    expect(calls.slice(at + 1).some((c) => c.includes('/knowledge-points') && !c.endsWith('/sync'))).toBe(true);
-  });
-
-  it('刷新后课程名下方出「对账读数」：默认收起，展开逐本报源行四值／未纳入／页码范围', async () => {
-    await readyScreen();
+    await waitFor(() => expect(calls.some((c) => c.startsWith('GET') && c.includes('/knowledge-points'))).toBe(true));
+    expect(calls.filter((c) => c.includes('/knowledge-points/sync'))).toEqual([]);
+    expect(calls.filter((c) => c.includes('/annotations/generate'))).toEqual([]);
     expect(screen.queryByText('对账读数')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /刷\s*新/ }));
-    expect(await screen.findByText('对账读数')).toBeInTheDocument();
-    expect(screen.queryByText(/页码范围已更新/)).toBeNull();
-    fireEvent.click(screen.getByText('对账读数'));
-    expect(await screen.findByText(/源 118 行（在册 110）/)).toBeInTheDocument();
-    expect(screen.getByText(/未纳入：已排除 2／非知识点 3／习题 4／旧条目 5/)).toBeInTheDocument();
-    expect(screen.getByText(/游离 1/)).toBeInTheDocument();
-    expect(screen.getByText(/页码范围已更新：章 1／点 3/)).toBeInTheDocument();
-    expect(screen.getByText(/最近提升 2026-11-05 09:30:00/)).toBeInTheDocument();
-  });
-
-  it('同步腿不可达：只出一条提示，三栏仍按上一次的结果照常显示', async () => {
-    await readyScreen();
-    routes();
-    type Face = (url: string, init?: { method?: string; body?: string }) => Promise<Response>;
-    const previous = mockFetch.getMockImplementation() as Face;
-    mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => (
-      url.endsWith('/knowledge-points/sync')
-        ? jsonResponse({ detail: '梳理侧不可达，同步未执行' }, 503)
-        : previous(url, init)
-    ));
-    calls.length = 0;
-    fireEvent.click(screen.getByRole('button', { name: /刷\s*新/ }));
-    expect(await screen.findByText('本课内容这次没有更新')).toBeInTheDocument();
-    expect(await screen.findByText(pageText(5))).toBeInTheDocument();
-    expect(screen.queryByText('工作台数据不可达')).toBeNull();
-  });
-
-  it('同步失败只出固定话术：裸错误串里的端口与超时不进学习面可见文案（§8 不透传裸状态码文案）', async () => {
-    await readyScreen();
-    routes();
-    type Face = (url: string, init?: { method?: string; body?: string }) => Promise<Response>;
-    const previous = mockFetch.getMockImplementation() as Face;
-    mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => (
-      url.endsWith('/knowledge-points/sync')
-        ? Promise.reject(new TypeError('Failed to fetch'))
-        : previous(url, init)
-    ));
-    calls.length = 0;
-    fireEvent.click(screen.getByRole('button', { name: /刷\s*新/ }));
-    expect(await screen.findByText('本课内容这次没有更新')).toBeInTheDocument();
-    const visible = document.body.textContent ?? '';
-    for (const forbidden of ['8900', 'http', 'ms）', '服务', '超时']) {
-      expect(visible, `可见文案泄漏裸错误「${forbidden}」`).not.toContain(forbidden);
-    }
   });
 
   it('标题只写课程正式名称：无「· 学习工作台」后缀、全页不显示学习进度', async () => {
@@ -489,6 +417,25 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     const text = document.body.textContent ?? '';
     expect(text).not.toContain('正文 · 第');
     expect(screen.queryByRole('button', { name: /继续加载/ })).toBeNull();
+  });
+
+  it('页眉页脚与页码一律不渲染：解析面偏好开着也不带到学习面（与梳理屏同口径）', async () => {
+    localStorage.setItem('qed.parsing.typography', JSON.stringify({ showFurniture: true }));
+    try {
+      await readyScreen();
+      expect(await screen.findByText(pageText(5))).toBeInTheDocument();
+      expect(screen.queryByText('页眉样例')).toBeNull();
+      expect(screen.queryByText('页码样例')).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it('图块按页内比例出图：bbox 占页宽 40% 就只占栏宽 40%，不铺满', async () => {
+    await readyScreen();
+    const img = await screen.findByAltText('块图（页图裁切）') as HTMLImageElement;
+    const box = img.parentElement as HTMLElement;
+    expect(parseFloat(box.style.width)).toBeCloseTo(40, 5);
   });
 
   it('中栏标题之下只有书页内容：该条摘要不直排、整章阅读也不写说明（T3 裁删）', async () => {
@@ -583,12 +530,12 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     expect(calls.filter((c) => c.includes('/knowledge-points/p1/narrative'))).toEqual([]);
   });
 
-  it('段②的门与取数键同为章行提升锚：锚空（人工目录章）不发请求也不渲染', async () => {
-    hub.chapters = hub.chapters.map((row) => ({ ...row, from_detail_id: '' }));
+  it('段②取数键＝章行 kp_id：走本服务长文腿（数据根只读），导读缺位只藏正文', async () => {
+    hub.chapters = hub.chapters.map((row) => (row.kp_id === 'c1' ? { ...row, summary: '第1章总结' } : row));
     await readyScreen();
-    await pickPoint('p3');
     await waitFor(() => expect(screen.getByText('本章总结')).toBeInTheDocument());
     expect(screen.queryByText('本章学习导读')).toBeNull();
+    expect(calls.some((c) => c.includes('/learn/knowledge-points/c1/narrative'))).toBe(true);
     expect(calls.filter((c) => c.includes('/kp/nodes/'))).toEqual([]);
   });
 
@@ -688,26 +635,16 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     expect(screen.queryByText(pageText(10))).toBeNull();
   });
 
-  it('未登记学习课程：目录与正文照常可读、进度记不上并给下一步', async () => {
-    mockFetch.mockImplementation((url: string) => {
-      if (url.includes('/learn/star-map')) return jsonResponse(STAR);
-      if (url.includes('/outline')) return jsonResponse({ course_id: 'ma', book_ref: 'b07', outline: outlineRows() });
-      if (url.includes('/learn/courses')) return jsonResponse({ courses: [] });
-      if (url.includes('/api/v1/books')) {
-        if (url.includes('/pages/')) {
-          const pageNo = Number(url.match(/\/books\/[^/]+\/pages\/(\d+)/)?.[1]);
-          return jsonResponse({
-            page_no: pageNo, image_url: '', markdown: '',
-            blocks: { page: pageNo, blocks: [{ type: 'paragraph', bbox: [0, 0, 10, 10], text: pageText(pageNo) }] },
-          });
-        }
-        return jsonResponse(BOOKS);
-      }
-      return Promise.reject(new TypeError(`no route: ${url}`));
-    });
+  it('课程不在书架：给出可操作降级，不白屏', async () => {
+    mockFetch.mockImplementation((url: string) => (
+      url.endsWith('/learn/courses')
+        ? jsonResponse({ courses: [] })
+        : Promise.reject(new TypeError(`no route: ${url}`))
+    ));
     renderPage('/learn/c/ma');
-    expect(await screen.findByText(/不在您的书架上，进度暂时记不上/)).toBeInTheDocument();
-    expect((await screen.findByTestId('outline-tree')).textContent).toContain('第1章 实数');
+    expect(await screen.findByText('工作台数据不可达')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /刷\s*新/ })).toBeInTheDocument();
+    expect(screen.getByText('目录')).toBeInTheDocument();
   });
 
   it('8900 不可达时三栏各自降级、页头「刷新」可重试，不白屏', async () => {

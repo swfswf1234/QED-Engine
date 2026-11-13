@@ -1,13 +1,14 @@
 # 已关闭任务台账
 
 状态：Current
-最后更新：2026-11-10
+最后更新：2026-11-13
 
 本文件登记已关闭任务（终态时从[任务台账](todo.md)原子移除并移入本表）。关闭结果枚举：
 Achieved（达成）/ Rejected（未采纳）/ Partial（部分达成）/ Not Applicable（不适用）。
 
 | ID | 类型 | 任务 | 关闭结果 | 证据 |
 | --- | --- | --- | --- | --- |
+| REQ-167 | 支线 | [学习面只读共享表与数据根（learn-face-shared-table-and-data-root）](../history/plans/2026-11/2026-11-13-learn-face-shared-table-and-data-root.md) —— 课程学习面去 AF：书架／工作台／正文／章导读只读共享表（`qed_course`、`qed_knowledge_point` 书目层）、8900 专用表与数据根；书级 stage 根侧派生、灰卡门；提升腿补块序／job／章窗／导读指针；8900 本地正文与页图读腿；目标＝AF 停机也能确认后再展示 | Achieved | 2026-11-13 关闭（用户令「现在可以收尾并提交git」）：S1~S6 全达成——S1 AF 停机六腿全 200 且学习面运行时零 8902 调用；S2 sync 重跑 `created=0`、`start_block/end_block/job_id/narrative_ref` 与章窗实测（章 55／点 272）；S3 书目层派生 b05/b12/b13/b14/b18＝`machine`、b11/b07＝`none`；S4 书架 `bookEnterable(stage)` 单判据、灰卡无进度条、进场只调两个 GET；S5 `cutBody` 同页多点 6 页 0 重叠；S6 门禁 ruff 净＋全量 962 passed＋contract 94 passed＋vitest 70 文件／1166 用例＋`tsc -b` 0＋`npm run build` → `assets/index-DB7Zk6r3.js` 与 8903 一致；三档宽度真机实测 1600／1200／860（furniture=0、图块 29.7822%、无横向溢出）。同日复验补修：学习面固定 `showFurniture:false`（页眉页脚恒不渲染）、图块按 `bbox 宽/页宽×栏宽` 出图。Retain 归档 history/plans/2026-11/ |
 | REQ-151 | 支线 | [知识点梳理模块总任务・链路断点定档与逐段承载（kp-curation-module-master-task）](../history/plans/2026-11/2026-11-03-kp-curation-module-master-task.md) —— ① 知识点梳理段的模块总任务行：六段链路逐段定档与唯一承载行、F1／F2 七项断链取证与归属、F2-5 只读探针 | Achieved | 2026-11-10 关闭（用户令「我们先收尾知识点梳理段（一本书的六段・模块总任务行＝REQ-151）部分」）：S1~S5 全达成＝S1 六段承载表 ①～⑥ 各给唯一承载行＋写入端点／判据出处＋断点交接；S2 七项 F 发现逐条归位（F1-1／F1-4→REQ-148 已交付归档，F1-2→REQ-152，F1-3→REQ-150 W5，F2-5→AF 读面折叠 D-13，F2-6→REQ-145／REQ-162，F2-7→REQ-161 S1＋REQ-150 S1）；S3 REQ-148 壳 W8／W9 成文并回指本壳 F1-1／F1-4（W9 按 2026-11-05 用户令撤出补锚，记录在彼壳）；S4 只读探针三书读数逐值（b05 352＝118＋234、b07 184＝92＋92、linearalgebra-b01 0，`confirmed` 全 0），并存形状由 AF `collapse_outline_duplicates`（D-13，`knowledge.py:6744`；消费点 `api/main.py:1276／1540／1562`）吸收；S5 三态口径在 REQ-156 归档壳、选书口径由 REQ-158／REQ-161 承接，在册行 S 列零改写；门禁＝契约 93 passed／1 failed、根全量 929 passed／1 failed、ruff All checks passed，唯一红为并行保活产物 `scripts/image-model/.keepalive.pid`（归因不修）。Retain 归档 history/plans/2026-11/ |
 | REQ-142 | 支线 | [块类型人工标注通路、页域几何识别与 Axiom-Flow 取材回放（block-label-and-furniture-identification）](../history/plans/2026-11/2026-10-26-block-label-and-furniture-identification.md) —— 人工改判块类型经同一 PUT 落 af_operations、版式态十枚类型下拉、AF 取材回放不吃页眉、跨页重复线页域纯函数 | Achieved | 2026-11-07 关闭（用户裁决「旧任务PASS归档，真机评估合并成一枚」，真机读数并入 REQ-159）：S1 闭集外取值与越权键 422＋改判落库读回用例；S2 版式态十枚下拉与保存后回显用例；S3 AF 取证腿两处消费面＋换版不套用／无改判行读数不变反向断言；S4 跨页重复线纯函数 6 例含两条反例、零写库零重解析；S5 闭集与 REQ-140 判据零改动、两侧门禁全绿（AF 1268 passed／18 skipped＋ruff，根侧契约＋全量＋ruff，读数见归档壳）。W1／W4／W8 真机读数（保存点击须人工发令）按同日裁决转入 REQ-159；Retain 归档 history/plans/2026-11/ |
 | REQ-144 | 支线 | [课程学习面接梳理成品・最简核心阅读闭环（learn-course-clean-reading-core）](../history/plans/2026-11/2026-10-30-learn-course-clean-reading-core.md) —— 课程学习面读梳理成品：纯净目录＋干净正文＋至多四段批注＋推进三枚居中置底 | Achieved | 2026-11-07 关闭（PASS 归档，S1~S5 全达成）：S1 目录两层过滤与层判定回归用例；S2 零干扰语零默认值与推进三枚居中置底有源码扫描用例；S3 右栏批注四段闭集、缺位不渲染、提问与聊天零承载；S4 阅读单位单通路、进度备注与结课端到端零 ALTER；S5 demo 门 2026-10-31 真机走通（19 章／163 条、40 枚请求全 200 且只指 8900、控制台零报错），三档宽度与记录持久在壳；W11 章维度总结与导读内容批按 2026-11-05 用户令归 REQ-150 W3／W9，不占本行判据；Retain 归档 history/plans/2026-11/ |

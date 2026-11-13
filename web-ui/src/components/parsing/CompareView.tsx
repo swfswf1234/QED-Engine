@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Empty, Tag, Typography } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
-import type { Block, BlockEditInput, BookMeta, PageData } from '../../api/axiom';
+import type { Block, BlockEditInput, BlocksPage, BookMeta } from '../../api/axiom';
 import { bookFileUrl, bookPageImageUrl } from '../../api/axiom';
 import { useParsingStore, type PageEntry, type ScrollMode } from '../../stores/parsing';
 import { describeError } from '../../api/client';
@@ -43,11 +43,22 @@ const paperStyle: React.CSSProperties = {
 };
 
 /** 页数据 → 块数组（BlocksPage.blocks 或平铺 blocks） */
-export function blocksOf(data: PageData | null): Block[] {
+export function blocksOf(data: { blocks?: BlocksPage | Block[] | null } | null): Block[] {
   const raw = data?.blocks ?? null;
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
   return raw.blocks ?? [];
+}
+
+/** 页数据 → 页图像素尺寸（数据根 `image_size`）；缺位或非法时 null（图块退回 onLoad 量取） */
+export function imageSizeOf(
+  data: { blocks?: BlocksPage | Block[] | null } | null,
+): { w: number; h: number } | null {
+  const raw = data?.blocks ?? null;
+  if (!raw || Array.isArray(raw)) return null;
+  const size = raw.image_size;
+  if (!Array.isArray(size) || size.length !== 2 || !size.every((n) => Number.isFinite(n) && n > 0)) return null;
+  return { w: size[0], h: size[1] };
 }
 
 interface PagePairProps {
@@ -299,7 +310,7 @@ export default function CompareView(props: CompareViewProps) {
               selected={p === pageNo ? selectedBlock : -1}
               hovered={p === pageNo ? hovered : -1}
               editMode={editMode && p === pageNo}
-              imageSize={imageSizes[p] ?? null}
+              imageSize={imageSizes[p] ?? imageSizeOf(pages[p]?.data ?? null)}
               onSubmit={(i, input) => (p === pageNo ? submitEdit(i, input) : Promise.resolve(false))}
               onSelect={selectBlock}
               onHover={setHovered}
@@ -320,7 +331,7 @@ export default function CompareView(props: CompareViewProps) {
       selected={selectedBlock}
       hovered={hovered}
       editMode={editMode}
-      imageSize={imageSizes[pageNo] ?? null}
+      imageSize={imageSizes[pageNo] ?? imageSizeOf(entry?.data ?? null)}
       paneRefs={{
         left: (el) => { leftRef.current = el; },
         right: (el) => { rightRef.current = el; },

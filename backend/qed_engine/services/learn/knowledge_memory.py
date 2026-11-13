@@ -29,6 +29,7 @@ from qed_engine.services.learn.knowledge import (
     PLANE_COURSE,
     PLANES,
     WRITER,
+    book_stats_from_rows,
     covered_books,
     flatten_outline,
     merge_anchors,
@@ -587,12 +588,12 @@ class InMemoryKnowledgeStore:
                         "type": None,
                         "order_hint": index + 1,
                         "summary": node.get("summary", ""),
-                        "narrative_ref": "",
+                        "narrative_ref": str(node.get("narrative_ref") or ""),
                         "angles": [],
                         "source_ref": node["source_ref"],
                         "anchors": list(node.get("anchors") or []),
                         "from_detail_id": node_id or None,
-                        "meta": None,
+                        "meta": dict(node["meta"]) if node.get("meta") else None,
                         "confirm_state": CONFIRM_UNCONFIRMED,
                         "plane": PLANE_BOOK,
                         "created_by": WRITER,
@@ -623,9 +624,25 @@ class InMemoryKnowledgeStore:
                     stats["anchored"] += 1
                 if str(node.get("summary") or "").strip():
                     row["summary"] = str(node["summary"])
+                incoming_ref = str(node.get("narrative_ref") or "")
+                if incoming_ref and incoming_ref != str(row.get("narrative_ref") or ""):
+                    row["narrative_ref"] = incoming_ref
+                if node.get("meta"):
+                    row["meta"] = {**dict(row.get("meta") or {}), **dict(node["meta"])}
                 if node_id and not row.get("from_detail_id"):
                     row["from_detail_id"] = node_id
                 row["updated_by"] = WRITER
                 row["updated_at"] = now
                 ids.append(kp_id)
         return {**stats, "ids": ids}
+
+    def book_knowledge_stats(self, course_id: str, book_ref: str) -> dict[str, Any]:
+        """书目层统计（与 MySQL 同形）：书级四态在根侧派生，AF 停机也可读。"""
+        with self._lock:
+            rows = [
+                dict(row) for row in self.points.values()
+                if row["course_id"] == course_id
+                and row.get("book_ref") == book_ref
+                and _plane(row) == PLANE_BOOK
+            ]
+        return book_stats_from_rows(rows)

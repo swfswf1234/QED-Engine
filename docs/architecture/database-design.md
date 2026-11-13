@@ -448,10 +448,10 @@ CREATE TABLE IF NOT EXISTS qed_course (
 | `summary` | VARCHAR(1000) | – | 默认 `''` | 一句话摘要（限长 1000） | outline 与 point 行都可写；学习面悬停只读这一列 |
 | `narrative_ref` | VARCHAR(500) | – | NOT NULL，默认 `''` | 已确认长文正文的**数据根相对路径全串**（如 `parsed/<domain>/<course>/<book_id>/kp/<node_id>.md`），`''`＝无正文 | 正文只读不筛、正本由 8902 生成，故存指针不存正文（R5／R7）；8900 读端点按本列取文件，落点在数据根白名单既有区 `parsed/` |
 | `angles` | JSON | – | 可空 | 正文内已承载的角度索引 `[{angle,note?}]`，`angle` 闭集六词 `summary`/`explanation`/`definition`/`theorem`/`proof`/`example` | 星图与学习面按角度出徽标⇒要可筛；数组序即权威排序；正文本身不复制进库 |
-| `source_ref` | JSON | – | 可空 | outline 正文位置 `{kind,ref_id,page_start,page_end}` | 页序＝**PDF 页序**（印刷页码只存在于解析草稿）；point 行可空；`ref_id` 即来源书稳定 ID，本列只承载**首来源**（骨架本）的页窗，后本页窗不覆写本列、只进 `anchors` |
+| `source_ref` | JSON | – | 可空 | 正文位置 `{kind,ref_id,page_start,page_end[,start_block,end_block,job_id]}` | 页序＝**PDF 页序**（印刷页码只存在于解析草稿）；point 行可空；`ref_id` 即来源书稳定 ID，本列只承载**首来源**（骨架本）的页窗，后本页窗不覆写本列、只进 `anchors`。REQ-167 起点行增块序两键与作业指针：`start_block > 0` 时起点页从该块起、`end_block >= 0` 且非末块时止点页截到该块（学习面按块切段，同页多知识点不串段），`job_id` 为本地页读腿的作业指针（缺位扫 `versions/` 取最新完整版）；三键缺省＝整页 |
 | `anchors` | JSON | – | 可空 | 来源锚点 `[{kind,ref_id,page?,snippet?}]`，同物多源时的**唯一多来源承载位** | DeepTutor K1 形状，降级不删；`ref_id` 归一为书 ID（非解析页 id）后写入，按 `(ref_id,page)` 去重⇒同一本重跑不增长 |
 | `from_detail_id` | VARCHAR(64) | – | 可空 | 提升幂等锚＝Axiom-Flow `af_kp.node_id`（梳理侧节点稳定身份） | 标量列可 `WHERE`、可建唯一约束，比 JSON 锚硬；手工登记行无值；归并后一行可对应多本的梳理节点，本列只留**首建**那一本发放的锚，其余节点的对应关系落 `meta.merge.sources` |
-| `meta` | JSON | – | 可空 | 扩展槽（只读不筛） | R7；写方 8900；课程级归并与合并梳理的七键 `merge.{key,sources,source_outline,standard_book_id,prev,merged_into,prev_state}` 落本列（见本节注释） |
+| `meta` | JSON | – | 可空 | 扩展槽（只读不筛） | R7；写方 8900；课程级归并与合并梳理的七键 `merge.{key,sources,source_outline,standard_book_id,prev,merged_into,prev_state}` 落本列（见本节注释）；书目层章行另带 `toc_pages`（本书目录页集合，提升腿自 AF 批次账面落库，书级 stage 据此判未定位；缺席＝保守取「梳理中」） |
 | `confirm_state` | VARCHAR(16) | – | NOT NULL，默认 `'unconfirmed'` | 人工确认位：闭集 `unconfirmed`／`confirmed`／`rejected` | 列名与三值沿用 `af_pages.confirm_state` 的族内判例；outline 与 point 行通用；人工两条通路＝直登记落 `confirmed` 与 `PATCH` 置位（可背书、可驳回、可翻案），提升腿只按上游 `af_kp.confirmed` 镜像且只升不降（R6）；学习面读判据＝排除 `rejected` 其余照画，**不按 `confirmed` 过滤** |
 | `plane` | VARCHAR(16) | IDX | NOT NULL，默认 `'course'` | 承载面：闭集 `book`=每本教材自己唯一一份目录（学习面读，`book_ref` 为身份键）／`course`=课程级梳理脉络（知识探索读，`book_ref` 恒 NULL） | 与 `type` 正交，不占用四分类与 outline 空值不变量；补列窗口 §7.8 T15 已落库（`qed_test` 2026-11-12 补列、存量 333 行全 `course`）；写入方只写本平面的行 |
 | `created_by` | VARCHAR(16) | – | NOT NULL，默认 `''` | 创建写入方标识 | 根侧常量 `qed_engine`，与共享两表同口径、非人名 |

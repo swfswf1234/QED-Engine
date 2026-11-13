@@ -468,8 +468,10 @@ def _kp_stage(nodes: list[dict], toc_pages: set[int]) -> dict:
     }
 
 
-def _kp_toc_pages(request: Request, book_id: str, nodes: list[dict]) -> set[int] | None:
+def kp_toc_pages(request: Request, book_id: str, nodes: list[dict]) -> set[int] | None:
     """本书目录页集合：读书目录批次的账面（`outline_toc_pages` 优先、`outline_fallback_pages` 兜底）。
+
+    提升腿（`api/learn.py`）复用本函数把目录页集合落进章行 `meta.toc_pages`（REQ-167）。
 
     目录页是书的稳定事实、不随内容批次变化；取不到（旧批次没这两键、或记账腿不可达）即返回
     `None`，调用方不补 `stage`——屏上维持梳理中，不用弱口径造过渡假绿。
@@ -624,7 +626,7 @@ def _with_derived_stage(request: Request, book_id: str, content: bytes) -> dict 
     ):
         payload["stage"] = _kp_stage([], set())
         return payload
-    toc_pages = _kp_toc_pages(request, book_id, nodes)
+    toc_pages = kp_toc_pages(request, book_id, nodes)
     if toc_pages is None:
         return None
     payload["stage"] = _kp_stage(nodes, toc_pages)

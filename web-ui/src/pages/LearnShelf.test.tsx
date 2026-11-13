@@ -1,7 +1,8 @@
 /**
- * 书架清单单测（REQ-117 W8 面形态＋v1.0 三张化读数，ADR 0026 D4）
- * 口径：进场即服务端同步（无「新建学习课程」）；课程行只写正式名称，学习课程 ID＝共享课程 ID；
- * 教材＝课程下横排小卡片（教材级进度按知识点条数计），可进入学习（带 ?book=）或教材级忽略并可按回来；
+ * 书架清单单测（REQ-117 W8 面形态＋v1.0 三张化读数，ADR 0026 D4；REQ-167 书目层只读）
+ * 口径：进场即只读列清单（零同步写入、无「新建学习课程」）；课程行只写正式名称，学习课程 ID＝共享课程 ID；
+ * 教材＝课程下横排小卡片：book stage 为 machine／done 才可进（进度按知识点条数计），未完成＝灰卡不可进、
+ * 不显示梳理进度；可进入学习（带 ?book=）或教材级忽略并可按回来；
  * 领域框在标题行右侧且默认第一个领域；页头三按钮＝使用手册／刷新／返回。
  * S4 守护：学习面可见文案不出现过程性技术术语（链路／编译／解析／同步／降级／单元／端口）。
  */
@@ -72,38 +73,19 @@ const STAR = {
   edges: [],
 };
 
-const BOOK_META = [
-  { ref_id: 'b05', label: '数学分析原理', course_id: 'ma', knowledge_id: 'k-ma', intro: '面向数学专业本科一年级的教材，先建极限与连续的直觉。', position: 'beginner', position_label: '入门', page_count: 317 },
-  { ref_id: 'b07', label: '数学分析习题集', course_id: 'ma', knowledge_id: 'k-ma', intro: '配套习题', position: 'beginner', position_label: '入门', page_count: 200 },
-];
-
 const calls: string[] = [];
 let patchBody: Record<string, unknown> | null = null;
 let courseList: LearnCourse[] = [];
-let syncStatus = 200;
-
-function syncResult() {
-  return {
-    synced: courseList.reduce((sum, item) => sum + item.resources.length, 0),
-    created: [],
-    updated: [],
-    courses: courseList,
-    books: BOOK_META,
-  };
-}
+let listStatus = 200;
 
 function routes(): void {
   calls.length = 0;
   patchBody = null;
-  syncStatus = 200;
+  listStatus = 200;
   mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     calls.push(`${method} ${url}`);
     if (url.includes('/learn/star-map')) return jsonResponse(STAR);
-    if (url.includes('/learn/courses/sync') && method === 'POST') {
-      if (syncStatus === 503) return jsonResponse({ detail: '解析侧书目不可达，同步未执行：ConnectError' }, 503);
-      return jsonResponse(syncResult());
-    }
     if (url.match(/\/learn\/courses\/[^/]+$/) && method === 'PATCH') {
       patchBody = JSON.parse(String(init?.body));
       const updated = course({
@@ -113,7 +95,10 @@ function routes(): void {
       courseList = courseList.map((item) => (item.learn_course_id === updated.learn_course_id ? updated : item));
       return jsonResponse(updated);
     }
-    if (url.includes('/learn/courses')) return jsonResponse({ courses: courseList });
+    if (url.includes('/learn/courses')) {
+      if (listStatus === 503) return jsonResponse({ detail: '清单不可达：ConnectError' }, 503);
+      return jsonResponse({ courses: courseList });
+    }
     return Promise.reject(new TypeError(`no route: ${method} ${url}`));
   });
 }
@@ -217,10 +202,11 @@ describe('书架清单 LearnShelf（REQ-117 W8＋v1.0 读数）', { timeout: 200
     expect(ordered.map((item) => item.learn_course_id)).toEqual(['ma', 'fa', 'zz', 'ml']);
   });
 
-  it('进场即向服务端要同步结果（不再新建学习课程），页头＝使用手册／刷新／返回', async () => {
+  it('进场即只读列清单（零同步写入），页头＝使用手册／刷新／返回', async () => {
     renderPage();
     expect(await screen.findByText('学习中心·书架清单')).toBeInTheDocument();
-    expect(calls).toContain('POST /api/v1/learn/courses/sync');
+    expect(calls).toContain('GET /api/v1/learn/courses');
+    expect(calls.some((call) => call.includes('/learn/courses/sync'))).toBe(false);
     expect(screen.queryByRole('button', { name: /新建学习课程/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /使用手册/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /刷新/ })).toBeInTheDocument();
@@ -237,8 +223,15 @@ describe('书架清单 LearnShelf（REQ-117 W8＋v1.0 读数）', { timeout: 200
       derived: derived({
         status: 'learning', total: 4, done: 1, percent: 25, current_unit_id: 'kp:p1',
         books: [
-          { ref_id: 'b05', label: '数学分析原理', total: 3, done: 1, percent: 33.3 },
-          { ref_id: 'b07', label: '数学分析习题集', total: 1, done: 0, percent: 0 },
+          {
+            ref_id: 'b05', label: '数学分析原理', total: 3, done: 1, percent: 33.3, stage: 'machine',
+            intro: '面向数学专业本科一年级的教材，先建极限与连续的直觉。',
+            position: 'beginner', position_label: '入门', page_count: 317,
+          },
+          {
+            ref_id: 'b07', label: '数学分析习题集', total: 1, done: 0, percent: 0, stage: 'done',
+            intro: '配套习题', position: 'beginner', position_label: '入门', page_count: 200,
+          },
         ],
       }),
     })];
@@ -252,6 +245,38 @@ describe('书架清单 LearnShelf（REQ-117 W8＋v1.0 读数）', { timeout: 200
 
     fireEvent.click(within(card).getByRole('button', { name: '进入学习' }));
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/learn/c/ma?book=b05'));
+  });
+
+  it('未完成教材＝灰卡不可进、不显示梳理进度；machine／done 才点亮', async () => {
+    courseList = [course({
+      resources: [
+        { kind: 'book', ref_id: 'b05', label: '数学分析原理', dismissed: false },
+        { kind: 'book', ref_id: 'b07', label: '数学分析习题集', dismissed: false },
+        { kind: 'book', ref_id: 'b09', label: '新教材', dismissed: false },
+      ],
+      derived: derived({
+        books: [
+          { ref_id: 'b05', label: '数学分析原理', total: 3, done: 1, percent: 33.3, stage: 'machine' },
+          { ref_id: 'b07', label: '数学分析习题集', total: 2, done: 0, percent: 0, stage: 'curating' },
+          { ref_id: 'b09', label: '新教材', total: 0, done: 0, percent: 0, stage: 'none' },
+        ],
+      }),
+    })];
+    renderPage();
+    const ready = await screen.findByTestId('shelf-book-b05');
+    expect(within(ready).getByRole('button', { name: '进入学习' })).toBeEnabled();
+    expect(within(ready).getByText('1/3 条')).toBeInTheDocument();
+
+    for (const ref of ['b07', 'b09']) {
+      const card = screen.getByTestId(`shelf-book-${ref}`);
+      expect(within(card).getByRole('button', { name: '进入学习' })).toBeDisabled();
+      expect(within(card).queryByText(/\d+\/\d+ 条/)).not.toBeInTheDocument();
+      expect(within(card).getByText('整理完成后可进入学习')).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('shelf-book-b07')).toHaveAttribute('data-stage', 'curating');
+
+    fireEvent.click(within(screen.getByTestId('shelf-book-b07')).getByRole('button', { name: '进入学习' }));
+    expect(screen.getByTestId('location').textContent).toBe('/learn');
   });
 
   it('忽略＝教材级 dismissed 落库：卡片收起并进「已忽略」区，按回来还原', async () => {
@@ -299,20 +324,11 @@ describe('书架清单 LearnShelf（REQ-117 W8＋v1.0 读数）', { timeout: 200
     expect(ALL_DOMAINS).toBe('__all__');
   });
 
-  it('同步失败不白屏：回落只读既有课程并给出可操作的浅色提示', async () => {
-    courseList = [course({
-      unit_count: 6,
-      derived: derived({
-        status: 'learning', total: 2, done: 1, percent: 50, current_unit_id: 'kp:p1',
-        books: [{ ref_id: 'b05', label: '数学分析原理', total: 2, done: 1, percent: 50 }],
-      }),
-    })];
-    syncStatus = 503;
+  it('清单读取失败不白屏：给出可操作的告警与重试', async () => {
+    listStatus = 503;
     renderPage();
-    expect(await screen.findByText('数学分析')).toBeInTheDocument();
-    expect(screen.getByText('学习进度 50%')).toBeInTheDocument();
-    expect(screen.getByText('1/2 条')).toBeInTheDocument();
-    expect(screen.getByText('暂时读不到新准备的教材')).toBeInTheDocument();
+    expect(await screen.findByText('清单暂时打不开')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /重\s*试/ })).toBeInTheDocument();
   });
 
   it('空清单给出可操作空态（点「刷新」即重新取），且无新建入口', async () => {

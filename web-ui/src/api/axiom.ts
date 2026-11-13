@@ -106,10 +106,11 @@ export interface Block {
   [key: string]: unknown;
 }
 
-/** 单页块数据（BlocksPage：page + source + blocks） */
+/** 单页块数据（BlocksPage：page + source + blocks；`image_size`＝页图像素尺寸，[w,h]） */
 export interface BlocksPage {
   page: number;
   source?: string; // mineru / qwen-vl-plus
+  image_size?: [number, number];
   blocks: Block[];
   quality?: Record<string, unknown> | null;
 }

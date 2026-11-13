@@ -25,7 +25,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from qed_engine.api.axiom import kp_toc_pages
 from qed_engine.clients.axiom_client import API_PREFIX, AxiomError
 from qed_engine.services.learn import annotations as learn_annotations
 from qed_engine.services.learn import mastery
@@ -372,16 +374,42 @@ def _tree_or_404(units: list[dict[str, Any]], kp_id: str) -> dict[str, Any]:
     return unit
 
 
+BOOK_STAGES = ("none", "curating", "machine", "done")
+
+
+def _book_stage(stats: dict[str, Any]) -> str:
+    """书级四态（REQ-167 W3，与 AF 同口径）：none 未开始／curating 梳理中／machine 机器
+    梳理完成／done 人工确认完成。
+
+    目录页集合缺席时保守取 curating（宁可黄、不造假绿）；浅绿＝空总结与未定位清零且
+    确认未满，深绿＝再叠加确认满。
+    """
+    total = int(stats.get("rows") or 0)
+    if total == 0:
+        return "none"
+    if not stats.get("toc_pages"):
+        return "curating"
+    if stats.get("blank_summaries") or stats.get("unlocated_rows"):
+        return "curating"
+    return "done" if int(stats.get("endorsed_rows") or 0) >= total else "machine"
+
+
 def _books_out(
     units: list[dict[str, Any]], rows: dict[str, dict[str, Any]], course: dict[str, Any],
-    roles: dict[str, list[str]],
+    roles: dict[str, list[str]], *,
+    book_rows: list[dict[str, Any]] | None = None,
+    knowledge: dict[str, dict[str, Any]] | None = None,
+    knowledge_store: Any = None,
 ) -> list[dict[str, Any]]:
-    """教材级进度（书架清单卡片用）：book 素材逐个给出，无计数单位者 total=0。
+    """教材级进度与书级四态（书架清单卡片用）：book 素材逐个给出，无计数单位者 total=0。
 
     归集口径与 `derived.total/done` 同源（投影行的取材 `source_ref.ref_id`），故素材外但
     知识点行引用了的 ref 也补入，标签回落 ref_id。`roles`/`textbook` 是服务端一处判据的
-    投影位（T5）：前端只读 `textbook`，不自己解释角色数组。
+    投影位（T5）：前端只读 `textbook`，不自己解释角色数组。`stage` 由书目层统计在根侧
+    派生，书架据此决定灰卡；`intro`／`position_label`／`page_count` 同批带回，书架不再
+    依赖同步腿的书目元数据（REQ-167）。
     """
+    course_id = str(course.get("learn_course_id") or "")
     progress = {str(row["ref_id"]): row for row in derive_books_progress(units, rows)}
     labels: dict[str, str] = {}
     ordered: list[str] = []
@@ -395,8 +423,20 @@ def _books_out(
     for ref_id in progress:
         if ref_id not in ordered:
             ordered.append(ref_id)
-    return [
-        {
+    by_id = {str(row.get("book_id") or ""): row for row in (book_rows or [])}
+    intros = _book_intros(book_rows or [])
+    knowledge = knowledge or {}
+    books: list[dict[str, Any]] = []
+    for ref_id in ordered:
+        info = by_id.get(ref_id) or {}
+        meta_row = knowledge.get(str(info.get("knowledge_id") or "")) or {}
+        position = str(meta_row.get("position") or "")
+        stats = (
+            knowledge_store.book_knowledge_stats(course_id, ref_id)
+            if knowledge_store is not None
+            else {}
+        )
+        books.append({
             "ref_id": ref_id,
             "label": labels.get(ref_id) or ref_id,
             "total": int(progress.get(ref_id, {}).get("total") or 0),
@@ -404,9 +444,13 @@ def _books_out(
             "percent": float(progress.get(ref_id, {}).get("percent") or 0.0),
             "roles": roles.get(ref_id, []),
             "textbook": _is_textbook(roles.get(ref_id, [])),
-        }
-        for ref_id in ordered
-    ]
+            "stage": _book_stage(stats),
+            "intro": intros.get(ref_id) or str(meta_row.get("intro") or ""),
+            "position": position,
+            "position_label": POSITION_LABELS.get(position, position),
+            "page_count": int(info.get("page_count") or 0),
+        })
+    return books
 
 
 # ---------- 主链 M-3：门与判分（门态清单 · 质性判定 · 游标） ----------
@@ -518,8 +562,13 @@ def _progress_out(
 def _derived(
     request: Request, store: Any, course: dict[str, Any], units: list[dict[str, Any]],
     rows: dict[str, dict[str, Any]], book_rows: list[dict[str, Any]] | None = None,
+    knowledge: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """课程派生态一律按知识点投影行计数；编译态随链路退役（只剩三态）。"""
+    """课程派生态一律按知识点投影行计数；编译态随链路退役（只剩三态）。
+
+    书目元数据（简介/面向对象/页数）与书级四态（`stage`）同批带回，书架不再走同步腿
+    的书目信封（REQ-167）。`book_rows` 省略时自取 8901（非 AF）。
+    """
     prog = _progress_out(request, store, course, units, rows)
     if prog["completed"]:
         status = "completed"
@@ -527,13 +576,25 @@ def _derived(
         status = "learning"
     else:
         status = "draft"
-    roles = _book_roles(_tracker_book_rows(request) if book_rows is None else book_rows)
-    return {"status": status, **prog, "books": _books_out(units, rows, course, roles)}
+    if book_rows is None:
+        book_rows = _tracker_book_rows(request)
+    if knowledge is None:
+        knowledge = _knowledge_meta(request)
+    roles = _book_roles(book_rows)
+    return {
+        "status": status, **prog,
+        "books": _books_out(
+            units, rows, course, roles,
+            book_rows=book_rows, knowledge=knowledge,
+            knowledge_store=_optional_knowledge(request),
+        ),
+    }
 
 
 def _course_out(
     request: Request, store: Any, course: dict[str, Any],
     book_rows: list[dict[str, Any]] | None = None,
+    knowledge: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """课程响应＝kp 行 + 目录正式名称（名称/领域/track 只在共享 `qed_course`，R5 引用不复制）。
 
@@ -550,7 +611,7 @@ def _course_out(
         "track": str(catalog.get("track") or "").strip() or STARMAP_UNSORTED_TRACK,
         "description": str(catalog.get("description") or ""),
         "unit_count": len(units),
-        "derived": _derived(request, store, course, units, rows, book_rows),
+        "derived": _derived(request, store, course, units, rows, book_rows, knowledge),
     }
 
 
@@ -559,8 +620,15 @@ def _course_out(
 
 @router.get("/courses")
 def list_courses(request: Request) -> dict[str, Any]:
+    """课程清单＋派生：书目元数据与角色一次取用（8901，非 AF），逐门课复用同批行。"""
     store = _store(request)
-    return {"courses": [_course_out(request, store, c) for c in store.list_courses()]}
+    book_rows = _tracker_book_rows(request)
+    knowledge = _knowledge_meta(request)
+    return {
+        "courses": [
+            _course_out(request, store, c, book_rows, knowledge) for c in store.list_courses()
+        ]
+    }
 
 
 @router.post("/courses")
@@ -702,10 +770,10 @@ def sync_courses(request: Request) -> dict[str, Any]:
             updated.append(course_id)
 
     book_rows = _tracker_book_rows(request)
-    courses = [
-        _course_out(request, store, c, book_rows) for c in store.list_courses()
-    ]
     knowledge = _knowledge_meta(request)
+    courses = [
+        _course_out(request, store, c, book_rows, knowledge) for c in store.list_courses()
+    ]
     intros = _book_intros(book_rows)
     roles = _book_roles(book_rows)
     book_meta: list[dict[str, Any]] = []
@@ -1219,6 +1287,56 @@ def _kp_page_window(node: dict[str, Any]) -> tuple[int, int]:
     return (min(pages), max(pages)) if pages else (0, 0)
 
 
+# 目录名尾部的目录页码（`第1章 实数系…… 1`／`导引 9`）：提升时洗净，主表名不带页码。
+_KP_TRAILING_PAGE = re.compile(r"(?:…+|\.{2,}|·{2,})\s*\d{1,4}\s*$|\s+\d{1,4}\s*$")
+
+
+def _kp_clean_name(name: str) -> str:
+    """洗目录名：去尾部引导符＋页码；洗空就保留原名（不拿空串覆盖主表）。"""
+    raw = str(name or "").strip()
+    cleaned = _KP_TRAILING_PAGE.sub("", raw).strip()
+    return cleaned or raw
+
+
+def _kp_block_range(node: dict[str, Any]) -> tuple[int | None, int | None]:
+    """块级区间（原页块号空间）：两键只认整数，缺键按 None（前端不切段）。"""
+    start, end = node.get("start_block"), node.get("end_block")
+    return (
+        start if isinstance(start, int) else None,
+        end if isinstance(end, int) else None,
+    )
+
+
+def _kp_chapter_window(
+    chapter: dict[str, Any], children: list[dict[str, Any]]
+) -> tuple[tuple[int, int], tuple[int | None, int | None]]:
+    """章正文窗由子点派生（REQ-167）：页窗取子点 min(start)..max(end)，块序取首末子点。
+
+    AF 章行自己的页窗常停在目录页（真机 b05 第 1 章 `9–9`），直接用会让整章只剩一块；
+    无子点时回落章行自身页窗与块序。
+    """
+    located = [window for window in map(_kp_page_window, children) if window[0] >= 1]
+    if located:
+        start, end = min(window[0] for window in located), max(window[1] for window in located)
+    else:
+        start, end = _kp_page_window(chapter)
+    blocks = [_kp_block_range(child) for child in children]
+    chapter_blocks = _kp_block_range(chapter)
+    start_block = blocks[0][0] if blocks and blocks[0][0] is not None else chapter_blocks[0]
+    end_block = blocks[-1][1] if blocks and blocks[-1][1] is not None else chapter_blocks[1]
+    return (start, end), (start_block, end_block)
+
+
+def _kp_narrative_ref(course_id: str, book_ref: str, raw: Any) -> str:
+    """章导读指针换算：AF 给的文件名 → 数据根 `parsed/<course>/<book>/kp/<file>`。"""
+    value = str(raw or "").strip()
+    if not value:
+        return ""
+    if value.startswith("parsed/"):
+        return value
+    return f"parsed/{course_id}/{book_ref}/kp/{PurePosixPath(value).name}"
+
+
 def _kp_anchors(node: dict[str, Any], book_id: str) -> list[dict[str, Any]]:
     """锚的 `ref_id` 归一为书 id：梳理侧发的是页 id（`p0009`），根侧页窗按书寻址。"""
     return [
@@ -1456,19 +1574,36 @@ def _sync_book_knowledge(
             "page_window_mismatch": {"chapters": 0, "points": 0},
         }
 
+    toc_pages = kp_toc_pages(request, book_ref, nodes)
+    chapter_windows: list[dict[str, Any]] = []
     tree: list[dict[str, Any]] = []
     for chapter in part["chapters"]:
-        start, end = _kp_page_window(chapter)
+        node_id = str(chapter.get("node_id") or "")
+        children = part["by_chapter"].get(node_id, [])
+        (start, end), (start_block, end_block) = _kp_chapter_window(chapter, children)
         node: dict[str, Any] = {
-            "name": str(chapter.get("name") or ""), "page_start": start, "page_end": end,
-            "node_id": str(chapter.get("node_id") or ""),
+            "name": _kp_clean_name(str(chapter.get("name") or "")),
+            "page_start": start, "page_end": end,
+            "node_id": node_id,
             "anchors": _kp_anchors(chapter, book_ref),
         }
+        if start_block is not None:
+            node["start_block"] = start_block
+        if end_block is not None:
+            node["end_block"] = end_block
+        if str(chapter.get("job_id") or ""):
+            node["job_id"] = str(chapter["job_id"])
         summary = str(chapter.get("summary") or "")
         if summary:
             # 空 summary 不提交＝保持主表原值（与 REQ-114 S2 整树重写口径同形）
             node["summary"] = summary
+        narrative = _kp_narrative_ref(course_id, book_ref, chapter.get("narrative_ref"))
+        if narrative:
+            node["narrative_ref"] = narrative
+        if toc_pages:
+            node["meta"] = {"toc_pages": sorted(toc_pages)}
         tree.append(node)
+        chapter_windows.append({"node_id": node_id, "page_start": start, "page_end": end})
     outline = _guard(
         store.upsert_book_catalog, course_id, book_ref, tree,
         domain_id=coords["domain_id"], domain_label=coords["domain_label"],
@@ -1511,15 +1646,23 @@ def _sync_book_knowledge(
             unmatched_outline += len(part["by_chapter"].get(str(chapter.get("node_id")), []))
             continue
         for index, point in enumerate(part["by_chapter"].get(str(chapter["node_id"]), []), start=1):
-            name = str(point.get("name") or "")
+            name = _kp_clean_name(str(point.get("name") or ""))
             node_id = str(point.get("node_id") or "")
             start, end = _kp_page_window(point)
             incoming = merge_anchors(
                 [{"kind": "book", "ref_id": book_ref, "page": start}],
                 _kp_anchors(point, book_ref),
             )
-            source_ref = {"kind": "book", "ref_id": book_ref, "page_start": start,
-                          "page_end": end}
+            source_ref: dict[str, Any] = {
+                "kind": "book", "ref_id": book_ref, "page_start": start, "page_end": end,
+            }
+            start_block, end_block = _kp_block_range(point)
+            if start_block is not None:
+                source_ref["start_block"] = start_block
+            if end_block is not None:
+                source_ref["end_block"] = end_block
+            if str(point.get("job_id") or ""):
+                source_ref["job_id"] = str(point["job_id"])
             existing = by_anchor.get(node_id) if node_id else None
             if existing is None:
                 row = _guard(
@@ -1581,7 +1724,7 @@ def _sync_book_knowledge(
         "excluded": part["excluded"], "source": part["source"],
         "last_promoted_at": _kp_last_promoted_at(store, course_id, book_ref),
         "page_window_mismatch": {
-            "chapters": _kp_page_window_mismatch(outline_before, part["chapters"]),
+            "chapters": _kp_page_window_mismatch(outline_before, chapter_windows),
             "points": _kp_page_window_mismatch(
                 point_rows,
                 [node for nodes in part["by_chapter"].values() for node in nodes],
@@ -2037,6 +2180,87 @@ def sync_course_knowledge_points(request: Request, course_id: str) -> dict[str, 
             },
         },
     }
+
+
+# ---------- 学习面正文读腿（REQ-167：数据根只读，AF 停机也可读） ----------
+
+
+def _book_data_dir(settings: Any, course_id: str, book_id: str) -> Path:
+    """书的数据根目录：复用正文腿的双闸（相对路径、`parsed/` 前缀、不越根）。"""
+    return _narrative_path(settings, f"parsed/{course_id}/{book_id}")
+
+
+def _book_job_id(store: Any, course_id: str, book_id: str) -> str:
+    """书的解析批次号：书目层行 `source_ref.job_id` 优先；无该键时交给目录扫描。"""
+    for row in store.list_outline(course_id, book_id, plane=PLANE_BOOK):
+        ref = row.get("source_ref") or {}
+        if str(ref.get("ref_id") or "") == book_id and str(ref.get("job_id") or ""):
+            return str(ref["job_id"])
+    return ""
+
+
+def _page_file(
+    settings: Any, course_id: str, book_id: str, job_id: str, page_no: int, suffix: str
+) -> Path | None:
+    """在一本书的 `versions/<job>/pages/` 里找该页文件；指针缺席或指向落空时扫批次目录。"""
+    base = _book_data_dir(settings, course_id, book_id)
+    name = f"p{page_no:04d}{suffix}"
+    if job_id:
+        candidate = base / "versions" / job_id / "pages" / name
+        if candidate.is_file():
+            return candidate
+    versions = base / "versions"
+    if versions.is_dir():
+        for child in sorted(versions.iterdir()):
+            candidate = child / "pages" / name
+            if child.is_dir() and candidate.is_file():
+                return candidate
+    return None
+
+
+@router.get("/courses/{course_id}/books/{book_id}/pages/{page_no}")
+def get_book_page_local(request: Request, course_id: str, book_id: str, page_no: int) -> dict[str, Any]:
+    """页正文直读数据根（形状同 8902 页接口）：`page_no` 根侧补写，`image_url` 指本服务页图腿。"""
+    _guard(_store(request).get_course, course_id)
+    store = _optional_knowledge(request)
+    job_id = _book_job_id(store, course_id, book_id) if store is not None else ""
+    path = _page_file(
+        request.app.state.settings, course_id, book_id, job_id, page_no, ".blocks.json"
+    )
+    if path is None:
+        raise HTTPException(
+            status_code=404, detail=f"该页正文不在数据根里：{book_id} 第 {page_no} 页"
+        )
+    try:
+        blocks = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=503, detail=f"数据根页文件不可读：{type(exc).__name__}"
+        ) from exc
+    return {
+        "page_no": page_no,
+        "blocks": blocks,
+        "image_url": str(request.url_for(
+            "get_book_page_image_local",
+            course_id=course_id, book_id=book_id, page_no=page_no,
+        )),
+    }
+
+
+@router.get("/courses/{course_id}/books/{book_id}/pages/{page_no}/image")
+def get_book_page_image_local(
+    request: Request, course_id: str, book_id: str, page_no: int,
+) -> FileResponse:
+    """页图直读数据根（PNG）；与页正文共用批次解析，缺图 404。"""
+    _guard(_store(request).get_course, course_id)
+    store = _optional_knowledge(request)
+    job_id = _book_job_id(store, course_id, book_id) if store is not None else ""
+    path = _page_file(request.app.state.settings, course_id, book_id, job_id, page_no, ".png")
+    if path is None:
+        raise HTTPException(
+            status_code=404, detail=f"该页图片不在数据根里：{book_id} 第 {page_no} 页"
+        )
+    return FileResponse(path, media_type="image/png")
 
 
 # ---------- 长文正文读文件腿（ADR 0026 D5：正文不落库，按 narrative_ref 取） ----------

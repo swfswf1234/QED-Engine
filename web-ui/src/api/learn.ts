@@ -8,6 +8,7 @@
  * - `owner` 不收不回显（D7）：前端不传、不显、不据此分支；学习课程 ID 即共享课程 ID（D4）
  */
 import { api, type ApiRequestOptions } from './client';
+import type { Block, BlocksPage } from './axiom';
 
 /* ---------- 知识探索·星图与知识点主表 ---------- */
 
@@ -84,6 +85,11 @@ export interface KpSourceRef {
   ref_id?: string;
   page_start?: number;
   page_end?: number;
+  /** 块级区间（原页块号空间，REQ-167）：起块 0＝页首不切，止块 -1／缺＝整页止 */
+  start_block?: number;
+  end_block?: number;
+  /** 解析批次号（数据根 `versions/<job>/pages/` 的寻址键） */
+  job_id?: string;
 }
 
 /**
@@ -184,69 +190,6 @@ export function getCourseKnowledge(
     ...opts,
     params: { include_outline: includeOutline ? 'true' : undefined, book: book || undefined },
   });
-}
-
-/** 工作区源行按四值类型的分档（`node_type` 缺席时服务端按 AF 同口径回落） */
-export interface KpSyncSource {
-  total: number;
-  live: number;
-  by_type: { chapter: number; point: number; exercise: number; other: number };
-}
-
-/** 提升同步腿的逐本报告（REQ-144 裁乙；字段正本＝api-contracts.md §⑥ 同步行） */
-export interface KpSyncBook {
-  book_ref: string;
-  ok: boolean;
-  status?: number;
-  skipped_empty: boolean;
-  /** 非教材（习题集／答案本）整本跳过：不起读腿、零写入（REQ-144 T5） */
-  skipped_role?: boolean;
-  /** 章骨架 upsert 读数：`hit`＝跨书命中复用、`aliased/anchored`＝异名与来源锚追加 */
-  chapters: {
-    hit: number; aliased: number; anchored: number; created: number;
-    dropped: number; orphaned_points: number;
-  };
-  /** 点层命中读数：`hit`＝跨书同名合并、`reused`＝本书提升锚复用、`unmatched_outline`＝章未落骨架 */
-  points: {
-    hit: number; aliased: number; anchored: number; created: number;
-    reused: number; skipped: number; unmatched_outline: number;
-  };
-  /** 工作区读数的剔除位；整本按角色跳过者不带（没起读腿就没有这些数） */
-  detached?: number;
-  excluded?: { rejected: number; reference: number; exercise: number; point_rows: number };
-  /** 对账读数（REQ-150 W2）：源行四值分档；角色跳过腿不带 */
-  source?: KpSyncSource;
-  /** 该书主表最近落笔时间（无行＝null） */
-  last_promoted_at?: string | null;
-  /** 本次提升**写库前**主表页窗与工作区现算值不一致的行数；角色跳过腿不带 */
-  page_window_mismatch?: { chapters: number; points: number };
-}
-
-export interface KpSyncResponse {
-  course_id: string;
-  /** 本课标准本（课程声明顺序里第一本教材；REQ-162 W2 记为骨架权威源） */
-  standard_book_id?: string;
-  books: KpSyncBook[];
-  totals: {
-    chapters: {
-      hit: number; aliased: number; anchored: number; created: number;
-      dropped: number; orphaned_points: number;
-    };
-    points: {
-      hit: number; aliased: number; anchored: number; created: number;
-      reused: number; skipped: number; unmatched_outline: number;
-    };
-  };
-}
-
-/** 同步一步的等待上限：整课逐本取在册成品再落笔，真机 4 本／163 条实测 12s，默认 8s 会误报失败。 */
-export const KP_SYNC_TIMEOUT_MS = 120_000;
-
-/** POST …/knowledge-points/sync：把本课各教材的在册成品提升进主表（页头「刷新」的第一步，无请求体） */
-export function syncCourseKnowledge(courseId: string, opts?: ApiRequestOptions): Promise<KpSyncResponse> {
-  return api.post<KpSyncResponse>(
-    `/learn/courses/${courseId}/knowledge-points/sync`, {}, { timeoutMs: KP_SYNC_TIMEOUT_MS, ...opts },
-  );
 }
 
 /* ---------- 课程级知识点合并（REQ-162 W2~W4：标准本 → LLM 提案 → 自动应用） ---------- */
@@ -757,6 +700,36 @@ export interface LearnBookProgress {
   roles?: string[];
   /** 服务端单一判据的派生位：`false`＝习题集／答案本，退出课程学习面（REQ-144 T5）；缺失＝未知，按教材走 */
   textbook?: boolean;
+  /** 书级四态（REQ-167）：none 未开始／curating 梳理中／machine 机器梳理完成／done 人工确认完成 */
+  stage?: BookStage;
+  intro?: string;
+  position?: string;
+  position_label?: string;
+  page_count?: number;
+}
+
+/** 书级四态（书目层统计在根侧派生，AF 停机也可读）：浅绿＝machine，深绿＝done */
+export type BookStage = 'none' | 'curating' | 'machine' | 'done';
+
+/** 本地页正文（8900 直读数据根，形状同 8902 页接口；`markdown` 只在本地腿缺席） */
+export interface LearnPageData {
+  page_no: number;
+  image_url: string;
+  blocks: BlocksPage | Block[] | null;
+  [key: string]: unknown;
+}
+
+/** GET /api/v1/learn/courses/{course_id}/books/{book_id}/pages/{page_no}：正文与页图直读数据根 */
+export function getLearnBookPage(
+  courseId: string,
+  bookId: string,
+  pageNo: number,
+  opts?: ApiRequestOptions,
+): Promise<LearnPageData> {
+  return api.get<LearnPageData>(
+    `/learn/courses/${courseId}/books/${bookId}/pages/${pageNo}`,
+    opts,
+  );
 }
 
 /** 进度响应（`GET …/progress` 与 `derived` 的共同底座；游标＝门游标） */
@@ -839,38 +812,6 @@ export function createLearnCourse(
 /** GET /api/v1/learn/courses/{learn_course_id}：详情聚合（含 derived 与 unit_count） */
 export function getLearnCourse(courseId: string, opts?: ApiRequestOptions): Promise<LearnCourse> {
   return api.get<LearnCourse>(`/learn/courses/${courseId}`, opts);
-}
-
-/** 同步回的教材展示元数据：简介/面向对象由 8902 书行 knowledge_id 联接 8901 教程套得出 */
-export interface SyncBookMeta {
-  ref_id: string;
-  label: string;
-  course_id: string;
-  knowledge_id: string;
-  intro: string;
-  position: string;
-  position_label: string;
-  page_count: number;
-  /** 与 `derived.books` 同判据、同批给出（REQ-144 T5） */
-  roles?: string[];
-  textbook?: boolean;
-}
-
-export interface SyncLearnCoursesResult {
-  synced: number;
-  created: string[];
-  updated: string[];
-  courses: LearnCourse[];
-  books: SyncBookMeta[];
-}
-
-/**
- * POST /api/v1/learn/courses/sync：解析好即同步（书架清单的「刷新」）。
- * 服务端只读物化 `af_books.active_job_id` 非空且课程归属可回查的书；未达者 PASS。
- * 解析侧（8902）不可达＝503，调用方降级为只读既有课程。
- */
-export function syncLearnCourses(opts?: ApiRequestOptions): Promise<SyncLearnCoursesResult> {
-  return api.post<SyncLearnCoursesResult>('/learn/courses/sync', {}, opts);
 }
 
 /** PATCH /api/v1/learn/courses/{id}：改选课态/备注/顺序或整列提交 resources（教材忽略位走此通道） */

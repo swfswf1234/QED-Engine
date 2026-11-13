@@ -42,16 +42,24 @@ export interface BlockListProps {
  * 块图＝整页页图按 bbox 内联裁切（判据 S1 图片面，用户裁决 2026-10-09）：
  * 8900/8902 只暴露页图端点（块图 path 无 HTTP 路由），故用页图 + 百分比裁切，不改子项目。
  * 裁切比例在页图 onLoad 量得自然尺寸后换算（未量出前先出整页预览占位）。
+ * 显示宽＝bbox 宽 / 页宽 × 栏宽（页宽≈整页纸面）——图块与书中比例一致，不铺满栏宽
+ * （2026-11-13 用户令：图片不能过大）。页尺寸优先取数据根 `image_size`，缺位时等 onLoad。
  */
-function ImageCrop({ src, bbox }: { src: string; bbox: [number, number, number, number] }) {
+function ImageCrop({ src, bbox, pageSize }: {
+  src: string;
+  bbox: [number, number, number, number];
+  pageSize?: { w: number; h: number } | null;
+}) {
   const [x0, y0, x1, y1] = bbox;
-  const [page, setPage] = useState<{ w: number; h: number } | null>(null);
+  const [loaded, setLoaded] = useState<{ w: number; h: number } | null>(null);
+  const page = loaded ?? pageSize ?? null;
   const bw = x1 - x0;
   const bh = y1 - y0;
   const boxStyle: React.CSSProperties = {
     position: 'relative',
     display: 'block',
-    width: '100%',
+    width: page && bw > 0 && page.w > 0 ? `${Math.min(100, (bw / page.w) * 100)}%` : '100%',
+    margin: '0 auto',
     overflow: 'hidden',
     border: '1px solid #f0f0f0',
     borderRadius: 4,
@@ -78,7 +86,7 @@ function ImageCrop({ src, bbox }: { src: string; bbox: [number, number, number, 
         style={imgStyle}
         onLoad={(e) => {
           const img = e.currentTarget;
-          if (img.naturalWidth > 0) setPage({ w: img.naturalWidth, h: img.naturalHeight });
+          if (img.naturalWidth > 0) setLoaded({ w: img.naturalWidth, h: img.naturalHeight });
         }}
       />
     </span>
@@ -86,10 +94,15 @@ function ImageCrop({ src, bbox }: { src: string; bbox: [number, number, number, 
 }
 
 /** 块内容节点（流式/版式共用；formula=KaTeX、table=HTML、heading=级别标签、image=页图裁切） */
-function blockBody(block: Block, fontSizePx?: number, pageImageUrl?: string | null): React.ReactNode {
+function blockBody(
+  block: Block,
+  fontSizePx?: number,
+  pageImageUrl?: string | null,
+  pageSize?: { w: number; h: number } | null,
+): React.ReactNode {
   const content = blockText(block);
   if (block.type === 'image' && pageImageUrl && hasBbox(block)) {
-    return <ImageCrop src={pageImageUrl} bbox={block.bbox as [number, number, number, number]} />;
+    return <ImageCrop src={pageImageUrl} bbox={block.bbox as [number, number, number, number]} pageSize={pageSize} />;
   }
   if (block.type === 'formula') {
     // 块级公式恒 display：`\tag` 一类编号式只在 display 合法，按字号猜模式会把它渲成错误节点
@@ -184,7 +197,7 @@ function SymbolRows({ block }: { block: Block }) {
 
 export default function BlockList(props: BlockListProps) {
   const {
-    bookId, pageNo, blocks, edits, renderMode, typography, pageImageUrl,
+    bookId, pageNo, blocks, edits, renderMode, typography, pageImageUrl, imageSize,
     selectedIndex, editMode, submitting, onSelect, onHover, onSubmit,
   } = props;
 
@@ -276,7 +289,7 @@ export default function BlockList(props: BlockListProps) {
             >
               {role === 'toc' ? <TocRows block={b} />
                 : role === 'symbolTable' ? <SymbolRows block={b} />
-                : blockBody(b, st.fontSizePx, pageImageUrl)}
+                : blockBody(b, st.fontSizePx, pageImageUrl, imageSize)}
               {confirmBtn(idx, edits[keys[idx]])}
             </div>
           ));
@@ -317,7 +330,7 @@ export default function BlockList(props: BlockListProps) {
               <EditTags edit={edit} />
               {confirmBtn(idx, edit)}
             </div>
-            {blockBody(b, undefined, pageImageUrl)}
+            {blockBody(b, undefined, pageImageUrl, imageSize)}
           </div>
         );
         return (

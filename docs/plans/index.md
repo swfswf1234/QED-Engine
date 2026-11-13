@@ -1,7 +1,7 @@
 # 计划索引
 
 状态：Current
-最后更新：2026-11-10
+最后更新：2026-11-13
 
 本目录保存对应**进行中任务的讨论与计划**（不确定文档，ADR 0010）；待评审设计随计划承载，
 确定后按 [ADR 0011](../history/adr/v0.1/0011-pending-design-location.md) 迁入 `design/` 或合并固定文档。
@@ -49,6 +49,7 @@
   本节自 2026-10-25 起承载 ARCH-025 分线的全部小任务行、2026-11-06 起另承载知识点梳理段细则行（在册含 REQ-099／141／139／138／140／143／152／145／150／157／159 等，行内回指所属分线或梳理段；REQ-116／142／144／153／ARCH-027-M3 已关闭归档）——  用户裁决「该轮一个总线写明本轮结束条件＋三个分线写具体的三个大任务，大任务分下来的小任务都在普通轮」，  2026-10-24 那版「五枚行收拢进 ARCH-025 节」的形态同日作废
 
 ## 已归档计划（2026-11）
+- [学习面只读共享表与数据根（learn-face-shared-table-and-data-root）](../history/plans/2026-11/2026-11-13-learn-face-shared-table-and-data-root.md)（REQ-167，**Achieved** 2026-11-13 关闭：课程学习面运行时去 AF——书架／工作台／正文／章导读只读共享表、8900 专用表与数据根；书级 stage 根侧按书目层统计派生，书架只放行 machine／done；提升腿补 `start_block`／`end_block`／`job_id`／`narrative_ref` 与章窗派生；8900 新增本地正文／页图／导读三腿；同日复验补修页眉页脚恒隐藏与图块按页内比例出图。S1~S6 全达成：AF 停机六腿 200、sync 幂等 `created=0`、962 passed／contract 94／vitest 1166／build `index-DB7Zk6r3.js` 与 8903 一致、三档宽度 1600／1200／860 实测；Retain 归档）
 - [知识点梳理模块总任务・链路断点定档与逐段承载（kp-curation-module-master-task）](../history/plans/2026-11/2026-11-03-kp-curation-module-master-task.md)（REQ-151，**Achieved** 2026-11-10 关闭：六段承载表逐段唯一在册行、F1／F2 七项断链逐条归位（F1-1／F1-4→REQ-148，F1-2→REQ-152，F1-3→REQ-150 W5，F2-5 由 AF D-13 读面折叠吸收，F2-6→REQ-145／REQ-162，F2-7→REQ-161 S1＋REQ-150 S1）、F2-5 只读探针读数在壳；S1~S5 全达成，门禁唯一红为并行保活 `scripts/image-model/.keepalive.pid`；Retain 归档）
 - [块类型人工标注通路、页域几何识别与 Axiom-Flow 取材回放（block-label-and-furniture-identification）](../history/plans/2026-11/2026-10-26-block-label-and-furniture-identification.md)（REQ-142，**Achieved** 2026-11-07 关闭：块类型改判经同一 PUT 落 `af_operations`、版式态十枚下拉与回显、AF 取证腿消费改判不吃页眉、跨页重复线页域纯函数；S1~S5 按用例与两侧门禁全达成，W1／W4／W8 真机读数按用户裁决转入 REQ-159；Retain 归档）
 - [课程学习面接梳理成品・最简核心阅读闭环（learn-course-clean-reading-core）](../history/plans/2026-11/2026-10-30-learn-course-clean-reading-core.md)（REQ-144，**Achieved** 2026-11-07 关闭：纯净目录两层过滤、干净正文零指导语、右栏批注四段闭集、推进三枚居中置底、阅读单位单通路；demo 门 2026-10-31 真机走通（19 章／163 条、40 枚请求全 200 且只指 8900、控制台零报错）；W11 内容批按 2026-11-05 用户令归 REQ-150 W3／W9；Retain 归档）

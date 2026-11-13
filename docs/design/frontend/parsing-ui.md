@@ -315,9 +315,11 @@ interface ParsingStore {
   KaTeX——存量产物的 `latex` 字段可能自带引擎定界符，KaTeX 视 `$` 为解析错误、整块回退原文显示；
   剥后内部仍含同种定界符则保留原文不误剥；
 - **image 块＝整页页图内联裁切**：`BlockList` 可选入参 `pageImageUrl`（该页页图
-  `GET /books/{id}/pages/{no}/image`）在位、且块带合法 `bbox` 时出裁切图——容器
-  `aspect-ratio = bbox 宽/高` + `overflow: hidden`，内层图按「页尺寸 / bbox 尺寸」百分比定位
+  `GET /books/{id}/pages/{no}/image`）在位、且块带合法 `bbox` 时出裁切图——容器宽＝
+  `bbox 宽 / 页宽 × 栏宽`（页宽取页数据 `image_size`，缺位时等 `onLoad` 自然尺寸；上限 100% 栏宽、
+  居中），`aspect-ratio = bbox 宽/高` + `overflow: hidden`，内层图按「页尺寸 / bbox 尺寸」百分比定位
   （`width = pageW/bw`、`left = −x0/bw`，纵向同理），位移与尺寸全为容器百分比故随栏宽自适应；
+  图块与书中比例一致、不铺满栏宽（2026-11-13 用户令）。
   `pageImageUrl` 缺位或 `bbox` 缺失/非有限值时**回退题注文字**，不出 NaN 样式。
   块级图资产（`path: pages/images/<sha>.jpg`）无 HTTP 路由（8900/8902 只暴露整页页图端点），
   故页图裁切是图片回原样的唯一现行通路；引擎侧提供块图端点后改直取（跨项目请求走 REQ-099 通道）；

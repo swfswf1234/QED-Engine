@@ -1,16 +1,15 @@
 /**
  * 学习域契约层封装用例（v1.0 三张化后的读源/写腿形状）
- * 守护五件事：生成腿超时＝600s（一次一条，不透默认 8s；与网关 `QED_LLM_TIMEOUT` 同值，
- * 客户单腿短于服务端只会在成品已落库后误报失败）；提升同步腿超时＝120s
- * （真机整课逐本取数实测 12s，默认 8s 会把跑成功的同步误报成失败）；知识点总览的 `include_outline`
+ * 守护四件事：生成腿超时＝600s（一次一条，不透默认 8s；与网关 `QED_LLM_TIMEOUT` 同值，
+ * 客户单腿短于服务端只会在成品已落库后误报失败）；知识点总览的 `include_outline`
  * 只在点名时带上（默认序列腿不带整树）；落笔与备注走同一枚 progress 写请求；
  * 知识点主表的列／登记／改只发被点名的键（缺席与显式 null 两件事）。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANNOTATION_TIMEOUT_MS, applyCourseMerge, createKnowledgePoint, generateAnnotation,
-  getCourseKnowledge, getPointNarrative, KP_SYNC_TIMEOUT_MS, listKnowledgePoints,
-  patchKnowledgePoint, setLearnProgress, syncCourseKnowledge,
+  getCourseKnowledge, getPointNarrative, listKnowledgePoints,
+  patchKnowledgePoint, setLearnProgress,
 } from './learn';
 import { ApiError, API_BASE } from './client';
 import { mockFetch } from '../test/setup';
@@ -66,29 +65,6 @@ describe('学习域端点封装（生成超时口径＋读源改道＋落笔写�
     }));
     const out = await generateAnnotation({ course_id: 'lc-ma', target_kind: 'point', kp_id: 'p1', part: 'annotation' });
     expect(out.point?.angles).toEqual([{ angle: 'summary', note: '本条总结' }]);
-  });
-
-  it('同步腿 POST 到本课的 knowledge-points/sync（页头「刷新」的第一步）', async () => {
-    mockFetch.mockImplementation(() => jsonResponse({ course_id: 'ma', books: [], totals: { chapters: {}, points: {} } }));
-    await syncCourseKnowledge('ma');
-    expect(mockFetch.mock.calls[0][0]).toBe(`${API_BASE}/learn/courses/ma/knowledge-points/sync`);
-    expect(mockFetch.mock.calls[0][1].method).toBe('POST');
-  });
-
-  it('同步腿按 120s 超时：整课逐本取数真机 12s，默认 8s 会把跑通的同步误报成失败', async () => {
-    vi.useFakeTimers();
-    mockFetch.mockImplementation((_url: string, init?: { signal?: AbortSignal }) => new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-    }));
-    let caught: unknown = null;
-    const pending = syncCourseKnowledge('ma').catch((err) => { caught = err; });
-    await vi.advanceTimersByTimeAsync(KP_SYNC_TIMEOUT_MS - 1);
-    expect(caught).toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
-    await pending;
-    expect(caught).toBeInstanceOf(ApiError);
-    expect((caught as ApiError).kind).toBe('timeout');
-    expect((caught as ApiError).message).toContain(`${KP_SYNC_TIMEOUT_MS}ms`);
   });
 
   it('知识点总览默认不带整树，点名才带 include_outline=true；带 book 时读该书书目层（REQ-166）', async () => {

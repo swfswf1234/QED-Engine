@@ -229,24 +229,34 @@ def _from_json(value: Any) -> Any:
 
 
 def flatten_outline(tree: list[dict[str, Any]], book_ref: str) -> list[dict[str, Any]]:
-    """目录树前序展开为写库行（父指针按索引回指，两表存储与端点校验共用同一展开口径）。"""
+    """目录树前序展开为写库行（父指针按索引回指，两表存储与端点校验共用同一展开口径）。
+
+    `source_ref` 除页窗外还承接块级区间与批次号（REQ-167：学习面按块切段、按批次读数据根）；
+    章导读指针（`narrative_ref`）与章行 `meta`（如 `toc_pages`）按显式提交直落。
+    """
     flat: list[dict[str, Any]] = []
 
     def _walk(nodes: list[Any], parent_idx: int | None, depth: int) -> None:
         for node in nodes:
             idx = len(flat)
+            ref: dict[str, Any] = {
+                "kind": "book",
+                "ref_id": book_ref,
+                "page_start": int(node["page_start"]),
+                "page_end": int(node["page_end"]),
+            }
+            for key in ("start_block", "end_block"):
+                if isinstance(node.get(key), int):
+                    ref[key] = node[key]
+            if str(node.get("job_id") or ""):
+                ref["job_id"] = str(node["job_id"])
             flat.append(
                 {
                     "name": str(node["name"]),
                     "depth": depth,
                     "parent_idx": parent_idx,
                     "parent_kp_id": None,
-                    "source_ref": {
-                        "kind": "book",
-                        "ref_id": book_ref,
-                        "page_start": int(node["page_start"]),
-                        "page_end": int(node["page_end"]),
-                    },
+                    "source_ref": ref,
                 }
             )
             if node.get("summary") is not None:
@@ -259,10 +269,48 @@ def flatten_outline(tree: list[dict[str, Any]], book_ref: str) -> list[dict[str,
                 flat[idx]["anchors"] = [
                     dict(anchor) for anchor in node["anchors"] if isinstance(anchor, dict)
                 ]
+            if str(node.get("narrative_ref") or ""):
+                flat[idx]["narrative_ref"] = str(node["narrative_ref"])
+            if isinstance(node.get("meta"), dict) and node["meta"]:
+                flat[idx]["meta"] = dict(node["meta"])
             _walk(node.get("children") or [], idx, depth + 1)
 
     _walk(tree, None, 1)
     return flat
+
+
+def book_stats_from_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """书级统计（REQ-167 W3）：书目层活行的行数·确认数·空总结数·未定位数＋目录页集合。
+
+    统计域＝未驳回的 outline／point 行（与 AF `_kp_stage` 同口径）；未定位＝锚非空且全停
+    目录页（目录页集合取章行 `meta.toc_pages`，缺席时不判未定位）。
+    """
+    live = [row for row in rows if str(row.get("confirm_state") or "") != CONFIRM_REJECTED]
+    toc_pages: set[int] = set()
+    for row in live:
+        if str(row.get("node_kind") or "") != "outline":
+            continue
+        pages = (row.get("meta") or {}).get("toc_pages")
+        if isinstance(pages, list):
+            toc_pages.update(page for page in pages if isinstance(page, int))
+
+    def _on_toc(row: dict[str, Any]) -> bool:
+        pages = [
+            anchor.get("page")
+            for anchor in (row.get("anchors") or [])
+            if isinstance(anchor, dict) and isinstance(anchor.get("page"), int)
+        ]
+        return bool(pages) and all(page in toc_pages for page in pages)
+
+    return {
+        "rows": len(live),
+        "endorsed_rows": sum(
+            1 for row in live if str(row.get("confirm_state") or "") == CONFIRM_CONFIRMED
+        ),
+        "blank_summaries": sum(1 for row in live if not str(row.get("summary") or "").strip()),
+        "unlocated_rows": sum(1 for row in live if toc_pages and _on_toc(row)),
+        "toc_pages": sorted(toc_pages),
+    }
 
 
 def _row_to_dict(row: dict[str, Any] | None) -> dict[str, Any]:
@@ -847,7 +895,7 @@ class MySQLKnowledgeStore:
             with conn.cursor(pymysql.cursors.DictCursor) as cursor:
                 cursor.execute(
                     "SELECT kp_id, parent_kp_id, from_detail_id, name, norm_key, anchors, "
-                    "source_ref, summary, order_hint FROM qed_knowledge_point "
+                    "source_ref, summary, order_hint, narrative_ref, meta FROM qed_knowledge_point "
                     "WHERE node_kind='outline' AND course_id=%s AND book_ref=%s "
                     "AND plane='book' FOR UPDATE",
                     (course_id, book_ref),
@@ -878,7 +926,8 @@ class MySQLKnowledgeStore:
                             "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
                             " %(course_label)s, 'outline', %(parent)s, %(depth)s, %(book_ref)s, "
                             " %(name)s, %(aliases)s, %(norm_key)s, NULL, %(hint)s, %(summary)s, "
-                            " '', NULL, %(source_ref)s, %(anchors)s, %(from_detail_id)s, NULL, "
+                            " %(narrative_ref)s, NULL, %(source_ref)s, %(anchors)s, "
+                            " %(from_detail_id)s, %(meta)s, "
                             " %(confirm_state)s, 'book', %(writer)s, %(writer)s, %(now)s, %(now)s)",
                             {
                                 "kp_id": kp_id, "parent": node["parent_kp_id"],
@@ -888,9 +937,11 @@ class MySQLKnowledgeStore:
                                 "name": node["name"], "aliases": _to_json([]),
                                 "norm_key": key, "hint": index + 1,
                                 "summary": node.get("summary", ""),
+                                "narrative_ref": str(node.get("narrative_ref") or ""),
                                 "source_ref": _to_json(node["source_ref"]),
                                 "anchors": _to_json(node.get("anchors") or []),
                                 "from_detail_id": node_id or None,
+                                "meta": _to_json(node["meta"]) if node.get("meta") else None,
                                 "confirm_state": CONFIRM_UNCONFIRMED,
                                 "writer": WRITER, "now": now,
                             },
@@ -927,6 +978,16 @@ class MySQLKnowledgeStore:
                     if str(node.get("summary") or "").strip():
                         sets.append("summary=%(summary)s")
                         params["summary"] = str(node["summary"])
+                    incoming_ref = str(node.get("narrative_ref") or "")
+                    if incoming_ref and incoming_ref != str(row.get("narrative_ref") or ""):
+                        sets.append("narrative_ref=%(narrative_ref)s")
+                        params["narrative_ref"] = incoming_ref
+                    incoming_meta = dict(node.get("meta") or {})
+                    if incoming_meta:
+                        merged_meta = {**dict(row.get("meta") or {}), **incoming_meta}
+                        if merged_meta != dict(row.get("meta") or {}):
+                            sets.append("meta=%(meta)s")
+                            params["meta"] = _to_json(merged_meta)
                     if node_id and not row.get("from_detail_id"):
                         sets.append("from_detail_id=%(from_detail_id)s")
                         params["from_detail_id"] = node_id
@@ -940,6 +1001,22 @@ class MySQLKnowledgeStore:
         finally:
             conn.close()
         return {**stats, "ids": ids}
+
+    def book_knowledge_stats(self, course_id: str, book_ref: str) -> dict[str, Any]:
+        """书目层统计（REQ-167 W3）：学习面书级四态在根侧派生，AF 停机也可读。"""
+        conn = self._connect()
+        try:
+            with conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                cursor.execute(
+                    "SELECT node_kind, summary, anchors, confirm_state, meta "
+                    "FROM qed_knowledge_point "
+                    "WHERE course_id=%s AND book_ref=%s AND plane='book'",
+                    (course_id, book_ref),
+                )
+                rows = [_row_to_dict(row) for row in cursor.fetchall()]
+        finally:
+            conn.close()
+        return book_stats_from_rows(rows)
 
     def patch_point(self, kp_id: str, **fields: Any) -> dict[str, Any]:
         """白名单改列（parent_kp_id / name / order_hint / summary / type / confirm_state），归属与改名不重开确认。

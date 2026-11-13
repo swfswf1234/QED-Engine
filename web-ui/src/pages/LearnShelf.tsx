@@ -1,12 +1,13 @@
 /**
  * 学习中心 · 书架清单（`#/learn`，REQ-117 W8 重设计）
- * - 清单＝服务端同步结果：`POST /api/v1/learn/courses/sync`（解析好即物化，未解析者 PASS），
- *   界面不再新建学习课程；页头「刷新」即重新同步
+ * - 清单＝共享表直读：`GET /api/v1/learn/courses`（书目层最新，进场零写入、不再调同步腿）；
+ *   页头「刷新」即重新列清单
  * - 课程行标题＝共享表正式名称（`qed_course.name`，目录不可达时服务端回落 course_id）
- * - 教材＝课程下横排小卡片：学习进度（derived.books 教材级）+ 简介 + 面向对象档位（入门/深入…）
+ * - 教材＝课程下横排小卡片：可进者（书级 stage＝machine／done）显示教材级进度＋简介＋面向对象档位；
+ *   未完成教材＝灰卡不可进、不显示梳理进度（整理完成后再点亮）
  * - 忽略＝教材级 `dismissed`（resources JSON 键，零 DDL），卡片收起后可在「已忽略」区按回来
  * - 领域框在标题行右侧，默认第一个领域（REQ-117 C13）；页头三按钮＝使用手册 / 刷新 / 返回
- * - 数据一律经 8900（ADR 0007）；8900 不可达降级空态、解析侧不可达只列既有课程，均不白屏
+ * - 数据一律经 8900（ADR 0007），运行时不依赖解析服务；8900 不可达降级空态、不白屏
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -20,11 +21,10 @@ import AppHeader from '../components/AppHeader';
 import HelpModal from '../components/HelpModal';
 import { describeError } from '../api/client';
 import {
-  listLearnCourses, patchLearnCourse, syncLearnCourses,
-  type CourseResource, type LearnBookProgress, type LearnCourse, type SyncBookMeta,
+  getStarMap, listLearnCourses, patchLearnCourse,
+  type CourseResource, type LearnBookProgress, type LearnCourse, type StarMapDomain,
 } from '../api/learn';
-import { getStarMap, type StarMapDomain } from '../api/learn';
-import { nonTextbookRefs } from '../stores/learnWorkbench';
+import { bookEnterable, nonTextbookRefs } from '../stores/learnWorkbench';
 
 const { Title, Text } = Typography;
 
@@ -113,35 +113,28 @@ export default function LearnShelf() {
   const navigate = useNavigate();
   const [courses, setCourses] = useState<LearnCourse[]>([]);
   const [domains, setDomains] = useState<StarMapDomain[]>([]);
-  const [meta, setMeta] = useState<Record<string, SyncBookMeta>>({});
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [syncNote, setSyncNote] = useState<string | null>(null);
   const [domain, setDomain] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
 
   const activeDomain = domain ?? domains[0]?.domain_id ?? ALL_DOMAINS;
 
-  /** 进场与「刷新」＝同步后列清单：同步是写操作，失败（解析侧离线）回落只读既有课程 */
+  /** 进场与「刷新」＝只读取清单（共享表最新）；星图只贡献领域名与排序坐标，取不到不挡清单 */
   const reload = useCallback(async () => {
     setSyncing(true);
     setError(null);
-    setSyncNote(null);
     try {
-      const [result, star] = await Promise.all([syncLearnCourses(), getStarMap()]);
-      setCourses(result.courses);
-      setDomains(star.domains);
-      setMeta(Object.fromEntries(result.books.map((book) => [book.ref_id, book])));
+      const courseList = await listLearnCourses();
+      setCourses(courseList.courses);
     } catch (err) {
-      // 同步或星图任一失败：清单仍可展示，改为只读既有课程（独立性铁律：降级不白屏）
-      setSyncNote(describeError(err));
-      try {
-        const courseList = await listLearnCourses();
-        setCourses(courseList.courses);
-      } catch (innerErr) {
-        setError(describeError(innerErr));
-      }
+      setError(describeError(err));
+    }
+    try {
+      setDomains((await getStarMap()).domains);
+    } catch {
+      // 星图坐标取不到：清单仍按课程名列，不挡可读教材
     } finally {
       setSyncing(false);
       setLoading(false);
@@ -161,7 +154,6 @@ export default function LearnShelf() {
   );
   const bookProgress = (course: LearnCourse, refId: string): LearnBookProgress | undefined =>
     course.derived.books.find((book) => book.ref_id === refId);
-
   const openWorkbench = (course: LearnCourse, refId: string) => {
     navigate(`/learn/c/${course.learn_course_id}?book=${refId}`);
   };
@@ -215,7 +207,7 @@ export default function LearnShelf() {
           </Space>
         </div>
         <Text type="secondary">
-          书架清单按领域列出您的课程与教材：每本显示学到哪儿，可进入学习，也可先忽略。
+          书架清单按领域列出您的课程与教材：整理好的可进入学习；还在整理的显示为灰卡，整理完成后可用。
         </Text>
 
         {error && (
@@ -226,15 +218,6 @@ export default function LearnShelf() {
             message="清单暂时打不开"
             description="暂未能读取您的书架。其他界面不受影响，可稍后点「重试」。"
             action={<Button size="small" onClick={() => void reload()}>重试</Button>}
-          />
-        )}
-        {!error && syncNote && (
-          <Alert
-            style={{ margin: '12px 0' }}
-            type="info"
-            showIcon
-            message="暂时读不到新准备的教材"
-            description="已按现有清单列出，稍后点「刷新」会自动补齐。"
           />
         )}
 
@@ -270,36 +253,41 @@ export default function LearnShelf() {
                   <Row gutter={[12, 12]}>
                     {shown.map((resource) => {
                       const progress = bookProgress(course, resource.ref_id);
-                      const info = meta[resource.ref_id];
+                      const enterable = bookEnterable(progress?.stage);
                       return (
                         <Col key={resource.ref_id} xs={24} sm={12} lg={8} xxl={6}>
                           <Card
                             size="small"
-                            title={resource.label}
+                            title={enterable ? resource.label : <Text type="secondary">{resource.label}</Text>}
                             data-testid={`shelf-book-${resource.ref_id}`}
-                            extra={info?.position_label
-                              ? <Tag color="geekblue">{info.position_label}</Tag>
+                            data-stage={progress?.stage ?? ''}
+                            style={enterable ? undefined : { background: '#fafafa', borderColor: '#e5e5e5' }}
+                            extra={progress?.position_label
+                              ? <Tag color={enterable ? 'geekblue' : 'default'}>{progress.position_label}</Tag>
                               : <Tag>未标面向对象</Tag>}
                           >
                             <Space direction="vertical" size={6} style={{ width: '100%' }}>
-                              <Tooltip title={info?.intro || '暂无简介'}>
+                              <Tooltip title={progress?.intro || '暂无简介'}>
                                 <div style={{ minHeight: 40 }}>
                                   <Text type="secondary" style={{ fontSize: 12 }}>
-                                    {info?.intro
-                                      ? `${info.intro.slice(0, 60)}${info.intro.length > 60 ? '…' : ''}`
+                                    {progress?.intro
+                                      ? `${progress.intro.slice(0, 60)}${progress.intro.length > 60 ? '…' : ''}`
                                       : '暂无简介'}
                                   </Text>
                                 </div>
                               </Tooltip>
-                              <Progress
-                                percent={progress?.percent ?? 0}
-                                size="small"
-                                format={() => `${progress?.done ?? 0}/${progress?.total ?? 0} 条`}
-                              />
+                              {enterable && (
+                                <Progress
+                                  percent={progress?.percent ?? 0}
+                                  size="small"
+                                  format={() => `${progress?.done ?? 0}/${progress?.total ?? 0} 条`}
+                                />
+                              )}
                               <Space size={6}>
                                 <Button
                                   size="small"
                                   type="primary"
+                                  disabled={!enterable}
                                   onClick={() => openWorkbench(course, resource.ref_id)}
                                 >
                                   进入学习
@@ -312,6 +300,9 @@ export default function LearnShelf() {
                                   忽略
                                 </Button>
                               </Space>
+                              {!enterable && (
+                                <Text type="secondary" style={{ fontSize: 12 }}>整理完成后可进入学习</Text>
+                              )}
                             </Space>
                           </Card>
                         </Col>

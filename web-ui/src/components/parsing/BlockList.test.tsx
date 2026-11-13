@@ -389,6 +389,32 @@ describe('image 块＝页图 bbox 内联裁切（S1 图片面）', () => {
     expect(screen.getByText('图 1 示意')).toBeTruthy();
   });
 
+  it('图宽按 bbox 占页宽比例收窄（页尺寸来自数据根 image_size），不铺满栏宽', () => {
+    render(
+      <BlockList
+        bookId="b" pageNo={32} blocks={imageBlocks} edits={{}}
+        renderMode="layout" imageSize={{ w: 1000, h: 2000 }} selectedIndex={-1} editMode={false}
+        typography={DEFAULT_TYPOGRAPHY} pageImageUrl={PAGE_IMAGE}
+        onSelect={() => {}} onSubmit={vi.fn(async () => true)}
+      />,
+    );
+    const box = screen.getByAltText('块图（页图裁切）').parentElement as HTMLElement;
+    // bbox 宽 400 / 页宽 1000 = 40%
+    expect(parseFloat(box.style.width)).toBeCloseTo(40, 5);
+    expect(box.style.aspectRatio && parseFloat(box.style.aspectRatio)).toBeCloseTo(2, 5);
+  });
+
+  it('页尺寸未知：先按栏宽占位，量得自然尺寸后同样收窄到 40%', () => {
+    renderImage(PAGE_IMAGE);
+    const img = screen.getByAltText('块图（页图裁切）') as HTMLImageElement;
+    const box = img.parentElement as HTMLElement;
+    expect(box.style.width).toBe('100%');
+    Object.defineProperty(img, 'naturalWidth', { value: 1000, configurable: true });
+    Object.defineProperty(img, 'naturalHeight', { value: 2000, configurable: true });
+    fireEvent.load(img);
+    expect(parseFloat(box.style.width)).toBeCloseTo(40, 5);
+  });
+
   it('bbox 缺失或非有限值时不裁切（回退题注，避免 NaN 样式）', () => {
     render(
       <BlockList

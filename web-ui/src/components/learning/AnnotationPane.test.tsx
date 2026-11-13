@@ -1,10 +1,10 @@
 /**
  * 右栏「批注」四段闭集单测（REQ-144 W5·设计正本 §6）：
- * 段① 本章总结＝章行 `summary` 直读／段② 本章学习导读＝章行提升锚 `from_detail_id` 走 8900 透传读腿／
+ * 段① 本章总结＝章行 `summary` 直读／段② 本章学习导读＝章行 `kp_id` 走 8900 长文读腿（数据根只读）／
  * 段③ 知识点总结＝该 point 行 `summary`（选中整章不出现）／段④ 记录＝kp 行 `learner_note`（唯一可写段）。
  * 学习面只展示（2026-11-05 用户令）：成品缺位时整段（含段题）不渲染——零占位句、零生成钮、零写入；
  * 三处成品的生成与修改全归知识点梳理屏详情面。
- * 段② 的门与取数键同一个锚，锚空即整段不出现，透传回 `exists=false` 或读腿失败只藏正文。
+ * 段② 的读腿回 `available=false` 或失败只藏正文。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -23,11 +23,10 @@ function jsonResponse(body: unknown, status = 200) {
   );
 }
 
-/** 章行：默认带提升锚（＝提升腿的成品），`from_detail_id: ''` 用于人工目录章 */
+/** 章行：提升成品带 kp_id（段② 的取数键），`summary` 空用于人工目录章 */
 const CHAPTER: PointChapter = {
   node_kind: 'outline', unit_id: 'kp:c1', kp_id: 'c1', name: '第1章 实数', point_count: 2, book_ref: 'b05',
   source_ref: { ref_id: 'b05', page_start: 5, page_end: 20 }, summary: '', key_points: [],
-  from_detail_id: 'afkp-c1',
 };
 
 function point(overrides: Partial<PointUnit> = {}): PointUnit {
@@ -50,9 +49,10 @@ const hub = {
   /** 章级与条级成品位：本面只读，改动只来自梳理屏 */
   chapterSummary: '本章把实数分成序与完备两条线',
   pointSummary: '先定义绝对值，再列它的三条性质',
-  /** 段② 读腿回执：默认可读的章导读正文 */
+  /** 段② 读腿回执：默认可读的章导读正文（8900 本地长文腿，数据根只读） */
   narrative: () => jsonResponse({
-    node_id: 'afkp-c1', narrative_ref: 'intro.md', exists: true, content: '本章从实数的三条线讲起', bytes: 30, rev: 1,
+    kp_id: 'c1', narrative_ref: 'parsed/ma/b05/kp/intro.md', available: true,
+    content: '本章从实数的三条线讲起', reason: '', bytes: 30,
   }),
 };
 
@@ -85,12 +85,13 @@ function routes() {
   hub.chapterSummary = '本章把实数分成序与完备两条线';
   hub.pointSummary = '先定义绝对值，再列它的三条性质';
   hub.narrative = () => jsonResponse({
-    node_id: 'afkp-c1', narrative_ref: 'intro.md', exists: true, content: '本章从实数的三条线讲起', bytes: 30, rev: 1,
+    kp_id: 'c1', narrative_ref: 'parsed/ma/b05/kp/intro.md', available: true,
+    content: '本章从实数的三条线讲起', reason: '', bytes: 30,
   });
   mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`);
     const body = init?.body ? JSON.parse(String(init.body)) : {};
-    if (url.includes('/kp/nodes/')) return hub.narrative();
+    if (url.includes('/learn/knowledge-points/') && url.endsWith('/narrative')) return hub.narrative();
     if (url.includes('/learn/courses/ma/progress')) {
       if (init?.method === 'POST') {
         hub.posted = body;
@@ -170,28 +171,20 @@ describe('段① 本章总结（直读章行 summary，缺位整段不渲染）'
   });
 });
 
-describe('段② 本章学习导读（取数键与门同为章行提升锚 `from_detail_id`）', () => {
+describe('段② 本章学习导读（取数键＝章行 kp_id，8900 本地长文腿）', () => {
   beforeEach(() => {
     routes();
     presetState();
   });
 
-  it('锚在、正文在：按锚打透传读腿并渲染正文', async () => {
+  it('章行在、正文在：按 kp_id 打本服务长文腿并渲染正文', async () => {
     withProvider(<ChapterNotePane />);
     expect(await screen.findByTestId('chapter-intro')).toHaveTextContent('本章从实数的三条线讲起');
-    expect(calls.some((c) => c.includes('/kp/nodes/afkp-c1/narrative'))).toBe(true);
+    expect(calls.some((c) => c.includes('/learn/knowledge-points/c1/narrative'))).toBe(true);
+    expect(calls.filter((c) => c.includes('/kp/nodes/'))).toEqual([]);
   });
 
-  it('锚空（人工目录章）＝段②整段不出现且零请求', async () => {
-    presetState({ chapters: [{ ...CHAPTER, summary: '本章把实数分成序与完备两条线', from_detail_id: '' }] });
-    withProvider(<ChapterNotePane />);
-    await waitFor(() => expect(screen.getByTestId('chapter-summary')).toBeInTheDocument());
-    expect(screen.queryByText('本章学习导读')).toBeNull();
-    expect(screen.queryByTestId('chapter-intro')).toBeNull();
-    expect(calls.filter((c) => c.includes('/kp/nodes/'))).toHaveLength(0);
-  });
-
-  it('透传回 exists=false（指针悬空）＝段②不渲染，段①照常', async () => {
+  it('导读缺位（读腿 available=false）＝段②不渲染，段①照常', async () => {
     hub.narrative = () => jsonResponse({
       node_id: 'afkp-c1', narrative_ref: 'gone.md', exists: false, content: '', bytes: 0, rev: 1,
     });

@@ -11,6 +11,7 @@
 失效后果：星图与知识点页按错误形状联调，主表直登记门与长文指针闸失守
 """
 
+import json
 import time
 
 import httpx
@@ -1426,6 +1427,8 @@ def test_mysql_patch_point_merges_meta_under_dict_cursor(monkeypatch):
 
 SYNC_BOOK_A = "mathanalysis-b05"
 SYNC_BOOK_B = "mathanalysis-b12"
+# 本书目录页集合（AF 批次账 `outline_toc_pages`；提升腿据此落 `meta.toc_pages` 供根侧 stage 派生）
+SYNC_TOC_PAGES = [3, 4]
 _UNSET = object()
 
 
@@ -1433,12 +1436,14 @@ def _af(
     node_id, name, *, depth, parent_id=None, kind="outline", status="candidate",
     role="knowledge", summary="", pages=(12, 14), anchors=_UNSET, narrative_ref="",
     order_hint=1, book=SYNC_BOOK_A, node_type=_UNSET, toc_kind="", confirmed=0,
+    start_block=None, end_block=None,
 ):
     """造一枚 `af_kp` 工作区行（形状照现网 ④ 透传读数：锚的 ref_id 是页 id 不是书 id）。
 
     `node_type` 默认不发键（＝上游旧形态，供 ADR 0028 的回落判据用例）；显式给值时按现网
     ④ 派生键形状带上。`toc_kind` 默认空串（现网知识行为空，习题行取 `exercise`）。
     `confirmed`＝梳理侧人工位（现网读数全 0，ADR 0027 取证）。
+    `start_block`／`end_block`＝块级区间（原页块号空间，REQ-167 提升腿落 `source_ref`）。
     """
     start, end = pages if pages is not None else (None, None)
     if anchors is _UNSET:
@@ -1461,6 +1466,8 @@ def _af(
     if pages is not None:
         row["page_start"] = start
         row["page_end"] = end
+    row["start_block"] = start_block
+    row["end_block"] = end_block
     return row
 
 
@@ -1504,6 +1511,7 @@ def _sync_client(monkeypatch, store, workspace=None, *, fail=None, offline=False
     monkeypatch.setattr(
         tracker_client.TrackerClient, "list_books", lambda self, **kw: book_roles or []
     )
+    monkeypatch.setattr(tracker_client.TrackerClient, "list_knowledge", lambda self, **kw: [])
     rows = _clean_workspace() if workspace is None else workspace
     errors = {} if fail is None else fail
 
@@ -1512,6 +1520,12 @@ def _sync_client(monkeypatch, store, workspace=None, *, fail=None, offline=False
             raise httpx.ConnectError("axiom down", request=request)
         parts = request.url.path.split("/")
         book_id = parts[parts.index("books") + 1]
+        if "kp-jobs" in parts:
+            # 目录批次账：提升腿只读 `ledger.result.outline_toc_pages` 落章行 meta（REQ-167 W2）
+            return httpx.Response(200, json={
+                "gen_batch": parts[-1],
+                "ledger": {"result": {"outline_toc_pages": SYNC_TOC_PAGES}},
+            })
         if book_id in errors:
             return httpx.Response(errors[book_id], json={"detail": "上游点名"})
         return httpx.Response(200, json={"book_id": book_id, "nodes": rows.get(book_id, []),
@@ -1660,16 +1674,16 @@ def test_sync_reports_reconcile_readings(monkeypatch, store):
     rows = [row for row in store.points.values() if row["course_id"] == "math_analysis"]
     assert stamp == max(str(row["updated_at"]) for row in rows)
 
-    # 第二次提升前改掉工作区章／点页窗：对拍读数出 1＋1，落笔后主表按工作区刷新
-    ws[SYNC_BOOK_A][0]["page_start"], ws[SYNC_BOOK_A][0]["page_end"] = 9, 41
-    ws[SYNC_BOOK_A][1]["page_start"], ws[SYNC_BOOK_A][1]["page_end"] = 9, 10
+    # 第二次提升前改掉点子行页窗：对拍读数出 1＋1，落笔后主表按工作区刷新。
+    # 章窗由子点派生（REQ-167），故章页窗跟随 p2 的 page_end 变化而不是 AF 章行自己的页。
+    ws[SYNC_BOOK_A][2]["page_start"], ws[SYNC_BOOK_A][2]["page_end"] = 10, 13
     body = _sync(_sync_client(monkeypatch, store, workspace=ws))
     book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
     assert book["page_window_mismatch"] == {"chapters": 1, "points": 1}
     chapter = store.list_outline("math_analysis", SYNC_BOOK_A)[0]
-    assert (chapter["source_ref"]["page_start"], chapter["source_ref"]["page_end"]) == (9, 41)
+    assert (chapter["source_ref"]["page_start"], chapter["source_ref"]["page_end"]) == (9, 13)
     promoted = {row["name"]: row for row in store.points.values() if row["node_kind"] == "point"}
-    assert promoted["确界原理"]["source_ref"]["page_end"] == 10
+    assert promoted["单调有界原理"]["source_ref"]["page_end"] == 13
 
 
 def test_sync_mirrors_upstream_confirm_flag_up_only(monkeypatch, store):
@@ -1699,6 +1713,157 @@ def test_sync_mirrors_upstream_confirm_flag_up_only(monkeypatch, store):
     assert store.get_point(chapter["kp_id"])["confirm_state"] == "confirmed"
     assert store.get_point(points["确界原理"])["confirm_state"] == "confirmed"
     assert all(row["confirm_state"] != "rejected" for row in store.points.values())
+
+
+def test_sync_promotes_block_ranges_job_and_chapter_body_window(monkeypatch, store):
+    """REQ-167 W2：提升腿把块级区间、批次号与章导读指针一并落库，章正文窗由子点派生。
+
+    AF 章行自己的页窗停在目录页（真机 `9–9`），直接用会让整章只剩目录页那一块；
+    正文窗取子点 `min(page_start)..max(page_end)`，两端块序取首末子点，与点行同形。
+    目录名尾部的目录页码与引导点（`…… 1`）在提升时洗净。
+    """
+    ws = {
+        SYNC_BOOK_A: [
+            _af("afkp-ch1", "第1章 实数系和复数系…… 1", depth=1, pages=(9, 9),
+                start_block=0, end_block=0, summary="章总结", narrative_ref="afkp-ch1.md",
+                order_hint=1),
+            _af("afkp-p1", "导引 9", depth=2, parent_id="afkp-ch1", pages=(9, 10),
+                start_block=1, end_block=13, summary="点一", order_hint=2),
+            _af("afkp-p2", "有序集", depth=2, parent_id="afkp-ch1", pages=(10, 12),
+                start_block=14, end_block=8, summary="点二", order_hint=3),
+        ],
+        SYNC_BOOK_B: [],
+    }
+    body = _sync(_sync_client(monkeypatch, store, workspace=ws))
+    book = next(item for item in body["books"] if item["book_ref"] == SYNC_BOOK_A)
+    assert book["chapters"]["created"] == 1 and book["points"]["created"] == 2
+
+    chapter = store.list_outline("math_analysis", SYNC_BOOK_A)[0]
+    assert chapter["name"] == "第1章 实数系和复数系"
+    ref = chapter["source_ref"]
+    assert (ref["page_start"], ref["page_end"]) == (9, 12)
+    assert (ref["start_block"], ref["end_block"]) == (1, 8)
+    assert ref["job_id"] == "job-1"
+    assert chapter["narrative_ref"] == (
+        "parsed/math_analysis/mathanalysis-b05/kp/afkp-ch1.md"
+    )
+    assert chapter["meta"]["toc_pages"] == SYNC_TOC_PAGES
+
+    points = {
+        str(row["name"]): row for row in store.points.values()
+        if row.get("node_kind") == "point"
+    }
+    assert sorted(points) == ["导引", "有序集"]
+    assert (points["导引"]["source_ref"]["start_block"],
+            points["导引"]["source_ref"]["end_block"]) == (1, 13)
+    assert (points["有序集"]["source_ref"]["start_block"],
+            points["有序集"]["source_ref"]["end_block"]) == (14, 8)
+    assert points["导引"]["source_ref"]["job_id"] == "job-1"
+
+    # 重跑幂等：同一批行原地刷新，不新建、块序与导读指针不漂移
+    ids = {str(row["kp_id"]) for row in [chapter, *points.values()]}
+    again = _sync(_sync_client(monkeypatch, store, workspace=ws))
+    book = next(item for item in again["books"] if item["book_ref"] == SYNC_BOOK_A)
+    assert book["chapters"]["created"] == 0 and book["chapters"]["hit"] == 1
+    assert book["points"]["created"] == 0 and book["points"]["hit"] == 2
+    assert {str(row["kp_id"]) for row in [chapter, *points.values()]} == ids
+    assert store.list_outline("math_analysis", SYNC_BOOK_A)[0]["narrative_ref"] == (
+        "parsed/math_analysis/mathanalysis-b05/kp/afkp-ch1.md"
+    )
+
+
+def _course_books(client, course_id="math_analysis"):
+    body = client.get("/api/v1/learn/courses").json()
+    course = next(c for c in body["courses"] if c["learn_course_id"] == course_id)
+    return {book["ref_id"]: book for book in course["derived"]["books"]}
+
+
+def test_derived_books_carry_root_side_stage(monkeypatch, store):
+    """REQ-167 W3：书级四态由书目层统计在根侧派生（AF 停机也可读），与 AF `_kp_stage` 同口径。
+
+    rows＝书目层章＋点活行；blank＝空总结；unlocated＝锚全停目录页（目录页集合取章行
+    `meta.toc_pages`）；endorsed＝`confirm_state=confirmed`。浅绿＝三项齐且确认未满，
+    深绿＝确认满；任一未齐＝梳理中，零行＝未开始。
+    """
+    ws = {
+        SYNC_BOOK_A: [
+            _af("afkp-ch1", "第1章 实数", depth=1, pages=(9, 12), summary="章总结"),
+            _af("afkp-p1", "确界原理", depth=2, parent_id="afkp-ch1", pages=(9, 10),
+                summary="点一"),
+            _af("afkp-p2", "单调有界原理", depth=2, parent_id="afkp-ch1", pages=(11, 12),
+                summary="点二", order_hint=2),
+        ],
+        SYNC_BOOK_B: [],
+    }
+    client = _sync_client(monkeypatch, store, workspace=ws)
+    _sync(client)
+    books = _course_books(client)
+    assert books[SYNC_BOOK_A]["stage"] == "machine"
+    assert books[SYNC_BOOK_B]["stage"] == "none"
+
+    point = next(
+        row for row in store.points.values()
+        if row.get("node_kind") == "point" and row.get("name") == "单调有界原理"
+    )
+    store.patch_point(str(point["kp_id"]), summary="")
+    assert _course_books(client)[SYNC_BOOK_A]["stage"] == "curating"
+
+    store.patch_point(str(point["kp_id"]), summary="点二")
+    for row in store.list_outline("math_analysis", SYNC_BOOK_A):
+        store.patch_point(str(row["kp_id"]), confirm_state="confirmed")
+    for row in store.points.values():
+        if row.get("node_kind") == "point" and row.get("course_id") == "math_analysis":
+            store.patch_point(str(row["kp_id"]), confirm_state="confirmed")
+    assert _course_books(client)[SYNC_BOOK_A]["stage"] == "done"
+
+
+def test_local_book_page_and_image_read_data_root(monkeypatch, tmp_path, store):
+    """REQ-167 W4：正文与页图改读数据根 `versions/<job>/pages/`，AF 停机也可读。
+
+    job 优先取书目层 `source_ref.job_id`；指针缺席时扫 `versions/` 找带该页文件的批次。
+    形状与 AF 页接口一致（`page_no` 由根侧补写，`image_url` 指向本服务页图腿）。
+    """
+    monkeypatch.setenv("QED_DATA_ROOT", str(tmp_path))
+    client = _sync_client(monkeypatch, store)
+    _sync(client)
+
+    pages = tmp_path / "parsed" / "math_analysis" / SYNC_BOOK_A / "versions" / "job-1" / "pages"
+    pages.mkdir(parents=True)
+    (pages / "p0009.blocks.json").write_text(
+        json.dumps({
+            "page": 9, "source": "mineru",
+            "blocks": [{"type": "paragraph", "index": 0, "order": 0, "text": "第 1 章"}],
+        }, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (pages / "p0009.png").write_bytes(b"\x89PNG\r\n\x1a\nlocal-page")
+
+    url = f"/api/v1/learn/courses/math_analysis/books/{SYNC_BOOK_A}/pages/9"
+    body = client.get(url).json()
+    assert body["page_no"] == 9
+    assert body["blocks"]["page"] == 9
+    assert body["blocks"]["blocks"][0]["text"] == "第 1 章"
+    assert body["image_url"].endswith(
+        f"/learn/courses/math_analysis/books/{SYNC_BOOK_A}/pages/9/image"
+    )
+    image = client.get(f"{url}/image")
+    assert image.status_code == 200 and image.content == b"\x89PNG\r\n\x1a\nlocal-page"
+    assert client.get(
+        f"/api/v1/learn/courses/math_analysis/books/{SYNC_BOOK_A}/pages/10"
+    ).status_code == 404
+
+    # 指针缺席：扫 versions/ 取带该页文件的批次（同一份目录另发一页即可）
+    (pages / "p0010.blocks.json").write_text(
+        json.dumps({"page": 10, "blocks": []}, ensure_ascii=False), encoding="utf-8"
+    )
+    for row in store.points.values():
+        ref = dict(row.get("source_ref") or {})
+        if ref.get("ref_id") == SYNC_BOOK_A:
+            ref.pop("job_id", None)
+            store.patch_point(str(row["kp_id"]), source_ref=ref)
+    assert client.get(
+        f"/api/v1/learn/courses/math_analysis/books/{SYNC_BOOK_A}/pages/10"
+    ).json()["page_no"] == 10
 
 
 def test_demo_gate_machine_to_human_end_to_end(monkeypatch, store):
@@ -1819,7 +1984,8 @@ def test_sync_sequence_reads_promoted_rows_with_book_scoped_window(monkeypatch, 
     units = sequence["units"]
     assert [unit["title"] for unit in units] == ["确界原理", "单调有界原理"]
     assert units[0]["source_ref"] == {
-        "kind": "book", "ref_id": SYNC_BOOK_A, "page_start": 9, "page_end": 9
+        "kind": "book", "ref_id": SYNC_BOOK_A, "page_start": 9, "page_end": 9,
+        "job_id": "job-1",
     }
     assert units[0]["window_source"] == "point"
     assert units[0]["book_ref"] == SYNC_BOOK_A  # 归本位随投影给出（T4 按书切的取数依据）

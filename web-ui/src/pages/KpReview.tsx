@@ -38,7 +38,7 @@ import {
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useSearchParams } from 'react-router-dom';
 import BlockList from '../components/parsing/BlockList';
-import { blocksOf } from '../components/parsing/CompareView';
+import { blocksOf, imageSizeOf } from '../components/parsing/CompareView';
 import { renderInlineMath } from '../components/parsing/blocks';
 import { DEFAULT_TYPOGRAPHY, tocEntriesFromLine } from '../components/parsing/typography';
 import KpTreeGraph from '../components/KpTreeGraph';
@@ -389,6 +389,16 @@ function BodyPane() {
     return new Map(flowPages(parsed).map((group) => [group.page, group.blocks]));
   }, [pages, pageNumbers, cut, tail]);
 
+  /** 页图像素尺寸（数据根 `image_size`）：图块按 bbox 占页宽比例出图，不铺满栏宽 */
+  const pageSizeByPage = useMemo(() => {
+    const out = new Map<number, { w: number; h: number }>();
+    for (const pageNo of pageNumbers) {
+      const size = imageSizeOf(pages[pageNo]?.data ?? null);
+      if (size) out.set(pageNo, size);
+    }
+    return out;
+  }, [pages, pageNumbers]);
+
   const done = !!range && loadedThrough >= range.end;
 
   return (
@@ -434,7 +444,7 @@ function BodyPane() {
             blocks={blocks}
             edits={{}}
             renderMode="layout"
-            imageSize={null}
+            imageSize={pageSizeByPage.get(pageNo) ?? null}
             pageImageUrl={entry.data?.image_url ?? null}
             typography={BODY_TYPOGRAPHY}
             selectedIndex={selectedBlock?.page === pageNo ? selectedBlock.index : -1}

@@ -1,12 +1,13 @@
 /**
  * 章级批注两段（§6 段①／段②）：本章总结＝章行 `summary`；本章学习导读＝章的导读长文。
  * 本面**只展示**：成品缺位时整段不渲染（零占位句、零生成钮），生成与修改全归知识点梳理屏详情面。
- * 段② 的取数键与门同为章行提升锚 `from_detail_id`——锚空即整段不出现；读腿回 `exists=false`
- * 或失败只藏正文，不白屏（§8）。
+ * 段② 的取数键＝章行 `kp_id`：导读文件在提升时已由 8900 落到数据根 `parsed/<course>/<book>/kp/`，
+ * 经本服务读腿直读（`/learn/knowledge-points/{kp_id}/narrative`），运行时不依赖解析服务；
+ * 读腿回 `available=false` 或失败只藏正文，不白屏（§8）。
  */
 import { useEffect, useState } from 'react';
 import { Space, Typography } from 'antd';
-import { getKpNarrative } from '../../api/kp';
+import { getPointNarrative } from '../../api/learn';
 import { renderInlineMath } from '../parsing/blocks';
 import { chapterOf, chapterOfUnit, useLearnWorkbenchStore } from '../../stores/learnWorkbench';
 
@@ -23,19 +24,19 @@ export default function ChapterNotePane() {
       ? chapterOfUnit(chapters, selectedPoint)
       : chapterOf(chapters, selected.kpId))
     : null;
-  const anchor = String(chapter?.from_detail_id ?? '');
+  const kpId = String(chapter?.kp_id ?? '');
 
   useEffect(() => {
-    if (!anchor) {
+    if (!kpId) {
       setIntro('');
       return undefined;
     }
     let alive = true;
-    getKpNarrative(anchor)
-      .then((res) => { if (alive) setIntro(res.exists ? String(res.content ?? '') : ''); })
+    getPointNarrative(kpId)
+      .then((res) => { if (alive) setIntro(res.available ? String(res.content ?? '') : ''); })
       .catch(() => { if (alive) setIntro(''); });
     return () => { alive = false; };
-  }, [anchor]);
+  }, [kpId]);
 
   if (!chapter) return null;
   const summary = chapter.summary?.trim() ?? '';

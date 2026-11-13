@@ -1,15 +1,16 @@
 /**
- * 学习工作台 store 用例（v1.0 三张化：章 → 知识点两级、逐条推进、批注只读）
- * 守护四件事：推进序列一次进面一次读（`knowledge-points` 的 `sequence`，零写入）、
+ * 学习工作台 store 用例（v1.0 三张化：章 → 知识点两级、逐条推进、批注只读；REQ-167 学习面零 AF）
+ * 守护五件事：推进序列一次进面一次读（`knowledge-points` 的 `sequence`，零写入）、
  * 落笔只写 `kp_id`＋状态（covered 列随 qe_unit 退出，「已学」＝kp 行终态位）、
  * 批注四段零生成（本面不发一次 `/annotations/generate`，章级成品随目录直读）、
- * 记录＝kp 行 `learner_note`（随当前终态位整笔提交，写后重取即回显）；页头「刷新」＝同步＋重取。
+ * 记录＝kp 行 `learner_note`（随当前终态位整笔提交，写后重取即回显）；
+ * 正文读 8900 本地页腿（数据根只读）并按两刀切段，页头「刷新」＝纯重取（零同步、零写入）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockFetch } from '../test/setup';
 import {
-  PAGE_BATCH, POINT_KEY_PREFIX, chapterOf, chapterOfUnit, flowPages, isCovered,
-  pointsOfChapter, rangeOfRef, useLearnWorkbenchStore,
+  PAGE_BATCH, POINT_KEY_PREFIX, bookEnterable, chapterOf, chapterOfUnit, cutsOfRef, flowPages,
+  isCovered, pointsOfChapter, rangeOfRef, useLearnWorkbenchStore,
 } from './learnWorkbench';
 import type { FlowPage } from './learnWorkbench';
 import type {
@@ -21,24 +22,6 @@ function jsonResponse(body: unknown, status = 200) {
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
   );
 }
-
-const STAR = {
-  domains: [{
-    domain_id: 'math', name: '数学', level: 'undergrad',
-    tracks: [{
-      track: '分析学', kind: 'main', summary: '',
-      courses: [{ course_id: 'ma', name: '数学分析', track: '分析学', stage: '', sort_order: 1, kp_confirmed: 0 }],
-    }],
-  }],
-  edges: [],
-};
-
-/** 教材注册顺序＝b07 在前、b05 其次；b01 未激活解析版本 */
-const BOOKS = [
-  { book_id: 'b05', title: '数学分析原理', page_count: 317, course_id: 'ma', active_job_id: 'job-1' },
-  { book_id: 'b07', title: '高等数学引论', page_count: 260, course_id: 'ma', active_job_id: 'job-7' },
-  { book_id: 'b01', title: '同课未激活', page_count: 100, course_id: 'ma', active_job_id: null },
-];
 
 const CHAPTERS: PointChapter[] = [
   {
@@ -56,7 +39,9 @@ const UNITS: PointUnit[] = [
   {
     node_kind: 'point', unit_id: 'kp:p1', parent_id: 'kp:c1', chapter_kp_id: 'c1', kp_id: 'p1',
     name: '实数的运算', title: '实数的运算', sort_order: 0, type: 'concept', book_ref: 'b07',
-    source_ref: { ref_id: 'b07', page_start: 5, page_end: 9 }, window_source: 'point',
+    source_ref: {
+      ref_id: 'b07', page_start: 5, page_end: 9, start_block: 2, end_block: -1, job_id: 'job-1',
+    }, window_source: 'point',
     summary: '有序域的三条运算律', angles: [], learner: null,
   },
   {
@@ -68,7 +53,9 @@ const UNITS: PointUnit[] = [
   {
     node_kind: 'point', unit_id: 'kp:p3', parent_id: 'kp:c2', chapter_kp_id: 'c2', kp_id: 'p3',
     name: '确界原理', title: '确界原理', sort_order: 2, type: 'concept', book_ref: 'b07',
-    source_ref: { ref_id: 'b07', page_start: 21, page_end: 30 }, window_source: 'chapter',
+    source_ref: {
+      ref_id: 'b07', page_start: 21, page_end: 30, start_block: 0, end_block: 3, job_id: 'job-1',
+    }, window_source: 'chapter',
     summary: '非空有上界的实数集必有上确界', angles: [{ angle: 'summary', note: '已有的一条本条总结' }],
     learner: null,
   },
@@ -113,7 +100,7 @@ interface Hub {
   progress: Array<{ kp_id: string; status: string; note: string | null }>;
   pageTexts: Record<string, string>;
   registered: boolean;
-  /** `derived.books`（教材级进度＋服务端角色位）：默认空＝角色未知，不过滤 */
+  /** `derived.books`（教材级进度＋角色位＋书级 stage）：书级 stage 是可进门的唯一判据 */
   bookMeta: LearnBookProgress[];
 }
 
@@ -126,7 +113,11 @@ function resetHub() {
   hub.progress = [];
   hub.pageTexts = {};
   hub.registered = true;
-  hub.bookMeta = [];
+  hub.bookMeta = [
+    { ref_id: 'b07', label: '高等数学引论', total: 3, done: 0, percent: 0, textbook: true, stage: 'machine' },
+    { ref_id: 'b05', label: '数学分析原理', total: 1, done: 0, percent: 0, textbook: true, stage: 'machine' },
+    { ref_id: 'b01', label: '同课未激活', total: 0, done: 0, percent: 0, stage: 'none' },
+  ];
 }
 
 /** 门游标与计数一律按 kp 行现算（服务端同口径：读时派生，不落列） */
@@ -161,32 +152,22 @@ function routes() {
   mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`);
     const body = init?.body ? JSON.parse(String(init.body)) : null;
-    if (url.includes('/learn/star-map')) return jsonResponse(STAR);
+    if (url.includes('/learn/courses/ma/books/') && url.includes('/pages/')) {
+      const book = String(url.match(/\/books\/([^/]+)\/pages\/(\d+)/)?.[1]);
+      const pageNo = Number(url.match(/\/books\/[^/]+\/pages\/(\d+)/)?.[1]);
+      return jsonResponse({
+        page_no: pageNo,
+        image_url: `http://127.0.0.1:8900/api/v1/learn/courses/ma/books/${book}/pages/${pageNo}/image`,
+        blocks: {
+          page: pageNo,
+          blocks: [{ type: 'paragraph', bbox: [0, 0, 10, 10], text: hub.pageTexts[`${book}:${pageNo}`] ?? `第 ${pageNo} 页正文` }],
+        },
+      });
+    }
     if (url.includes('/outline')) {
       const book = String(url.match(/[?&]book=([^&]+)/)?.[1] ?? 'b07');
       // b07 有目录、b05 零目录：本面只读，零目录不补写（生成与修正归知识点梳理屏）
       return jsonResponse({ course_id: 'ma', book_ref: book, outline: book === 'b07' ? outlineRows(book) : [] });
-    }
-    if (url.endsWith('/learn/courses/ma/knowledge-points/sync')) {
-      return jsonResponse({
-        course_id: 'ma',
-        books: [{
-          book_ref: 'b07', ok: true, skipped_empty: false,
-          chapters: { hit: 2, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
-          points: { hit: 3, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
-          detached: 0, excluded: { rejected: 0, reference: 0, exercise: 0, point_rows: 0 },
-          source: {
-            total: 7, live: 7,
-            by_type: { chapter: 2, point: 3, exercise: 1, other: 1 },
-          },
-          last_promoted_at: '2026-11-05T09:30:00',
-          page_window_mismatch: { chapters: 0, points: 1 },
-        }],
-        totals: {
-          chapters: { hit: 2, aliased: 0, anchored: 0, created: 0, dropped: 0, orphaned_points: 0 },
-          points: { hit: 3, aliased: 0, anchored: 0, created: 0, reused: 0, skipped: 0, unmatched_outline: 0 },
-        },
-      });
     }
     if (url.includes('/learn/courses/ma/knowledge-points')) {
       return jsonResponse({
@@ -234,20 +215,6 @@ function routes() {
           derived: { ...progressOut(), books: hub.bookMeta }, unit_count: hub.units.length,
         }],
       });
-    }
-    if (url.includes('/api/v1/books')) {
-      if (url.includes('/pages/')) {
-        const book = String(url.match(/\/books\/([^/]+)\/pages\/(\d+)/)?.[1]);
-        const pageNo = Number(url.match(/\/books\/[^/]+\/pages\/(\d+)/)?.[1]);
-        return jsonResponse({
-          page_no: pageNo, image_url: '', markdown: '',
-          blocks: {
-            page: pageNo,
-            blocks: [{ type: 'paragraph', bbox: [0, 0, 10, 10], text: hub.pageTexts[`${book}:${pageNo}`] ?? `第 ${pageNo} 页正文` }],
-          },
-        });
-      }
-      return jsonResponse(BOOKS);
     }
     return Promise.reject(new TypeError(`no route: ${url}`));
   });
@@ -305,8 +272,8 @@ describe('学习工作台 store（v1.0：sequence 读源＋kp 行落笔＋批注
   it('?book= 缺席＝落首本教材，序列按那一本切', async () => {
     interleaveB05();
     hub.bookMeta = [
-      { ref_id: 'b07', label: '高等数学引论', total: 3, done: 0, percent: 0, textbook: true },
-      { ref_id: 'b05', label: '数学分析原理', total: 1, done: 0, percent: 0, textbook: true },
+      { ref_id: 'b07', label: '高等数学引论', total: 3, done: 0, percent: 0, textbook: true, stage: 'machine' },
+      { ref_id: 'b05', label: '数学分析原理', total: 1, done: 0, percent: 0, textbook: true, stage: 'machine' },
     ];
     await store().fetchCourse('ma');
     expect(store().bookId).toBe('b07');
@@ -317,9 +284,9 @@ describe('学习工作台 store（v1.0：sequence 读源＋kp 行落笔＋批注
   it('习题集不做首本、也不进教材清单（T5：只读服务端 textbook 位）', async () => {
     interleaveB05();
     hub.bookMeta = [
-      { ref_id: 'b07', label: '数分习题集', total: 3, done: 0, percent: 0, textbook: false },
-      { ref_id: 'b05', label: '数学分析原理', total: 1, done: 0, percent: 0, textbook: true },
-      { ref_id: 'b01', label: '同课未激活', total: 0, done: 0, percent: 0 },
+      { ref_id: 'b07', label: '数分习题集', total: 3, done: 0, percent: 0, textbook: false, stage: 'machine' },
+      { ref_id: 'b05', label: '数学分析原理', total: 1, done: 0, percent: 0, textbook: true, stage: 'machine' },
+      { ref_id: 'b01', label: '同课未激活', total: 0, done: 0, percent: 0, stage: 'none' },
     ];
     await store().fetchCourse('ma');
     expect(store().texts.map((text) => text.bookId)).toEqual(['b05', 'b01']);
@@ -431,45 +398,63 @@ describe('学习工作台 store（v1.0：sequence 读源＋kp 行落笔＋批注
     expect(calls.filter((c) => c.includes('/annotations/generate'))).toEqual([]);
   });
 
-  it('页头「刷新」＝同步＋重取：先把在册成品提升到本课目录，再保留当前条重读三态', async () => {
+  it('页头「刷新」＝纯重取：零同步腿、零生成，保留当前条重读三态', async () => {
     await openWorkbench();
     await store().selectPoint('p2');
-    expect(calls.filter((c) => c.includes('/knowledge-points/sync'))).toEqual([]);
+    const before = calls.length;
     await store().refresh();
     expect(store().selectedKpId).toBe('p2');
-    expect(calls.filter((c) => c.startsWith('POST') && c.includes('/knowledge-points/sync'))).toHaveLength(1);
-    expect(calls.filter((c) => c.startsWith('GET') && c.includes('/knowledge-points'))).toHaveLength(2);
-    expect(calls.filter((c) => c.includes('/annotations/generate'))).toEqual([]);
-    expect(store().syncError).toBeNull();
-    expect(store().syncReport?.books[0].source?.by_type).toEqual({
-      chapter: 2, point: 3, exercise: 1, other: 1,
-    });
-    expect(store().syncReport?.books[0].page_window_mismatch).toEqual({ chapters: 0, points: 1 });
+    expect(calls.slice(before).filter((c) => c.includes('/knowledge-points/sync'))).toEqual([]);
+    expect(calls.slice(before).filter((c) => c.startsWith('GET') && c.includes('/knowledge-points'))).toHaveLength(1);
+    expect(calls.slice(before).filter((c) => c.includes('/annotations/generate'))).toEqual([]);
   });
 
-  it('同步腿不可达：只留一条 syncError，目录与正文仍按上一次的结果在位', async () => {
+  it('刷新时序列腿不可达：只出进度话术，目录与正文仍按上一次的结果在位', async () => {
     await openWorkbench();
     await store().selectPoint('p2');
-    await store().refresh();
-    expect(store().syncReport).not.toBeNull();
     const base = mockFetch.getMockImplementation();
     mockFetch.mockImplementation((url: string, init?: { method?: string; body?: string }) => (
-      url.endsWith('/knowledge-points/sync') ? jsonResponse({ detail: '无法连接' }, 503) : base!(url, init)
+      url.endsWith('/knowledge-points') ? jsonResponse({ detail: '无法连接' }, 503) : base!(url, init)
     ));
     await store().refresh();
-    expect(store().syncError).toContain('无法连接');
-    expect(store().syncReport).toBeNull();
+    expect(store().progressError).toContain('没读到');
     expect(store().pointUnits.map((unit) => unit.kp_id)).toEqual(['p1', 'p2', 'p3']);
     expect(store().selectedKpId).toBe('p2');
   });
 
-  it('未登记学习课程：推进区降级话术且零 progress 写入', async () => {
+  it('未登记学习课程：给可操作话术且零 progress 写入', async () => {
     hub.registered = false;
     await store().fetchCourse('ma');
-    expect(store().progressError).toContain('不在您的书架上');
+    expect(store().error).toContain('不在您的书架上');
     expect(store().pointUnits).toEqual([]);
     await store().markSelected('done');
     expect(hub.progress).toHaveLength(0);
+  });
+
+  it('选条即带两刀：正文读腿按起止块切段（原页块号空间）', async () => {
+    await openWorkbench();
+    await store().selectPoint('p1');
+    expect(store().cut).toEqual({ page: 5, block: 2 });
+    expect(store().tail).toBeNull();
+    await store().selectPoint('p3');
+    expect(store().cut).toBeNull();
+    expect(store().tail).toEqual({ page: 30, block: 3 });
+  });
+
+  it('两刀切段：起点块 >0 才切，止块 >=0 才切；缺位＝整页', () => {
+    expect(cutsOfRef({ page_start: 5, page_end: 9, start_block: 2, end_block: -1 }))
+      .toEqual({ cut: { page: 5, block: 2 }, tail: null });
+    expect(cutsOfRef({ page_start: 5, page_end: 9, start_block: 0, end_block: 3 }))
+      .toEqual({ cut: null, tail: { page: 9, block: 3 } });
+    expect(cutsOfRef({ page_start: 5, page_end: 9 })).toEqual({ cut: null, tail: null });
+  });
+
+  it('书级 stage 门：只有 machine／done 可进，缺位与其余态一律不可进', () => {
+    expect(bookEnterable('machine')).toBe(true);
+    expect(bookEnterable('done')).toBe(true);
+    for (const stage of ['none', 'curating', undefined, null, '']) {
+      expect(bookEnterable(stage)).toBe(false);
+    }
   });
 
   it('记录写 kp 行 learner_note：随当前终态位整笔提交，写后重取即回显', async () => {

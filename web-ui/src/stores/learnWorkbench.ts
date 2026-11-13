@@ -2,26 +2,29 @@
  * 学习工作台 store（v1.0：章 → 知识点两级，逐条知识点推进）
  * - 左＝`GET …/knowledge-points` 的 `sequence`（主表 point 行 × 章 outline × kp 行读时投影，
  *   进场只读零写入）；`unit.learner` 携自己的勾选与质性门态，没有落笔过＝null
- * - 中＝`GET /api/v1/books/{id}/pages/{n}` 按选中知识点的正文范围 8 页/批懒取，滚动自动续取（只读，不写回）；
+ * - 中＝`GET /learn/courses/{c}/books/{b}/pages/{n}`（8900 直读数据根）按选中知识点的正文范围
+ *   8 页/批懒取，滚动自动续取（只读，不写回）；按 `source_ref` 的块级区间两刀切段（REQ-167），
  *   标题之下只排书页内容，界面不写任何说明话术，缺页窗即空白
  * - 右＝批注四段闭集（§6：本章总结／本章学习导读／知识点总结／记录）：前三段只读、缺位整段不渲染，
- *   本面零生成入口；导读走 8900 的梳理透传读腿（取数键＝章行提升锚 `from_detail_id`），记录＝kp 行 `learner_note`
+ *   本面零生成入口；导读走 `GET /learn/knowledge-points/{kp_id}/narrative`（正文指针读数据根），
+ *   记录＝kp 行 `learner_note`
  * - 推进不在右栏：中栏卡片底部居中三枚（上一条／下一条／已掌握并下一条，同一条再点＝撤销）
- * - 页头「刷新」＝同步＋重取（REQ-144 裁乙的唯一同步入口，进场不触发）：先 `POST …/knowledge-points/sync`
- *   把整理好的内容提升到本课目录，再重取目录／序列／进度；同步没跑通只出 `syncError` 一条提示，三栏形态不动
+ * - 学习面零 AF（REQ-167）：目录读共享表书目层，正文与页图读数据根；页头「刷新」＝纯重取
+ * - 教材可进入＝书级四态浅绿（machine）／深绿（done），其余灰卡不进
  * - 目录为空者只出空态：本面零目录写入（生成与修正归知识点梳理屏，2026-11-05 用户令）
  * - 数据一律经 8900（ADR 0007）；写后整体重取，不做乐观更新（判例 stores/courseKnowledge）
  */
 import { create } from 'zustand';
-import { getBookPage, listBooks, type Block, type BookMeta, type PageData } from '../api/axiom';
+import type { Block } from '../api/axiom';
 import { ApiError, describeError } from '../api/client';
 import {
-  getCourseKnowledge, getLearnProgress, syncCourseKnowledge,
-  getOutline, getStarMap, listLearnCourses, setLearnProgress,
-  type KpSourceRef, type KpSyncResponse, type LearnCourse, type LearnProgress,
+  getCourseKnowledge, getLearnBookPage, getLearnProgress,
+  getOutline, listLearnCourses, setLearnProgress,
+  type KpSourceRef, type LearnCourse, type LearnPageData, type LearnProgress,
   type OutlineRow, type PointChapter, type PointUnit,
 } from '../api/learn';
 import { assignRoles, layoutUnits } from '../components/parsing/typography';
+import type { BodyCut } from './kpReview';
 
 /** 中栏每批懒取页数（一章 ~20 页，不整章一次拉完） */
 export const PAGE_BATCH = 8;
@@ -32,7 +35,7 @@ export const POINT_KEY_PREFIX = 'kp:';
 export interface PageEntry {
   loading: boolean;
   parsed: boolean;
-  data: PageData | null;
+  data: LearnPageData | null;
   error: string | null;
 }
 
@@ -75,6 +78,34 @@ export function rangeOfRef(ref: { page_start?: number; page_end?: number } | nul
   const end = ref.page_end;
   if (typeof start !== 'number' || typeof end !== 'number' || start < 1 || end < start) return null;
   return { start, end };
+}
+
+/**
+ * 教材可进入＝书级四态浅绿（machine）或深绿（done）；灰卡（none／curating）不可进（REQ-167）。
+ * 位缺失＝旧服务端未派生，按不可进处理（宁可挡住也不放半成品进学习面）。
+ */
+export function bookEnterable(stage?: string | null): boolean {
+  return stage === 'machine' || stage === 'done';
+}
+
+/**
+ * 正文两刀（REQ-167，与梳理屏 `bodyCutOf`／`bodyTailOf` 同判据）：
+ * 起点块 >0 才切（0＝从页首起），止块 >=0 切到 block+1；缺块号＝不切。
+ */
+export function cutsOfRef(
+  ref: KpSourceRef | null | undefined,
+): { cut: BodyCut | null; tail: BodyCut | null } {
+  const pageStart = ref?.page_start;
+  const pageEnd = ref?.page_end;
+  const startBlock = ref?.start_block;
+  const endBlock = ref?.end_block;
+  const cut = typeof startBlock === 'number' && startBlock > 0 && typeof pageStart === 'number'
+    ? { page: pageStart, block: startBlock }
+    : null;
+  const tail = typeof endBlock === 'number' && endBlock >= 0 && typeof pageEnd === 'number'
+    ? { page: pageEnd, block: endBlock }
+    : null;
+  return { cut, tail };
 }
 
 /** outline 行 → 整章阅读可用的范围（该章没有知识点时的次级入口） */
@@ -181,6 +212,9 @@ export interface LearnWorkbenchStore {
   progressError: string | null;
   /** 当前这一条的正文范围 */
   range: PageRange | null;
+  /** 正文两刀（原页块号空间）：起点页首块之后起、止点页末块止（REQ-167） */
+  cut: BodyCut | null;
+  tail: BodyCut | null;
   /** 该范围的来处：point／anchor／chapter／空＝还没定位到 */
   windowSource: 'point' | 'anchor' | 'chapter' | '';
   pages: Record<number, PageEntry>;
@@ -191,10 +225,6 @@ export interface LearnWorkbenchStore {
   busy: boolean;
   error: string | null;
   notice: string | null;
-  /** 页头「刷新」的同步腿没跑通（只出一条提示，三栏仍按上一次的结果；§10） */
-  syncError: string | null;
-  /** 最近一次跑通的同步逐本读数（REQ-150 W2 对账；没刷新过＝null） */
-  syncReport: KpSyncResponse | null;
   fetchCourse: (urlParam: string, initialBookId?: string) => Promise<void>;
   reloadOutline: () => Promise<void>;
   /** 重取推进序列（自己的勾选与记录都随这一路回来） */
@@ -210,17 +240,17 @@ export interface LearnWorkbenchStore {
   step: (delta: 1 | -1) => Promise<void>;
   /** 已掌握并下一条（C25）：记上这一条再往前走；已掌握的那条再点＝撤销且不动位置 */
   masterAndNext: () => Promise<void>;
-  /** 页头「刷新」＝同步＋重取（REQ-144 裁乙的唯一同步入口，进场不触发）：先提升本课各册整理好的内容，再重取目录／序列／进度 */
+  /** 页头「刷新」＝纯重取（REQ-167：学习面零 AF；目录与正文读共享表与数据根） */
   refresh: () => Promise<void>;
   clearNotice: () => void;
 }
 
 export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => {
-  /** 拉一页并写回 pages（404＝该页没有可展示的内容，不算错误） */
-  const loadPage = async (bookId: string, pageNo: number) => {
+  /** 拉一页并写回 pages（404＝该页没有可展示的内容，不算错误）；8900 直读数据根，不经 AF */
+  const loadPage = async (courseId: string, bookId: string, pageNo: number) => {
     set((s) => ({ pages: { ...s.pages, [pageNo]: { ...emptyPage, loading: true } } }));
     try {
-      const data = await getBookPage(bookId, pageNo);
+      const data = await getLearnBookPage(courseId, bookId, pageNo);
       set((s) => ({ pages: { ...s.pages, [pageNo]: { loading: false, parsed: true, data, error: null } } }));
     } catch (err) {
       const missing = err instanceof ApiError && err.status === 404;
@@ -235,13 +265,15 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
 
   /** 从 range 的 start 推进一批（至多 PAGE_BATCH 页） */
   const advanceBatch = async () => {
-    const { bookId, range, loadedThrough } = get();
-    if (!bookId || !range) return;
+    const { courseId, bookId, range, loadedThrough } = get();
+    if (!courseId || !bookId || !range) return;
     const from = Math.max(range.start, loadedThrough + 1);
     if (from > range.end) return;
     const to = Math.min(range.end, from + PAGE_BATCH - 1);
     set({ loadedThrough: to });
-    await Promise.all(Array.from({ length: to - from + 1 }, (_, i) => loadPage(bookId, from + i)));
+    await Promise.all(
+      Array.from({ length: to - from + 1 }, (_, i) => loadPage(courseId, bookId, from + i)),
+    );
   };
 
   const refreshProgress = async () => {
@@ -285,7 +317,8 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
     if (!selection) {
       set({
         selected: null, selectedKpId: null, selectedPoint: null,
-        range: null, windowSource: '', pages: {}, loadedThrough: 0, selectedBlock: null,
+        range: null, cut: null, tail: null,
+        windowSource: '', pages: {}, loadedThrough: 0, selectedBlock: null,
       });
       return;
     }
@@ -301,12 +334,15 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
       windowSource = ref ? 'chapter' : '';
     }
     const range = rangeOfRef(ref);
+    const { cut, tail } = cutsOfRef(ref);
     const refId = typeof ref?.ref_id === 'string' ? ref.ref_id : '';
     set({
       selected: selection,
       selectedKpId: selection.kpId,
       selectedPoint: point,
       range,
+      cut,
+      tail,
       windowSource,
       bookId: refId || fallbackBookId || get().bookId,
       pages: {},
@@ -330,6 +366,8 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
     progress: null,
     progressError: null,
     range: null,
+    cut: null,
+    tail: null,
     windowSource: '',
     pages: {},
     loadedThrough: 0,
@@ -338,53 +376,50 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
     busy: false,
     error: null,
     notice: null,
-    syncError: null,
-    syncReport: null,
 
     fetchCourse: async (urlParam, initialBookId) => {
-      set({ loading: true, error: null, progressError: null, syncError: null, syncReport: null });
-      let learnCourse: LearnCourse | null = null;
+      set({ loading: true, error: null, progressError: null });
       // 深链参数＝共享课程 ID（D4 后与学习课程 ID 同源，不再有两套坐标）
       const courseId = urlParam;
+      let learnCourse: LearnCourse | null = null;
       try {
-        const [star, allBooks, courseList] = await Promise.all([getStarMap(), listBooks(), listLearnCourses()]);
+        // 学习面零 AF（REQ-167）：课程、书目元数据与书级四态全由 8900 一次带回
+        const courseList = await listLearnCourses();
         learnCourse = courseList.courses.find((item) => item.learn_course_id === courseId) ?? null;
-        const found = star.domains
-          .flatMap((d) => d.tracks.flatMap((t) => t.courses.map((c) => ({ ...c, domain_id: d.domain_id }))))
-          .find((c) => c.course_id === courseId);
-        const metaOf = (bookId: string): BookMeta | undefined => allBooks.find((b) => b.book_id === bookId);
-        const labelOf = (bookId: string, snapshot: string): string => {
-          const meta = metaOf(bookId);
-          return snapshot || meta?.display_title || meta?.title || bookId;
-        };
+        if (!learnCourse) {
+          set({
+            courseId, course: null, learnCourse: null, texts: [], bookId: null,
+            error: '这一门课不在您的书架上：回书架点「刷新」再进来。',
+          });
+          return;
+        }
         const hidden = nonTextbookRefs(learnCourse);
-        const bookResources = (learnCourse?.resources ?? []).filter((r) => r.kind === 'book');
-        const registered = bookResources.filter((r) => !hidden.has(r.ref_id));
-        const texts: WorkbenchText[] = bookResources.length > 0
-          ? registered.map((r) => ({
-            bookId: r.ref_id,
-            label: labelOf(r.ref_id, r.label),
-            active: Boolean(metaOf(r.ref_id)?.active_job_id),
-            pageCount: metaOf(r.ref_id)?.page_count ?? null,
-          }))
-          : allBooks
-            .filter((b) => b.course_id === courseId)
-            .map((b) => ({
-              bookId: b.book_id,
-              label: labelOf(b.book_id, ''),
-              active: Boolean(b.active_job_id),
-              pageCount: b.page_count ?? null,
-            }));
+        const texts: WorkbenchText[] = (learnCourse.derived?.books ?? [])
+          .filter((book) => !hidden.has(book.ref_id))
+          .map((book) => ({
+            bookId: book.ref_id,
+            label: book.label || book.ref_id,
+            active: bookEnterable(book.stage),
+            pageCount: book.page_count ?? null,
+          }));
+        const picked = texts.find((text) => text.bookId === initialBookId && text.active)
+          ?? texts.find((text) => text.bookId === get().bookId && text.active)
+          ?? texts.find((text) => text.active)
+          ?? null;
+        if (!picked) {
+          set({ notice: '这门课的教材还没整理好：整理完成后再进来读正文。' });
+        }
         set({
           courseId,
-          course: found
-            ? { course_id: found.course_id, name: found.name, track: found.track, domain_id: found.domain_id }
-            : { course_id: courseId, name: courseId, track: '', domain_id: '' },
+          course: {
+            course_id: learnCourse.learn_course_id,
+            name: learnCourse.name,
+            track: learnCourse.track,
+            domain_id: learnCourse.domain_id,
+          },
           learnCourse,
           texts,
-          bookId: texts.some((t) => t.bookId === initialBookId)
-            ? initialBookId ?? null
-            : get().bookId ?? texts.find((t) => t.active)?.bookId ?? null,
+          bookId: picked?.bookId ?? null,
         });
       } catch (err) {
         set({ error: describeError(err), texts: [], learnCourse: null });
@@ -563,18 +598,7 @@ export const useLearnWorkbenchStore = create<LearnWorkbenchStore>((set, get) => 
     },
 
     refresh: async () => {
-      // 页头「刷新」＝同步＋重取（REQ-144 裁乙）：先把整理好的内容提升到本课目录，再按主表重读三态。
-      // 同步失败不改三栏形态——目录与正文仍按上一次结果显示，只出一条提示（设计正本 §10 末二行）；
-      // 提示位在每次刷新开头清掉，下一次刷新成功即撤下。
-      const { courseId } = get();
-      set({ syncError: null, syncReport: null });
-      if (courseId) {
-        try {
-          set({ syncReport: await syncCourseKnowledge(courseId) });
-        } catch (err) {
-          set({ syncError: describeError(err) });
-        }
-      }
+      // 页头「刷新」＝纯重取（REQ-167）：目录读共享表、正文读数据根，本面不再触发提升同步。
       await get().reloadOutline();
       await get().reloadPoints();
       await restoreSelection();
