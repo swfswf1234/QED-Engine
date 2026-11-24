@@ -1,16 +1,18 @@
-"""学习域路由（/api/v1/learn/*，28 端点）：v1.0 三表口径的 8900 自有域（非透传）。
+"""学习域路由（/api/v1/learn/*，37 端点）：v1.0 三表口径的 8900 自有域（非透传）。
 
 模块职责：课程引用式注册（course 行直接引用共享 `qed_course.course_id`，ADR 0026 D4）、
 知识点终态与质性门（kp 行）、派生进度与门游标只读；知识点体系（星图聚合、point 行直登记
 与跨课程检索、长文正文按 `narrative_ref` 读文件、章/条注解按需生成、outline 整树幂等替换
-与归属移动、在册梳理成品→主表的提升同步腿）；练习与复习（题源书目透传、批量入库幂等跳重、
-题面敏感列投影、作答同事务判分、到期队列由作答流水重放、错题本派生查询与纯人工位）。
+与归属移动、在册梳理成品→主表的提升同步腿）；练习与复习（**领域选题计划**（进度门＋简单可用
+序）与**单题按需解答**、题源书目透传、批量入库幂等跳重、题面敏感列投影、作答同事务判分、
+到期队列由作答流水重放、错题本派生查询与纯人工位）。
 单元树族与编译族、候选池族已随 ADR 0026 D1/D2 退出：知识点序列＝主表 point 行的读时投影
 （派生键 `kp:{kp_id}`，零物化），多角度叙述与长文指针改由主表 `angles`／`narrative_ref` 承载。
 错误包络：8900 自有校验=中文纯文本 detail（api-contracts 通用约定）。
 设计关联（DesignRef）：docs/architecture/api-contracts.md
 实现状态：Current
-关联测试：tests/test_learn.py、tests/test_learn_knowledge.py、tests/test_learn_practice.py
+关联测试：tests/test_learn.py、tests/test_learn_knowledge.py、tests/test_learn_practice.py、
+tests/test_learn_practice_plan.py
 """
 
 from __future__ import annotations
@@ -39,6 +41,11 @@ from qed_engine.services.learn.base import (
     derive_books_progress,
     derive_progress,
 )
+from qed_engine.services.learn.exercise import (
+    SKIP_NO_PROBLEM,
+    SKIP_NO_SOLUTION,
+    build_exercise_question,
+)
 from qed_engine.services.learn.knowledge import (
     CONFIRM_CONFIRMED,
     CONFIRM_STATES,
@@ -56,13 +63,18 @@ from qed_engine.services.learn.practice import (
     ATTEMPT_ORIGINS,
     DEFAULT_MAX_TASKS,
     DIFFICULTIES,
+    PLAN_FETCH_LIMIT,
+    PLAN_MAX_ITEMS,
     QUESTION_KINDS,
     QUESTION_TYPES,
     RETIRED_FILTERS,
     SCORE_TRENDS,
     SELF_RESULTS,
     SOURCE_KINDS,
+    build_practice_plan,
+    has_solution,
     public_question,
+    solution_view,
 )
 
 logger = logging.getLogger("qed_engine.learn")
@@ -84,6 +96,8 @@ STARMAP_UNSORTED_TRACK = "未归类"
 KNOWLEDGE_MOUNT_RETRY_SECONDS = 60.0
 LEARN_MOUNT_RETRY_SECONDS = 60.0
 PRACTICE_MOUNT_RETRY_SECONDS = 60.0
+# 练习选题的课程级门例外档（REQ-130 §B1）：领域内的地基课恒解锁，取值＝共享目录 `qed_course.stage`
+PRACTICE_BASIC_STAGE = "基础"
 # 注解条级腿的新落点（ADR 0026 D10）：生成用途 → 主表 `angles[].angle`（六词闭集内的既有值）
 PART_ANGLES: dict[str, str] = {"annotation": "explanation"}
 # 长文正文双闸（D5）：只允许数据根内 `parsed/**`，正文不落库
@@ -1524,8 +1538,8 @@ def _kp_split_workspace(nodes: list[Any]) -> dict[str, Any]:
     }
 
 
-def _kp_workspace(request: Request, book_id: str) -> tuple[int, list[dict[str, Any]]]:
-    """读一本教材的梳理工作区：连接失败 503（整次同步不执行），上游状态码原样带回由调用方逐本判定。"""
+def _kp_workspace_body(request: Request, book_id: str) -> tuple[int, dict[str, Any]]:
+    """读一本教材的梳理工作区原文：连接失败 503（整次同步不执行），上游状态码原样带回。"""
     try:
         status, raw, _ = request.app.state.axiom_client.kp_relay(
             "GET", KP_WORKSPACE_PATH.format(book_id=book_id)
@@ -1535,12 +1549,18 @@ def _kp_workspace(request: Request, book_id: str) -> tuple[int, list[dict[str, A
             status_code=503, detail=f"梳理侧不可达，同步未执行：{type(exc).__name__}"
         ) from exc
     if status != 200:
-        return status, []
+        return status, {}
     try:
         body = json.loads(raw)
     except ValueError:
-        return status, []
-    nodes = body.get("nodes") if isinstance(body, dict) else None
+        return status, {}
+    return status, body if isinstance(body, dict) else {}
+
+
+def _kp_workspace(request: Request, book_id: str) -> tuple[int, list[dict[str, Any]]]:
+    """工作区节点面：只取 `nodes`（提升腿与习题同步腿共用同一次读）。"""
+    status, body = _kp_workspace_body(request, book_id)
+    nodes = body.get("nodes")
     return status, [node for node in (nodes or []) if isinstance(node, dict)]
 
 
@@ -2859,6 +2879,287 @@ def add_questions(request: Request, body: QuestionBatchBody) -> dict[str, Any]:
     }
 
 
+def _exercise_source_kind(roles: list[str], source_book_id: str) -> str:
+    """题源种类（`source_kind` 闭集）：按宿主书角色判定，角色不可得时按习题集计。
+
+    教材章末习题（含配套并入教材的题行）＝`textbook_chapter`；纯题解书＝`solutions_book`；
+    其余（自带答案的习题集／独立答案本）＝`exercise_book`。答案书 id 只影响 `answer_source`。
+    """
+    if "textbook" in roles:
+        return "textbook_chapter"
+    if "solutions" in roles and "exercises" not in roles:
+        return "solutions_book"
+    return "exercise_book"
+
+
+def _exercise_chapter_name(node: dict[str, Any], index: dict[str, dict[str, Any]]) -> str:
+    """题行所属章名：沿 `parent_id` 上溯到第一枚章行（`node_type=chapter`）；找不到给空串。"""
+    parent_id = str(node.get("parent_id") or "")
+    fallback = ""
+    for _ in range(12):
+        parent = index.get(parent_id)
+        if parent is None:
+            break
+        name = str(parent.get("name") or "").strip()
+        if fallback == "" and name:
+            fallback = name
+        if str(parent.get("node_type") or "") == "chapter" or int(parent.get("depth") or 0) <= 1:
+            return name
+        parent_id = str(parent.get("parent_id") or "")
+    return fallback
+
+
+def _sync_book_exercises(
+    request: Request,
+    store: Any,
+    *,
+    course_id: str,
+    book_ref: str,
+    nodes: list[dict[str, Any]],
+    roles: list[str],
+    only_node_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    """单本工作区 → 题库投影（REQ-168 W2）：只认在册题行、只收三段齐备的题包。
+
+    题包路径按 AF 同一条派生式现算（`narrative_ref` 只存文件名，路径由书目录拼出）；
+    文件缺失、题面是指针句、解答是占位句都只计数不落库（机器不猜题）。
+
+    **供给门（2026-11-20 用户令三步链）**：③ 确认这道题（切分对、题目对、题解对）之后才进
+    课后练习；后台梳理屏展示全部题行，本腿只投影 `confirmed` 非零的行，未确认行记
+    `skipped_unconfirmed`。确认门在先、题解门在后——已确认但缺解答仍记 `skipped_no_solution`，
+    两件事各说各事。
+
+    `only_node_ids` 非空时只处理集合内的题行（「只补未同步成功的」那条腿用），集合外的行
+    连计数都不进——它们不是本轮的工作对象，混进 `skipped_*` 会让回执读成「这轮失败了很多」。
+    """
+    index = {str(node.get("node_id") or ""): node for node in nodes}
+    counters = {
+        "exercise_rows": 0, "skipped_rejected": 0, "skipped_no_pack": 0,
+        "skipped_unconfirmed": 0, SKIP_NO_PROBLEM: 0, SKIP_NO_SOLUTION: 0,
+        "created": 0, "updated": 0, "unchanged": 0, "skipped_duplicates": 0,
+    }
+    items: list[dict[str, Any]] = []
+    for node in nodes:
+        if not _kp_is_exercise_row(node):
+            continue
+        if only_node_ids is not None:
+            if str(node.get("node_id") or "") not in only_node_ids:
+                continue
+        if str(node.get("gen_status") or "") == KP_REJECTED:
+            counters["skipped_rejected"] += 1
+            continue
+        counters["exercise_rows"] += 1
+        # 供给门：人工背书是唯一放行位（缺键按未确认，与 `_kp_confirmed_upstream` 同律）
+        if not _kp_confirmed_upstream(node):
+            counters["skipped_unconfirmed"] += 1
+            continue
+        raw_ref = str(node.get("narrative_ref") or "").strip()
+        if not raw_ref:
+            counters["skipped_no_pack"] += 1
+            continue
+        pack_ref = _kp_narrative_ref(course_id, book_ref, raw_ref)
+        try:
+            pack_path = _narrative_path(request.app.state.settings, pack_ref)
+        except HTTPException:
+            counters["skipped_no_pack"] += 1
+            continue
+        try:
+            pack_text = pack_path.read_text(encoding="utf-8")
+        except OSError:
+            counters["skipped_no_pack"] += 1
+            continue
+        source_book_id = str(node.get("source_book_id") or "")
+        item, reason = build_exercise_question(
+            node=node,
+            pack_text=pack_text,
+            chapter_name=_exercise_chapter_name(node, index),
+            source_kind=_exercise_source_kind(roles, source_book_id),
+            answer_source=(
+                "sibling_book" if source_book_id and source_book_id != book_ref else "same_page"
+            ),
+            book_ref=book_ref,
+        )
+        if item is None:
+            counters[reason] += 1
+            continue
+        items.append(item)
+    if items:
+        result = store.upsert_exercise_questions(course_id=course_id, items=items)
+        for key in ("created", "updated", "unchanged", "skipped_duplicates"):
+            counters[key] = int(result.get(key) or 0)
+    return {"book_ref": book_ref, "ok": True, **counters}
+
+
+@router.post("/courses/{course_id}/exercises/sync")
+def sync_course_exercises(
+    request: Request,
+    course_id: str,
+    book: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """习题题包同步腿（REQ-168 W2）：数据根题包 → `qe_question`，按 `source_ref.node_id` 幂等。
+
+    逐本读 8902 工作区（教材与习题书都读：教材章末习题与配套并入的题行都在各自书里），
+    只取在册 `node_type=exercise` 行与已落盘的题包；**只投影人工确认过的行**（2026-11-20 用户令：
+    后台展示全部、课后练习只吃确认正确的），未确认只计数；未解答题只计数不入库（裁决 ⑨ 自评面）。
+    8902 不可达整次 503；单本上游非 200 只在该本报告 `ok=false`。`book` 只允许课程声明内的书。
+    """
+    store = _practice(request)
+    course = _guard(_store(request).get_course, course_id)
+    book_refs = [
+        str(res.get("ref_id") or "")
+        for res in (course.get("resources") or [])
+        if str(res.get("kind") or "") == "book" and str(res.get("ref_id") or "")
+    ]
+    if book is not None and book not in book_refs:
+        raise HTTPException(status_code=404, detail=f"课程未声明这本书：{book}")
+    targets = [book] if book is not None else book_refs
+    roles = _book_roles(_tracker_book_rows(request))
+    books_out: list[dict[str, Any]] = []
+    for book_ref in targets:
+        status, body = _kp_workspace_body(request, book_ref)
+        if status != 200:
+            books_out.append({"book_ref": book_ref, "ok": False, "status": status})
+            continue
+        nodes = [node for node in (body.get("nodes") or []) if isinstance(node, dict)]
+        books_out.append(
+            _sync_book_exercises(
+                request, store, course_id=course_id, book_ref=book_ref,
+                nodes=nodes, roles=list(roles.get(book_ref) or []),
+            )
+        )
+    totals: dict[str, int] = {}
+    for item in books_out:
+        for key in (
+            "exercise_rows", "skipped_rejected", "skipped_no_pack", "skipped_unconfirmed",
+            SKIP_NO_PROBLEM, SKIP_NO_SOLUTION, "created", "updated", "unchanged",
+            "skipped_duplicates",
+        ):
+            totals[key] = totals.get(key, 0) + int(item.get(key) or 0)
+    return {"course_id": course_id, "books": books_out, "totals": totals}
+
+
+def _require_book_in_course(request: Request, course_id: str, book: str) -> dict[str, Any]:
+    """书的归属闸（三枚同步腿同岗）：`book` 必须是课程 `resources` 里声明的 `kind=book`。
+
+    返回课程行供调用方复用（少查一次库）。越界 404 用中文点名，与写腿原口径一致。
+    """
+    course = _guard(_store(request).get_course, course_id)
+    book_refs = [
+        str(res.get("ref_id") or "")
+        for res in (course.get("resources") or [])
+        if str(res.get("kind") or "") == "book" and str(res.get("ref_id") or "")
+    ]
+    if book not in book_refs:
+        raise HTTPException(status_code=404, detail=f"课程未声明这本书：{book}")
+    return course
+
+
+def _exercise_sync_counts(
+    request: Request, course_id: str, book: str
+) -> dict[str, Any]:
+    """同步状态四数（零 DDL 现算）＋「还差哪些题」的 node_id 集合。
+
+    口径与同步腿的供给门逐条对齐：在册题行剔除 rejected；可同步＝`confirmed≠0` 且有题包；
+    已入库＝题库按 `course+book` 计 `source_ref.node_id` 非空的行（老手抽题无该键，不计）。
+    `pending_node_ids` 是「已确认且有包、但 `node_id` 还不在题库里」的那些题——第二枚端点
+    就只处理这一集合，重跑幂等、已入库的行零触碰。
+    """
+    status, body = _kp_workspace_body(request, book)
+    if status != 200:
+        raise HTTPException(status_code=503, detail=f"梳理侧不可达，同步状态未取到：{status}")
+    nodes = [node for node in (body.get("nodes") or []) if isinstance(node, dict)]
+    exercise_rows = 0
+    confirmed_with_pack: list[dict[str, Any]] = []
+    for node in nodes:
+        if not _kp_is_exercise_row(node):
+            continue
+        if str(node.get("gen_status") or "") == KP_REJECTED:
+            continue
+        exercise_rows += 1
+        if _kp_confirmed_upstream(node) and str(node.get("narrative_ref") or "").strip():
+            confirmed_with_pack.append(node)
+    rows, _total = _practice(request).list_questions(
+        course_id=course_id, book_ref=book, retired="active", limit=PLAN_FETCH_LIMIT
+    )
+    synced_ids = {
+        str((row.get("source_ref") or {}).get("node_id") or "").strip()
+        for row in rows
+        if str((row.get("source_ref") or {}).get("node_id") or "").strip()
+    }
+    pending = [
+        str(node.get("node_id") or "")
+        for node in confirmed_with_pack
+        if str(node.get("node_id") or "") not in synced_ids
+    ]
+    return {
+        "course_id": course_id,
+        "book_ref": book,
+        "exercise_rows": exercise_rows,
+        "confirmed_with_pack": len(confirmed_with_pack),
+        "synced": len(synced_ids),
+        "gap": len(pending),
+        "pending_node_ids": pending,
+    }
+
+
+@router.get("/courses/{course_id}/exercises/sync/status")
+def sync_course_exercises_status(
+    request: Request,
+    course_id: str,
+    book: str = Query(min_length=1),
+) -> dict[str, Any]:
+    """习题同步状态（四数，零 DDL 现算）：在册题行／已确认且有题包／已入库／缺口。
+
+    供习题集梳理屏第三行的「同步状态」弹窗读数。口径见 `_exercise_sync_counts`：
+    - `exercise_rows`＝在册 `node_type=exercise` 行（rejected 不计）；
+    - `confirmed_with_pack`＝其中 `confirmed≠0` 且有 `narrative_ref` 的行（缺键按未确认，与
+      `_kp_confirmed_upstream` 同律）——这是供给门实际会投影的规模；
+    - `synced`＝题库里 `course+book` 下 `source_ref.node_id` 非空的行（老手抽题无该键，不计）；
+    - `gap`＝还需投影的题数；`pending_node_ids`＝这些题的上游 node_id（第二枚端点的输入）。
+
+    `book` 同样只许课程声明内的书（与写腿同岗），8902 不可达 503（不静默回零，宁可报出来）。
+    """
+    _require_book_in_course(request, course_id, book)
+    return _exercise_sync_counts(request, course_id, book)
+
+
+@router.post("/courses/{course_id}/exercises/sync/pending")
+def sync_pending_course_exercises(
+    request: Request,
+    course_id: str,
+    book: str = Query(min_length=1),
+) -> dict[str, Any]:
+    """**只补未同步成功的题**（第二枚腿）：把「已确认且有包、题库里还没有」的那些题投影一次。
+
+    与整本同步腿的差别只有一处：处理集合由 `_exercise_sync_counts` 的 `gap` 决定，已入库的行
+    连计数都不进（它们不是本轮工作对象）。已入库的行零触碰、重跑幂等；`gap=0` 时不发写、
+    直接回零计数。8902 不可达 503、`book` 越界 404（与两枚同岗腿一致）。
+    """
+    _require_book_in_course(request, course_id, book)
+    counts = _exercise_sync_counts(request, course_id, book)
+    pending = set(counts["pending_node_ids"])
+    if not pending:
+        return {
+            "course_id": course_id, "book_ref": book, "ok": True, "pending": 0,
+            "exercise_rows": 0, "skipped_rejected": 0, "skipped_no_pack": 0,
+            "skipped_unconfirmed": 0, SKIP_NO_PROBLEM: 0, SKIP_NO_SOLUTION: 0,
+            "created": 0, "updated": 0, "unchanged": 0, "skipped_duplicates": 0,
+        }
+    status, body = _kp_workspace_body(request, book)
+    if status != 200:
+        raise HTTPException(status_code=503, detail=f"梳理侧不可达，同步未执行：{status}")
+    nodes = [node for node in (body.get("nodes") or []) if isinstance(node, dict)]
+    roles = _book_roles(_tracker_book_rows(request))
+    result = _sync_book_exercises(
+        request, _practice(request), course_id=course_id, book_ref=book,
+        nodes=nodes, roles=list(roles.get(book) or []), only_node_ids=pending,
+    )
+    return {
+        "course_id": course_id, "book_ref": book,
+        "pending": len(pending), **result,
+    }
+
+
 @router.get("/questions")
 def list_questions(
     request: Request,
@@ -2890,6 +3191,116 @@ def list_questions(
         offset=offset,
     )
     return {"questions": [public_question(row) for row in rows], "total": total}
+
+
+def _practice_pool(
+    request: Request, learn_store: Any, practice: Any, course: dict[str, Any]
+) -> dict[str, Any]:
+    """单课程选题池：课程级门（§B1）＋ 知识点序与标题（与学习面同源）＋ 该课在库题行。
+
+    门与序都在读时算：`_course_tree` 给的投影序列就是课程学习面的序列（含学习者 `kp_path` 重排），
+    「学到哪」与「练哪题」因此共用同一把尺；本函数只读不写（ADR 0028 习题不入 kp 序列）。
+    知识点级三分支：point 行已勾即入池／outline（章）行需章内至少 1 个 point 已勾／`kp_id` 空的
+    课程级题恒入池并垫尾。基础课两档全放行（`kp_gate=None`）；进度腿读失败时非基础课只出课程级题
+    （`kp_gate=set()`），如实降级不静默。
+    """
+    course_id = str(course.get("course_id") or "")
+    basic = str(course.get("stage") or "") == PRACTICE_BASIC_STAGE
+    try:
+        units, chapters, rows = _course_tree(
+            request, learn_store, {"learn_course_id": course_id, "resources": [], "kp_path": []}
+        )
+        tree_failed = False
+    except Exception as exc:  # noqa: BLE001 - 进度腿不可达：保守降级，只出课程级题
+        logger.warning(
+            "练习选题读进度腿失败，课程 %s 本轮只出课程级题：%s", course_id, type(exc).__name__
+        )
+        units, chapters, rows, tree_failed = [], [], {}, True
+    done_ids = {
+        str(unit["kp_id"])
+        for unit in units
+        if rows.get(str(unit["kp_id"]), {}).get("status") == "done"
+    }
+    rank: dict[str, int] = {
+        str(unit["kp_id"]): int(unit.get("sort_order") or 0) for unit in units
+    }
+    titles: dict[str, str] = {
+        str(unit["kp_id"]): str(unit.get("title") or "") for unit in units
+    }
+    first_child: dict[str, int] = {}
+    for unit in units:
+        chapter_id = str(unit.get("chapter_kp_id") or "")
+        if chapter_id:
+            first_child[chapter_id] = min(
+                first_child.get(chapter_id, 10**9), int(unit.get("sort_order") or 0)
+            )
+    for index, chapter in enumerate(chapters):
+        kp_id = str(chapter["kp_id"])
+        titles.setdefault(kp_id, str(chapter.get("title") or chapter.get("name") or ""))
+        rank.setdefault(kp_id, first_child.get(kp_id, len(units) + index))
+    questions, _total = practice.list_questions(
+        course_id=course_id, retired="active", limit=PLAN_FETCH_LIMIT
+    )
+    chapter_gate = {
+        str(unit.get("chapter_kp_id") or "")
+        for unit in units
+        if str(unit["kp_id"]) in done_ids
+    }
+    catalog_order = course.get("sort_order")
+    return {
+        "course_id": course_id,
+        "course_label": str(course.get("name") or course_id),
+        "domain_id": str(course.get("domain_id") or ""),
+        "course_order": catalog_order if isinstance(catalog_order, int) else 9_999,
+        "unlocked": True if (basic or tree_failed) else len(done_ids) >= 1,
+        "kp_gate": (
+            None if basic else (set() if tree_failed else done_ids | chapter_gate)
+        ),
+        "kp_rank": rank,
+        "kp_titles": titles,
+        "questions": questions,
+    }
+
+
+@router.get("/practice/plan")
+def practice_plan(
+    request: Request,
+    domain: str = Query(min_length=1),
+    max_items: int = Query(default=PLAN_MAX_ITEMS, ge=1, le=500),
+) -> dict[str, Any]:
+    """领域选题计划（§B1 两档门 ＋ §B2 简单可用序）：一次请求算出一条有序可练题列。
+
+    选题语义与 `GET /questions` 的题库浏览语义分家：入参只有领域，出参是排好序的题列加门计数，
+    前端只做本地位次推进（随停随进、位次不进契约、不写任何表）。`total` 回全池长度、`items` 按
+    `max_items` 截。**筛选全在本端点内完成**（2026-11-22 用户令）：进度门与显示门在此合取，
+    被挡的题与缺解的题根本不出列；`gate` 仅作服务端自证与排障读数，消费侧不据此渲染业务空态
+    （口径见 `learning-practice-ui.md` §6／§10）。目录不可达 503、领域不存在 404。
+    投影逐字段显式构造，不含判分依据三列（缝 2／§B4）。
+    """
+    domains = [row for row in _catalog(request) if str(row.get("domain_id") or "") == domain]
+    if not domains:
+        raise HTTPException(status_code=404, detail=f"领域不存在：{domain}")
+    learn_store = _store(request)
+    practice = _practice(request)
+    pools = [
+        _practice_pool(request, learn_store, practice, course)
+        for course in _course_index(domains).values()
+    ]
+    return {"domain_id": domain, **build_practice_plan(pools, max_items=max_items)}
+
+
+@router.get("/questions/{question_id}/solution")
+def question_solution(request: Request, question_id: str) -> dict[str, Any]:
+    """单题按需解答（§B4 唯一白名单式放行点）：学习者显式点开才下发判分依据。
+
+    无题解正文可给＝404「该题暂无解答」，与计划投影的 `has_solution=false` 同判据（§A4 禁用态）。
+    不留痕、不进判分事务：不写 `qe_attempt`，也不改 `resolved`/`bookmarked` 纯人工位。
+    """
+    store = _practice(request)
+    row = _guard(store.get_question, question_id)
+    if not has_solution(row):
+        raise HTTPException(status_code=404, detail=f"该题暂无解答：{question_id}")
+    return solution_view(row)
 
 
 @router.patch("/questions/{question_id}")

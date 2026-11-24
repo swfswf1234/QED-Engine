@@ -134,6 +134,16 @@ export interface KpExerciseItem {
   target_item?: string;
   /** 题型（证明题／计算题…）；空串＝未判读 */
   exercise_type?: string;
+  /** 配对读数（REQ-170）：`matched` 题面与解答配成／`missing` 缺一侧；缺席＝旧批次无此键 */
+  pair_state?: '' | 'matched' | 'missing';
+  /** 配对失败原因原文（`pair_state='missing'` 时给） */
+  pair_reason?: string;
+  /** 判读腿读数：`done` 已判／`failed` 判定失败／空串未判 */
+  verify_state?: '' | 'done' | 'failed';
+  /** 判读结论（`KA-70` 闭集 `ok`／`suspect`／`reject`；旧批次或域外值按不出徽章处理） */
+  verify_verdict?: string;
+  /** 判读说明原文（中文一句理由，非 ok 时通常非空） */
+  verify_note?: string;
 }
 
 /** 一条未匹配解答（只披露、不入库；`exercise.unmatched[]`） */

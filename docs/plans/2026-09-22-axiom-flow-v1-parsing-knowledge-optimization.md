@@ -26,7 +26,7 @@
 对方现况经 2026-11-06 只读复核＝v0.1 已收口打标签 `v0.1.0`，其 v1.0 线 ARCH-021 仍 Open、ARCH-022
 In Progress（P 系列）、ARCH-023 Open（R 系列）、PLAN-009 Accepted、PLAN-018／PLAN-019 In Progress，
 门槛未达。
-**方向 3 的根侧阶段一腿不受该门槛约束**（承 [REQ-131 集群总纲](2026-10-20-doc-knowledge-cluster-master-outline.md)
+**方向 3 的根侧阶段一腿不受该门槛约束**（承 [REQ-131 集群总纲](../history/plans/2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md)
 的两阶段切分，该总纲原文即写「阶段一不等 Axiom-Flow 的 V1.0 启动门槛」）；原方向 2 已于 2026-11-06
 迁出本轮，其门槛适用面随之终止。
 
@@ -93,22 +93,22 @@ In Progress（P 系列）、ARCH-023 Open（R 系列）、PLAN-009 Accepted、PL
 
 > **迁出（用户裁决 2026-11-06）**：知识点梳理另有独立任务，不入 ARCH-025 轮；原分线行 ARCH-025-L2 撤销，
 > 小任务行 [REQ-116 设计稿](../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)（四职责上游设计稿）、
-> [REQ-139 请求壳](2026-10-23-kp-review-af-request.md)（对 AF 三面请求）、
-> [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（8900 七枚 `af_kp` 透传＋8903 梳理屏）、
-> [REQ-143 壳](2026-10-26-kp-generation-leg-and-one-click-summary.md)（生成腿与一键总结）与
-> [REQ-152 壳](2026-11-03-kp-type-production-and-carry-chain.md) 一律改挂普通任务轮「知识点梳理段细则」
+> [REQ-139 请求壳](../history/plans/2026-11/2026-10-23-kp-review-af-request.md)（对 AF 三面请求）、
+> [REQ-141 壳](../history/plans/2026-11/2026-10-24-kp-review-screen-and-kp-passthrough.md)（8900 七枚 `af_kp` 透传＋8903 梳理屏）、
+> [REQ-143 壳](../history/plans/2026-11/2026-10-26-kp-generation-leg-and-one-click-summary.md)（生成腿与一键总结）与
+> [REQ-152 壳](../history/plans/2026-11/2026-11-03-kp-type-production-and-carry-chain.md) 一律改挂普通任务轮「知识点梳理段细则」
 > 子分组（模块总任务行 REQ-151）；本节只留两项在迁出时的现场读数，不再新增条目。
 
 | 条目 | 现象/动机 | 方案要点 | 责任侧 | 状态 |
 | --- | --- | --- | --- | --- |
-| K1 根侧梳理后端面未开工 | 2026-10-24 只读复核＝`backend/qed_engine/api/axiom.py` 的 16 枚路由中**零枚** kp 透传、`web-ui/src/pages/` 无梳理屏页 ⇒ 知识点梳理四步在根侧无落点（判据来源＝REQ-138 核查轮 Q3 已裁「阶段一＝8900 自有写面」） | 按 [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md) 的 S1~S5 执行＝契约用例先行、端点行同批入 `api-contracts.md` §⑥、读写面一律打透传面（唯一例外＝阶段一人工直登记走根侧自有写面）；屏的交付不依赖对方生成腿，空态与拒绝态可见即合法 | 根 8900＋8903 | 迁出（2026-11-06；跟踪面＝REQ-141／REQ-143，见普通任务轮知识点梳理段） |
-| K2 对方生成通路与在网生效（N1~N3） | 对方梳理腿三条缺口＝文本引擎适配器未接入（槽位登记表空、梳理提交恒判 503）、七条 kp 路由在册而现网零枚、人工直登记知识点的创建端点缺 | 经 [REQ-139 壳](2026-10-23-kp-review-af-request.md) 三面发函承接，对方已自立 PLAN-025 并入册其 REQ-139 行；根侧只核对形状、不代改（ADR 0014／0025） | AF 执行／根核对 | 迁出（2026-11-06；跟踪面＝REQ-139／REQ-143，见普通任务轮知识点梳理段） |
+| K1 根侧梳理后端面未开工 | 2026-10-24 只读复核＝`backend/qed_engine/api/axiom.py` 的 16 枚路由中**零枚** kp 透传、`web-ui/src/pages/` 无梳理屏页 ⇒ 知识点梳理四步在根侧无落点（判据来源＝REQ-138 核查轮 Q3 已裁「阶段一＝8900 自有写面」） | 按 [REQ-141 壳](../history/plans/2026-11/2026-10-24-kp-review-screen-and-kp-passthrough.md) 的 S1~S5 执行＝契约用例先行、端点行同批入 `api-contracts.md` §⑥、读写面一律打透传面（唯一例外＝阶段一人工直登记走根侧自有写面）；屏的交付不依赖对方生成腿，空态与拒绝态可见即合法 | 根 8900＋8903 | 迁出（2026-11-06；跟踪面＝REQ-141／REQ-143，见普通任务轮知识点梳理段） |
+| K2 对方生成通路与在网生效（N1~N3） | 对方梳理腿三条缺口＝文本引擎适配器未接入（槽位登记表空、梳理提交恒判 503）、七条 kp 路由在册而现网零枚、人工直登记知识点的创建端点缺 | 经 [REQ-139 壳](../history/plans/2026-11/2026-10-23-kp-review-af-request.md) 三面发函承接，对方已自立 PLAN-025 并入册其 REQ-139 行；根侧只核对形状、不代改（ADR 0014／0025） | AF 执行／根核对 | 迁出（2026-11-06；跟踪面＝REQ-139／REQ-143，见普通任务轮知识点梳理段） |
 | （待登记） | — | — | — | — |
 
 ### 方向 3：解析后的文档渲染
 
-分线行＝ARCH-025-L3；小任务行＝[REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md)（两屏核查正本＝渲染缺口 P1~P9 逐条承载判定，本向自留实施腿＝其 W2 的 P3 段落级修正落库与 DEFECT-022；其梳理四步核查半面自 2026-11-06 起归知识点梳理段）、
-[REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md)（版式模式由「重排版」改判为按 `bbox`＋`image_size` 几何复刻）。
+分线行＝ARCH-025-L3；小任务行＝[REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md)（两屏核查正本＝渲染缺口 P1~P9 逐条承载判定，本向自留实施腿＝其 W2 的 P3 段落级修正落库与 DEFECT-022；其梳理四步核查半面自 2026-11-06 起归知识点梳理段）、
+[REQ-140 壳](../history/plans/2026-11/2026-10-24-parsing-layout-geometry-replica.md)（版式模式由「重排版」改判为按 `bbox`＋`image_size` 几何复刻）。
 
 | 条目 | 现象/动机 | 方案要点 | 责任侧 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -208,7 +208,7 @@ PDF → 解析管线（MinerU 引擎，已有）
   REQ-138／REQ-140 入方向 3；五枚原挂普通任务轮 ARCH-035 节的行整行移入本节三向（六列内容一字未改，
   只改节归属与各壳「关联 Tracker」）。同日两处改判＝① 撤销 2026-09-22 的「渲染归根仓库前端、不入本线」
   裁决，渲染面入方向 3；② 启动门槛（对方达 V1.0）收窄为**只约束方向 1 的对方侧实施**，方向 2／3 的根侧
-  阶段一腿按 [REQ-131 总纲](2026-10-20-doc-knowledge-cluster-master-outline.md)的阶段切分照常推进——
+  阶段一腿按 [REQ-131 总纲](../history/plans/2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md)的阶段切分照常推进——
   只读复核实况＝Axiom-Flow v0.1 已收口并打 `v0.1.0`、其 v1.0 线（ARCH-021／PLAN-009）仍只立项未排期，
   故门槛未达。**破例披露**＝本行 todo 成功标准列的 S1／S3／S4／S5 四条随三向重划改写（S2／S6 原样），
   属[任务生命周期](../standards/task-lifecycle.md)「成功标准冻结」的例外，依据＝改判由用户在本会话直接给出。

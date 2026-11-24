@@ -1,7 +1,7 @@
 # 本地开发环境
 
 状态：Current
-最后更新：2026-09-11
+最后更新：2026-11-22
 确认状态：已确认
 治理对象：本地机器标识、环境依赖、构建命令与开发约定
 
@@ -87,6 +87,87 @@ server——跳过构建 = 改动不生效。前端改动也可经生命周期�
    自身可能崩溃打印 "An unexpected error has occurred" 错误报告（不影响已完成的子进程结果）。
    需要实时输出时改用 `conda run --no-capture-output` 或直接调用解释器全路径
    `D:\software\anaconda3\envs\QED_env\python.exe`。
+
+## Agent 工具层（DSH 端）
+
+本机同时使用 Qoder 与 DeepSeek Harness（DSH）。两端的技能正本不同，工具层约束也不同，
+2026-11-21 实测记录如下。
+
+### shell 写入权限的真实边界
+
+DSH 的 shell 进程运行在 **Low 完整性级别**（`S-1-16-4096`），而工作区根目录带 Low 完整性标签，
+其下**新建**对象继承该标签、可写；**既有**目录（`.qoder/`、`tmp/`、`docs/`、`web-ui/`、
+`scripts/`、`logs/`）是 Medium 级别，Low 级令牌**一律拒绝写入**（`Access is denied`）。
+宿主的 `read`/`write`/`edit`/`glob`/`grep` 不经该令牌，对同样路径正常。
+
+**判据：shell 报 Access denied 不是权限配置错误，是这条链路的固有边界**——改用宿主文件工具，
+不要原样重试或提权探测。需要 shell 落盘时用 `%TEMP%`（可写），不要用 `tmp/`。
+
+### shell 与解释器事实
+
+| 项目 | 事实 |
+|------|------|
+| `pwsh` 实际版本 | PowerShell **5.1.26100**（非 7）：无 `-SkipHttpErrorCheck`；`Start-Process -ArgumentList` 报 Access denied；`ConvertTo-Json` 中文正常 |
+| `curl` | `C:\windows\system32\curl.exe` 可用 |
+| 裸 `python` | **3.10.9**，无 `tomllib`（会伪装成项目故障） |
+| 固定解释器 | `D:\software\anaconda3\envs\QED_env\python.exe`（3.12.0，pytest 9.0.3 / ruff 0.16.1） |
+| Python 中文输出 | 未设 `PYTHONUTF8=1` 时按 **gbk** 编码，显示乱码；一律前置 `set PYTHONUTF8=1&&` |
+| `findstr` | 对 UTF-8 中文**返回空**（会假报「没有这段」）；搜内容用宿主 `grep`（ripgrep 15.1.0） |
+
+### DSH 技能正本
+
+`.dsh/skills/<name>/SKILL.md` 是 DSH 端技能的**唯一正本**，随仓库版本控制入库（`.gitignore`
+以 `/.dsh/*` + `!.dsh/skills/` 只保留技能目录、忽略其余缓存）；原 `.qoder/skills/dsh/` 镜像
+通道与 `scripts/sync_dsh_skills.py` 已取消，`.qoder/skills/` 只服务 Qoder 端。
+
+DSH 扫描优先级（官方 skills 子系统文档，按 rank 升序，rank 小者胜同名冲突）：
+100 `<项目根>/.dsh/skills`（本仓正本）→ 200 `<项目根>/.agents/skills` → 300 自定义目录 →
+400 `~/.dsh/skills` → 500 `~/.agents/skills` → 600 打包内置。项目根取最近的含 `.git` 祖先。
+`.qoder/skills/` **不是** DSH 的扫描根。目录被 chokidar watch，新增/改名/删除会热更新到
+下一次模型请求，无需重启会话；模型自身的 `write`/`edit` 命中技能目录时同步失效缓存。
+
+校验命令（只校验正本自身，不做镜像比对；退出码 1 表示存在无效技能）：
+
+```powershell
+conda run -n QED_env python scripts\check_dsh_skills.py
+```
+
+**frontmatter 陷阱**：`description` 中含 `: `（冒号+空格）时必须加双引号，否则 YAML 解析失败，
+该技能被 DSH **静默丢弃**——不报错，只是目录里没有它。校验脚本会拦截这种无效条目。
+
+### 浏览器控制（2026-11-22 实测）
+
+本机 profile 装有三套浏览器插件，路线与代价不同，**默认走 `dsh-cdp`**：
+
+| 插件 | 机制 | 新增工具 schema | 对会话的副作用 |
+|------|------|---|---|
+| `dsh-cdp`（默认） | 宿主常驻一条 CDP WebSocket，挂本机回环路由 `/api/dsh-cdp` | **0**（用已有 shell 调） | 不污染会话 |
+| `dsh-browser-agent` | 浏览器扩展 + token WebSocket（`/ext/bridge`） | 30+ 个 `browser_*` | **任何 `browser_*` 结果（含失败）都会污染会话**，写入/联网/委派工具关闭，直到面板 Clear |
+| `dsh-browser-control` | CDP + `drive.mjs` 脚本 | 6 个 `browser_*` | 无点击/填表（路线图未实现） |
+
+**让浏览器可被连接**：Chrome/Edge 136+ 禁止对**默认配置目录**开调试端口。可行命令（独立 profile，
+无日常登录态）：
+
+```cmd
+chrome.exe --remote-debugging-port=9222 --user-data-dir="%TEMP%\cdp-profile"
+curl http://127.0.0.1:9222/json/version      :: 返回含 webSocketDebuggerUrl 的 JSON 即成功
+```
+
+三个已在实机验证、容易误判的坑：
+
+1. **`chrome://inspect` 不是开调试端口的入口**。该页面是**客户端**：`Target discovery settings`
+   里的 `localhost:9222` 是它去连的目标列表，`Port forwarding` 只做转发。打开它不会让浏览器
+   监听任何端口，关闭它也不会造成任何状态损失。
+2. **`browsers` 命令的 `listening` 字段对「自定义 profile + 显式端口」恒为 `false`**——它只读默认
+   配置目录下的 `DevToolsActivePort` 文件，而浏览器用显式非零 `--remote-debugging-port` 启动时
+   **故意不写**该文件。判据只有一条：`connect` 是否 `connected:true`（TCP 可连 + WS 握手成功）。
+3. **显式端口启动免授权弹窗**（实测 `awaitingApprovalHint: null`）；只有走浏览器自带远程调试
+   授权流程时才可能出现 `awaiting-approval`——此时让用户点 Allow 后**重试一次**，不要循环重试。
+
+调用约定：`POST http://127.0.0.1:<DSH_WEB_URL 端口>/api/dsh-cdp?cmd=<命令>`，body 为 `{}` 或参数
+JSON；命令有 `status`/`browsers`/`connect`/`tabs`/`open`/`goto`/`eval`/`snapshot`/`click`/`type`/
+`shot`/`assert`/`close`。**未自己 `open` 的标签页视为只读**：可 `tabs`/`snapshot`/`shot`，但
+`goto`/`click`/`type`/`close` 只能针对自己 `open` 出来的 id，用完即关。
 
 ## 变更与取代
 

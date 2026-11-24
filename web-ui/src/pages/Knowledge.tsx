@@ -10,12 +10,10 @@ import { STARMAP_VIEW, starMapLayout } from '../components/starMapLayout';
 import { useStarMapStore } from '../stores/starMap';
 import { useCourseKnowledgeStore } from '../stores/courseKnowledge';
 import { describeError } from '../api/client';
+import { headerButtonStyle } from '../theme';
 import '../knowledge.css';
 
 const { Title } = Typography;
-
-/** 按钮组白字描边（蓝底 Header 上的统一样式） */
-const headerButtonStyle = { color: '#ffffff', borderColor: '#ffffff', background: 'transparent' };
 
 /**
  * 学习中心·知识探索（`#/knowledge`，REQ-110 起为单页两级视图）

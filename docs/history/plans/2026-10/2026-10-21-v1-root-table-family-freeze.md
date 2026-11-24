@@ -621,7 +621,7 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
     [主链壳](../../../plans/2026-09-22-learning-design-mainline.md)「目标」节改判注记 ＋ 其关联 ADR 行补 ADR 0026；
     [REQ-132 壳](2026-10-21-qe-family-rename-and-refactor.md) W5 判定表读法注记、三处未裁项解答
     （并表／`learn_course_id` 列名／排序规则归一时机）、遗留第 1 条「六张」读法作废；
-    [M2 练习轮壳](../../../plans/2026-10-18-practice-by-domain-and-progress.md) 概念表改判注记（其「不改服务端练习域
+    [M2 练习轮壳](../2026-11/2026-10-18-practice-by-domain-and-progress.md) 概念表改判注记（其「不改服务端练习域
     契约」非目标据此收窄＝端点与响应字段名仍冻结，**表与列面不再冻结**）；
     [roadmap](../../../trackers/roadmap.md) 第五轮行改判句（改判语写在描述列，不占「关联任务」列）；
     [todo](../../../trackers/todo.md) `REQ-137` 行 D1~D8 → D1~D9。

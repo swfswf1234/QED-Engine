@@ -145,8 +145,8 @@ Axiom-Flow [parsing-management.md](../../../../Axiom-Flow/docs/design/parsing-ma
   「已回执并收口」＋过程节新增一条 2026-10-24 收口行；③ [普通任务轮壳](../../../plans/2026-09-29-ordinary-tasks-round.md) W5 的
   `REQ-129`／`REQ-128` 注记加「残余了结」随步句并更正其 `af_parse_jobs` 7 行旧读数；④ [REQ-134 壳](2026-10-21-af-table-architecture-design.md)
   加 2026-10-24 随步句（其 R1 迁移指针前置条件已成立、形状经对方改判为 `af_operations`＋`af_kp`）并声明该壳内其余 `af_kp` 21 列字样按新读数读；
-  ⑤ [集群总纲壳](../../../plans/2026-10-20-doc-knowledge-cluster-master-outline.md) 的「对方承接线」行标注 REQ-136 已收口、在途面转 REQ-139；
-  ⑥ [REQ-138 壳](../../../plans/2026-10-23-admin-render-and-kp-review-workspace.md) 的 关联设计行与第 7 条在案观察标注「已由本批更正、可结」；
+  ⑤ [集群总纲壳](../2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md) 的「对方承接线」行标注 REQ-136 已收口、在途面转 REQ-139；
+  ⑥ [REQ-138 壳](../2026-11/2026-10-23-admin-render-and-kp-review-workspace.md) 的 关联设计行与第 7 条在案观察标注「已由本批更正、可结」；
   ⑦ 总纲 §7.9 补登对方的 **RP-1／RP-3** 口径＝明文「一律不清理、不设保留窗数值」＋四类不可裁剪行，本节「须声明」要求自此兑现；
   ⑧ [项目状态快照](../../../trackers/project-status.md) 当前主线新增本批一条、并把 2026-10-21 立项那条由「进行中」改「已完成」。
   其中 ④⑤⑥ 属他线在册壳的**事实随步**（不改其判据、不动其裁决），按惯例在此披露。

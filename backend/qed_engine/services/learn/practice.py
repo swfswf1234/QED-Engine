@@ -6,12 +6,13 @@
 到期时刻都不落列）、作答同事务落库（判分 + 幂等 + `meta.issues` 残余，缝 6）、错题本派生
 查询与统计；事实源＝docs/architecture/database-design.md §五 两节。
 两段式口径：判分依据（`expected_answer`/`keywords`/`explanation`）只存服务端，任何读取面经
-`public_question()` 投影剔除（缝 2），仅作答端点在判分完成后回传。
+`public_question()` 投影剔除（缝 2），仅作答端点在判分完成后回传；REQ-130 起多一处**显式例外**
+＝单题按需解答 `solution_view()`（学习者点开的白名单放行点，黑名单改白名单，§B4）。
 `score_trend` 同批退列（D9 C1）：趋势与到期都由流水读时派生，端点响应字段名不变、前端零扰动；
 `resolved` 与 `bookmarked` 是纯人工位（R6），机器判分恒不写。
 设计关联（DesignRef）：docs/architecture/database-design.md
 实现状态：Current
-关联测试：tests/test_learn_practice.py
+关联测试：tests/test_learn_practice.py、tests/test_learn_practice_plan.py
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import hashlib
 import json
 import logging
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -27,6 +29,7 @@ import pymysql
 
 from qed_engine.config import Settings
 from qed_engine.services.learn.base import DEFAULT_OWNER, LearnConflict, LearnNotFound
+from qed_engine.services.learn.exercise import exercise_row_changed
 from qed_engine.services.learn.grading import ISSUE_MISSING_EXPECTED, grade
 from qed_engine.services.learn.knowledge import norm_key
 from qed_engine.services.llm.call_log import _connect
@@ -57,6 +60,11 @@ TYPE_PRIORITY = {"memory": 2, "concept": 3, "procedure": 4, "design": 5}
 WRONG_PRIORITY = 1
 DEFAULT_KP_TYPE = "memory"
 DEFAULT_MAX_TASKS = 5
+
+# 练习选题计划（REQ-130 §B2 步 4）：`items` 默认给一屏可推进的量，`total` 始终回全池长度；
+# 取池上限是服务端内部数，不进契约面。
+PLAN_MAX_ITEMS = 50
+PLAN_FETCH_LIMIT = 2000
 
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS qe_question (
@@ -243,6 +251,116 @@ def derive_trend(attempts: list[dict[str, Any]]) -> str:
 def public_question(row: dict[str, Any]) -> dict[str, Any]:
     """题面下发投影（缝 2）：剔除判分依据三列，其余原样回传。"""
     return {key: value for key, value in row.items() if key not in SENSITIVE_COLUMNS}
+
+
+def has_solution(row: dict[str, Any]) -> bool:
+    """题行给不给得出「习题解」：题解正文 `answer_back` 或解析 `explanation` 任一非空。
+
+    判分依据 `expected_answer` **不计入**本判据——`查看解答` 要打开的是题解而不是判分位；现网
+    抽取式 quiz 行常有判分位而无题解。REQ-130 追加裁决后本函数是**选题计划的显示门**：给不出题解
+    的行不出列（§6），同时仍是解答端点 404 的同一把尺——「进得来计划」与「点得开解答」同源。
+    """
+    return bool(
+        str(row.get("answer_back") or "").strip() or str(row.get("explanation") or "").strip()
+    )
+
+
+def solution_view(row: dict[str, Any]) -> dict[str, Any]:
+    """单题按需解答投影：练习域**唯一白名单式放行点**（§B4），逐字段显式构造、含判分依据。
+
+    与 `public_question()` 的黑名单相反：新增列默认不出面，必须在此显式认领。
+    """
+    return {
+        "question_id": str(row.get("question_id") or ""),
+        "answer_back": str(row.get("answer_back") or ""),
+        "explanation": str(row.get("explanation") or ""),
+        "expected_answer": str(row.get("expected_answer") or ""),
+        "keywords": list(row.get("keywords") or []),
+        "source": str(row.get("answer_source") or "none"),
+    }
+
+
+def _plan_item(row: dict[str, Any], *, index: int, pool: dict[str, Any]) -> dict[str, Any]:
+    """计划行投影：选题屏要显示的一切，判分依据三列与产出事实一概不出。"""
+    source_ref = row.get("source_ref") or {}
+    kp_id = str(row.get("kp_id") or "")
+    page_start = source_ref.get("page_start")
+    if page_start is None:
+        page_start = source_ref.get("page")  # 抽取式老行的页窗只记 `page`
+    return {
+        "question_id": str(row.get("question_id") or ""),
+        "index": index,
+        "course_id": str(pool.get("course_id") or ""),
+        "course_label": str(pool.get("course_label") or pool.get("course_id") or ""),
+        "domain_id": str(pool.get("domain_id") or ""),
+        "kp_id": kp_id,
+        "kp_title": str((pool.get("kp_titles") or {}).get(kp_id) or ""),
+        "source_book": str(row.get("book_ref") or source_ref.get("book_ref") or ""),
+        "page_start": page_start,
+        "has_solution": has_solution(row),
+        "stem": str(row.get("stem") or ""),
+        "kind": str(row.get("kind") or ""),
+        "question_type": row.get("question_type") or "",
+        "options": list(row.get("options") or []),
+    }
+
+
+def build_practice_plan(pools: Iterable[dict[str, Any]], *, max_items: int = PLAN_MAX_ITEMS) -> dict[str, Any]:
+    """§B2 简单可用序：把逐课程候选池汇成一条有序练习计划（纯函数，不触库、不判课程门）。
+
+    `pools` 每项由调用方解析完毕：`course_id`／`course_label`／`domain_id`／`course_order`
+    （课程目录序）／`unlocked`（§B1 课程级门结论）／`kp_gate`（放行知识点 ID 集合，`None`＝该课
+    两档全放行，即 `stage='基础'`）／`kp_rank`（kp_id → 知识点在课程目录中的序）／`kp_titles`／
+    `questions`（该课在库题行，已剔除退役行）。
+
+    档序四键＝课程目录序 → 知识点目录序（解不出序者与 `kp_id` 空的课程级题垫尾）→ `created_at`
+    → `question_id`；`total` 回**过显示门后**的候选数、`items` 再按 `max_items` 截；`gate` 回课程与题的通过／被挡／
+    没题解计数，供前端把「没题」「还没学到」「题没配齐解答」三类空态分开说（§A5／§6 显示门）。
+    **显示门**：已解锁课程的题行还要过 `has_solution()` 才出列（不过的计入 `questions_unsolved`），
+    课程门先判、被挡的题不重复计成「没解答」。位次不落任何表。
+    """
+    resolved = list(pools)
+    candidates: list[tuple[tuple[Any, ...], dict[str, Any], dict[str, Any]]] = []
+    questions_total = gated = unsolved = unlocked_courses = 0
+    for pool in resolved:
+        rows = list(pool.get("questions") or [])
+        questions_total += len(rows)
+        if not pool.get("unlocked"):
+            gated += len(rows)
+            continue
+        unlocked_courses += 1
+        gate_ids = pool.get("kp_gate")
+        rank = pool.get("kp_rank") or {}
+        tail = len(rank) + 1
+        for row in rows:
+            if not has_solution(row):
+                unsolved += 1
+                continue
+            kp_id = str(row.get("kp_id") or "")
+            if gate_ids is not None and kp_id and kp_id not in gate_ids:
+                gated += 1
+                continue
+            key = (
+                int(pool.get("course_order") or 0),
+                int(rank.get(kp_id, tail)),
+                str(row.get("created_at") or ""),
+                str(row.get("question_id") or ""),
+            )
+            candidates.append((key, pool, row))
+    candidates.sort(key=lambda entry: entry[0])
+    items = [_plan_item(row, index=index, pool=pool)
+             for index, (_key, pool, row) in enumerate(candidates)]
+    return {
+        "items": items[: max(0, int(max_items))],
+        "total": len(items),
+        "gate": {
+            "courses_total": len(resolved),
+            "courses_unlocked": unlocked_courses,
+            "questions_total": questions_total,
+            "questions_gated": gated,
+            "questions_unsolved": unsolved,
+        },
+    }
 
 
 def build_question_row(
@@ -487,6 +605,107 @@ class MySQLPracticeStore:
             "questions": [_serialize(row) for row in rows],
             "gen_batch": gen_batch,
             "model_ref": model_ref,
+        }
+
+    def upsert_exercise_questions(
+        self,
+        *,
+        course_id: str,
+        items: list[dict[str, Any]],
+        gen_batch: str = "",
+        model_ref: str = "",
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """习题题包投影（REQ-168 W2）：`source_ref.node_id` 命中即改列、未命中才插入。
+
+        与 `add_questions` 的 `stem_hash` 幂等分家——重梳理会改题面，按题干跳重会造重影行。
+        `retired`／`created_at` 不被本腿改写（机器不软删、不改建行时刻）；题干撞上另一行的
+        `stem_hash` 时只跳过并计入 `skipped_duplicates`，不整批回滚。
+        """
+        stamp = _as_naive(now) or _now()
+        created = updated = unchanged = skipped = 0
+        conn = self._connect()
+        try:
+            with conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                cursor.execute(
+                    f"SELECT {_QUESTION_COLUMNS} FROM qe_question WHERE course_id=%s", (course_id,)
+                )
+                by_node: dict[str, dict[str, Any]] = {}
+                hash_owner: dict[str, str] = {}
+                for raw in cursor.fetchall():
+                    row = dict(raw)
+                    for column in _JSON_COLUMNS:
+                        row[column] = _from_json(row.get(column))
+                    node_id = str((row.get("source_ref") or {}).get("node_id") or "")
+                    if node_id:
+                        by_node[node_id] = row
+                    hash_owner[str(row["stem_hash"])] = str(row["question_id"])
+                for item in items:
+                    row = build_question_row(
+                        item, course_id=course_id, gen_batch=gen_batch,
+                        model_ref=model_ref, now=stamp,
+                    )
+                    node_id = str((row.get("source_ref") or {}).get("node_id") or "")
+                    hit = by_node.get(node_id)
+                    conflict = hash_owner.get(row["stem_hash"])
+                    if hit is not None:
+                        if conflict and conflict != str(hit["question_id"]):
+                            skipped += 1
+                            continue
+                        if not exercise_row_changed(hit, row):
+                            unchanged += 1
+                            continue
+                        values = {
+                            **{key: row[key] for key in (
+                                "stem", "stem_hash", "answer_back", "expected_answer",
+                                "explanation", "difficulty", "kp_type", "source_kind",
+                                "book_ref", "answer_source", "gen_batch", "model_ref",
+                            )},
+                            "options": _to_json(row["options"]),
+                            "keywords": _to_json(row["keywords"]),
+                            "source_ref": _to_json(row["source_ref"]),
+                            "meta": _to_json(row["meta"]),
+                            "updated_at": stamp,
+                        }
+                        sets = ", ".join(f"{column}=%({column})s" for column in values)
+                        cursor.execute(
+                            f"UPDATE qe_question SET {sets} WHERE question_id=%(question_id)s",
+                            {**values, "question_id": hit["question_id"]},
+                        )
+                        hash_owner.pop(str(hit["stem_hash"]), None)
+                        hash_owner[row["stem_hash"]] = str(hit["question_id"])
+                        by_node[node_id] = {
+                            **hit, **row,
+                            "question_id": hit["question_id"],
+                            "created_at": hit["created_at"],
+                            "retired": hit["retired"],
+                        }
+                        updated += 1
+                        continue
+                    if conflict:
+                        skipped += 1
+                        continue
+                    values = {key: _to_json(value) if key in _JSON_COLUMNS else value
+                              for key, value in row.items()}
+                    columns = ", ".join(values)
+                    placeholders = ", ".join(f"%({key})s" for key in values)
+                    cursor.execute(
+                        f"INSERT INTO qe_question ({columns}) VALUES ({placeholders})", values
+                    )
+                    by_node[node_id] = row
+                    hash_owner[row["stem_hash"]] = row["question_id"]
+                    created += 1
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return {
+            "created": created,
+            "updated": updated,
+            "unchanged": unchanged,
+            "skipped_duplicates": skipped,
         }
 
     def _question(self, cursor: Any, question_id: str) -> dict[str, Any]:
@@ -926,6 +1145,8 @@ __all__ = [
     "DIFFICULTIES",
     "INTERVAL_SEQUENCES",
     "MySQLPracticeStore",
+    "PLAN_FETCH_LIMIT",
+    "PLAN_MAX_ITEMS",
     "QUESTION_KINDS",
     "QUESTION_TYPES",
     "RETIRED_FILTERS",
@@ -935,12 +1156,14 @@ __all__ = [
     "SOURCE_KINDS",
     "TYPE_PRIORITY",
     "WRONG_PRIORITY",
+    "build_practice_plan",
     "build_question_row",
     "build_store",
     "derive_trend",
     "ensure_tables",
     "filter_mistakes",
     "grade",
+    "has_solution",
     "interval_sequence",
     "is_unresolved",
     "mistake_item",

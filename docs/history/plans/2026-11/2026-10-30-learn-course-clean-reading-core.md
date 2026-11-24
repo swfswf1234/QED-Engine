@@ -14,8 +14,8 @@
 [database-design.md](../../../architecture/database-design.md)（`qed_knowledge_point` 与 `qe_learning` 列域正本）、
 [frontend/knowledge-point-exploration-ui.md](../../../design/frontend/knowledge-point-exploration-ui.md)（梳理屏＝章点结构态的写入面，本轮不碰）、
 [frontend/parsing-ui.md](../../../design/frontend/parsing-ui.md) §9（中栏正文渲染共用的渲染腿）、
-[REQ-143 壳](../../../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令：章＝章节、节＝知识点与生成腿的在册口径）、
-[REQ-141 壳](../../../plans/2026-10-24-kp-review-screen-and-kp-passthrough.md)（④ 七条透传与「`af_kp` 为章点结构态唯一事实源」的改判）
+[REQ-143 壳](2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令：章＝章节、节＝知识点与生成腿的在册口径）、
+[REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（④ 七条透传与「`af_kp` 为章点结构态唯一事实源」的改判）
 关联 Tracker：docs/trackers/todo.md（REQ-144 任务行登记在学习设计轮节＝四段收口顺序 ② 课程学习段的承载行；分线归属＝ARCH-027 主链 M-1）
 归档判定：Retain（三案取舍的现网取证、`from_detail_id` 幂等锚的实核缺口、以及右栏由三段收敛为四段闭集的前后对照属不可替代的过程记录）
 
@@ -50,9 +50,9 @@
 **非目标（各给指针）**：
 
 - **梳理与生成**：判章、剔前置后置、写 `summary`、写长文导读——一律归梳理屏与
-  [REQ-143 壳](../../../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令），本轮不碰其代码与形态；
+  [REQ-143 壳](2026-10-26-kp-generation-leg-and-one-click-summary.md)（第九／十令），本轮不碰其代码与形态；
 - **聊天／问答／RAG 对话**（用户令＝本轮完全不做）：现存的「提问」输入框＋置灰发送＋「暂未开放」段
-  按本令**删除**，不保留入口，功能归 [ARCH-027-M4 壳](../../../plans/2026-09-23-knowledge-exploration.md)；
+  按本令**删除**，不保留入口，功能归 [ARCH-027-M4 壳](2026-09-23-knowledge-exploration.md)；
 - **课后练习联动**＝[learning-practice-ui.md](../../../design/frontend/learning-practice-ui.md) 与 REQ-130 行；
 - **判分与质性门**（M-3 的量化腿）＝练习面落地后才成立，本轮只保「已掌握」勾选与备注可持久，
   不接判分；
@@ -376,7 +376,7 @@ node_id，既是幂等锚也是导读腿的取数键）经 `patch_point` 写。�
   `npm run build` 成功（哈希 `index-C-NvTlK_.js`）。真机取证件＝`tmp/kp_ma_after_w9.json`、
   `tmp/kp_ma_after_w10.json`、`tmp/afkp_b05.json`、`tmp/w10_b07_report.json`、`tmp/w10_sync_after.json`
   与 `tmp/w10_*.py` 脚本（只读探针＋一次签认删除的守卫脚本，收口前按临时目录规范处置）。
-- **2026-11-01（随步指针・不改本壳判据）**：[REQ-145 壳](../../../plans/2026-11-01-kp-course-level-merge-and-explore-source.md)
+- **2026-11-01（随步指针・不改本壳判据）**：[REQ-145 壳](2026-11-01-kp-course-level-merge-and-explore-source.md)
   的四条裁决只改道归本位的**承载源**＝`qed_knowledge_point.book_ref` 语义退役（停写／停筛／不作判据），
   归本位改按 `anchors[].ref_id ∪ source_ref.ref_id` 读，第八记那枚「点行自身 → 所属章行 → 课程首本」
   三级回落随之删除（搬家由 REQ-145 W4 承接）。**本壳 T4「按书名读、换书回书架」的用户令一字未改**——
@@ -524,7 +524,7 @@ node_id，既是幂等锚也是导读腿的取数键）经 `patch_point` 写。�
   - **同日续令（单钮）**：用户令「直接搞个『一键生成』按钮即可，不必拆成生成总结和生成导读两项……
     prompt 需要优化下，都需要从相对全局的角度进行总结，语言精炼，专业、准确……越容易理解越好」。
     详情面两枚生成钮并为单枚「一键生成」（章＝总结＋导读串行、点＝总结），提示词按全局视角／精炼／
-    专业准确／易懂四要求重写；形态与试点归 [REQ-150 W9](../../../plans/2026-11-02-review-to-learn-content-and-reconcile.md)，
+    专业准确／易懂四要求重写；形态与试点归 [REQ-150 W9](2026-11-02-review-to-learn-content-and-reconcile.md)，
     本记「两枚新钮」的描述在该件落地后按单钮读。
 
 ## 验证与验收

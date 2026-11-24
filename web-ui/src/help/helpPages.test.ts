@@ -97,6 +97,36 @@ describe('使用手册四册形态守护', () => {
     expect(steps.some((s) => s.includes('暗'))).toBe(true);
   });
 
+  // REQ-130 §A／R8：核心屏改单题流，旧四区（今日面板／题源工作区／已梳习题／错题本）的话术不许留在册上
+  // §4/§5/§6 三裁（用户 2026-11-18）：解答＝题卡下方同屏框（不弹窗）、来源行不写、没题解的题不出列，
+  // 所以「弹出／关闭」「来源：」「该题暂无解答」这三类旧话术回到册上即判红。
+  it('课后练习册是单题流口径，不残留旧四区与旧解答话术', () => {
+    const blocks = HELP_PAGES.practice.blocks;
+    const text = JSON.stringify(blocks);
+    for (const token of [
+      '一屏三区', '今日面板', '题源工作区', '已梳习题', '错题本', '题源书', '抽取', '确认入库',
+      '提交作答', '复习队列', '选择课程', '判分', '翻开背文',
+      '该题暂无解答', '来源：', 'p.页码', '弹出',
+    ]) {
+      expect(text, `课后练习册出现旧口径「${token}」`).not.toContain(token);
+    }
+    const steps = blocks[1].steps ?? [];
+    for (const phrase of ['领域', '课程归属', '知识点', '上一题', '下一题', '查看解答', '收起解答', '刷新']) {
+      expect(steps.some((step) => step.includes(phrase)), `课后练习册使用说明缺「${phrase}」`).toBe(true);
+    }
+    const overview = blocks[0].paragraphs ?? [];
+    expect(overview.some((p) => p.includes('基础课'))).toBe(true);
+    expect(overview.some((p) => p.includes('题面和解答都齐备'))).toBe(true);
+    const notes = blocks[2].paragraphs ?? [];
+    // 2026-11-22 用户令：状态模型简化为「正常＋系统异常」，手册不再描述三类业务空态
+    expect(notes.some((p) => p.includes('领域下拉里只列有题的领域'))).toBe(true);
+    expect(notes.some((p) => p.includes('练习数据读取失败'))).toBe(true);
+    for (const gone of ['这个领域还没有可练的题', '这些课程还没学到', '这些题还没配齐解答',
+                        '课程目录暂时不可用', '暂时取不到解答']) {
+      expect(notes.some((p) => p.includes(gone)), `课后练习册仍在描述旧空态「${gone}」`).toBe(false);
+    }
+  });
+
   it('总册三条入口的说明句就是首页三卡的一句话（同源不漂移）', () => {
     const entries = HELP_PAGES.center.entries ?? [];
     expect(entries.map((entry) => entry.name)).toEqual(['知识探索', '课程学习', '课后练习']);

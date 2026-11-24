@@ -96,9 +96,9 @@
   （习题不入序列，习题行不进任何平面）；
 - 用户令与取证：2026-11-12 三点令（见「背景」）、`tmp/_probe_plane_now.py` 只读读数、
   `tmp/course_standard_answer.json`（12 单元／102 点／21 条关系的校验草稿）；
-- 执行承载：[REQ-165 壳](../plans/2026-11-12-kp-two-plane-book-course-catalog.md)；
-  改判记录：[REQ-145 壳](../plans/2026-11-01-kp-course-level-merge-and-explore-source.md)「改判」节、
-  [REQ-162 壳](../plans/2026-11-10-kp-course-merge-standard-and-llm-curation.md)；
+- 执行承载：[REQ-165 壳](../history/plans/2026-11/2026-11-12-kp-two-plane-book-course-catalog.md)；
+  改判记录：[REQ-145 壳](../history/plans/2026-11/2026-11-01-kp-course-level-merge-and-explore-source.md)「改判」节、
+  [REQ-162 壳](../history/plans/2026-11/2026-11-10-kp-course-merge-standard-and-llm-curation.md)；
 - 治理判据正文：[文档治理规范](../standards/doc-governance.md)、[ADR 治理规范](../standards/adr-governance.md)；
 - 守护：`tests/contract/test_architecture_documents.py`（逐列与 DDL 逐字对齐）、
   `tests/test_learn_knowledge.py`（列数、读写面）、`tests/test_learn_merge.py`（合并与幂等）。

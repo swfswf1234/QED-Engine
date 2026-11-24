@@ -1,9 +1,9 @@
 # 前端总设计（以前端可见视角走通核心全流程·完善整个界面）
 
-设计状态：Draft
+设计状态：Accepted
 实现状态：In Progress
-确认状态：暂定
-最后更新：2026-11-03
+确认状态：已确认
+最后更新：2026-11-22
 关联代码：`web-ui/`（React 19 + TypeScript + Vite + AntD 5，构建产物 `web-ui/dist/` 由 `scripts/serve_web.py` 静态托管 8903）
 关联测试：`tests/test_web.py`（serve_web 契约 + web-ui 源码 token）、`web-ui/src/**/*.test.tsx`（vitest）
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0024](../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门 / 范围锁死）
@@ -79,7 +79,7 @@
 | --- | --- | --- | --- |
 | 知识探索 | `#/knowledge`、`#/knowledge/c/:courseId` | 已晋升 [knowledge-point-exploration-ui.md](knowledge-point-exploration-ui.md)（已确认，REQ-104/110/113/114） | 只定流程定位 + 边界：浏览已整理知识点（章节虚框＋框内知识点条目）、下钻课程知识点；不含任何过程性内容 |
 | 课程学习 | `#/learn`（书架清单）、`#/learn/c/:learnCourseId?book=`（单屏工作台） | 已晋升 [learning-course-ui.md](learning-course-ui.md)（暂定，REQ-117 重设计轮一次晋升；v1 稿随 REQ-105 归档 [history](../../history/plans/2026-10/2026-10-11-learn-ui-course-study.md)） | 只定流程定位 + 边界：书架面＝**书架清单**（只列解析侧已就绪的教材，界面不新建不删除），工作台按**在册知识点**（排除驳回行）逐条推进；形态规格（两级目录、中栏跨页正文流、右栏「学习交流」三段、推进落正文末尾三枚、按需生成与点赞消费语义、文案禁现矩阵、降级矩阵）**唯一正本在详设档**，本文不复制。学习中心零过程性（§3/§6）与面间零跳转在此同样适用：与课后练习的联动**只发生在数据层**（学习进度 ↔ 练习到期 / 复习），**界面无出口**（正本见 [learning-practice-ui.md](learning-practice-ui.md)）；知识点生产与确认、目录人工修正腿归后台管理·文档分析处理（[REQ-116](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)） |
-| 课后练习 | `#/practice` | [learning-practice-ui.md](learning-practice-ui.md)（已晋升·暂定） | 独立面，主界面「课后练习」卡为唯一入口；与课程学习的联动**只在数据层**、**界面无出口**；课级全量、题源抽取→人工确认入库→作答判分 |
+| 课后练习 | `#/practice` | [learning-practice-ui.md](learning-practice-ui.md)（已晋升·**已确认**，2026-11-18 REQ-130 重写形态、2026-11-22 按原型图定稿并转已确认） | 独立面，主界面「课后练习」卡为唯一入口；与课程学习的联动**只在数据层**（本面只读进度，做练习不写进度）、**界面无出口**；形态＝**领域 ＋ 进度门 ＋ 单题流**（服务端按已学进度选题，一屏一题，`查看解答` 单题按需读），四区旧形态与作答判分后置（正本 §9） |
 
 ### 后台管理
 
@@ -89,7 +89,7 @@
 | 仪表盘 | `#/admin/dashboard` | [admin-dashboard.md](admin-dashboard.md) | 只读看板：服务在线 + 下载进度双饼图 + 解析进度 |
 | 文档下载管理 | `#/admin/downloads` | [downloads-ui.md](downloads-ui.md)（后端链路 [downloads-flow.md](../downloads-flow.md)） | 知识树 + 书籍卡片 + 流程筛选；对应全流程 ① |
 | 文档解析管理 | `#/admin/parsing` | [parsing-ui.md](parsing-ui.md)（后端链路 [parsing-flow.md](../parsing-flow.md)） | 原页图 + 语义 bbox + 块级编辑（判定 / 备注 / 文字 / 范围）；对应全流程 ② |
-| 知识点梳理 | `#/admin/kp-review` | [kp-review-ui.md](kp-review-ui.md) | 解析完成教材的目录/内容批次、逐行确认与合并梳理；书级三态只上色（无色／金／绿），完成判据由 Axiom-Flow 派生 `stage` 只读消费；对应全流程 ③ |
+| 知识点梳理 | `#/admin/kp-review` | [kp-review-ui.md](kp-review-ui.md) | 解析完成教材的目录/内容批次、逐行确认与合并梳理；书级四态只上色（无色／金／绿），完成判据由 Axiom-Flow 派生 `stage` 只读消费；对应全流程 ③ |
 | **文档分析处理** | `#/admin/analysis`（用户裁决 2026-10-18） | [REQ-116 设计稿](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)（`plans/` 待晋升） | 解析产物 → 目录生成修正 + 知识点登记确认 + 课本学习链路编排 + 课后习题讲解关联；对应全流程 ③。**拆出 REQ-115**、细节由 Axiom-Flow 负责；路由与命名已定，待对方承接口径回填后晋升 `design/frontend/doc-analysis.md` |
 
 ## 6. 边界铁律

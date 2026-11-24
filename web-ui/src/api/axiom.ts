@@ -267,6 +267,41 @@ export function getPageEdits(bookId: string, pageNo: number, opts?: ApiRequestOp
   return api.get<BlockEdit[]>(`/books/${bookId}/pages/${pageNo}/edits`, opts);
 }
 
+/** 结构意图定位入参：三选一（block_index / region_id / bbox），与 8902 BlockLocator 同形 */
+export type RegionLocator =
+  | { block_index: number }
+  | { region_id: string }
+  | { bbox: [number, number, number, number] };
+
+/** 页结构意图全量声明请求体（8902 StructureRequest：缺席即撤销） */
+export interface StructureRequest {
+  adds: [number, number, number, number][];
+  deletes: RegionLocator[];
+  merges: { targets: RegionLocator[] }[];
+}
+
+/** 结构意图落库回执（8902 RegionRecord，页级、不绑版本） */
+export interface RegionRecord {
+  region_id: string;
+  op: 'add' | 'delete' | 'merge';
+  page_no: number;
+  bbox: [number, number, number, number] | null;
+  anchor_bbox: [number, number, number, number] | null;
+  members: [number, number, number, number][];
+  kind: string;
+  note: string;
+}
+
+/** PUT /api/v1/books/{id}/pages/{no}/structure：页结构意图全量声明（不调模型，先画框后解析） */
+export function putStructure(
+  bookId: string,
+  pageNo: number,
+  body: StructureRequest,
+  opts?: ApiRequestOptions,
+): Promise<RegionRecord[]> {
+  return api.put<RegionRecord[]>(`/books/${bookId}/pages/${pageNo}/structure`, body, opts);
+}
+
 /** GET /api/v1/books/{id}/pages：逐页状态清单（未解析/失败页集合，不分页） */
 export function listPageStates(bookId: string, opts?: ApiRequestOptions): Promise<PageStatesOut> {
   return api.get<PageStatesOut>(`/books/${bookId}/pages`, opts);

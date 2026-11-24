@@ -1,4 +1,5 @@
 import type { ThemeConfig } from 'antd';
+import type { CSSProperties } from 'react';
 
 /**
  * QED-Engine 全局主题（设计：frontend-react-refactor「主题与视觉规范」）
@@ -43,3 +44,13 @@ export const headerGradient = 'linear-gradient(90deg, #0d5bd4 0%, #1677ff 100%)'
 
 /** 浅蓝渐变卡面（Hero / 欢迎区） */
 export const heroGradient = 'linear-gradient(135deg, #e6f4ff 0%, #ffffff 60%, #f0f5ff 100%)';
+
+/**
+ * 页头动作按钮的统一样式（蓝底顶栏上的白字按钮）——学习中心各面（书架清单／知识探索／课程学习／
+ * 课后练习）共用同一套三枚按钮（使用手册／刷新／返回），样式收在 theme 单一处，不许各面自持一份。
+ */
+export const headerButtonStyle: CSSProperties = {
+  color: '#ffffff',
+  borderColor: '#ffffff',
+  background: 'transparent',
+};

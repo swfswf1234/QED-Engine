@@ -1,8 +1,9 @@
 /**
  * 抽取确认面板（M2 裁决 ⑥：抽取结果必须人工确认才入库，判例同 exerciseParse.ts）。
  * 草稿可改可删、未识别行可见；不合格草稿（draftIssues 非空）不进提交批次。
- * 规格正本：docs/design/learning-practice-ui.md §4／§7（抽取规格唯一正本在 §7，面板口径在 §4）。
- * 消费面：`#/practice` 题源工作区的抽取预览卡。
+ * 规格正本：docs/design/frontend/learning-practice-ui.md §8（抽取规格唯一正本）／§9 条 4（面板与
+ * 入库口径——2026-11-18 REQ-130 重写后该腿从核心屏下线、实现不下架）。
+ * 消费面：后置的「题源工作区」抽取预览卡（REQ-130 §9 条 4），`#/practice` 核心屏当前不挂载本组件。
  */
 import { Button, Card, Input, Select, Space, Tag, Typography } from 'antd';
 import {

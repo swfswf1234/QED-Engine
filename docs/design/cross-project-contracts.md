@@ -37,6 +37,9 @@
 - 8902 端点/字段级契约 → Axiom-Flow 仓库 `docs/architecture/api.md`（本文件 §6 只登记能力面；
   全链路消费语义见 [parsing-flow.md](parsing-flow.md)）；
 - 表结构 → [database-design.md](../architecture/database-design.md) 总纲 + 子项目各自数据库文档；
+- **书目种类（教材／习题集）的派生判据** → Axiom-Flow ARCH-036（`BookSyncItem.roles` → 种类列 → 受理门种类闸）；
+  8900 `POST /books/sync` 只把 8901 书行 `roles` **原值透传**（缺列或非列表→空数组，不构造默认角色），
+  不解释取值、不派生种类（REQ-157）；
 - dataset 布局与版本目录 → [dataset-conventions.md](dataset-conventions.md)；
 - 配置与密钥 → [project-configuration.md](project-configuration.md)；
 - 8903 前端界面契约 → [前端架构](../architecture/frontend-architecture.md)（本文件只记对接要点，§7）；
@@ -96,13 +99,10 @@ QED-Tracker，`qed_domain`／`qed_course` 两表形状定档承接（R1~R6）于
 承载壳见
 [2026-10-16-shared-tables-tracker-request.md](../history/plans/2026-10/2026-10-16-shared-tables-tracker-request.md)（**契约面仍有效的两件事实**：
 ① R1 `meta` 扩展槽／R2 主键与外键宽度收 `varchar(64)`／R3「主键值不可改」条文／R4 `level`／`scope` 注释语义／R6 对方文档快照改指根总纲五条
-已在对方树内成型（2026-10-23 实读其 `models.py`／`schema.py`／`database-design.md` 取证）；② **R5 未执行**——`qed_domain.path_results` 与
-`qed_course.related_targets` 两列**在册且仍可写**，故本节消费语义照旧、两列的摘除**必须双仓同批**（根侧
-[shared_tables.py](../../backend/qed_engine/services/shared_tables.py) 的 `qed_domain` INSERT 列清单同样点名 `path_results`，先删一侧即断 8900
-离线降级写），逐列改面清单见归档壳「遗留与移交」节；**对方逐条回执（本请求 S2）与其 `QED-080` 行的收敛仍归对方会话**，根侧不代出回执）；
+已在对方树内成型（2026-10-23 实读其 `models.py`／`schema.py`／`database-design.md` 取证）；② **R5 已取消**（2026-11-18 用户裁决「取消（撤销都删定档）」，撤销 2026-10-18／10-23「两列都删」复裁）——`qed_domain.path_results` 与 `qed_course.related_targets` 两列**长期保留**，本节消费语义照旧且**永久化**，原「双仓同批摘除」清单整体作废，根侧 [shared_tables.py](../../backend/qed_engine/services/shared_tables.py) 的 `qed_domain`／`qed_course` INSERT 离线腿**永久 dormant**（不再有任何摘除窗口）；**对方逐条回执（本请求 S2）已于 2026-11-18 由对方会话署名出具**（R1~R4／R6 落地、R5 取消，见其 `docs/plans/2026-09-24-v1-task-chain.md`「REQ-119 逐条回执」节），其 `QED-080` 行同日收口移入其 `completed.md`，改判注见归档壳「遗留与移交」节）；
 `REQ-122` → QED-Tracker 与 Axiom-Flow，根文档升为三项目数据库总正本后的**正本声明改镜像**请求
 （R1 对方 `database-shared-tables.md` 的「设计唯一事实源」改为镜像并指回根总纲、R2 `qt_*` 列变更先经根侧登记
-且 `qt_sources.book_id` 宽度不匹配交其裁决、R3 `related_targets`／`path_results` 两列删否（**2026-10-18 用户复裁＝都删**，执行随 REQ-119 R5）、R4 `af_*` 列级晋升为后续批次、
+且 `qt_sources.book_id` 宽度不匹配交其裁决、R3 `related_targets`／`path_results` 两列删否（**2026-11-18 用户裁决＝取消删除、两列长期保留**，撤销 2026-10-18「都删」复裁，随 REQ-119 R5 改判）、R4 `af_*` 列级晋升为后续批次、
 R5 其文档自陈 Alembic 位置与生产库实存不符请更正），承载壳与请求稿见
 [2026-10-16-database-design-core-registry.md](../history/plans/2026-10/2026-10-16-database-design-core-registry.md)；
 `REQ-123`／`REQ-129`／`REQ-133`／`REQ-135` → Axiom-Flow 四枚在册请求已于 **2026-10-21 经用户裁决合并为单枚综合请求 `REQ-136`**
@@ -110,7 +110,7 @@ R5 其文档自陈 Alembic 位置与生产库实存不符请更正），承载�
 R3 逐列形状与净新增两枚知识点表准入（并入原 `REQ-133` R2／R3／R5／R6、`REQ-135` R3／R4）、R4 书级三列自洽与两库分叉归一
 （原 `REQ-123` R1／R2）、R5 `af_parse_jobs` 保留窗与生效指针不可裁剪不变量（原 `REQ-129`）；承载壳见
 [2026-10-21-af-family-rebuild-consolidated-request.md](../history/plans/2026-10/2026-10-21-af-family-rebuild-consolidated-request.md)
-（**登记口径 2026-10-21 复核**：对方台账已自成承接——其 `docs/trackers/todo.md` 的 PLAN-024 行自陈「**请求接收（QED-Engine 根仓库 REQ-136，并入 REQ-123／REQ-129）**」，其 `todo.md:33` 的 `REQ-123` 与 `todo.md:45` 的 `REQ-129` 两枚入站行已改指 `REQ-136`，故本段原「待发函、对方台账尚无承接行」与下句「待发函窗改指」两处口径**已被对方台账现状超越**；本会话只登记这一观察，`REQ-136` 的关闭判据仍以其逐条回执为准，其 R1~R5 状态列一字未改，改判归该行会话；**2026-10-24 该枚综合请求以 `Achieved` 收口**＝对方 2026-10-23 自关其 PLAN-024（采**档 B 整族重建并已执行**，2026-10-22 落库，`af_*` 定档四张、head `20261022_0001`、旧三表两库零存活），R3 净新增形状**经对方改判**为 `af_operations`＋`af_kp`（非本案原提的两枚窄表）、R4 的「ingest 复位归零」经其裁决⑳ **裁撤不跟踪**，根侧六处总纲随步＋两库只读探针复算，S1「六项对接信息」经用户裁为**等价达成**，逐条对照见归档壳「关闭与归档」节与 [completed.md](../trackers/completed.md) 的 REQ-136 行），**逐列形状正本已移交对方** [AF PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md)（`af_*` 四张：`af_books` 零改列／`af_operations` 事件明细／`af_pages` 结果索引／`af_kp` 知识点单表 23 列（**原记 21 列＝事实错**，2026-10-24 两库只读探针复算更正，归 [REQ-138 壳](../plans/2026-10-23-admin-render-and-kp-review-workspace.md) 第 7 条在案观察），其上游设计稿 [REQ-134](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md) 于 **2026-10-21 退为指针**（R-1~R-7 七枚裁决点全部有答案，根侧承接面＝只读导出端点 + 共享主表提升腿）；
+（**登记口径 2026-10-21 复核**：对方台账已自成承接——其 `docs/trackers/todo.md` 的 PLAN-024 行自陈「**请求接收（QED-Engine 根仓库 REQ-136，并入 REQ-123／REQ-129）**」，其 `todo.md:33` 的 `REQ-123` 与 `todo.md:45` 的 `REQ-129` 两枚入站行已改指 `REQ-136`，故本段原「待发函、对方台账尚无承接行」与下句「待发函窗改指」两处口径**已被对方台账现状超越**；本会话只登记这一观察，`REQ-136` 的关闭判据仍以其逐条回执为准，其 R1~R5 状态列一字未改，改判归该行会话；**2026-10-24 该枚综合请求以 `Achieved` 收口**＝对方 2026-10-23 自关其 PLAN-024（采**档 B 整族重建并已执行**，2026-10-22 落库，`af_*` 定档四张、head `20261022_0001`、旧三表两库零存活），R3 净新增形状**经对方改判**为 `af_operations`＋`af_kp`（非本案原提的两枚窄表）、R4 的「ingest 复位归零」经其裁决⑳ **裁撤不跟踪**，根侧六处总纲随步＋两库只读探针复算，S1「六项对接信息」经用户裁为**等价达成**，逐条对照见归档壳「关闭与归档」节与 [completed.md](../trackers/completed.md) 的 REQ-136 行），**逐列形状正本已移交对方** [AF PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md)（`af_*` 四张：`af_books` 零改列／`af_operations` 事件明细／`af_pages` 结果索引／`af_kp` 知识点单表 23 列（**原记 21 列＝事实错**，2026-10-24 两库只读探针复算更正，归 [REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md) 第 7 条在案观察），其上游设计稿 [REQ-134](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md) 于 **2026-10-21 退为指针**（R-1~R-7 七枚裁决点全部有答案，根侧承接面＝只读导出端点 + 共享主表提升腿）；
 `REQ-123`／`REQ-133`／`REQ-135` 三枚原请求稿壳按 ADR 0021 第 5 条**归并不删壳**移
 [`history/plans/2026-10/`](../history/plans/2026-10/2026-10-17-af-books-parse-status-request.md) 并置 `状态：Superseded`
 （`REQ-129` 原无独立壳，承载在 [普通任务轮壳 W5](../plans/2026-09-29-ordinary-tasks-round.md)），逐条映射写在
@@ -122,8 +122,8 @@ R3 逐列形状与净新增两枚知识点表准入（并入原 `REQ-133` R2／R
 已并入上条 `REQ-136` R5；落点见 [普通任务轮壳 W5](../plans/2026-09-29-ordinary-tasks-round.md)；
 `REQ-139` → Axiom-Flow 的**知识点梳理模块三面承接请求**（甲・条文面 A1~A6／乙・写者与通路面 B1~B4＝其 PLAN-024 的 W10
 实现批、**2026-10-23 起由对方自立的 PLAN-025〔其 [2026-10-23-kp-curation-implementation.md](../../Axiom-Flow/docs/plans/2026-10-23-kp-curation-implementation.md)〕承接其 W10**／丙・端点面 C1~C8 含批量取页）于 **2026-10-23 发函**，承载壳见
-[2026-10-23-kp-review-af-request.md](../plans/2026-10-23-kp-review-af-request.md)，判据正本＝其上游核查轮
-[REQ-138 壳](../plans/2026-10-23-admin-render-and-kp-review-workspace.md) 的梳理稿三段与本函工作项表；三面**全部零 ALTER、
+[2026-10-23-kp-review-af-request.md](../history/plans/2026-11/2026-10-23-kp-review-af-request.md)，判据正本＝其上游核查轮
+[REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md) 的梳理稿三段与本函工作项表；三面**全部零 ALTER、
 零新迁移**——发函时曾按条件项 X1 登记「章→页区间加列」，根侧 Q4 已裁为**甲案**（由该节全部 point 行
 `anchors[].page` 取 min/max 读时派生，派生不出时人工补起止页落根侧 `meta` 作兜底）⇒ X1 作废，本函对 `af_*` 列面
 零请求；对方列面已为四步备齐位置，缺的全是写者与条文。
@@ -132,7 +132,7 @@ R3 逐列形状与净新增两枚知识点表准入（并入原 `REQ-133` R2／R
 **2026-10-24 形状核对后的净新增三面**（同函登记、不另发新函，正文在 REQ-139 壳）＝`N1` 文本引擎适配器接入（其
 `engines/factory.py` 槽位登记表空 ⇒ 梳理提交恒 503）、`N2` 梳理面在网生效（现网 `openapi.json` 零枚 kp 路由）、
 `N3` 人工直登记知识点的创建端点（其 `kp` 路由无创建入口，阶段一暂走根侧 `POST /learn/knowledge-points`；计数不落字面＝2026-10-26 对方 PLAN-026 W7 已把长文两条腿加至九条，本枚「无创建入口」的判定不变）；
-另 `C7` 批量取页仍未在册。**根侧消费口径**＝梳理屏的实施与透传已由 [REQ-141 壳](../plans/2026-10-24-kp-review-screen-and-kp-passthrough.md)
+另 `C7` 批量取页仍未在册。**根侧消费口径**＝梳理屏的实施与透传已由 [REQ-141 壳](../history/plans/2026-11/2026-10-24-kp-review-screen-and-kp-passthrough.md)
 承载，N1／N2 到位与否**不阻塞根侧屏的交付**（空态与拒绝态可见即算合法形态）；
 **2026-10-25 批次 B 出函的两句随步增项**（正文在 REQ-141 壳的 T11，本处只挂指针不重述守则）＝① 梳理产物形状口径改判＝
 「章级目录＋挂章知识点行，第二级不是目录」；② 请其解析腿核对目录页条目的换行可靠性（黏行与跨行题名两形，取证见同壳
@@ -156,7 +156,7 @@ DEFECT-025 与其同日「过程与证据」行）——我方抽取与迁移腿
 （其 `af_kp` 无导读列、读投影 `_kp_node_out` 不发 `meta`）。四面均**零 ALTER**；四枚裁点已于 2026-10-26 同日出裁
 （`AF-T5`／`AF-T7`／`AF-T8` 甲，`AF-T6` 甲＋乙合取＝剔除只作用梳理取材层并叠加页数据读投影的一记家具标记，产物文件不改），
 动码等需求方一句「开始执行」；
-梳理屏三部分的形态与第三行四件归 [REQ-143 壳](../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)，
+梳理屏三部分的形态与第三行四件归 [REQ-143 壳](../history/plans/2026-11/2026-10-26-kp-generation-leg-and-one-click-summary.md)，
 其「接口与库变更全归 Axiom-Flow」的硬取向与 ADR 0026、`af_kp` 唯一事实源同向。
 `REQ-143` 的**根侧透传半边已于 2026-10-26 落地**＝8900 §④ 梳理透传面七条扩为**九条**（新增长文两条腿
 `PUT`／`GET /kp/nodes/{node_id}/narrative`，一比一镜像对方 PLAN-026 W7 的同名端点；正文长度上限、判定序与是否落盘
@@ -172,7 +172,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
 只有代码围栏与前后杂讯两条容错，**模型回复含非法 JSON 转义即抛 `EngineError`**，`extract_points` 按节跳过 ⇒
 批次 `status=ok` 而 `failed_sections=1`，整节知识点静默丢失（原证＝其 `qed_llm_calls` id 130 `status=success`、
 `GET /api/v1/logs/axiom?keyword=抽取失败` 回「节抽取失败，跳过该节：mathanalysis-b07 的第 33..34 页」）。
-数学教材正文里的单反斜杠是常态，整本跑时必高频复发。判据正本＝根侧 todo `DEFECT-026` 行与 [REQ-143 壳](../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)
+数学教材正文里的单反斜杠是常态，整本跑时必高频复发。判据正本＝根侧 todo `DEFECT-026` 行与 [REQ-143 壳](../history/plans/2026-11/2026-10-26-kp-generation-leg-and-one-click-summary.md)
 同日「真机第一轮」行；**根侧零改码可解**，执行与回执归对方会话。
 **⇒ 本案已按需求方 2026-10-27 裁「甲・容错腿＋可指认披露同批」由对方落地**（其 PLAN-026 W10 后半条的收口批）＝
 `engines/kp_gateway.py` 的 `_drafts`（其 :290-315）在解析失败后先过一条 `_repair_json_escapes`（其 :58，只加倍 JSON 串内
@@ -280,6 +280,8 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
 
 
 - **课程级章总结与导读生成腿（2026-11-10 定档，尚未落地；请求行 REQ-163，AF 承接 PLAN-034）**：合并梳理后的
+  （2026-11-14 状态：REQ-163 按「不重要舍弃任务收尾」记 Not Applicable 关闭，AF 未承接、端点未建；本节保留的是定档的
+  目标形状，章正文现由 REQ-143 生成腿＋REQ-162 合并后按多本证据重写承担）
   课程级章正文只在 8902 生成一处——无状态端点 `POST /api/v1/kp/merge/chapter-text`，调用方证据包
   （`course_id`、`chapter{name,summary,narrative}`、`sources[]{book_id,title,chapter_name,summary,points[]}`）进，
   `{summary, narrative, check{passed,issues,model}}` 出；提示词、章级检索（中文维基优先、≤8 条、限长去重、
@@ -297,6 +299,8 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
   身份名字兜底，落地后本投影自动成为恒等变换（用例
   `tests/test_api.py::test_kp_workspace_structure_projection_is_identity_when_af_is_clean` 钉住）。
   真章下挂编号点行是正常两级目录，投影不撤（`test_kp_workspace_projection_keeps_numbered_points_under_a_real_chapter`）。
+  该请求行 2026-11-14 按「不重要舍弃任务收尾」记 Not Applicable 关闭（AF 未承接），源侧目录仍错，
+  本投影长期留作读面兜底；用户要按原书目录修正源侧时另发新函。
   8903 详情标签读 `node_type`，b14 真机 §3 显示「知识点」、附录显示「其他」，746~762 共 17 行
   不在目录（`nodes` 58→41）。内容切分核验：细目逐行页区间连续、父行总结已综合全段，切分无错；
   父行页锚只落首页属层级误判连带项，归源侧改判／重跑修正，根侧不伪造锚点。

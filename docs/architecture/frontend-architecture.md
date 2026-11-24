@@ -65,9 +65,13 @@ web-ui/
 章级写章行、条级写 `angles`；点赞腿与候选池五枚端点随 D1/D10 退役，形状正本
 [api-contracts.md](api-contracts.md) §⑥）。原「阅读／链路双模式」与 `compile/propose`＋`compile/start` 链路通路、`PUT …/syllabus` 整树写入、右栏推进段**均已从学习面摘除**（生产与人工修正腿归后台管理·文档分析处理 REQ-116）；`TocConfirmPanel` 人工确认弹窗已删除，`tocParse.ts` 自动定位纯函数保留（进场目录生成仍消费）。该面设计已于 2026-10-18 晋升 [learning-course-ui.md](../design/frontend/learning-course-ui.md)（暂定，一次晋升含书架清单与工作台）；v1 稿（REQ-105）按用户裁决留改不晋升、归档 [2026-10-11-learn-ui-course-study.md](../history/plans/2026-10/2026-10-11-learn-ui-course-study.md)，重设计轮承载壳与全部裁决证据见 [REQ-117](../history/plans/2026-10/2026-10-15-learn-course-study-redesign.md)；练习独立面见 [learning-practice-ui.md](../design/frontend/learning-practice-ui.md)（REQ-106 已晋升，`#/practice`），原 v1 工作台晋升稿正文归档 [learning-workbench-ui.md](../history/plans/2026-10/learning-workbench-ui.md)。
 - `#/practice` 学习中心 · 课后练习（Practice）：独立面，主界面「课后练习」卡为**唯一入口**、与
-  其他学习面零跳转。同屏两段＝**今日面板**（到期计数＋复习队列＋错题本）与**题源工作区**（题源书
-  ＋页范围 → 抽取预览 → 人工确认入库 → 本课题卡作答判分）；归属＝课级全量，判分依据只在作答
-  响应回显。分区口径、抽取规格与降级矩阵见 [learning-practice-ui.md](../design/frontend/learning-practice-ui.md)（暂定）。
+  其他学习面零跳转。形态＝**领域＋进度门＋单题流**（2026-11-18 REQ-130 重写）：标题行右侧领域下拉
+  （与书架同源同序、默认第一个，深链 `?domain=`）→ **一屏一题**（卡头＝课程归属＋知识点标记，
+  题面走解析版式基线，动作＝`上一题`／`下一题`／`查看解答`）；出什么题由服务端按学习进度判
+  （`GET /learn/practice/plan`：领域内基础课恒可练、其余课程学到才出，简单可用序），前端不选题、
+  不判分、不回写进度；`查看解答`＝单题按需读（`GET …/questions/{id}/solution`），不留痕、不进判分
+  事务。旧四区（今日面板／题源工作区／已梳习题／错题本）从核心屏**下线不下架**、形态后置。
+  分区口径、抽取规格与降级矩阵见 [learning-practice-ui.md](../design/frontend/learning-practice-ui.md)（暂定）。
 - `#/admin` 管理后台（AdminLayout 嵌套）：
   - `#/admin` 控制台（Console）：四服务卡（启停/重启 + message 成功失败提示）+ GPU 总览条
     + 依赖组件三卡（MySQL/文字模型/图像模型）+ 模型调用记录检索页（`#/admin/llm-calls`）。

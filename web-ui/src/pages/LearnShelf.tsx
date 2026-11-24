@@ -25,11 +25,9 @@ import {
   type CourseResource, type LearnBookProgress, type LearnCourse, type StarMapDomain,
 } from '../api/learn';
 import { bookEnterable, nonTextbookRefs } from '../stores/learnWorkbench';
+import { headerButtonStyle } from '../theme';
 
 const { Title, Text } = Typography;
-
-/** 蓝底顶栏上的白字按钮（与知识探索面同一套页头动作样式） */
-const headerButtonStyle = { color: '#ffffff', borderColor: '#ffffff', background: 'transparent' };
 
 /** 学习阶段层级（与知识探索面「层＝行」同一套 stage 词） */
 const STAGE_ORDER = ['基础', '主干', '分支', '前沿'];

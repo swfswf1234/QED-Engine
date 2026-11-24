@@ -29,6 +29,12 @@
  *   读失败不翻判据（崩掉的批次仍留 draft 行），超限只停表、状态保持 running 并指回「刷新」。
  * - **第七令（W16）＝反馈只走弹窗那一句**：受理／拒绝／收口／失败／未写出／停表六口各出一句 antd `message`，
  *   屏侧不再常驻批次号与五格计数；逐轮读失败只进 `job.message`（不每轮敲人），在飞痕迹只剩界面那一句灰字。
+ * - **习题面（2026-11-16 用户令，定版）＝目录｜正文｜详情三部分**：目录＝一层章＋待梳理
+ *   （2026-11-17 用户令：只保留一个「待梳理」标题、无子标题，悬空题平铺）；正文＝每题一枚方框
+ *   （勾选框＋题号＋配对徽章＋题目／习题解两段，点框即勾选）；详情＝类别三值（习题集解+教材习题／
+ *   习题集本身／其他类别）＋《重新生成目录》（弹窗二选一：自动生成／手动选择生成）＋章名与勾选
+ *   计数＋三枚操作钮（审核成功／重新梳理／整章重新梳理）。目录零行时不再自动链式接习题批，
+ *   先走重新生成目录。
  */
 import { create } from 'zustand';
 import { message } from 'antd';
@@ -41,7 +47,8 @@ import {
   patchKpNode, regenerateKpSummary,
 } from '../api/kp';
 import type {
-  KpBookStage, KpExercise, KpExerciseStatus, KpGenStatus, KpJobProgress, KpNode, KpNodeKind, KpReadNodeType,
+  KpBookStage, KpExercise, KpExerciseItem, KpGenStatus, KpJobProgress, KpNode, KpNodeKind,
+  KpReadNodeType,
 } from '../api/kp';
 import { blocksOf } from '../components/parsing/CompareView';
 import { blockText } from '../components/parsing/blocks';
@@ -72,14 +79,61 @@ export const KP_JOB_STOP_MESSAGE = '本批轮询已停表：批次可能仍在�
 const KP_JOB_NO_LEDGER_MESSAGE = '本批已不在飞，但流水未写出：账面结果以工作区读数为准。';
 
 /**
- * 题包状态三值的中文文案（唯一常量表，2026-11-07 用户令）：屏上只出这三句，
- * AF 的键名不上屏、也不反译成别的词。用例顾守三对一（键与文案逐对相等）。
+ * 习题集类别三值（2026-11-16 用户令）：详情只出这三句，AF 的键名不上屏。
+ * 有人工或 AF 目标＝「习题集解+教材习题」；无目标有题行＝「习题集本身」；其余＝「其他类别」。
  */
-export const EXERCISE_STATUS_LABEL: Record<KpExerciseStatus, string> = {
-  complete: '题解齐',
-  problem_only: '仅题面',
-  source_missing: '题面未取到',
+export type ExerciseSolutionKind = 'companion' | 'self_collection' | 'other';
+
+export const EXERCISE_SOLUTION_KIND_LABEL: Record<ExerciseSolutionKind, string> = {
+  companion: '习题集解+教材习题',
+  self_collection: '习题集本身',
+  other: '其他类别',
 };
+
+export function exerciseSolutionKindOf(
+  exercise: KpExercise | null,
+  targetId: string | null,
+): ExerciseSolutionKind {
+  const target = targetId ?? exercise?.target_book_id ?? '';
+  if (target) return 'companion';
+  if ((exercise?.items.length ?? 0) > 0) return 'self_collection';
+  return 'other';
+}
+
+/**
+ * 审核读数（`KA-70`）：`ok` 四问都过、`suspect` 拿不准交人看、`reject` 明确错了；
+ * `failed` 不是结论——只说明这一题的审核腿没判出来（读失败），与三态同列上屏。
+ */
+export type ExerciseVerifyVerdict = 'ok' | 'suspect' | 'reject' | 'failed';
+
+/** 快捷勾选组：全部题行 ＋ 四种审核读数（成功＝`ok`；`failed` 单列一组） */
+export type ExerciseSelectPreset = 'all' | 'ok' | 'suspect' | 'reject' | 'failed';
+/** 快捷勾选的范围（2026-11-24 用户令）：`chapter`＝当前章（默认）、`book`＝全本 */
+export type ExerciseSelectScope = 'chapter' | 'book';
+
+/** 审核读数唯一文案表（`kp-review-ui` §11）：键名不上屏，屏上只出这四句 */
+export const EXERCISE_VERIFY_LABEL: Record<ExerciseVerifyVerdict, string> = {
+  ok: '确认',
+  suspect: '存疑',
+  reject: '否认',
+  failed: '审核失败',
+};
+
+/** 色值表：三态结论各一色；`failed` 用默认中性色（不是第四种结论） */
+export const EXERCISE_VERIFY_COLOR: Record<ExerciseVerifyVerdict, string | undefined> = {
+  ok: 'success',
+  suspect: 'warning',
+  reject: 'error',
+  failed: undefined,
+};
+
+/** 题行的审核徽章读值：`failed` 单列；`done` 且结论在闭集内才给三态，旧批次与域外结论不出徽章 */
+export function exerciseVerifyOf(item: KpExerciseItem): ExerciseVerifyVerdict | null {
+  if (item.verify_state === 'failed') return 'failed';
+  if (item.verify_state !== 'done') return null;
+  const verdict = item.verify_verdict ?? '';
+  return verdict === 'ok' || verdict === 'suspect' || verdict === 'reject' ? verdict : null;
+}
 
 /** 题包正文的三段（`## 题目`／`## 解答`／`## 来源`；来源行是文本、不另解析） */
 export interface ExercisePackSections {
@@ -104,6 +158,19 @@ export function exercisePackSections(text: string): ExercisePackSections {
       continue;
     }
     if (current) buckets[current].push(line);
+  }
+  const order: Array<keyof ExercisePackSections> = ['problem', 'solution', 'source'];
+  for (let i = 0; i < order.length - 1; i += 1) {
+    const lines = buckets[order[i]];
+    const markerIdxs: number[] = [];
+    lines.forEach((line, idx) => {
+      if (line.trim() === '$$') markerIdxs.push(idx);
+    });
+    // AF 题包实况：开 `$$` 掉在上一节末尾；悬空标记归下一节，公式才配得成对
+    if (markerIdxs.length % 2 === 1) {
+      const [marker] = lines.splice(markerIdxs[markerIdxs.length - 1], 1);
+      buckets[order[i + 1]].unshift(marker);
+    }
   }
   return {
     problem: buckets.problem.join('\n').trim(),
@@ -540,6 +607,128 @@ export function buildDraft(rows: readonly KpNode[]): DraftNode[] {
   });
 }
 
+/**
+ * 习题面目录＝只一层章节（2026-11-13 用户令）：第二层及更深的行整棵撤下，一层的附件名行
+ * （`other`：封面／前言／符号表…）也不进目录——习题集按教材已梳理的章划分习题，节、知识点与
+ * 附件都不是划分单位。撤层不丢题：题行沿父链归到留下的那一层，认不到章的题留在整册视图里。
+ * 教材面不走这一枚（两层逐字不动）。
+ */
+export function exerciseChapterView(
+  nodes: readonly DraftNode[],
+  exercise: KpExercise | null,
+): { draft: DraftNode[]; exercise: KpExercise | null } {
+  const kept = nodes.filter(
+    (node) => node.depth <= 1 && (node.nodeType === 'chapter' || node.nodeType === 'exercise'),
+  );
+  const draft = kept.map((node) => ({ ...node, parentKey: null, depth: 1 }));
+  if (!exercise) return { draft, exercise: null };
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const keptKeys = new Set(kept.map((node) => node.key));
+  const chapterOf = (node: DraftNode): string | null => {
+    let cursor: DraftNode | undefined = node;
+    for (let hop = 0; hop < 16 && cursor; hop += 1) {
+      if (keptKeys.has(cursor.key)) return cursor.nodeId ?? null;
+      cursor = cursor.parentKey ? byKey.get(cursor.parentKey) : undefined;
+    }
+    return null;
+  };
+  const items = exercise.items.map((item) => {
+    const anchor = item.parent_id ? byKey.get(`${POINT_KEY_PREFIX}${item.parent_id}`) : undefined;
+    const chapterId = anchor ? chapterOf(anchor) : null;
+    return chapterId && chapterId !== item.parent_id ? { ...item, parent_id: chapterId } : item;
+  });
+  return { draft, exercise: { ...exercise, items } };
+}
+
+/**
+ * 题库供给判据（2026-11-20 用户令三步链）：③ 确认之后的题才进课后练习。
+ * 三步＝① 红灯只判「这本习题集能不能用」（目录这一层）；② 梳理题目＋习题解，归入章或待整理；
+ * ③ 逐题确认（切分对、题目对、题解对）。后台**整体展示全部题**（已梳理与待梳理都上屏），
+ * 课后练习**只吃确认过且真有题解**的题。
+ * 三值语义：`true`＝可进练习；`false`＝已确认但题包缺题解（与服务端 `has_solution()` 同律，不入库）；
+ * `null`＝未确认（后台可见、练习不见）。
+ */
+export function exercisePracticeReady(item: KpExerciseItem): boolean | null {
+  if (Number(item.confirmed ?? 0) <= 0) return null;
+  return item.status === 'complete' && item.pack === true;
+}
+
+/**
+ * 待梳理（2026-11-17 用户令：只保留一个标题、无子标题）：一层章投影后题行挂不上任何章
+ * （`parent_id` 落不到保留的章行）即为「待梳理」，悬空题平铺不分组。题行不得静默丢弃；
+ * 题面／解答的配对状态由方框配对徽章如实呈现。归属判定的三试（题号→教材章号、页区间覆盖、
+ * 模型语义）归 Axiom-Flow；本函数只消费其产出结果（悬空题行），不做第二套归属。
+ */
+export function exercisePendingItems(
+  draft: readonly DraftNode[],
+  exercise: KpExercise | null,
+): KpExerciseItem[] {
+  if (!exercise) return [];
+  const chapterIds = new Set(
+    draft
+      .filter((node) => node.nodeType === 'chapter' || node.nodeType === 'exercise')
+      .map((node) => node.nodeId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  return exercise.items.filter((item) => !item.parent_id || !chapterIds.has(item.parent_id));
+}
+
+/** 章名里的章号：`第一章 分析引论`→1、`第2章 数列极限`→2；读不出按屏上次序兜底 */
+function chapterNoOf(name: string, fallback: number): number {
+  const match = name.match(/第\s*([0-9]{1,3}|[一二两三四五六七八九十]{1,3})\s*[章讲篇]/);
+  if (!match) return fallback;
+  const token = match[1];
+  if (/^\d+$/.test(token)) return Number(token);
+  const digits: Record<string, number> = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  if (token === '十') return 10;
+  const tenAt = token.indexOf('十');
+  if (tenAt >= 0) {
+    const tens = tenAt === 0 ? 1 : digits[token.slice(0, tenAt)];
+    const ones = tenAt === token.length - 1 ? 0 : digits[token.slice(tenAt + 1)];
+    return Number.isInteger(tens) && Number.isInteger(ones) ? tens * 10 + ones : fallback;
+  }
+  return digits[token] ?? fallback;
+}
+
+/**
+ * 题框的层级编号（2026-11-18 用户令）：章序号、章内题序，屏上按「1、25」两段呈现；
+ * 章内题序与正文同序（页区间升序、同页题号自然序），不重编库内题号。挂不上章的悬空题
+ * 没有章号可用，回退原题号。读面今后若带出节层，再在章与题之间补一段。
+ */
+export function exerciseDisplayNumbers(
+  draft: readonly DraftNode[],
+  exercise: KpExercise | null,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!exercise) return out;
+  const chapters = pageOrderedTree(draft).filter(
+    (node) => node.depth === 1 && (node.nodeType === 'chapter' || node.nodeType === 'exercise'),
+  );
+  const chapterNo = new Map<string, number>();
+  chapters.forEach((node, index) => {
+    if (node.nodeId) chapterNo.set(node.nodeId, chapterNoOf(node.name, index + 1));
+  });
+  const counters = new Map<string, number>();
+  const ordered = exercise.items
+    .filter((item) => Boolean(item.parent_id) && chapterNo.has(item.parent_id as string))
+    .slice()
+    .sort((a, b) => {
+      const page = (a.page_start ?? Number.MAX_SAFE_INTEGER) - (b.page_start ?? Number.MAX_SAFE_INTEGER);
+      if (page !== 0) return page;
+      return a.item_no.localeCompare(b.item_no, 'zh-Hans-CN', { numeric: true });
+    });
+  for (const item of ordered) {
+    const parent = item.parent_id as string;
+    const next = (counters.get(parent) ?? 0) + 1;
+    counters.set(parent, next);
+    out.set(item.node_id, `${chapterNo.get(parent) ?? 0}、${next}`);
+  }
+  for (const item of exercise.items) {
+    if (!out.has(item.node_id)) out.set(item.node_id, item.item_no || '（未编号）');
+  }
+  return out;
+}
+
 /** 父链推导层数（改挂父后唯一的层数来源，避免缓冲里留下两套 depth） */
 export function reindexDepths(nodes: readonly DraftNode[]): DraftNode[] {
   const byKey = new Map(nodes.map((node) => [node.key, node]));
@@ -685,6 +874,23 @@ export function siblingRowsOf(nodes: readonly DraftNode[], parentKey: string | n
   return pageOrderedDraft(nodes.filter((node) => node.parentKey === parentKey));
 }
 
+/** 选中目录行及其全部后代键（题框按 `parent_id` 归节：选中章＝其下所有节的题） */
+export function keysUnderNode(nodes: readonly DraftNode[], selectedKey: string | null): Set<string> | null {
+  if (!selectedKey) return null;
+  const keep = new Set<string>([selectedKey]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const node of nodes) {
+      if (node.parentKey && keep.has(node.parentKey) && !keep.has(node.key)) {
+        keep.add(node.key);
+        grew = true;
+      }
+    }
+  }
+  return keep;
+}
+
 /** 知识点详情「所属章节」＝沿父链上溯到最近的章节行（不含自身；认不到＝null） */
 export function chapterAncestorOf(nodes: readonly DraftNode[], key: string): DraftNode | null {
   const byKey = new Map(nodes.map((node) => [node.key, node]));
@@ -827,10 +1033,20 @@ export interface KpReviewStore {
   exercisePacks: Record<string, ExercisePackState>;
   /** 缓存代：一次受理后 +1，已挂载的题框随 key 换代重取 */
   exercisePacksEpoch: number;
-  /** 勾选重解析的题行（确认行不可选） */
-  exerciseSelected: string[];
-  /** 配套目标（人工指定；null＝独立模式） */
+  /** 人工指定的目录来源：`null`＝跟随 AF 读数；空串＝明确不匹配目录（独立梳理） */
   exerciseTargetId: string | null;
+  /** 本书自己的目录是否为零行（配套模式的左栏显示目标教材目录，这道读数只判 AF「先解析目录」门） */
+  exerciseOwnOutlineEmpty: boolean;
+  /** 本会话跑完一轮习题批次而题行为零：读面「其他类别」的会话佐证 */
+  exerciseEmptyRun: boolean;
+  /** 正文勾选（题行 `node_id` 列表）：详情三钮与「已选 N 题」的唯一来源，一屏只记本书 */
+  exerciseSelected: string[];
+  /** 「待梳理」是否选中（单个标题、无分组）；选中时正文只铺全部悬空题 */
+  exercisePendingView: boolean;
+  /** 快捷钮的正文筛选组：`null`＝不筛；非空时正文只铺该审核读数的题 */
+  exerciseVerifyFilter: ExerciseVerifyVerdict | null;
+  /** 快捷勾选的范围（2026-11-24 用户令）：`chapter`＝当前章（默认）、`book`＝全本；章名旁下拉框切换 */
+  exerciseSelectScope: ExerciseSelectScope;
   domains: CatalogDomain[];
   /** 当前领域的完成态扫描结果（course_id → book_id → 事实） */
   progress: Map<string, Map<string, BookProgress>>;
@@ -880,15 +1096,37 @@ export interface KpReviewStore {
   reload: () => Promise<void>;
   /** 题包正文读腿（按题行取、结果进缓存；同题不重复发） */
   loadExercisePack: (nodeId: string) => Promise<void>;
+  /**
+   * 人工指定配套目标（null＝独立模式）；落位后立即重读工作区，
+   * 左栏当场换成目标教材目录（「匹配目录成功立刻更新目录」）。
+   */
+  setExerciseTarget: (bookId: string | null) => Promise<void>;
+  /** 勾选／取消一枚题框（同一动作退出待梳理视图，正文回到当前章／整册） */
   toggleExerciseItem: (nodeId: string) => void;
-  /** 全选／全不选一批题行（只接受可选集合，确认行由调用方先行滤掉） */
-  selectAllExerciseItems: (nodeIds: string[], selected: boolean) => void;
-  /** 人工指定配套目标（null＝独立模式；受理时的绿门与归属校验仍在 8902） */
-  setExerciseTarget: (bookId: string | null) => void;
-  /** 整本习题切分（首次成行／整本重跑）：`stage='exercise'`、不带题号 */
-  submitExerciseParse: () => Promise<boolean>;
-  /** 选中题重解析：`retry_node_ids` 与勾选集逐枚相等；配套模式随带目标书 */
-  submitExerciseRetry: () => Promise<boolean>;
+  /**
+   * 快捷勾选一组：全部／成功／存疑／否认／审核失败，整批**替换**当前勾选、退出待梳理视图，
+   * 并让正文只铺这一组（全部＝不筛）；零命中＝可见拒绝、零出网、不动现有勾选与筛选。
+   */
+  selectExerciseItems: (preset: ExerciseSelectPreset) => number;
+  /** 切换快捷勾选的范围：`chapter`＝当前章（默认）、`book`＝全本（2026-11-24 用户令） */
+  setExerciseSelectScope: (scope: ExerciseSelectScope) => void;
+  /** 点「待梳理」标题＝正文只铺全部悬空题；再点取消 */
+  selectExercisePending: () => void;
+  /**
+   * 审核成功：只对勾选题逐题 `confirm`（已确认跳过），成功后清空勾选并重读；
+   * 零勾选＝可见拒绝、零出网。确认后的题包与章索引成为数据根正式内容。
+   */
+  confirmExerciseSelection: () => Promise<boolean>;
+  /**
+   * 重新梳理：`selected`＝勾选的未确认题上送 `retry_node_ids`；`chapter`＝当前选中章的全部
+   * 未确认题。零勾选时 `selected` 退当前章／整册；全无未确认＝可见拒绝、零出网。
+   */
+  submitExerciseCuration: (scope: 'selected' | 'chapter') => Promise<boolean>;
+  /**
+   * 「一键梳理目录」（REQ-169 W3）：只发整本目录批，**不接习题批**——目录部分先单独确认。
+   * 与「重新梳理题目」的零行路不同：不预判「缺乏题目」（目录与题行有无无关）。
+   */
+  submitExerciseOutline: () => Promise<boolean>;
   setEditMode: (on: boolean) => void;
   renameDraft: (key: string, name: string) => boolean;
   setDraftRange: (key: string, start: number, end: number) => boolean;
@@ -1072,23 +1310,50 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
 
   /** 本书工作区读腿＝左栏目录／在飞批次号／习题读面的唯一来源（一次读数，不多发） */
   const loadWorkspace = async () => {
-    const { bookId, courseId } = get();
+    const { bookId, courseId, bookKind, exerciseTargetId } = get();
     if (!bookId) {
-      set({ draft: [], outlineEmpty: true, inFlightBatch: null, exercise: null, exerciseSelected: [] });
+      set({ draft: [], outlineEmpty: true, inFlightBatch: null, exercise: null, exerciseOwnOutlineEmpty: true });
       return;
     }
     try {
       const workspace = await getKpWorkspace(bookId);
-      const draft = buildDraft(workspace.nodes);
-      const exercise = workspace.exercise ?? null;
+      const ownDraft = buildDraft(workspace.nodes);
+      let exercise = workspace.exercise ?? null;
+      let draft = ownDraft;
+      // 配套模式的题行挂在目标教材的目录行上：左栏改读目标教材目录，选中章才筛得到题目。
+      // 目标读不到或零行时退回本书目录，不把左栏清空。
+      const target = exerciseTargetId !== null ? exerciseTargetId : (exercise?.target_book_id ?? '');
+      if (bookKind === 'exercise' && target && target !== bookId) {
+        try {
+          const targetDraft = buildDraft((await getKpWorkspace(target)).nodes);
+          if (targetDraft.length > 0) draft = targetDraft;
+        } catch {
+          // 目标教材工作区读失败：退回本书目录，换目标或刷新时再读
+        }
+      }
+      // 习题面只按章划分习题：目录压成一层章，题行归章（教材面两层不动）
+      if (bookKind === 'exercise') {
+        const view = exerciseChapterView(draft, exercise);
+        draft = view.draft;
+        exercise = view.exercise;
+      }
+      const keys = new Set(draft.map((row) => row.key));
+      const selectedKey = get().selectedKey;
+      // 勾选只留读面仍在的题行：批次收口后题行换代，旧选择不得继续驱动三钮
+      const liveItemIds = new Set((exercise?.items ?? []).map((item) => item.node_id));
       set({
         draft,
         outlineEmpty: draft.length === 0,
+        exerciseOwnOutlineEmpty: ownDraft.length === 0,
         draftError: null,
         inFlightBatch: workspace.in_flight_batch ?? null,
         exercise,
-        // 勾选只对仍存在的未确认题有效：换书／批次收口后旧勾选一律作废
-        exerciseSelected: [],
+        exerciseSelected: get().exerciseSelected.filter((id) => liveItemIds.has(id)),
+        exercisePendingView: false,
+        exerciseVerifyFilter: null,
+        selectedKey: selectedKey && keys.has(selectedKey) ? selectedKey : null,
+        // 题行回来即撤「缺乏题目」的会话读数；零题行留待本轮收口判
+        ...(exercise && exercise.items.length > 0 ? { exerciseEmptyRun: false } : {}),
       });
       if (!courseId) return;
       const merged = new Map(get().progress.get(courseId));
@@ -1180,10 +1445,15 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     detailGenerating: null,
     detailConfirming: false,
     detailError: null,
-    // 习题面同属一次选书作用域：旧书的目标与勾选不得带进下一本
+    // 习题面同属一次选书作用域：旧书的目标、会话读数与续跑承诺不得带进下一本
     exercise: null,
-    exerciseSelected: [],
     exerciseTargetId: null,
+    exerciseOwnOutlineEmpty: false,
+    exerciseEmptyRun: false,
+    exerciseSelected: [],
+    exercisePendingView: false,
+    exerciseVerifyFilter: null,
+    exerciseSelectScope: 'chapter',
   });
 
   /**
@@ -1231,7 +1501,6 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
           genBatch: accepted.gen_batch, phase: 'running', stage, counts: {}, message: '',
           polls: 0, reviewNote: note,
         },
-        exerciseSelected: [],
       });
       message.success(stage === 'exercise' ? `已开始解析习题（批次 ${accepted.gen_batch}）` : `已开始解析（批次 ${accepted.gen_batch}）`);
       stopKpJobPolling();
@@ -1255,8 +1524,13 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
     exercise: null,
     exercisePacks: {},
     exercisePacksEpoch: 0,
-    exerciseSelected: [],
     exerciseTargetId: null,
+    exerciseOwnOutlineEmpty: false,
+    exerciseEmptyRun: false,
+    exerciseSelected: [],
+    exercisePendingView: false,
+    exerciseVerifyFilter: null,
+    exerciseSelectScope: 'chapter',
     domains: [],
     progress: new Map(),
     doneBooksInCourse: 0,
@@ -1522,9 +1796,13 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
 
     selectNode: async (key) => {
       const node = get().draft.find((row) => row.key === key);
-      // 习题面只拿选中行筛题框：不取正文页、不点详情（题框的正文由题包读腿给）
+      // 习题面只拿选中行筛题框：不取正文页、不点详情（题框的正文由题包读腿给）；
+      // 选章即退出待梳理视图，正文回到该章全部题
       if (get().bookKind === 'exercise') {
-        set({ selectedKey: key, detail: null, detailError: null });
+        set({
+          selectedKey: key, detail: null, detailError: null,
+          exercisePendingView: false, exerciseVerifyFilter: null,
+        });
         return;
       }
       const range = rangeOfRef({ page_start: node?.pageStart ?? undefined, page_end: node?.pageEnd ?? undefined });
@@ -1813,70 +2091,163 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
       }
     },
 
+    /** 人工换目标＝当场重读工作区（左栏立即换成目标教材目录）；换目标即撤「缺乏题目」的会话读数与勾选 */
+    setExerciseTarget: async (bookId) => {
+      set({
+        exerciseTargetId: bookId, exerciseEmptyRun: false, selectedKey: null,
+        exerciseSelected: [], exercisePendingView: false, exerciseVerifyFilter: null,
+      });
+      await loadWorkspace();
+    },
+
     toggleExerciseItem: (nodeId) => {
-      const item = get().exercise?.items.find((row) => row.node_id === nodeId);
-      if (!item) return;
-      if ((item.confirmed ?? 0) === 1) {
-        set({ notice: '这一题已人工确认，不能再勾选重解析。' });
-        return;
-      }
       set((s) => ({
         exerciseSelected: s.exerciseSelected.includes(nodeId)
           ? s.exerciseSelected.filter((id) => id !== nodeId)
           : [...s.exerciseSelected, nodeId],
+        exercisePendingView: false,
       }));
     },
 
-    selectAllExerciseItems: (nodeIds, selected) => {
-      const selectable = new Set(
-        (get().exercise?.items ?? []).filter((row) => (row.confirmed ?? 0) === 0).map((row) => row.node_id),
-      );
-      const wanted = nodeIds.filter((id) => selectable.has(id));
-      set((s) => ({
-        exerciseSelected: selected
-          ? [...new Set([...s.exerciseSelected, ...wanted])]
-          : s.exerciseSelected.filter((id) => !wanted.includes(id)),
-      }));
-    },
-
-    setExerciseTarget: (bookId) => set({ exerciseTargetId: bookId }),
-
-    /** 整本习题切分：首次成行与整本重跑共用；配套目标由人工选定（空＝独立模式） */
-    submitExerciseParse: async () => {
-      const { bookId, bookKind, exercise, exerciseTargetId } = get();
-      if (bookKind !== 'exercise' || !bookId) {
-        notifyReject('先选一本习题集：没有 book_id 就没有提交目标。');
-        return false;
+    selectExerciseItems: (preset) => {
+      const items = get().exercise?.items ?? [];
+      // 范围先行（2026-11-24 用户令）：`chapter`＝当前选中章后代内的题（未选章＝整册兜底），
+      // `book`＝全本；与正文铺题同一把范围尺，章名与计数不再各说各话。
+      const scope = get().exerciseSelectScope;
+      const keep = scope === 'chapter' ? keysUnderNode(get().draft, get().selectedKey) : null;
+      const inScope = keep === null
+        ? items
+        : items.filter((item) => keep.has(`${POINT_KEY_PREFIX}${item.parent_id ?? ''}`));
+      const ids = inScope
+        .filter((item) => (preset === 'all' ? true : exerciseVerifyOf(item) === preset))
+        .map((item) => item.node_id);
+      if (ids.length === 0) {
+        notifyReject(scope === 'book' && preset !== 'all'
+          ? `全本没有可勾选的「${preset === 'ok' ? '成功' : EXERCISE_VERIFY_LABEL[preset]}」题目。`
+          : preset === 'all'
+            ? (scope === 'book' ? '这本书还没有题行：没有可勾选的题目。' : '当前章没有题目：先选章或切「全本」。')
+            : `没有可勾选的「${preset === 'ok' ? '成功' : EXERCISE_VERIFY_LABEL[preset]}」题目。`);
+        return 0;
       }
-      return submitJob({ start: null, end: null, note: '' }, 'exercise', {
-        target_book_id: exerciseTargetId ?? exercise?.target_book_id ?? undefined,
+      set({
+        exerciseSelected: ids,
+        exercisePendingView: false,
+        exerciseVerifyFilter: preset === 'all' ? null : preset,
       });
+      return ids.length;
     },
 
-    /** 选中题重解析：勾选集与 `retry_node_ids` 逐枚相等；配套模式随带目标、独立模式不带 */
-    submitExerciseRetry: async () => {
-      const { bookId, bookKind, exercise, exerciseSelected, exerciseTargetId } = get();
+    setExerciseSelectScope: (scope) => set({ exerciseSelectScope: scope }),
+
+    selectExercisePending: () => {
+      const next = !get().exercisePendingView;
+      // 选待梳理＝正文只看全部悬空题；同时撤掉章节选中线与审核筛选，避免两个视图口径叠在一起
+      set({ exercisePendingView: next, ...(next ? { selectedKey: null, exerciseVerifyFilter: null } : {}) });
+    },
+
+    /**
+     * 审核成功（2026-11-16 用户令）：只对勾选题逐题 `confirm`，已确认行跳过；成功后清空勾选并重读。
+     * 语义＝习题+习题解写入数据根；零勾选／全部已确认＝可见拒绝、零出网。
+     */
+    confirmExerciseSelection: async () => {
+      const { bookId, bookKind, exercise, exerciseSelected } = get();
       if (bookKind !== 'exercise' || !bookId) {
-        notifyReject('先选一本习题集：没有 book_id 就没有提交目标。');
-        return false;
-      }
-      if (!exercise || exercise.items.length === 0) {
-        notifyReject('这本书还没有题目行，先整本解析一次。');
+        notifyReject('先选一本习题集：没有 book_id 就没有确认目标。');
         return false;
       }
       if (exerciseSelected.length === 0) {
-        notifyReject('还没有勾选要重新解析的题。');
+        notifyReject('先在正文勾选题目：未勾选时没有确认目标。');
         return false;
       }
-      const target = exercise.kind === 'companion' ? (exerciseTargetId ?? exercise.target_book_id ?? '') : '';
-      if (exercise.kind === 'companion' && target === '') {
-        notifyReject('配套模式缺目标教材，先选一本目标教材。');
+      const confirmed = new Set(
+        (exercise?.items ?? []).filter((item) => (item.confirmed ?? 0) !== 0).map((item) => item.node_id),
+      );
+      const targets = exerciseSelected.filter((id) => !confirmed.has(id));
+      if (targets.length === 0) {
+        notifyReject('勾选的题目都已是确认态，无需重复确认。');
         return false;
       }
+      try {
+        for (const id of targets) await confirmKpNode(id, { confirmed: true });
+        message.success(`已确认 ${targets.length} 题：习题+习题解写入数据根。`);
+        set({ exerciseSelected: [] });
+        await loadWorkspace();
+        return true;
+      } catch (err) {
+        notifyReject(describeError(err));
+        return false;
+      }
+    },
+
+    /**
+     * 重新梳理（2026-11-16 用户令）：`selected`＝勾选未确认题（零勾选退当前章／整册）；
+     * `chapter`＝当前选中章全部未确认题。全无未确认＝可见拒绝、零出网。
+     * 目录零行时不再自动接批：先走《重新生成目录》。
+     */
+    submitExerciseCuration: async (scope) => {
+      const {
+        bookId, bookKind, exercise, exerciseTargetId, draft, selectedKey, exerciseOwnOutlineEmpty, exerciseSelected,
+      } = get();
+      if (bookKind !== 'exercise' || !bookId) {
+        notifyReject('先选一本习题集：没有 book_id 就没有提交目标。');
+        return false;
+      }
+      const target = exerciseTargetId !== null ? exerciseTargetId : (exercise?.target_book_id ?? '');
+      const items = exercise?.items ?? [];
+      if (items.length > 0) {
+        const unconfirmed = items.filter((item) => (item.confirmed ?? 0) === 0);
+        const chapterRow = selectedKey ? draft.find((row) => row.key === selectedKey) : undefined;
+        const chapterId = chapterRow?.nodeId ?? null;
+        let retryIds: string[];
+        if (scope === 'chapter') {
+          if (!chapterRow || !chapterId || (chapterRow.nodeType !== 'chapter' && chapterRow.nodeType !== 'exercise')) {
+            notifyReject('先在目录选一章：整章重新梳理以当前章为范围。');
+            return false;
+          }
+          retryIds = unconfirmed.filter((item) => item.parent_id === chapterId).map((item) => item.node_id);
+        } else {
+          const selectedSet = new Set(exerciseSelected);
+          let picked = unconfirmed.filter((item) => selectedSet.has(item.node_id));
+          if (picked.length === 0) {
+            picked = chapterId ? unconfirmed.filter((item) => item.parent_id === chapterId) : unconfirmed;
+          }
+          retryIds = picked.map((item) => item.node_id);
+        }
+        if (retryIds.length === 0) {
+          notifyReject('这一范围内没有可重新梳理的未确认题目。');
+          return false;
+        }
+        return submitJob({ start: null, end: null, note: '' }, 'exercise', {
+          target_book_id: target || undefined,
+          retry_node_ids: retryIds,
+        });
+      }
+      if (scope === 'chapter') {
+        notifyReject('这本书还没有题行：先《重新生成目录》并「重新梳理」，再按章重梳理。');
+        return false;
+      }
+      if (exerciseOwnOutlineEmpty) {
+        notifyReject('这本书还没有目录：先点《重新生成目录》，目录确认后再重新梳理。');
+        return false;
+      }
+      set({ exerciseEmptyRun: false });
       return submitJob({ start: null, end: null, note: '' }, 'exercise', {
         target_book_id: target || undefined,
-        retry_node_ids: [...exerciseSelected],
       });
+    },
+
+    /**
+     * 「一键梳理目录」（REQ-169 W3）＝只跑目录腿：整本 `outline` 批，收口**不接**习题批。
+     * 目录部分先单独确认（用户令：先完成目录部分再继续下一步），故不预判「缺乏题目」——
+     * 目录能不能梳理与本书有没有题行无关。
+     */
+    submitExerciseOutline: async () => {
+      const { bookId, bookKind } = get();
+      if (bookKind !== 'exercise' || !bookId) {
+        notifyReject('先选一本习题集：没有 book_id 就没有提交目标。');
+        return false;
+      }
+      return submitJob({ start: null, end: null, note: '' }, 'outline');
     },
 
     /** 进度轮询的一条腿（间隔由模块定时器驱动；用例直接调这一枚，不靠假定时器） */
@@ -1946,6 +2317,10 @@ export const useKpReviewStore = create<KpReviewStore>((set, get) => {
         set((s) => ({ exercisePacks: {}, exercisePacksEpoch: s.exercisePacksEpoch + 1 }));
       }
       await loadWorkspace();
+      // 跑完一轮仍零题行＝缺乏题目：右栏报第三句并收起「重新梳理题目」
+      if (job.stage === 'exercise' && settled.phase !== 'failed' && (get().exercise?.items.length ?? 0) === 0) {
+        set({ exerciseEmptyRun: true });
+      }
     },
 
     dismissJob: () => {

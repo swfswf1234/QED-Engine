@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Button, Card, Empty, InputNumber, Select, Space, Tag, Typography } from 'antd';
+import CuratedPractice, { isCuratedQuestion } from './CuratedPractice';
 import ExerciseConfirmPanel from './ExerciseConfirmPanel';
 import QuestionCard from './QuestionCard';
 import { EXTRACT_MAX_PAGES, usePracticeStore } from '../../stores/practice';
@@ -61,6 +62,9 @@ export default function PracticePane({ courseId }: PracticePaneProps) {
     label: `${book.title || book.book_id}（${book.roles.join('/') || '无角色'}）`,
   }));
   const canExtract = sourceBookId !== null && range !== null;
+  /** 已梳习题另有分区（CuratedPractice）；本课题只收非同步来源，避免同一题出两次 */
+  const curatedIds = new Set(questions.filter(isCuratedQuestion).map((question) => question.question_id));
+  const ownQuestions = questions.filter((question) => !curatedIds.has(question.question_id));
 
   const confirm = async () => {
     setImporting(true);
@@ -175,12 +179,14 @@ export default function PracticePane({ courseId }: PracticePaneProps) {
         </Card>
       )}
 
-      <Card size="small" title={`本课题（${questions.length}）`}>
-        {questions.length === 0 ? (
+      <CuratedPractice />
+
+      <Card size="small" title={`本课题（${ownQuestions.length}）`}>
+        {ownQuestions.length === 0 ? (
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有题，先从题源书抽取并确认入库" />
         ) : (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
-            {questions.map((question) => (
+            {ownQuestions.map((question) => (
               <Card
                 key={question.question_id}
                 size="small"

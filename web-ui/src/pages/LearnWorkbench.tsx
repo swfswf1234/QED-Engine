@@ -36,11 +36,9 @@ import { cutBody } from '../stores/kpReview';
 import {
   POINT_KEY_PREFIX, flowPages, isCovered, pointsOfChapter, useLearnWorkbenchStore, withinBook,
 } from '../stores/learnWorkbench';
+import { headerButtonStyle } from '../theme';
 
 const { Title, Text } = Typography;
-
-/** 按钮组白字描边（蓝底页头上的统一样式，与书架／知识探索两面同款） */
-const headerButtonStyle = { color: '#ffffff', borderColor: '#ffffff', background: 'transparent' };
 
 /** 滚动续取判定：距底不足这些像素就取下一批 */
 const SCROLL_AHEAD_PX = 80;

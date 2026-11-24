@@ -8,9 +8,9 @@
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
 [ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：`af_operations` 归对方，本仓只经 HTTP 消费）
-关联设计：[REQ-140 壳](../../../plans/2026-10-24-parsing-layout-geometry-replica.md)（R3 页眉页脚三条件合取判据的正本，本壳供其对的类型、不改其判据一字）、
-[REQ-141 壳](../../../plans/2026-10-24-kp-review-screen-and-kp-passthrough.md)（梳理屏中栏与本壳渲染腿同源＝其 T2 已裁甲；批次 B 透传七条归其 W2）、
-[REQ-138 壳](../../../plans/2026-10-23-admin-render-and-kp-review-workspace.md)（P3 段落级人工修正落库的核查缺口，本壳是其同一条 PUT 的类型维），
+关联设计：[REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md)（R3 页眉页脚三条件合取判据的正本，本壳供其对的类型、不改其判据一字）、
+[REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（梳理屏中栏与本壳渲染腿同源＝其 T2 已裁甲；批次 B 透传七条归其 W2）、
+[REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md)（P3 段落级人工修正落库的核查缺口，本壳是其同一条 PUT 的类型维），
 Axiom-Flow [api.md](../../../../Axiom-Flow/docs/architecture/api.md) ②（块编辑端点的参数与响应形状＝扩载荷的正本）、
 Axiom-Flow [parsing-management.md](../../../../Axiom-Flow/docs/design/parsing-management.md)（`PM-*` 意图行跨版本存活与人工确认语义）、
 本仓库 [api-contracts.md](../../../architecture/api-contracts.md)、[code-map.md](../../../architecture/code-map.md)、
@@ -36,7 +36,7 @@ Axiom-Flow [parsing-management.md](../../../../Axiom-Flow/docs/design/parsing-ma
 
 1. 人工可改块类型（十枚闭集），且改判**进入 Axiom-Flow 自己的梳理取材视野**；
 2. 页域识别补一枚 Axiom-Flow 独占视野才有的判据（整本跨页重复线），把误判成 `paragraph` 的页眉页脚从源头改判；
-3. 根侧版式态出人工改标注入口，与 [REQ-140 壳](../../../plans/2026-10-24-parsing-layout-geometry-replica.md) R3 的三条件合取分层不重叠。
+3. 根侧版式态出人工改标注入口，与 [REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md) R3 的三条件合取分层不重叠。
 
 判据正文见 todo 的 REQ-142 行「成功标准」列（正本在行，本壳不复制条目）。
 
@@ -58,7 +58,7 @@ Axiom-Flow [parsing-management.md](../../../../Axiom-Flow/docs/design/parsing-ma
 
 - 不改 `BlockType` 闭集取值、不加第 11 种类型（加值会击穿 `af_operations` 的类型快照语义与其重解析签名）。
 - 不请求任何 DDL：意图行载荷是 JSON 列，扩键零迁移。
-- 不动 [REQ-140 壳](../../../plans/2026-10-24-parsing-layout-geometry-replica.md) 的 R1~R5 与其 Q1~Q4 待裁点：它的「类型 ∧ 页边带 ∧ 短文本」
+- 不动 [REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md) 的 R1~R5 与其 Q1~Q4 待裁点：它的「类型 ∧ 页边带 ∧ 短文本」
   三条件是**渲染层合取过滤**，条件①等的就是本壳把类型供对，两判据不同源、不重复实现页边带。
 - 不做批量自动写库回填（若将来要把自动判据固化成意图行，属 D 类数据窗口，须人工另发令，不在本壳）。
 - 不在本轮做知识点合并梳理与确认三形（属 REQ-141 的门 B 与 W6）。

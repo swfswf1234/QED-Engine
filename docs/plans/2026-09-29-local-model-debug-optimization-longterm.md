@@ -2,7 +2,7 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-10-24
+最后更新：2026-11-17
 关联 ADR：[ADR 0020](../adr/0020-task-closure-cadence-and-thin-registration.md)（长期线形态与达成即收豁免）
 关联设计：[local-model-management.md](../design/local-model-management.md)（槽位/runtime/单活互斥与已知约束节）、
 [llm-gateway.md](../design/llm-gateway.md)（调用侧观测）、[service-hosting.md](../design/service-hosting.md)（启停单元口径）
@@ -70,6 +70,177 @@
 - **2026-10-01 上下文档位实测（L5 前置数据，供 DEFECT-008 ⑥ 定档）**：LM Studio 渠道 qwen/qwen3.5-9b，GPU 总显存 16376 MiB，空载基线 2519 MiB；逐档 `lms load -c N --gpu max -y` 后读回 `loaded_context_length` 一致——16384→占用 12095 MiB、24576→12351、32768→12615、40960→12879 MiB，40960 首载耗时 7.3 s（16k 档 14.5 s 系含 server 冷启），40960 档小 prompt（「请回复 OK」）生成 5.4~6.3 s（含约 200 reasoning tokens）。**结论**：40960 可容纳（余量 3497 MiB），加载层参数定档 16384→40960（改动落 `registry.IDENTITIES` 与设计参数档案，代码修复走 DEFECT-008 / 普通任务轮 W13，本壳不直接改码）；思考 token 开销导致的验证超时归 W13 ③④，非本线判据。
 - **2026-10-01 思考段耗时与验证限长定档（L5 前置数据）**：同一 prompt 的 reasoning 段实测 170~260+ token、解码约 13 tok/s，请求层限长 256 时 5 次有 2 次 `finish=length` 正文为空，400/512 三档均 `finish=stop` 出正文（12~17s，上限不决定耗时）；LM Studio 请求体的 `chat_template_kwargs.enable_thinking=false` / `thinking.type=disabled` / 提示词 `/no_think` / 系统提示四条路数实测**均不关闭思考**（reasoning tokens 恒等于上限）→ 思考开关只在应用侧或模型侧，不在本仓请求层。定档 `LLM_TEST_MAX_TOKENS=512` + 前端 `TEST_TIMEOUT_MS=60_000`（改动落 W13 / DEFECT-008，本壳只留数据）。
 - **2026-10-24 超容量现场线索登记（非取证行，无命令读数）**：用户现场报告＋三裁（形态＝内存/显存 OOM 崩溃；方向＝预防/检测/自愈三条全取；承载＝ARCH-028 壳内新工作项 W14，todo 行判据零改写）。既有文档证据（只读）＝Axiom-Flow `docs/guides/operations.md` 「模型容器中途自己重启＝WSL 全局 OOM，处置属环境容量、不以缩小 `AXIOM_PARSE_WINDOW_SIZE` 绕开」与 `docs/trackers/project-status.md` 「memory 已抬至 24GB」读数。**待办取证（J1/S1 口径执行）**＝下次复现时实采掉线诊断包（docker inspect OOMKilled/ExitCode/RestartCount）+ `wsl dmesg | grep -i -E "oom|killed process"` 对照，读数落本节一行（时间＋命令＋结论），定谳归 L1、容量参数标定归 L2。根 `logs/config.log` 事件账近期读数止于 2026-10-18（vision 均为人工停止/未声明告警，无 OOMKilled 实录），本次现场事件尚未入账，采集窗口待排期。
+
+### 2026-11-17：27B 优先的配置与性能标定记录（L2/L5）
+
+**当前结论**：优先评估两版 27B，不再预设「9B 日常、27B 特定窗口」；先测可用上下文、真实
+吞吐与桌面余量，再决定 8900 的加载参数和请求预算。**本次完成身份盘点、旧日志统计与测试设计，
+尚未完成 27B 加载、资源估算或生成实测，不能发布最佳配置、95% 可靠性或新的超时默认值。**
+
+**承载与授权**：用户要求专门记录并允许有把握的决定先记后做，本节沿既有 REQ-100 L2/L5
+保存证据；ARCH-028 W17/W18 只引用结论，不新增平行台账、不把进行中实验结果写成 local-dev
+标准或指南中的稳定配置。本次文档与只读取证不改行为，原 B 类/长期状态与 todo 判据不变；
+下面候选是后续模型实验的输入，正式 C 类质量实验仍须按任务生命周期单独冻结，不能因本节有
+数值就视为全部获准。用户明确了 27B 优先，不等于批准打断他人任务、改注册表或取消质量验收。
+
+#### 1. 身份、版本与当前状态
+
+2026-11-17 02:18 起现场取证：应用安装包 `resources/app/package.json` 为 **0.4.24+1**；
+`lms --version` 为 CLI commit **ff50809**；`lms runtime ls` 选中
+`llama.cpp-win-x86_64-nvidia-cuda12-avx2@2.73.0`，另有 2.71.0 等旧 runtime。
+这是三个不同版本层，不能把 runtime 2.73.0 推断成某个上游 llama.cpp commit。
+`lms ps --json` 返回 `[]`，服务监听 5001；这只是当时无加载实例，不证明业务队列空闲。
+
+| 实际文本模型 | 当前 LM 模型键 | 主 GGUF 字节数 / GiB | 随包视觉投影文件字节数 | 关键区别 |
+| --- | --- | --- | --- | --- |
+| Qwen3.5 9B Q8_0 | `qwen/qwen3.5-9b` | 9,527,501,216 / 8.8732 | 921,704,480 | 32 个主层，8 个全注意力层；当前不是 Q4 |
+| Qwen3.8 27B Unsloth UD-Q3_K_XL | `qwen3.8-27b` | 13,146,393,504 / 12.2435 | 927,607,488 | GGUF block_count=65；额外 `blk.64.nextn.*` 等 15 个张量，具有 MTP 权重线索 |
+| Qwen3.8 27B ISTA GSQ-RCO IQ3_S | `qwen3.8-27b-gsq-rco` | 11,771,546,784 / 10.9631 | 931,146,528 | block_count=64；未见 `blk.64` / `nextn` / `mtp` 张量；不能把它当成带 MTP 的 Unsloth 等价压缩包 |
+
+上述文件均在已配置的 `C:/Users/86182/.lmstudio/models/`：分别为
+`lmstudio-community/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf`、
+`unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q3_K_XL.gguf`、
+`ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF/Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf`。
+只读 GGUF 头、元数据和张量目录，没有加载权重计算或扫描 dataset；GiB 按 2^30 换算。
+两版 27B 的张量 type 分布均为混合精度，不能把「Q3」理解成所有权重统一 3bit，也不能由
+文件大小推断质量高低。GSQ 主文件少约 1.28 GiB，但量化策略和附加预测层同时不同，须分别验质量。
+
+- **枚举陷阱**：`lms ls --variants --json` 本次只返回 Hub 9B；普通 `lms ls --json` 正常返回
+  两版 27B、9B 及 Nomic embedding。磁盘索引缓存也有两版 27B、`errors=[]`，不是文件丢失或
+  必须重新下载。`model-data.json` 保留 9B Q4_K_M 的历史加载记录，当前 override 指向 Q8_0，
+  当前配置的模型目录中无 9B Q4 文件；历史记录不等于文件仍在。
+- **大小口径**：CLI 的 sizeBytes 可含 mmproj 和 Hub 元数据；9B 报 10,449,383,977，
+  两版 27B 报 14,074,004,752 / 12,702,693,312，均不是主权重显存。11-16 日志明确 9B 加载了
+  mmproj；纯文字评估应核验能否经受支持配置不加载视觉投影，而不是删除/移动文件。
+- **身份边界**：两版 27B 的 GGUF 都指向官方 `Qwen/Qwen3.8-27B`，架构字段仍为 `qwen35`；
+  官方卡说明继承 Qwen3.5 架构，不代表二者权重相同。三枚 metadata 的 context_length 均为
+  262144，这是模型声明窗口，不是本机可用窗口；尚未对整文件做官方 hash 比对。
+- **8900 当前登记**：[registry.py](../../backend/qed_engine/services/llm/registry.py) 只登记
+  Unsloth 27B（8192）与 9B（40960），gpu=max；GSQ 尚无独立身份。运行态 active 为 9B、
+  source=local。即使后续手工测通 GSQ，也不等于已经通过 8900 正式选用；本次未改任何配置。
+
+GPU 首次读数：RTX 4080，驱动 595.95；总量 16376 MiB、已用 1955 MiB、空闲 14094 MiB、
+利用率 4%、35℃、7.06W。字段原样记录，不用总量相减补造驱动保留量。Windows WDDM 下进程显存
+返回 N/A，只能确认有浏览器、Steam、编辑器等 GPU 进程，不能按进程列表认定谁占了多少。
+
+#### 2. KV 与显存：采用容量预算，不采用虚拟预留假设
+
+llama.cpp 的常见路径在初始化时按配置上下文建立 K/V 张量并分配缓冲，不是等生成接近满窗口
+才申请整份 KV。Qwen3.8 27B 的主干为 **48 层循环状态 + 16 层全注意力**，不能套用全部
+64 层都保存逐 token KV 的公式；循环状态、并发槽、回滚快照、计算缓冲与 MTP 另计。
+本机 runtime 的实际 buffer 分配、KV 类型、Flash Attention 和共享内存峰值尚未取得，不能由
+上游机制或旧9B曲线声称本机已经验证。prefill / decode / 加载瞬态仍可能增加峰值。
+
+按本地 GGUF 的全注意力层数 16、KV heads=4、key/value 维度各256，单份主模型 KV 的
+**理论数据容量**为 `16 × context × 4 × 256 × 2(K/V) × 每元素字节数`：
+
+| context | K/V 都为 FP16 | K/V 都为 Q8_0（每32值34字节） |
+| --- | --- | --- |
+| 8192 | 512 MiB | 272 MiB |
+| 16384 | 1024 MiB | 544 MiB |
+| 24576 | 1536 MiB | 816 MiB |
+| 32768 | 2048 MiB | 1088 MiB |
+| 40960 | 2560 MiB | 1360 MiB |
+
+这不是 LM Studio 资源估算输出，不含权重、视觉投影、对齐、循环状态、CUDA/计算缓冲、MTP
+或桌面占用；Q8_0 还需本机 backend 支持并做质量对照。Q4 KV 更激进，首轮不采用。
+官方 0.4.0 说明 parallel=4 默认 unified KV，不应按四槽直接乘四；11-16 本机日志同样记录
+`n_slots=4, n_ctx_slot=40960, kv_unified=true`，但不证明四路实际同时生成。
+
+**留白口径**：用户希望 Windows 等占 1～2GB，当前空载已约1.91GiB，数量级合理但不能保证
+长期恒定。桌面已有占用与运行后额外空闲必须分开：候选先保留 **至少1GiB实测额外空闲**作为
+试验止损线，争取1～2GiB；不是再固定扣「Windows 2GiB + 旧建议3GiB」。这仍是待实测的
+安全余量，不是95%保证；达到止损线不再升档，持续共享内存溢出或桌面明显卡顿即不接受该档。
+不为凑满16GB关闭系统进程，也不以系统内存溢出后仍能生成作为成功。
+
+#### 3. 已有速度证据与新的有限测试顺序
+
+**旧日志统计，不是本次新跑分**：对 LM Studio `server-logs/2026-11/2026-11-16.1.log`
+只抽取 `prompt eval time` / `eval time` 计数；加载记录第143～154行指明 9B Q8_0、
+ctx40960、4槽、unified KV，并加载 mmproj。全文件只有这一条初始化边界，取得 **151组**计时：
+
+| 指标 | 中位数 | P95（nearest-rank） | 范围 |
+| --- | --- | --- | --- |
+| 解码速度 | 41.19 token/s | 42.53 token/s | 37.90～42.69 token/s |
+| 解码 token 数 | 5574 | 9298 | 801～12436 |
+| 解码耗时 | 132.73s | 233.45s | 19.12～306.79s |
+| 预填耗时 | 0.898s | 2.148s | 0.232～4.137s |
+
+预填速度中位4258.85 token/s，受缓存/未缓存输入量影响；日志预填 token 数不能冒充完整
+prompt长度。速度P95是快端，不用于保守超时预算；151组是有计时输出的调用，不含所有失败分母、
+业务排队/检索/回写或人工质量结论，因此不能据此宣称全链95%通过。这批数据说明近期9B吞吐不
+固定在历史21～23 token/s，不能跨天或跨版本用旧慢档决定27B超时；27B速度仍是空项。
+
+**后续首轮候选（未执行，不是生产默认）**：
+
+1. 固定当前应用/runtime，不升级部署体系；先确认业务在飞为空、所有runtime与图像槽无占用。
+   保存原身份/实际加载配置，单实例、单请求、parallel=1，保留默认思考；不用512等验证小上限
+   截掉思维链。用合成数学题、定位材料与归纳任务，不读取真实教材或运行库，不产生云调用。
+2. 两版27B都先测，**GSQ从16k、Unsloth从8k**作资源筛选起点（估算不通过则不加载），
+   首轮禁用MTP以分清主模型资源；GSQ留白较多只是排序依据，不是质量优胜结论。8k不是Unsloth
+   最终窗口，目标依次探16k/24k/32k，40k只有前档实测有充分余量才考虑，不直接开262144。
+3. 固定输入/采样/输出预算，先比原KV、再比受支持Q8 KV；分别核验Flash Attention和纯文字
+   不加载mmproj的效果，每次只改一个因素。只有上一级资源门过，才在固定ctx下逐步延长输入与
+   生成；不要把短prompt的可加载结果当接近满窗口的验收。
+4. 初筛每版最多3个上下文档、合计最多12个生成请求、墙钟上限60分钟；合成短/中/长输入
+   目标约1k/8k/16k token，按该模型实际tokenizer计数，只取能容纳的组合。输出先给4096，
+   再给8192，资源与时间均足够才给12288；这些是实验预算不是业务一刀切上限。
+   必须满足 `输入 + 思考 + 正文 + 模板开销 <= context`，并核验max_tokens是否包含思考；
+   `finish_reason=length` 记截断，不算质量成功。短输出不能证明长CoT吞吐与峰值。
+5. 记录每次实际模型文件、模板/参数、KV/FA/GPU卸载层数、mmproj/MTP、冷/暖、缓存状态、
+   输入/思考/正文token、TTFT、预填/解码TPS、完整墙钟、finish_reason、GPU专用/共享峰值、
+   系统提交量和桌面体验；不可取得的字段写null，不用字符数伪造token。
+6. Unsloth的额外预测层使**原生MTP**成为后置显著优化候选，不是独立常驻第二个draft模型；
+   LM Studio 0.4.14 Build4官方已宣布该能力。须单独核验此GGUF与runtime可用性、额外context/KV、
+   接受率、实际TPS与质量，不能假定零额外显存或必然加速；GSQ本地文件没有相同预测层，
+   不给它套用Unsloth的MTP参数。独立draft双模型仍不采用。
+
+**95%口径**：先要求在明确的纯净桌面和准入输入/输出范围内，资源不越界、正文完整、质量达标，
+再对同类代表任务报端到端P95和失败率；最优档不是ctx最大或短prompt TPS最高，而是这些约束下
+完成任务最快的档。初筛最多12次不能证明95%可靠性；正式代表样本需覆盖长输入、长思考和连续
+运行，并计所有失败。即便59个独立同分布试验全部成功，也只是单侧95%置信下界约95%的理想
+二项情形，相关的同批调用不满足该前提，不能把9B的151组计时移用为27B可靠性证明。
+
+#### 4. 8900 与超时的定档条件
+
+- 8900负责受管身份/加载参数、准入、输出预算、耗时/usage观测与总deadline；子服务通过8900
+  使用，不各自加载模型。现有GSQ登记缺口和usage丢弃问题留给ARCH-028实现，不在本次只读
+  标定中偷偷修改注册表或HTTP契约。直接runtime微基准只校准服务底座，不能代替8900端到端验收。
+- 上下文容量和超时独立定档：`T ≈ 排队 + 冷加载 + 预填 + 全部解码token / 实测保守TPS + 回执`；
+  思考在全部解码token中，不再重复相加。不要把不同指标的P95简单相加宣称联合95%保证。
+  例如同为12000解码token，20/40/60 token/s分别需600/300/200s，尚未包含其余阶段。
+- 本次**保留现有600s，不下调、不抬高**。只有取得27B同档端到端分布及允许的输出预算后才
+  推荐新值；长CoT不能容纳时先优化吞吐/任务取材或明确预算，不因「参数已开大」就静默延长。
+  首token限时、流式read timeout和整个任务deadline不同；客户端超时不证明runtime已停止，
+  未确认停止前不得重试叠发或卸载。跨子服务超时改变需对应仓库承接。
+
+#### 5. 本次操作回执与证据边界
+
+以下为首次只读阶段历史回执；用户随后已重新明确授权实际加载与推理，正式实验独立由
+[REQ-174 参数与选型报告](2026-11-17-local-model-selection-benchmark.md)承载。最新加载、调参、质量、
+性能、恢复证据均以该报告为准，本节不重复结果；原L2/L5及ARCH-028关闭判据不变。
+
+已执行＝只读目录/模型头/张量目录/指定配置字段、CLI枚举、GPU快照、既有日志数值统计及
+官方资料核验；未执行＝模型加载/卸载/生成、任何服务重启、生产参数修改、业务库读写或下载。
+首次估算用文件路径未匹配模型键，第二次用 `qwen3.8-27b` 又被CLI子串匹配为两个候选，均停在
+交互选单；已停止这两个本会话的等待进程，**它们没有估算结果，也不是模型加载失败**。
+随后携带非交互选项的estimate-only命令被权限层拒绝，未执行；没有改走SDK、HTTP或脚本绕过。
+后续估算与真机实验须先恢复明确的执行许可，再按本节顺序取证，当前无待运行压测进程。
+文档验证（QED_env）：`pytest tests/contract -q` **94 passed in 0.66s**；
+`ruff check backend tests` **All checks passed!**；两份计划的`git diff --check`无空白错误。
+完整API测试仍有前次收集期隔离阻断，本次未原样重跑；上述结果不代表完整门禁通过或27B验收通过。
+
+公开依据与适用范围：
+- [Qwen3.8-27B官方模型卡](https://huggingface.co/Qwen/Qwen3.8-27B)及
+  [配置](https://huggingface.co/Qwen/Qwen3.8-27B/raw/main/config.json)：研究读取到继承3.5架构与
+  48循环/16全注意力；本地GGUF元数据独立核对，不据此声称第三方量化质量等同官方权重。
+- [llama.cpp b10435 KV分配](https://github.com/ggml-org/llama.cpp/blob/b10435/src/llama-kv-cache.cpp)、
+  [循环状态](https://github.com/ggml-org/llama.cpp/blob/b10435/src/llama-memory-recurrent.cpp)、
+  [MTP路径](https://github.com/ggml-org/llama.cpp/blob/b10435/common/speculative.cpp)：上游实现参考，
+  不是本机runtime构建一致性的证明。
+- [LM Studio 0.4.0](https://lmstudio.ai/changelog/lmstudio/lmstudio-v0.4.0)：unified KV默认口径；
+  [0.4.14 Build4](https://lmstudio.ai/changelog/lmstudio/lmstudio-v0.4.14)：原生MTP正式发布。
+  两家27B量化模型卡本次直抓失败，「评价很好」尚未由本项目盲评证实。
 
 ## 验证与验收
 

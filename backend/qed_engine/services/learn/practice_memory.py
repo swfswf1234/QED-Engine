@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from qed_engine.services.learn.base import DEFAULT_OWNER, LearnConflict, LearnNotFound
+from qed_engine.services.learn.exercise import exercise_row_changed
 from qed_engine.services.learn.grading import ISSUE_MISSING_EXPECTED, grade
 from qed_engine.services.learn.practice import (
     DEFAULT_MAX_TASKS,
@@ -87,6 +88,73 @@ class InMemoryPracticeStore:
             "questions": rows,
             "gen_batch": gen_batch,
             "model_ref": model_ref,
+        }
+
+    def upsert_exercise_questions(
+        self,
+        *,
+        course_id: str,
+        items: list[dict[str, Any]],
+        gen_batch: str = "",
+        model_ref: str = "",
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """习题题包投影（REQ-168 W2）：`source_ref.node_id` 命中即改列、未命中才插入。
+
+        与 `add_questions` 的 `stem_hash` 幂等分家：重梳理改题面时按题干跳重会造重影行。
+        """
+        stamp = now or _now()
+        built = [
+            build_question_row(item, course_id=course_id, gen_batch=gen_batch,
+                               model_ref=model_ref, now=stamp)
+            for item in items
+        ]
+        created = updated = unchanged = skipped = 0
+        with self._lock:
+            by_node: dict[str, dict[str, Any]] = {}
+            hash_owner: dict[str, str] = {}
+            for existing in self._questions.values():
+                if existing["course_id"] != course_id:
+                    continue
+                node_id = str((existing.get("source_ref") or {}).get("node_id") or "")
+                if node_id:
+                    by_node[node_id] = existing
+                hash_owner[str(existing["stem_hash"])] = str(existing["question_id"])
+            for row in built:
+                node_id = str((row.get("source_ref") or {}).get("node_id") or "")
+                hit = by_node.get(node_id)
+                conflict = hash_owner.get(row["stem_hash"])
+                if hit is not None:
+                    if conflict and conflict != str(hit["question_id"]):
+                        skipped += 1
+                        continue
+                    if not exercise_row_changed(hit, row):
+                        unchanged += 1
+                        continue
+                    hash_owner.pop(str(hit["stem_hash"]), None)
+                    hash_owner[row["stem_hash"]] = str(hit["question_id"])
+                    merged = {
+                        **hit, **row,
+                        "question_id": hit["question_id"],
+                        "created_at": hit["created_at"],
+                        "retired": hit["retired"],
+                    }
+                    self._questions[str(hit["question_id"])] = merged
+                    by_node[node_id] = merged
+                    updated += 1
+                    continue
+                if conflict:
+                    skipped += 1
+                    continue
+                self._questions[row["question_id"]] = row
+                hash_owner[row["stem_hash"]] = row["question_id"]
+                by_node[node_id] = row
+                created += 1
+        return {
+            "created": created,
+            "updated": updated,
+            "unchanged": unchanged,
+            "skipped_duplicates": skipped,
         }
 
     def _find_by_hash(self, course_id: str, digest: str, *, exclude: str = "") -> str | None:

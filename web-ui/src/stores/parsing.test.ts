@@ -17,6 +17,7 @@ vi.mock('../api/axiom', () => ({
   listParseJobs: vi.fn(async () => ({ jobs: [], total: 0, limit: 50, offset: 0 })),
   putBlockEdit: vi.fn(async (_b: string, _p: number, i: number, input: Record<string, unknown>) =>
     ({ book_id: 'b1', page_no: 1, block_index: i, ...input })),
+  putStructure: vi.fn(async (_b: string, _p: number, _body: unknown) => []),
   syncBooks: vi.fn(async () => ({ synced: 0, updated: 0, books: [] })),
 }));
 
@@ -25,6 +26,7 @@ import {
   createParseJob as apiCreateParseJob,
   getParseJob as apiGetParseJob,
   listParseJobs as apiListParseJobs,
+  putStructure as apiPutStructure,
 } from '../api/axiom';
 import type { ParseJob } from '../api/axiom';
 import { DEFAULT_TYPOGRAPHY, loadTypographyPrefs, TYPOGRAPHY_STORAGE_KEY } from '../components/parsing/typography';
@@ -157,6 +159,47 @@ describe('regionDraft 本地预览态（§10：删除/合并/新框，落库禁�
     expect(s.boxSelection).toEqual([]);
     expect(s.regionDraft).toEqual({ added: [], deleted: [], merged: [] });
     expect(s.selectedBlock).toBe(-1);
+  });
+});
+
+describe('submitStructure（解析前把 regionDraft 提交到 PUT structure）', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reset();
+    vi.mocked(apiPutStructure).mockClear();
+  });
+
+  it('草稿为空→不发请求、直接成功（无框退化路径）', async () => {
+    const ok = await useParsingStore.getState().submitStructure();
+    expect(ok).toBe(true);
+    expect(apiPutStructure).not.toHaveBeenCalled();
+  });
+
+  it('三类草稿按 8902 StructureRequest 形状转换后提交，成功后清空草稿', async () => {
+    const st = useParsingStore.getState();
+    st.addRegionDraft([10, 20, 30, 40]);
+    st.deleteRegion(2);
+    st.toggleBoxSelect(0);
+    st.toggleBoxSelect(1);
+    st.mergeSelectedBlocks();
+    const ok = await useParsingStore.getState().submitStructure();
+    expect(ok).toBe(true);
+    expect(apiPutStructure).toHaveBeenCalledWith('b1', 1, {
+      adds: [[10, 20, 30, 40]],
+      deletes: [{ block_index: 2 }],
+      merges: [{ targets: [{ block_index: 0 }, { block_index: 1 }] }],
+    });
+    expect(useParsingStore.getState().regionDraft).toEqual({ added: [], deleted: [], merged: [] });
+  });
+
+  it('提交失败→返回 false 并写 jobError，草稿保留供重试', async () => {
+    vi.mocked(apiPutStructure).mockRejectedValueOnce(new Error('无生效版本'));
+    const st = useParsingStore.getState();
+    st.addRegionDraft([0, 0, 5, 5]);
+    const ok = await useParsingStore.getState().submitStructure();
+    expect(ok).toBe(false);
+    expect(useParsingStore.getState().jobError).toMatch(/结构意图提交失败/);
+    expect(useParsingStore.getState().regionDraft.added).toEqual([[0, 0, 5, 5]]);
   });
 
   it('切页清空多选与草稿、保留版式偏好', async () => {

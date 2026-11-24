@@ -614,6 +614,69 @@ export function listQuestions(
   return api.get<{ questions: QuestionRow[]; total: number }>('/learn/questions', { ...opts, params });
 }
 
+/** 选题计划行（REQ-130 §B3：后端按进度门＋简单可用序算出的有序题列，题面投影不含判分三列） */
+export interface PracticePlanItem {
+  question_id: string;
+  /** 计划内 1 起全局连续位（服务端按排序赋值；前端位次只作显示与推进，不回传） */
+  index: number;
+  course_id: string;
+  course_label: string;
+  domain_id: string;
+  /** 归属知识点；空串＝课程级题（不猜归属） */
+  kp_id: string;
+  kp_title: string;
+  /** 溯源字段：§7 同步腿落的原书与页键，核心屏当前不渲染（§4 序 3，用户 2026-11-18 裁「人读不懂」） */
+  source_book: string;
+  page_start: number | null;
+  /** 题解正文（`answer_back`／`explanation`）给不给得出。显示门（§6）后能出列的行恒为 `true`，本字段只作服务端自证，前端不复制该判据 */
+  has_solution: boolean;
+  stem: string;
+  kind: string;
+  question_type: string;
+  options: Array<{ label: string; text?: string } | string>;
+}
+
+/** 选题计划门计数：服务端自证与排障读数。2026-11-22 用户令＝筛选全在后端，前端不据此渲染任何空态分支。 */
+export interface PracticePlanGate {
+  courses_total: number;
+  courses_unlocked: number;
+  questions_total: number;
+  questions_gated: number;
+  /** 已解锁课程里被显示门滤掉的行数（服务端 `has_solution()` 不过＝不出列，§6） */
+  questions_unsolved: number;
+}
+
+/** GET /api/v1/learn/practice/plan：领域选题计划（只读、零写；`total` 是截断前全池长度） */
+export function getPracticePlan(
+  domain: string,
+  maxItems?: number,
+  opts?: ApiRequestOptions,
+): Promise<{ domain_id: string; items: PracticePlanItem[]; total: number; gate: PracticePlanGate }> {
+  return api.get<{ domain_id: string; items: PracticePlanItem[]; total: number; gate: PracticePlanGate }>(
+    '/learn/practice/plan',
+    { ...opts, params: { domain, max_items: maxItems === undefined ? undefined : String(maxItems) } },
+  );
+}
+
+/** 单题按需解答（§B4 练习域唯一白名单式放行点：学习者显式点开才下发判分依据） */
+export interface QuestionSolution {
+  question_id: string;
+  answer_back: string;
+  explanation: string;
+  expected_answer: string;
+  keywords: string[];
+  /** 题解来源闭集：same_page／solution_section／sibling_book／manual／llm／none */
+  source: string;
+}
+
+/** GET /api/v1/learn/questions/{id}/solution：单题按需解答（无题解可给＝404） */
+export function getQuestionSolution(
+  questionId: string,
+  opts?: ApiRequestOptions,
+): Promise<QuestionSolution> {
+  return api.get<QuestionSolution>(`/learn/questions/${encodeURIComponent(questionId)}/solution`, opts);
+}
+
 /** PATCH /api/v1/learn/questions/{id}：人工面白名单 */
 export function patchQuestion(
   questionId: string,
@@ -886,4 +949,77 @@ export function assessCourseMastery(
   opts?: ApiRequestOptions,
 ): Promise<{ item: MasteryItem; kp_row: KpLearnerRow; next_step: MasteryNextStep }> {
   return api.post(`/learn/courses/${courseId}/mastery/assess`, body, opts);
+}
+
+/** 习题同步状态四数（8900 现算，零 DDL）：供梳理屏第三行「同步状态」弹窗展示 */
+export interface ExerciseSyncStatus {
+  course_id: string;
+  book_ref: string;
+  /** 在册题行（rejected 不计） */
+  exercise_rows: number;
+  /** 已确认且有题包＝供给门会投影的规模 */
+  confirmed_with_pack: number;
+  /** 题库里 source_ref.node_id 非空的已梳行 */
+  synced: number;
+  /** 还差多少题没投影 */
+  gap: number;
+  /** 这些题的解题上游 node_id（「只补未同步」的处理集合） */
+  pending_node_ids: string[];
+}
+
+/** GET /api/v1/learn/courses/{id}/exercises/sync/status?book= */
+export function getExerciseSyncStatus(
+  courseId: string,
+  book: string,
+  opts?: ApiRequestOptions,
+): Promise<ExerciseSyncStatus> {
+  return api.get<ExerciseSyncStatus>(`/learn/courses/${courseId}/exercises/sync/status`, {
+    ...opts,
+    params: { book },
+  });
+}
+
+/** 一次同步的逐本报数（与 8900 同步腿返回同形） */
+export interface ExerciseSyncBookResult {
+  book_ref: string;
+  ok: boolean;
+  status?: number;
+  exercise_rows?: number;
+  skipped_rejected?: number;
+  skipped_no_pack?: number;
+  skipped_unconfirmed?: number;
+  skipped_no_problem?: number;
+  skipped_no_solution?: number;
+  created?: number;
+  updated?: number;
+  unchanged?: number;
+  skipped_duplicates?: number;
+}
+
+/** POST /api/v1/learn/courses/{id}/exercises/sync?book=：把已确认题包投影进题库 */
+export function syncCourseExercises(
+  courseId: string,
+  book: string,
+  opts?: ApiRequestOptions,
+): Promise<{
+  course_id: string;
+  books: ExerciseSyncBookResult[];
+  totals: Record<string, number>;
+}> {
+  return api.post(`/learn/courses/${courseId}/exercises/sync`, undefined, {
+    ...opts,
+    params: { book },
+  });
+}
+
+/** POST /api/v1/learn/courses/{id}/exercises/sync/pending?book=：只补未同步成功的题 */
+export function syncPendingExercises(
+  courseId: string,
+  book: string,
+  opts?: ApiRequestOptions,
+): Promise<ExerciseSyncBookResult & { course_id: string; book_ref: string; pending: number }> {
+  return api.post(`/learn/courses/${courseId}/exercises/sync/pending`, undefined, {
+    ...opts,
+    params: { book },
+  });
 }

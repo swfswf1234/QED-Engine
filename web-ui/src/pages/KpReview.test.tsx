@@ -15,7 +15,9 @@
  *    批次三态的反馈只走弹窗那一句（第七令），第三行下方只剩「目录解析进行中」一句灰字，零数字零批次号；
  * ⑥ 唯一事实源＝屏上不發一条 `/learn/` 或 `/llm/` 请求（改判②换源的界面侧取证，判 URL 不判返回值）；
  *    例外＝合并弹窗开窗后才发的四条腿（REQ-162 三条课程级合并腿：开场读数／标准本切换／一键应用；
- *    REQ-166 主框读腿：`knowledge-points` 带 `book` 读标准本目录、不带读课程层）。
+ *    REQ-166 主框读腿：`knowledge-points` 带 `book` 读标准本目录、不带读课程层）＋习题集面的两条同步腿
+ *    （`exercises/sync/status` 读数与 `exercises/sync`／`exercises/sync/pending` 发令：显式人工发令的
+ *    「数据搬运」，只在点「同步状态」弹窗时才发，进场零发）。
  * 数据源全部换成 `af_kp` 工作区读腿（`GET /books/{book_id}/kp`）：目录行身份是 `node_id`，
  * 行区间读派生两键（`KA-42`；夹具不带给的两枚时退回 anchors 最小／最大页），`rejected` 行屏侧不吃。
  */
@@ -252,6 +254,10 @@ interface Hub {
   mergeBook?: Record<string, unknown>;
   /** 合并弹窗主框的课程级结果（`knowledge-points` 不带 `book`，课程层） */
   mergeResult?: Record<string, unknown>;
+  /** 习题同步状态四数（`GET …/exercises/sync/status`）；缺席＝默认读数 */
+  syncStatus?: Record<string, unknown>;
+  /** 开始同步的回包（`POST …/exercises/sync`） */
+  syncResult?: Record<string, unknown>;
 }
 
 /** 合并屏开场：两本教材＋现有骨架读数（默认标准本＝b07） */
@@ -362,6 +368,22 @@ function wire(hub: Hub = {}) {
     if (method === 'POST' && url.match(/\/learn\/courses\/([^/]+)\/merge\/apply$/)) {
       applyBodies.push(body());
       return jsonResponse(hub.mergeApply ?? MERGE_APPLY);
+    }
+    // 习题同步状态（梳理屏第三行弹窗的白名单 /learn/* 两腿）
+    if (method === 'GET' && url.match(/\/learn\/courses\/([^/]+)\/exercises\/sync\/status/)) {
+      const book = /[?&]book=([^&]+)/.exec(url)?.[1] ?? '';
+      return jsonResponse(hub.syncStatus ?? {
+        course_id: 'ma', book_ref: book, exercise_rows: 895,
+        confirmed_with_pack: 521, synced: 100, gap: 421,
+      });
+    }
+    if (method === 'POST' && url.match(/\/learn\/courses\/([^/]+)\/exercises\/sync/)) {
+      return jsonResponse(hub.syncResult ?? {
+        course_id: 'ma',
+        books: [{ book_ref: 'b08', ok: true, created: 20, updated: 0, unchanged: 80,
+          skipped_unconfirmed: 5, skipped_no_pack: 0, skipped_no_solution: 2 }],
+        totals: { created: 20 },
+      });
     }
     const summaryMatch = method === 'POST' ? url.match(/\/kp\/nodes\/([^/]+)\/summary$/) : null;
     if (summaryMatch) {
@@ -1681,7 +1703,7 @@ describe('解析目录／重新解析目录与批次反馈的弹窗出口（W17�
     fireEvent.click(screen.getByTestId('parse-outline'));
     await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b07', stage: 'outline' }]));
     await waitFor(() => expect(success).toHaveBeenCalledWith('已开始解析（批次 afkp-new）'));
-    // 第七令＝批次号与五格计数不再进界面，第三行下方只剩一句灰字
+    // 第七令＝批次号与五格计数不再进界面，只余一句灰字（REQ-169 W3 起挂在刷新钮处）
     expect(screen.queryByTestId('job-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('job-dismiss')).not.toBeInTheDocument();
     expect(screen.queryByTestId('notice')).not.toBeInTheDocument();
@@ -1943,7 +1965,7 @@ describe('解析目录／重新解析目录与批次反馈的弹窗出口（W17�
   });
 });
 
-describe('习题集面（REQ-158：两框・题框三值中文・整本解析与选中重解析）', () => {
+describe('习题集面（2026-11-16／11-17 用户令：目录｜正文｜详情三部分・方框勾选・待梳理单标题・三枚操作钮）', () => {
   const exerciseHub = (over: Partial<Hub> = {}): Hub => ({
     tree: exerciseTree(),
     exerciseOf: { b08: EXERCISE_READING },
@@ -1952,17 +1974,70 @@ describe('习题集面（REQ-158：两框・题框三值中文・整本解析与
     ...over,
   });
 
-  it('第二行只有一个书籍框：教材与习题集同列、种类作行尾徽章，没声明种类的书不列并如实说明', async () => {
+  it('第三行「同步状态」＝习题集专有钮：教材面不出、点开弹窗读四数并可开始同步', async () => {
+    // 教材面：第三行没有同步钮（本样本默认落在 b07 教材）
+    wire();
+    const textbook = renderPage(1440);
+    await screen.findByTestId('action-row');
+    expect(screen.queryByTestId('sync-status')).not.toBeInTheDocument();
+    textbook.unmount();
+
+    // 习题集面：刷新之前多一枚同步状态钮
+    wire(exerciseHub());
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(useKpReviewStore.getState().bookKind).toBe('exercise'));
+    const btn = screen.getByTestId('sync-status');
+    expect(screen.getByTestId('action-row').contains(btn)).toBe(true);
+    expect(btn.textContent).toBe('同步状态');
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(screen.getByTestId('sync-counts')).toBeInTheDocument());
+    expect(screen.getByTestId('sync-rows').textContent).toContain('895');
+    expect(screen.getByTestId('sync-ready').textContent).toContain('521');
+    expect(screen.getByTestId('sync-synced').textContent).toContain('100');
+    expect(screen.getByTestId('sync-gap').textContent).toContain('421');
+
+    // 开始同步＝调 8900 写腿一次，然后回读四数；回执如实展示
+    fireEvent.click(screen.getByTestId('sync-start'));
+    await waitFor(() => expect(screen.getByTestId('sync-receipt')).toBeInTheDocument());
+    expect(screen.getByTestId('sync-receipt').textContent).toContain('本次新增 20');
+    const syncCalls = calls.filter((c) => /\/exercises\/sync/.test(c));
+    expect(syncCalls.some((c) => c.startsWith('POST '))).toBe(true);
+    expect(syncCalls.some((c) => c.startsWith('GET '))).toBe(true);
+    fireEvent.click(screen.getByTestId('sync-close'));
+    expect(screen.queryByTestId('sync-modal')).not.toBeInTheDocument();
+  });
+
+  /** 待梳理样本：q2 悬空只有题面、q3 悬空只有解答、q4 悬空题+解配对；q1 仍归第 1 章 */
+  const PENDING_READING: KpExercise = {
+    ...EXERCISE_READING,
+    items: [
+      EXERCISE_READING.items[0],
+      { ...EXERCISE_READING.items[1], parent_id: 'zzz-悬空' },
+      { ...EXERCISE_READING.items[2], parent_id: null },
+      { ...EXERCISE_READING.items[3], parent_id: 'zzz-悬空' },
+    ],
+  };
+
+  /** 零题行样本（目录仍就绪） */
+  const EMPTY_READING: KpExercise = {
+    ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0, unmatched: [],
+  };
+
+  /** 《重新生成目录》按下才出弹窗；返回弹窗面板 */
+  const openOutlineDialog = async () => {
+    fireEvent.click(await screen.findByTestId('exercise-outline'));
+    return screen.findByTestId('exercise-outline-dialog');
+  };
+
+  const confirmAutoDialog = () => fireEvent.click(screen.getByRole('button', { name: '自动生成' }));
+
+  it('书籍框一框列两类：教材与习题集同列、未声明种类不列', async () => {
     wire({ tree: exerciseTree() });
     renderPage(1440);
     await screen.findByTestId('outline-pane');
-    expect(screen.getByTestId('book-picker').textContent).toContain('书籍');
     expect(screen.queryByTestId('exercise-picker')).not.toBeInTheDocument();
     expect(screen.getByTestId('undeclared-kind-hint').textContent).toBe('另有 1 本已解析的书未声明种类，书籍框不列');
-    // 有候选：不出空态提示
-    expect(screen.queryByTestId('book-empty-hint')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('exercise-empty-hint')).not.toBeInTheDocument();
-    // 一框里两类都列：种类徽章挂在书名右侧，未声明种类的书不进候选
     fireEvent.mouseDown(screen.getByRole('combobox', { name: '书籍' }));
     // 选中项与下拉项同源渲染：同一枚书会出现两次，两处徽章同字
     const textbooks = await screen.findAllByTestId('book-kind-b07');
@@ -1970,12 +2045,9 @@ describe('习题集面（REQ-158：两框・题框三值中文・整本解析与
     for (const node of textbooks) expect(node.textContent).toBe('教材');
     expect(screen.getAllByTestId('book-kind-b08').every((node) => node.textContent === '习题集')).toBe(true);
     expect(screen.queryByTestId('book-kind-b09')).not.toBeInTheDocument();
-    // 教材面的中栏仍是正文面；习题集面才换成题框面
-    expect(screen.getByTestId('detail-card')).toBeInTheDocument();
-    expect(screen.queryByTestId('exercise-card')).not.toBeInTheDocument();
   });
 
-  it('书籍框选习题集＝进习题面并清掉教材位（一屏只选一本书）', async () => {
+  it('书籍框选习题集＝进习题面（一屏只选一本书，教材卡退场）', async () => {
     wire(exerciseHub());
     renderPage(1440);
     await screen.findByTestId('detail-card');
@@ -1991,174 +2063,804 @@ describe('习题集面（REQ-158：两框・题框三值中文・整本解析与
     expect(useKpReviewStore.getState()).toMatchObject({
       bookKind: 'exercise', bookId: 'b08', exerciseBookId: 'b08', textbookId: null,
     });
+    expect(screen.queryByTestId('detail-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('exercise-side-card')).toBeInTheDocument();
   });
 
-  it('进习题集面＝中右栏换成题目／习题集两张卡；题目卡按三值出中文徽章，正文三段各就各位', async () => {
+  it('第三行只剩「刷新」：重解析目录／内容解析／合并／完成读数一律不进习题面', async () => {
     wire(exerciseHub());
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    const card = await screen.findByTestId('exercise-card');
-    expect(card).toBeInTheDocument();
-    expect(screen.getByTestId('exercise-side-card')).toBeInTheDocument();
-    expect(screen.queryByTestId('detail-card')).not.toBeInTheDocument();
-
-    expect((await screen.findByTestId('exercise-box-afx-q1')).textContent).toContain('题解齐');
-    expect(screen.getByTestId('exercise-box-afx-q2').textContent).toContain('仅题面');
-    expect(screen.getByTestId('exercise-box-afx-q3').textContent).toContain('题面未取到');
-    // AF 的键名不上屏
-    const text = screen.getByTestId('exercise-card').textContent ?? '';
-    for (const key of ['complete', 'problem_only', 'source_missing']) expect(text).not.toContain(key);
-
-    // 齐：题目与解答都在；仅题面：解答出「未配到解答」；缺档：出中文空态
-    await waitFor(() => expect(screen.getByTestId('exercise-problem-afx-q1').textContent).toContain('证明'));
-    expect(screen.getByTestId('exercise-solution-afx-q1').textContent).toContain('反设');
-    expect(screen.getByTestId('exercise-source-afx-q1').textContent).toContain('第 2 页 习题 1');
-    await waitFor(() => expect(screen.getByTestId('exercise-solution-afx-q2').textContent).toContain('未配到解答'));
-    await waitFor(() => expect(screen.getByTestId('exercise-pack-error-afx-q3').textContent).toBe('这一题的题包正文不在盘上。'));
+    await screen.findByTestId('exercise-card');
+    expect(screen.getByTestId('action-row').textContent).toBe('同步状态刷新');
+    expect(screen.queryByTestId('reparse')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('parse-content')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('merge-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('done-books')).not.toBeInTheDocument();
   });
 
-  it('题框标题带逐题读数：对应的教材题与题型；读数失败只出「读数失败」不造假', async () => {
+  it('左栏纯目录：零空态文案、零「已确认」徽章、零按钮；无悬空题时待梳理整块不出', async () => {
+    wire(exerciseHub());
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('outline-row-kp:afkp-c1');
+    expect(screen.queryByTestId('outline-empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('parse-outline')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('outline-confirmed-kp:afkp-c1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('match-outline')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-pending')).not.toBeInTheDocument();
+    expect(screen.getByTestId('outline-pane').textContent).not.toContain('还没有目录行');
+    expect(screen.getByTestId('outline-pane').querySelector('button')).toBeNull();
+    expect(screen.getByTestId('exercise-side').contains(screen.getByTestId('exercise-outline'))).toBe(true);
+    // 点行只换选中（不取正文页、不点详情）：正文按章筛题
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1'));
+    await waitFor(() => expect(useKpReviewStore.getState().selectedKey).toBe('kp:afkp-c1'));
+  });
+
+  it('习题面目录只一层章：第二层节行零渲染；挂在节上的题仍按所属章筛得到（2026-11-13 用户令）', async () => {
     wire(exerciseHub({
       exerciseOf: {
         b08: {
           ...EXERCISE_READING,
-          kind: 'companion',
-          target_book_id: 'b05',
-          items: [
-            { ...EXERCISE_READING.items[0], match_state: 'done', target_item: '1', exercise_type: '证明题' },
-            { ...EXERCISE_READING.items[1], match_state: 'done', exercise_type: '计算题' },
-            { ...EXERCISE_READING.items[2], match_state: 'failed' },
-            EXERCISE_READING.items[3],
-          ],
+          items: EXERCISE_READING.items.map((item) => (
+            item.parent_id === 'afkp-c1' ? { ...item, parent_id: 'afkp-c1s1' } : item
+          )),
         },
       },
     }));
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    await screen.findByTestId('exercise-box-afx-q1');
-    expect(screen.getByTestId('exercise-reading-afx-q1').textContent).toBe('对应教材题 1 · 证明题');
-    expect(screen.getByTestId('exercise-reading-afx-q2').textContent).toBe('无对应教材题 · 计算题');
-    expect(screen.getByTestId('exercise-reading-failed-afx-q3').textContent).toBe('读数失败');
-    expect(screen.queryByTestId('exercise-reading-afx-q3')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('exercise-reading-afx-q4')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('exercise-reading-failed-afx-q4')).not.toBeInTheDocument();
+    await screen.findByTestId('outline-row-kp:afkp-c1');
+    expect(rowOrder()).toEqual(['kp:afkp-c1', 'kp:afkp-c2']);
+    expect(screen.queryByTestId('outline-row-kp:afkp-c1s1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('outline-row-kp:afkp-c1s2')).not.toBeInTheDocument();
+    expect(screen.queryAllByTestId(/outline-row-/).every((row) => row.getAttribute('data-depth') === '1')).toBe(true);
+
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1'));
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1')).toBeInTheDocument());
+    expect(screen.getByTestId('exercise-problem-box-afx-q2')).toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-problem-box-afx-q4')).not.toBeInTheDocument();
   });
 
-  it('已确认的题框：带「已确认」标记且勾选框禁用（不能再勾选重解析）', async () => {
+  it('三栏标题＝目录｜正文｜详情；正文每题一枚方框，题目在上、习题解在下，配对徽章如实', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      exerciseOf: {
+        b08: {
+          ...EXERCISE_READING,
+          items: [
+            { ...EXERCISE_READING.items[0], pair_state: 'matched' },
+            { ...EXERCISE_READING.items[1], pair_state: 'missing', pair_reason: '解答缺失' },
+            EXERCISE_READING.items[2],
+            EXERCISE_READING.items[3],
+          ],
+        },
+      },
+      packs: {
+        ...hub.packs,
+        'afx-q4': '# 4\n\n## 题目\n题面四。\n\n## 解答\n解答四。\n',
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).toContain('证明'));
+
+    const title = (id: string) => screen.getByTestId(id).querySelector('.ant-card-head-title')?.textContent;
+    expect(title('outline-card')).toBe('目录');
+    expect(title('exercise-card')).toBe('正文');
+    expect(title('exercise-side-card')).toBe('详情');
+
+    // 2026-11-17 用户令：《重新生成目录》与三枚操作钮同尺寸档，不再被纵向 flex 拉满整栏
+    for (const id of ['exercise-outline', 'exercise-confirm', 'exercise-recurate', 'exercise-recurate-chapter']) {
+      expect(screen.getByTestId(id).className).toContain('ant-btn-sm');
+    }
+    expect(screen.getByTestId('exercise-outline').style.alignSelf).toBe('flex-start');
+
+    const q1 = screen.getByTestId('exercise-problem-box-afx-q1');
+    expect(q1.textContent).toContain('题目');
+    expect(q1.textContent).toContain('证明');
+    // 2026-11-20 用户令：习题解默认收起，标题常显、解答正文点开才进 DOM
+    expect(q1.textContent).toContain('习题解');
+    expect(screen.queryByTestId('exercise-body-afx-q1-solution')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q1'));
+    expect((await screen.findByTestId('exercise-body-afx-q1-solution')).textContent).toContain('反设');
+    expect(screen.getByTestId('exercise-pair-afx-q1')).toHaveAttribute('data-pair', 'matched');
+    expect(screen.getByTestId('exercise-pair-afx-q1').textContent).toBe('配上');
+
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q2').textContent).toContain('求'));
+    expect(screen.getByTestId('exercise-problem-box-afx-q2').textContent).toContain('未配到解答');
+    expect(screen.getByTestId('exercise-pair-afx-q2')).toHaveAttribute('data-pair', 'missing');
+    expect(screen.getByTestId('exercise-pair-afx-q2').textContent).toBe('未配对・解答缺失');
+
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q3').textContent).toContain('题面未取到'));
+    expect(screen.getByTestId('exercise-problem-box-afx-q3').textContent).toContain('解答未取到');
+    expect(screen.queryByTestId('exercise-pair-afx-q3')).not.toBeInTheDocument();
+
+    // 状态键不上屏；统计、未匹配、全选、批量重试都不进这三栏
+    const text = screen.getByTestId('exercise-card').textContent ?? '';
+    for (const key of ['complete', 'problem_only', 'source_missing']) expect(text).not.toContain(key);
+    expect(screen.queryByTestId('exercise-stats')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-unmatched')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-select-all')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-retry-selected')).not.toBeInTheDocument();
+  });
+
+  it('题框层级编号＝章序号、章内题序；首行「题目 1、1：」加粗 15px，正文常规，解答前独立「习题解」标题（2026-11-18 用户令·改）', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      packs: {
+        ...hub.packs,
+        'afx-q4': '# 4\n\n## 题目\n题面四。\n\n## 解答\n解答四。\n',
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).toContain('证明'));
+
+    expect(screen.getByTestId('exercise-no-afx-q1').textContent).toBe('1、1');
+    expect(screen.getByTestId('exercise-no-afx-q2').textContent).toBe('1、2');
+    expect(screen.getByTestId('exercise-no-afx-q4').textContent).toBe('2、1');
+    expect(screen.getByTestId('exercise-label-afx-q1-problem').textContent).toBe('题目 1、1：');
+    // 2026-11-20 用户令：「习题解」改成可点的折叠标题（原 `exercise-label-*-solution` 随之退役）
+    expect(screen.getByTestId('exercise-solution-toggle-afx-q1').textContent).toContain('习题解');
+    expect(screen.getByTestId('exercise-label-afx-q4-problem').textContent).toBe('题目 2、1：');
+    expect(screen.getByTestId('exercise-label-afx-q1-problem')).toHaveStyle('font-size: 15px; font-weight: 600');
+    expect(screen.getByTestId('exercise-solution-toggle-afx-q1')).toHaveStyle('font-size: 15px; font-weight: 600');
+    expect(screen.getByTestId('exercise-body-afx-q1-problem')).not.toHaveStyle('font-size: 15px');
+    expect(screen.getByTestId('exercise-body-afx-q1-problem')).not.toHaveStyle('font-weight: 600');
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q1'));
+    expect((await screen.findByTestId('exercise-body-afx-q1-solution'))).not.toHaveStyle('font-weight: 600');
+  });
+
+  it('习题解默认收起、点「习题解」在题框内就地展开，再点收起；点它不改勾选（2026-11-20 用户令）', async () => {
     wire(exerciseHub());
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    expect(await screen.findByTestId('exercise-confirmed-afx-q4')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: '选重解析 4' })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: '选重解析 1' })).not.toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).toContain('证明'));
+
+    // 题目常显
+    expect(screen.getByTestId('exercise-body-afx-q1-problem').textContent).toContain('证明');
+    // 习题解默认收起：解答正文不在 DOM 里
+    expect(screen.queryByTestId('exercise-body-afx-q1-solution')).not.toBeInTheDocument();
+
+    const toggle = screen.getByTestId('exercise-solution-toggle-afx-q1');
+    expect(toggle.textContent).toContain('习题解');
+
+    // 点开＝就地展开，仍在该题框内
+    fireEvent.click(toggle);
+    const solution = await screen.findByTestId('exercise-body-afx-q1-solution');
+    expect(solution.textContent).toContain('反设');
+    expect(screen.getByTestId('exercise-problem-box-afx-q1').contains(solution)).toBe(true);
+
+    // 点「习题解」不改勾选（框本身是选择按钮，切换钮须吞掉冒泡）
+    expect(useKpReviewStore.getState().exerciseSelected).toEqual([]);
+
+    // 再点收起
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q1'));
+    await waitFor(() => expect(screen.queryByTestId('exercise-body-afx-q1-solution')).not.toBeInTheDocument());
+    // 题目仍在
+    expect(screen.getByTestId('exercise-body-afx-q1-problem').textContent).toContain('证明');
   });
 
-  it('右栏：模式徽章／完成读数／未匹配披露（未入库）；目标教材未整本确认时给出会被拒绝的提示', async () => {
-    wire(exerciseHub({ exerciseOf: { b08: EXERCISE_READING_COMPANION } }));
+  it('习题解收起态逐题独立：展开一题不连带展开别题', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      packs: {
+        ...hub.packs,
+        'afx-q4': '# 4\n\n## 题目\n题面四。\n\n## 解答\n解答四。\n',
+      },
+    });
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    const side = await screen.findByTestId('exercise-side');
-    expect(screen.getByTestId('exercise-mode')).toHaveAttribute('data-kind', 'companion');
-    expect(screen.getByTestId('exercise-mode').textContent).toContain('配套：数学分析（下）');
-    expect(screen.getByTestId('exercise-done')).toHaveAttribute('data-done', 'false');
-    expect(screen.getByTestId('exercise-done').textContent).toBe('题目未齐');
-    expect(screen.getByTestId('exercise-stats').textContent).toBe('题行 4 · 题包 3 · 待重解析 1');
-    expect(screen.getByTestId('exercise-unmatched').textContent).toContain('1 条解答未对上题目（未入库）');
-    expect(screen.getByTestId('exercise-unmatched-item').textContent).toBe('7 · 第 12 页 · 没有对应的题面');
-    expect(screen.getByTestId('exercise-target-warning').textContent).toBe('目标教材尚未整本确认，提交会被拒绝。');
-    expect(side).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).toContain('证明'));
+
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q1'));
+    expect(await screen.findByTestId('exercise-body-afx-q1-solution')).toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-body-afx-q2-solution')).not.toBeInTheDocument();
+    expect(screen.getByTestId('exercise-solution-toggle-afx-q2')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('exercise-solution-toggle-afx-q1')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('完成徽章只认 `exercise.done`：题包齐的读数到齐即绿，不借教材的 stage', async () => {
-    wire(exerciseHub({ exerciseOf: { b08: { ...EXERCISE_READING, done: true } } }));
+  it('缺解答的题：收起态仍如实说「未配到解答」，不因收起而藏掉缺解答事实', async () => {
+    wire(exerciseHub());
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    const done = await screen.findByTestId('exercise-done');
-    expect(done).toHaveAttribute('data-done', 'true');
-    expect(done.textContent).toBe('题目已齐');
-    expect(screen.queryByTestId('exercise-target-warning')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q2').textContent).toContain('求'));
+    // 收起时框内已能读到缺解答（不展开也知道这题没有习题解）
+    expect(screen.getByTestId('exercise-problem-box-afx-q2').textContent).toContain('未配到解答');
   });
 
-  it('在飞期即使 AF 的 `done` 为 true 也不认绿：整本跑到一半不算齐（与书级三态同一条纪律）', async () => {
-    wire(exerciseHub({ exerciseOf: { b08: { ...EXERCISE_READING, done: true } }, inFlight: 'afkp-run' }));
+  it('审核徽章：题框右上角四态各一枚（确认绿／存疑金／否认红／审核失败灰），未判与域外结论不出徽章，中文 note 只在悬浮', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      exerciseOf: {
+        b08: {
+          ...EXERCISE_READING,
+          items: [
+            { ...EXERCISE_READING.items[0], verify_state: 'done', verify_verdict: 'ok' },
+            { ...EXERCISE_READING.items[1], verify_state: 'done', verify_verdict: 'suspect', verify_note: '解答疑似从第 2 题起' },
+            { ...EXERCISE_READING.items[2], verify_state: 'done', verify_verdict: 'reject', verify_note: '数学结论不成立' },
+            { ...EXERCISE_READING.items[3], verify_state: 'failed' },
+            { ...EXERCISE_READING.items[3], node_id: 'afx-q5', item_no: '5', verify_state: 'done', verify_verdict: 'mismatch' },
+          ],
+        },
+      },
+      packs: {
+        ...hub.packs,
+        'afx-q4': '# 4\n\n## 题目\n题面四。\n\n## 解答\n解答四。\n',
+        'afx-q5': '# 5\n\n## 题目\n题面五。\n\n## 解答\n解答五。\n',
+      },
+    });
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    const done = await screen.findByTestId('exercise-done');
-    expect(done).toHaveAttribute('data-done', 'false');
-    expect(done.textContent).toBe('题目未齐');
+    await screen.findByTestId('exercise-problem-box-afx-q1');
+
+    expect(screen.getByTestId('exercise-verify-afx-q1')).toHaveAttribute('data-verify', 'ok');
+    expect(screen.getByTestId('exercise-verify-afx-q1').textContent).toBe('确认');
+    expect(screen.getByTestId('exercise-verify-afx-q1')).toHaveClass('ant-tag-success');
+    expect(screen.getByTestId('exercise-verify-afx-q1')).not.toHaveAttribute('title');
+
+    expect(screen.getByTestId('exercise-verify-afx-q2')).toHaveAttribute('data-verify', 'suspect');
+    expect(screen.getByTestId('exercise-verify-afx-q2').textContent).toBe('存疑');
+    expect(screen.getByTestId('exercise-verify-afx-q2')).toHaveClass('ant-tag-warning');
+    expect(screen.getByTestId('exercise-verify-afx-q2')).toHaveAttribute('title', '解答疑似从第 2 题起');
+
+    expect(screen.getByTestId('exercise-verify-afx-q3')).toHaveAttribute('data-verify', 'reject');
+    expect(screen.getByTestId('exercise-verify-afx-q3').textContent).toBe('否认');
+    expect(screen.getByTestId('exercise-verify-afx-q3')).toHaveClass('ant-tag-error');
+    expect(screen.getByTestId('exercise-verify-afx-q3')).toHaveAttribute('title', '数学结论不成立');
+
+    expect(screen.getByTestId('exercise-verify-afx-q4')).toHaveAttribute('data-verify', 'failed');
+    expect(screen.getByTestId('exercise-verify-afx-q4').textContent).toBe('审核失败');
+    expect(screen.getByTestId('exercise-verify-afx-q4')).not.toHaveClass('ant-tag-success');
+    expect(screen.getByTestId('exercise-verify-afx-q4')).not.toHaveClass('ant-tag-warning');
+    expect(screen.getByTestId('exercise-verify-afx-q4')).not.toHaveClass('ant-tag-error');
+    expect(screen.getByTestId('exercise-verify-afx-q4')).not.toHaveAttribute('title');
+
+    // 域外结论仍不出徽章
+    expect(screen.queryByTestId('exercise-verify-afx-q5')).not.toBeInTheDocument();
+
+    // 中文 note 只在悬浮（title），读者原文与状态键都不进正文
+    const text = screen.getByTestId('exercise-card').textContent ?? '';
+    expect(text).not.toContain('解答疑似从第 2 题起');
+    expect(text).not.toContain('数学结论不成立');
+    for (const key of ['ok', 'suspect', 'reject', 'failed', 'mismatch']) expect(text).not.toContain(key);
   });
 
-  it('零题行＝第三行「习题解析」在位；按下即 `POST /kp-jobs`，配套模式随带目标教材', async () => {
+  it('正文渲染：`$$…$$` 公式块（同行与跨行）经 KaTeX 排版，不再留裸 LaTeX', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      packs: {
+        ...hub.packs,
+        'afx-q1': '# 1\n\n## 题目\n证明 $\\sqrt{2}$ 不是有理数。\n\n## 解答\n$$\\delta = \\frac{\\Delta}{|a|}$$\n',
+        'afx-q2': '# 2\n\n## 题目\n求极限。\n\n## 解答\n$$\n\\lim_{n\\to\\infty} \\frac{1}{n} = 0\n$$\n',
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    // 2026-11-20 用户令：习题解默认收起，先展开再验公式（收敛后的解答正文才进 DOM）
+    await screen.findByTestId('exercise-problem-box-afx-q1');
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q1'));
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q2'));
+    await waitFor(() => expect(
+      screen.getByTestId('exercise-problem-box-afx-q1').querySelector('.katex-display'),
+    ).not.toBeNull());
+    expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).not.toContain('$$');
+
+    await waitFor(() => expect(
+      screen.getByTestId('exercise-problem-box-afx-q2').querySelector('.katex-display'),
+    ).not.toBeNull());
+    expect(screen.getByTestId('exercise-problem-box-afx-q2').textContent).not.toContain('$$');
+  });
+
+  it('正文渲染：开 `$$` 掉在题目段尾（AF 实况）时解答公式仍成块，框内不留裸 `$$`', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      packs: {
+        ...hub.packs,
+        'afx-q2': '# 2\n\n## 题目\n\n求极限。\n\n$$\n\n## 解答\n\n\\begin{array}{r l} \\lim_{x\\to 0} & \\frac{x}{x} \\end{array}\n$$\n',
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-problem-box-afx-q2');
+    fireEvent.click(screen.getByTestId('exercise-solution-toggle-afx-q2'));
+    await waitFor(() => expect(
+      screen.getByTestId('exercise-problem-box-afx-q2').querySelector('.katex-display'),
+    ).not.toBeNull());
+    expect(screen.getByTestId('exercise-problem-box-afx-q2').textContent).not.toContain('$$');
+    expect(screen.getByTestId('exercise-problem-box-afx-q2').querySelector('.katex-error')).toBeNull();
+  });
+
+  it('快捷勾选：存疑一键选中并一键审核成功（只对存疑题逐题 confirm）；全部／审核失败同样一键替换勾选', async () => {
+    const success = vi.spyOn(message, 'success');
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      exerciseOf: {
+        b08: {
+          ...EXERCISE_READING,
+          items: [
+            { ...EXERCISE_READING.items[0], verify_state: 'done', verify_verdict: 'ok' },
+            { ...EXERCISE_READING.items[1], verify_state: 'done', verify_verdict: 'suspect', verify_note: '解答疑似从第 2 题起' },
+            { ...EXERCISE_READING.items[2], verify_state: 'done', verify_verdict: 'reject' },
+            { ...EXERCISE_READING.items[3], verify_state: 'failed' },
+          ],
+        },
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-problem-box-afx-q2');
+
+    fireEvent.click(screen.getByTestId('exercise-quick-suspect'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q2']));
+    expect(useKpReviewStore.getState().exerciseVerifyFilter).toBe('suspect');
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 1 题');
+
+    fireEvent.click(screen.getByTestId('exercise-confirm'));
+    await waitFor(() => expect(success).toHaveBeenCalledWith('已确认 1 题：习题+习题解写入数据根。'));
+    expect(writeCalls().filter((c) => c.endsWith('/confirm'))).toEqual([`POST ${API_BASE}/kp/nodes/afx-q2/confirm`]);
+
+    fireEvent.click(screen.getByTestId('exercise-quick-failed'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q4']));
+    fireEvent.click(screen.getByTestId('exercise-quick-all'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1', 'afx-q2', 'afx-q3', 'afx-q4']));
+  });
+
+  it('勾选范围下拉（2026-11-24 用户令）：本章默认只收本章题，切全本收整本；未选章＝整册兜底', async () => {
+    const error = vi.spyOn(message, 'error');
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      exerciseOf: {
+        b08: {
+          ...EXERCISE_READING,
+          items: [
+            { ...EXERCISE_READING.items[0], verify_state: 'done', verify_verdict: 'ok' },
+            { ...EXERCISE_READING.items[1], verify_state: 'done', verify_verdict: 'suspect' },
+            { ...EXERCISE_READING.items[2], verify_state: 'done', verify_verdict: 'reject' },
+            { ...EXERCISE_READING.items[3], verify_state: 'done', verify_verdict: 'ok' },
+          ],
+        },
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-problem-box-afx-q4');
+
+    // 章名旁下拉框在场，默认「本章」
+    expect(useKpReviewStore.getState().exerciseSelectScope).toBe('chapter');
+    const scopeSelect = screen.getByTestId('exercise-select-scope');
+    expect(scopeSelect).toBeInTheDocument();
+
+    // 未选章＋本章＝整册兜底（与旧口径一致）
+    fireEvent.click(screen.getByTestId('exercise-quick-ok'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1', 'afx-q4']));
+    act(() => useKpReviewStore.getState().dismissJob());
+    fireEvent.click(screen.getByTestId('exercise-quick-all'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1', 'afx-q2', 'afx-q3', 'afx-q4']));
+    act(() => useKpReviewStore.getState().dismissJob());
+
+    // 选第 1 章＋本章＝只收本章的 q1~q3
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1'));
+    await waitFor(() => expect(useKpReviewStore.getState().selectedKey).toBe('kp:afkp-c1'));
+    fireEvent.click(screen.getByTestId('exercise-quick-all'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1', 'afx-q2', 'afx-q3']));
+    act(() => useKpReviewStore.getState().dismissJob());
+
+    // 切「全本」＝同一次「全部」收整本 q1~q4（q4 属第 2 章）
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '勾选范围' }));
+    const option = await waitFor(() => {
+      const open = [...document.querySelectorAll('.ant-select-dropdown')]
+        .filter((el) => !el.classList.contains('ant-select-dropdown-hidden') && !el.className.includes('leave'));
+      const dropdown = open[open.length - 1];
+      expect(dropdown).toBeDefined();
+      const el = [...(dropdown as HTMLElement).querySelectorAll('.ant-select-item-option-content')]
+        .find((n) => (n.textContent ?? '') === '全本');
+      expect(el).toBeDefined();
+      return el as HTMLElement;
+    });
+    fireEvent.click(option);
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelectScope).toBe('book'));
+    fireEvent.click(screen.getByTestId('exercise-quick-all'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1', 'afx-q2', 'afx-q3', 'afx-q4']));
+
+    // 切回「本章」后存疑组在本章零命中＝可见拒绝
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '勾选范围' }));
+    const back = await waitFor(() => {
+      const open = [...document.querySelectorAll('.ant-select-dropdown')]
+        .filter((el) => !el.classList.contains('ant-select-dropdown-hidden') && !el.className.includes('leave'));
+      const dropdown = open[open.length - 1];
+      expect(dropdown).toBeDefined();
+      const el = [...(dropdown as HTMLElement).querySelectorAll('.ant-select-item-option-content')]
+        .find((n) => (n.textContent ?? '') === '本章');
+      expect(el).toBeDefined();
+      return el as HTMLElement;
+    });
+    fireEvent.click(back);
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelectScope).toBe('chapter'));
+    // 本章四题无一 failed＝「审核失败」组零命中＝可见拒绝（范围尺收窄的直接证据）
+    fireEvent.click(screen.getByTestId('exercise-quick-failed'));
+    await waitFor(() => expect(error).toHaveBeenCalledWith('不能解析：没有可勾选的「审核失败」题目。'));
+  });
+
+  it('快捷筛选（2026-11-18 用户令）：成功／存疑／否认／审核失败只铺对应正文；全部恢复；选章退出筛选', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      exerciseOf: {
+        b08: {
+          ...EXERCISE_READING,
+          items: [
+            { ...EXERCISE_READING.items[0], verify_state: 'done', verify_verdict: 'ok' },
+            { ...EXERCISE_READING.items[1], verify_state: 'done', verify_verdict: 'suspect' },
+            { ...EXERCISE_READING.items[2], verify_state: 'done', verify_verdict: 'reject' },
+            { ...EXERCISE_READING.items[3], verify_state: 'failed' },
+          ],
+        },
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-problem-box-afx-q4');
+
+    fireEvent.click(screen.getByTestId('exercise-quick-suspect'));
+    await waitFor(() => expect(screen.queryByTestId('exercise-problem-box-afx-q1')).not.toBeInTheDocument());
+    expect(screen.getByTestId('exercise-problem-box-afx-q2')).toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-problem-box-afx-q3')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-problem-box-afx-q4')).not.toBeInTheDocument();
+
+    // 筛选只跟按钮走：取消勾选不把题框从正文里撤掉
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q2'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual([]));
+    expect(screen.getByTestId('exercise-problem-box-afx-q2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('exercise-quick-ok'));
+    await waitFor(() => expect(screen.queryByTestId('exercise-problem-box-afx-q2')).not.toBeInTheDocument());
+    expect(screen.getByTestId('exercise-problem-box-afx-q1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('exercise-quick-all'));
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q4')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('exercise-quick-suspect'));
+    await waitFor(() => expect(screen.queryByTestId('exercise-problem-box-afx-q1')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1'));
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1')).toBeInTheDocument());
+    expect(screen.queryByTestId('exercise-problem-box-afx-q4')).not.toBeInTheDocument();
+  });
+
+  it('点框＝勾选切换（框高亮、详情计数）：再点取消，点勾选框同样切换', async () => {
+    wire(exerciseHub());
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-problem-box-afx-q1');
+    expect(screen.getByTestId('exercise-problem-box-afx-q1')).toHaveAttribute('data-selected', 'false');
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 0 题');
+
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q1'));
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1')).toHaveAttribute('data-selected', 'true'));
+    expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1']);
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 1 题');
+
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q1'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual([]));
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 0 题');
+
+    fireEvent.click(screen.getByTestId('exercise-select-afx-q1'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q1']));
+    expect(screen.getByTestId('exercise-problem-box-afx-q1')).toHaveAttribute('data-selected', 'true');
+  });
+
+  it('待梳理只有一个标题：一行「待梳理」带总数、无子标题；点它＝正文只铺全部悬空题，点回取消', async () => {
+    const hub = exerciseHub();
+    wire({
+      ...hub,
+      exerciseOf: { b08: PENDING_READING },
+      packs: {
+        ...hub.packs,
+        'afx-q4': '# 4\n\n## 题目\n题面四。\n\n## 解答\n解答四。\n',
+      },
+    });
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-pending');
+    expect(screen.getByTestId('exercise-pending').textContent).toBe('待梳理3');
+    expect(screen.queryByTestId('exercise-pending-problem')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-pending-solution')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-pending-pair')).not.toBeInTheDocument();
+
+    // 未点标题＝整册四题
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1')).toBeInTheDocument());
+    expect(screen.getByTestId('exercise-problem-box-afx-q4')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('exercise-pending'));
+    await waitFor(() => expect(useKpReviewStore.getState().exercisePendingView).toBe(true));
+    await waitFor(() => expect(screen.queryByTestId('exercise-problem-box-afx-q1')).not.toBeInTheDocument());
+    expect(screen.getByTestId('exercise-problem-box-afx-q2')).toBeInTheDocument();
+    expect(screen.getByTestId('exercise-problem-box-afx-q3')).toBeInTheDocument();
+    expect(screen.getByTestId('exercise-problem-box-afx-q4')).toBeInTheDocument();
+    expect(screen.getByTestId('exercise-pending')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('整册');
+
+    fireEvent.click(screen.getByTestId('exercise-pending'));
+    await waitFor(() => expect(useKpReviewStore.getState().exercisePendingView).toBe(false));
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1')).toBeInTheDocument());
+  });
+
+  it('《重新生成目录》按下才出弹窗：默认自动生成；自动只发整本目录批，收口不接习题批', async () => {
+    const hub = exerciseHub({
+      b08: [],
+      exerciseOf: { b08: EMPTY_READING },
+      progress: [PROGRESS_RUNNING, PROGRESS_OK],
+    });
+    wire(hub);
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-kind');
+    expect(screen.queryByTestId('exercise-outline-dialog')).not.toBeInTheDocument();
+    const button = screen.getByTestId('exercise-outline');
+    expect(button.textContent).toBe('重新生成目录');
+    expect(button).not.toBeDisabled();
+
+    await openOutlineDialog();
+    expect((screen.getByTestId('exercise-outline-auto') as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByTestId('exercise-target')).not.toBeInTheDocument();
+
+    confirmAutoDialog();
+    await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]));
+    expect(screen.getByTestId('job-running').textContent).toBe('目录解析进行中');
+
+    // 目录批收口即便落下了行，也不自动接习题批（用户令：目录部分先单独确认）
+    hub.b08 = kpNodes('b08');
+    await poll();
+    await poll();
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]);
+    expect(useKpReviewStore.getState().job).toMatchObject({ phase: 'ok', stage: 'outline' });
+  });
+
+  it('手动选择生成＝选目标教材即改读其目录；选「不匹配目录」回本书目录', async () => {
     wire(exerciseHub({
-      exerciseOf: { b08: { ...EXERCISE_READING_COMPANION, items: [], packs: 0, pending_reparse: 0, unmatched: [] } },
+      nodes: kpNodes('b05').map((row) => ({ ...row, name: `目标:${row.name}` })),
     }));
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    expect((await screen.findByTestId('exercise-empty')).textContent).toContain('先在第三行「习题解析」跑一次');
-    fireEvent.click(screen.getByTestId('exercise-parse-top'));
-    await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise', target_book_id: 'b05' }]));
-    expect(screen.getByTestId('job-running').textContent).toContain('习题');
+    await screen.findByTestId('outline-name-kp:afkp-c1');
+    expect(useKpReviewStore.getState().draft[0].name).toBe('第1章 实数');
+
+    await openOutlineDialog();
+    fireEvent.click(screen.getByTestId('exercise-outline-manual'));
+    await screen.findByTestId('exercise-target');
+    await pickReparseRow('手动选择目录', '数学分析（下）');
+    fireEvent.click(screen.getByRole('button', { name: '选定目录' }));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseTargetId).toBe('b05'));
+    await waitFor(() => expect(
+      screen.getByTestId('outline-name-kp:afkp-c1').textContent,
+    ).toContain('目标:第1章 实数'));
+    expect(screen.getByTestId('exercise-kind')).toHaveAttribute('data-kind', 'companion');
+    expect(screen.getByTestId('exercise-kind').textContent).toBe('习题集解+教材习题');
+
+    await openOutlineDialog();
+    fireEvent.click(screen.getByTestId('exercise-outline-manual'));
+    await screen.findByTestId('exercise-target');
+    await pickReparseRow('手动选择目录', '不匹配目录');
+    fireEvent.click(screen.getByRole('button', { name: '选定目录' }));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseTargetId).toBe(''));
+    await waitFor(() => expect(
+      screen.getByTestId('outline-name-kp:afkp-c1').textContent,
+    ).toContain('第1章 实数'));
+    expect(screen.getByTestId('outline-name-kp:afkp-c1').textContent).not.toContain('目标:');
+    expect(screen.getByTestId('exercise-kind').textContent).toBe('习题集本身');
   });
 
-  it('习题集面第三行＝重新匹配目录＋习题解析，无知识点合并梳理；两枚各发整本 outline／exercise', async () => {
-    wire(exerciseHub({ exerciseOf: { b08: EXERCISE_READING_COMPANION } }));
-    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    await screen.findByTestId('exercise-card');
-    expect(screen.queryByTestId('merge-button')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('reparse')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('parse-content')).not.toBeInTheDocument();
-    expect(screen.getByTestId('exercise-match').textContent).toBe('重新匹配目录');
-
-    fireEvent.click(screen.getByTestId('exercise-match'));
-    await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]));
-  });
-
-  it('习题集面「习题解析」整本重跑：随带配套目标教材，不发页区间', async () => {
-    wire(exerciseHub({ exerciseOf: { b08: EXERCISE_READING_COMPANION } }));
-    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    await screen.findByTestId('exercise-card');
-    fireEvent.click(screen.getByTestId('exercise-parse-top'));
-    await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise', target_book_id: 'b05' }]));
-  });
-
-  it('习题集面目录零行＝左栏「匹配目录」可点；第三行「重新匹配目录」与「习题解析」都灰', async () => {
-    wire({ tree: exerciseTree(), b08: [] });
-    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    const match = await screen.findByTestId('match-outline');
-    expect(match.textContent).toBe('匹配目录');
-    expect(screen.getByTestId('exercise-match')).toBeDisabled();
-    expect(screen.getByTestId('exercise-parse-top')).toBeDisabled();
-    fireEvent.click(match);
-    await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]));
-  });
-
-  it('勾选与全选：确认行不进勾选集；按钮计数随勾选走，提交体与勾选集逐枚相等', async () => {
+  it('取消＝零写入；重开回自动模式，不沿用上一轮的手动选择', async () => {
     wire(exerciseHub());
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    await screen.findByTestId('exercise-box-afx-q1');
-    const retry = screen.getByTestId('exercise-retry-selected');
-    expect(retry.textContent).toBe('重新解析所选（0）');
-    expect(retry).toBeDisabled();
+    await openOutlineDialog();
+    fireEvent.click(screen.getByTestId('exercise-outline-manual'));
+    await screen.findByTestId('exercise-target');
+    // 弹窗脚注钮不带 testid：用文本取（不用 role 查询，jsdom 在 Select 下拉挂载时会崩）；
+    // antd 给两字中文钮插空格，实际文本是「取 消」
+    fireEvent.click(screen.getByText(/^取\s*消$/));
+    await waitFor(() => expect(screen.queryByTestId('exercise-outline-dialog')).not.toBeInTheDocument());
+    expect(writeCalls()).toEqual([]);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: '选重解析 1' }));
-    await waitFor(() => expect(screen.getByTestId('exercise-retry-selected').textContent).toBe('重新解析所选（1）'));
-    // 全选只并进未确认的三行（q4 已确认）
-    fireEvent.click(screen.getByTestId('exercise-select-all'));
-    await waitFor(() => expect(screen.getByTestId('exercise-retry-selected').textContent).toBe('重新解析所选（3）'));
+    await openOutlineDialog();
+    expect(screen.queryByTestId('exercise-target')).not.toBeInTheDocument();
+    expect((screen.getByTestId('exercise-outline-auto') as HTMLInputElement).checked).toBe(true);
+    expect(writeCalls()).toEqual([]);
+  });
 
-    fireEvent.click(screen.getByTestId('exercise-retry-selected'));
+  it('详情＝类别标签・《重新生成目录》・章名与勾选计数・快捷勾选・三枚操作钮（多一个都不出）', async () => {
+    wire(exerciseHub());
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    const side = await screen.findByTestId('exercise-side');
+    await waitFor(() => expect(screen.getByTestId('exercise-kind').textContent).toBe('习题集本身'));
+    expect(screen.getByTestId('exercise-kind')).toHaveAttribute('data-kind', 'self_collection');
+    expect(side.children).toHaveLength(5);
+
+    const buttons = [...side.querySelectorAll('button')].map((b) => b.textContent);
+    // antd 给两字中文钮插空格（「全 部」），三字以上原样
+    expect(buttons).toEqual([
+      '重新生成目录', '全 部', '成 功', '存 疑', '否 认', '审核失败', '审核成功', '重新梳理', '整章重新梳理',
+    ]);
+    expect(screen.getByTestId('exercise-outline').textContent).toBe('重新生成目录');
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('整册');
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 0 题');
+    expect(screen.getByTestId('exercise-recurate-chapter')).toBeDisabled();
+
+    expect(screen.queryByTestId('exercise-done')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-unmatched')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('exercise-target')).not.toBeInTheDocument();
+  });
+
+  it('配套模式＝左栏读目标教材，类别报「习题集解+教材习题」', async () => {
+    wire(exerciseHub({
+      exerciseOf: { b08: EXERCISE_READING_COMPANION },
+      nodes: kpNodes('b05').map((row) => ({ ...row, name: `目标:${row.name}` })),
+    }));
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(
+      screen.getByTestId('outline-name-kp:afkp-c1').textContent,
+    ).toContain('目标:第1章 实数'));
+    expect(useKpReviewStore.getState().exerciseTargetId).toBe('b05');
+    expect(screen.getByTestId('exercise-kind')).toHaveAttribute('data-kind', 'companion');
+    expect(screen.getByTestId('exercise-kind').textContent).toBe('习题集解+教材习题');
+  });
+
+  it('目录就绪而零题行＝类别落「其他类别」，重新梳理发整本习题批（独立模式不带目标）', async () => {
+    wire(exerciseHub({ exerciseOf: { b08: EMPTY_READING } }));
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(screen.getByTestId('exercise-kind').textContent).toBe('其他类别'));
+    expect(screen.getByTestId('exercise-kind')).toHaveAttribute('data-kind', 'other');
+    expect(screen.queryByTestId('exercise-pending')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('exercise-recurate'));
+    await waitFor(() => expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise' }]));
+    expect(screen.getByTestId('job-running').textContent).toBe('习题解析进行中');
+  });
+
+  it('目录零行＋零题行＝重新梳理可见拒绝并指向《重新生成目录》，零出网', async () => {
+    const error = vi.spyOn(message, 'error');
+    wire(exerciseHub({ b08: [], exerciseOf: { b08: EMPTY_READING } }));
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-kind');
+    expect(screen.getByTestId('outline-pane').textContent).toBe('');
+    expect(screen.getByTestId('exercise-recurate-chapter')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('exercise-recurate'));
+    await waitFor(() => expect(error).toHaveBeenCalledWith(
+      '不能解析：这本书还没有目录：先点《重新生成目录》，目录确认后再重新梳理。',
+    ));
+    expect(jobBodies).toEqual([]);
+    expect(writeCalls()).toEqual([]);
+  });
+
+  it('重新梳理＝勾选未确认题优先；零勾选退当前章／整册；整章钮只收当前章', async () => {
+    wire(exerciseHub());
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await screen.findByTestId('exercise-problem-box-afx-q1');
+    expect(screen.getByTestId('exercise-recurate-chapter')).toBeDisabled();
+
+    // 零勾选、未选章＝整册未确认题
+    fireEvent.click(screen.getByTestId('exercise-recurate'));
     await waitFor(() => expect(jobBodies).toEqual([{
       book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1', 'afx-q2', 'afx-q3'],
     }]));
+    act(() => useKpReviewStore.getState().dismissJob());
+
+    // 勾选 q2＝只收 q2
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q2'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual(['afx-q2']));
+    fireEvent.click(screen.getByTestId('exercise-recurate'));
+    await waitFor(() => expect(jobBodies).toHaveLength(2));
+    expect(jobBodies[1]).toEqual({ book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q2'] });
+    act(() => useKpReviewStore.getState().dismissJob());
+
+    // 撤勾选、选第 1 章＝该章未确认题；整章钮同范围
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q2'));
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual([]));
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1'));
+    await waitFor(() => expect(useKpReviewStore.getState().selectedKey).toBe('kp:afkp-c1'));
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('第1章 实数');
+    expect(screen.getByTestId('exercise-recurate-chapter')).not.toBeDisabled();
+    fireEvent.click(screen.getByTestId('exercise-recurate-chapter'));
+    await waitFor(() => expect(jobBodies).toHaveLength(3));
+    expect(jobBodies[2]).toEqual({
+      book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1', 'afx-q2', 'afx-q3'],
+    });
+    act(() => useKpReviewStore.getState().dismissJob());
+
+    // 第 2 章只有一枚已确认题＝可见拒绝且零出网
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c2'));
+    await waitFor(() => expect(useKpReviewStore.getState().selectedKey).toBe('kp:afkp-c2'));
+    fireEvent.click(screen.getByTestId('exercise-recurate-chapter'));
+    await waitFor(() => expect(useKpReviewStore.getState().jobError).toContain('未确认'));
+    expect(jobBodies).toHaveLength(3);
   });
 
-  it('选中目录行＝只留该节题框；该节无题出空态；选中章＝其下全部节', async () => {
+  it('审核成功＝零勾选可见拒绝零出网；勾选题逐题确认（已确认跳过），回执一句并清空勾选', async () => {
+    const success = vi.spyOn(message, 'success');
+    const error = vi.spyOn(message, 'error');
     wire(exerciseHub());
     renderPage(1440, '/admin/kp-review?course=ma&book=b08');
-    await screen.findByTestId('exercise-box-afx-q1');
-    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c2'));
-    await waitFor(() => expect(screen.queryByTestId('exercise-box-afx-q1')).not.toBeInTheDocument());
-    expect(screen.getByTestId('exercise-box-afx-q4')).toBeInTheDocument();
+    await screen.findByTestId('exercise-problem-box-afx-q1');
 
-    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1s1'));
-    await waitFor(() => expect(screen.getByTestId('exercise-chapter-empty')).toBeInTheDocument());
-    expect(screen.queryByTestId('exercise-box-afx-q4')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('exercise-confirm'));
+    await waitFor(() => expect(error).toHaveBeenCalledWith(
+      '不能解析：先在正文勾选题目：未勾选时没有确认目标。',
+    ));
+    expect(writeCalls()).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q1'));
+    fireEvent.click(screen.getByTestId('exercise-problem-box-afx-q4'));
+    await waitFor(() => expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 2 题'));
+    fireEvent.click(screen.getByTestId('exercise-confirm'));
+    await waitFor(() => expect(success).toHaveBeenCalledWith('已确认 1 题：习题+习题解写入数据根。'));
+    expect(confirmBodies).toEqual([{ confirmed: true }]);
+    await waitFor(() => expect(useKpReviewStore.getState().exerciseSelected).toEqual([]));
+    expect(screen.getByTestId('exercise-chapter').textContent).toContain('已选 0 题');
+  });
+
+  it('在飞批次＝目录入口置灰不叠批；只知批次号不知阶段时报中性「梳理进行中」', async () => {
+    wire(exerciseHub({
+      b08: [],
+      inFlight: 'afkp-live',
+      exerciseOf: { b08: EMPTY_READING },
+    }));
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    const button = await screen.findByTestId('exercise-outline');
+    await waitFor(() => expect(button).toBeDisabled());
+    const line = await screen.findByTestId('job-running');
+    expect(line.textContent).toBe('梳理进行中');
+    expect(screen.getByTestId('action-row').contains(line)).toBe(true);
+    fireEvent.click(button);
+    expect(jobBodies).toEqual([]);
+    expect(screen.queryByTestId('exercise-outline-dialog')).not.toBeInTheDocument();
+  });
+
+  it('进行时落在刷新钮处，且不锁刷新：在飞批次中仍可点刷新重读工作区', async () => {
+    wire(exerciseHub({ b08: [], exerciseOf: { b08: EMPTY_READING } }));
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await openOutlineDialog();
+    confirmAutoDialog();
+    const line = await screen.findByTestId('job-running');
+    const action = screen.getByTestId('action-row');
+    expect(action.contains(line)).toBe(true);
+    expect(follows(screen.getByTestId('refresh'), line)).toBe(true);
+    expect(action.textContent).toBe('同步状态刷新目录解析进行中');
+
+    const refresh = screen.getByTestId('refresh');
+    expect(refresh).not.toBeDisabled();
+    const before = structuralReads().length;
+    fireEvent.click(refresh);
+    await waitFor(() => expect(structuralReads().length).toBeGreaterThan(before));
+    expect(useKpReviewStore.getState().job).toMatchObject({ phase: 'running', stage: 'outline' });
+  });
+
+  it('教材面的进行时同样落在刷新钮处（一处口径，两面共用）', async () => {
+    wire({ nodes: [] });
+    renderPage(1440);
+    fireEvent.click(await screen.findByTestId('parse-outline'));
+    const line = await screen.findByTestId('job-running');
+    expect(screen.getByTestId('action-row').contains(line)).toBe(true);
+    expect(follows(screen.getByTestId('refresh'), line)).toBe(true);
+    expect(line.textContent).toBe('目录解析进行中');
+  });
+
+  it('选中章＝正文只留该章题目（含原先挂在各节上的题）；未选中＝整册', async () => {
+    wire(exerciseHub());
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q4')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c2'));
+    await waitFor(() => expect(screen.queryByTestId('exercise-problem-box-afx-q1')).not.toBeInTheDocument());
+    expect(screen.getByTestId('exercise-problem-box-afx-q4')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('outline-row-kp:afkp-c1'));
-    await waitFor(() => expect(screen.getByTestId('exercise-box-afx-q1')).toBeInTheDocument());
-    expect(screen.queryByTestId('exercise-box-afx-q4')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1')).toBeInTheDocument());
+    expect(screen.queryByTestId('exercise-problem-box-afx-q4')).not.toBeInTheDocument();
+  });
+
+  it('习题批次收口＝报题行数并把题包换代重取（屏上题面换成这一批的新正文）', async () => {
+    const success = vi.spyOn(message, 'success');
+    const hub = exerciseHub({ progress: [PROGRESS_RUNNING, PROGRESS_OK] });
+    wire(hub);
+    renderPage(1440, '/admin/kp-review?course=ma&book=b08');
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).toContain('证明'));
+
+    // 这一批重写了 q1 的题包：代次翻转后题框重取，屏上换新题面
+    hub.packs = { 'afx-q1': '# 1\n\n## 题目\n改写后的题面。\n' };
+    fireEvent.click(screen.getByTestId('exercise-recurate'));
+    await waitFor(() => expect(jobBodies).toHaveLength(1));
+    await poll();
+    await poll();
+    await waitFor(() => expect(success).toHaveBeenLastCalledWith('解析完成：习题 6 行'));
+    await waitFor(() => expect(screen.getByTestId('exercise-problem-box-afx-q1').textContent).toContain('改写后的题面'));
   });
 });

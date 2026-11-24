@@ -61,7 +61,7 @@
 **非目标（各给事实源指针）**：
 
 - **知识点的结构生产、梳理与确认**（判章、剔前置后置、改挂载）＝梳理屏与
-  [REQ-143 壳](../../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)；三段成品
+  [REQ-143 壳](../../history/plans/2026-11/2026-10-26-kp-generation-leg-and-one-click-summary.md)；三段成品
   （章总结／章导读／知识点总结）的**生成与修改同归梳理屏**，学习面只读，不新建或改挂载任何梳理行；
 - **目录的人工修正腿**（原「修改目录」弹窗与整树覆写入口）＝同上移交，学习面不再提供；
 - **块切分质量**（解析产物粒度）＝[REQ-099 请求稿](../../plans/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)
@@ -225,7 +225,7 @@
 
 2026-11-05 用户令改判：三段成品的**生成与修改都归知识点梳理屏**，本面**只读**——§6 的三段没有生成钮，
 也没有任何写回腿。梳理屏详情面的三个落点（形态与话术归梳理屏的在途壳
-[REQ-143](../../plans/2026-10-26-kp-generation-leg-and-one-click-summary.md)，端点事实源见
+[REQ-143](../../history/plans/2026-11/2026-10-26-kp-generation-leg-and-one-click-summary.md)，端点事实源见
 [api-contracts.md](../../architecture/api-contracts.md) §⑥）：
 
 - 章总结＝`POST /api/v1/kp/nodes/{node_id}/summary`（AF `KA-45` 单点总结腿，2026-11-05 扩到章节，

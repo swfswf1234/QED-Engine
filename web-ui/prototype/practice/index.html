@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课后练习原型 · QED-Engine</title>
+<!--
+  课后练习原型（静态界面稿，无关后端逻辑）
+  - 目的：在 AF 修复习题切分期间，先把「#/practice 核心屏」的形态定下来供评审
+  - 口径正本：docs/design/frontend/learning-practice-ui.md（§3 页面信息面、§4 单题屏逐要素、
+    §5 解答框、§10 状态与降级矩阵）；本文件不新增口径，只把已确认条目画出来
+  - 数据：全部假数据，字段形状照 PracticePlanItem / QuestionSolution 抄，不连 8900
+  - 不进构建：本目录不在 vite 的 src/ 下，npm run build 不会碰它；双击即开
+  - 状态：骨架版（2026-11-22），供用户评审后再逐条对齐
+-->
+<style>
+  /* 视觉 token 照抄 web-ui/src/theme.ts，保证与真实页面同色同字 */
+  :root {
+    --primary: #1677ff;
+    --primary-bg: #e6f4ff;
+    --border: #d6e4ff;
+    --border-2: #e6efff;
+    --text: #000;
+    --text-2: #333;
+    --text-3: #444;
+    --layout: #eef3fb;
+    --card-header: #f7faff;
+    --header-grad: linear-gradient(90deg, #0d5bd4 0%, #1677ff 100%);
+    --radius: 6px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+            'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--font); font-size: 14px;
+    color: var(--text); background: var(--layout);
+  }
+
+  /* 顶部导航（AppHeader：蓝底白字渐变，高 56，左右 32） */
+  .header {
+    height: 56px; background: var(--header-grad);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 32px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; text-decoration: none; }
+  .brand-name { color: #fff; font-size: 18px; font-weight: 600; letter-spacing: 1px; }
+  .brand-sub { color: #d6e4ff; font-size: 13px; }
+  .header-actions { display: flex; gap: 8px; }
+  .hbtn {
+    color: #fff; border: 1px solid #fff; background: transparent;
+    border-radius: var(--radius); padding: 4px 15px; font-size: 14px;
+    cursor: pointer; font-family: var(--font);
+  }
+  .hbtn:hover { background: rgba(255,255,255,.12); }
+
+  /* 主体容器：padding 16/24，maxWidth 1280 左对齐 */
+  .main { padding: 16px 24px; max-width: 1280px; }
+
+  /* 标题行：level=4 无图标 + 领域下拉同一 flex 行 */
+  .title-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1.page-title { font-size: 20px; font-weight: 600; margin: 0; }
+  .domain-wrap { display: flex; align-items: center; gap: 8px; }
+  .label-2 { color: var(--text-2); }
+  .select {
+    width: 200px; padding: 4px 11px; font-size: 14px; font-family: var(--font);
+    border: 1px solid var(--border); border-radius: var(--radius); background: #fff;
+    color: var(--text);
+  }
+  /* 说明行 */
+  .hint { color: var(--text-2); display: block; margin-top: 4px; }
+
+  /* 题卡 */
+  .stack { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .card {
+    background: #fff; border: 1px solid var(--border-2);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .card-head {
+    background: var(--card-header); border-bottom: 1px solid var(--border-2);
+    padding: 10px 16px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .card-head .l1 { font-size: 14px; }
+  .card-head .l2 { font-size: 12px; color: var(--text-2); }
+  .card-body { padding: 16px; }
+  .stem { line-height: 1.7; }
+  .stem p { margin: 6px 0; }
+  .formula {
+    margin: 8px 0; font-family: 'Cambria Math', Georgia, serif;
+    text-align: center; font-size: 15px;
+  }
+
+  /* 动作行 */
+  .actions { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border); background: #fff; color: var(--text);
+    border-radius: var(--radius); padding: 4px 15px; font-size: 14px;
+    cursor: pointer; font-family: var(--font);
+  }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn[disabled] { color: #b9b9b9; border-color: #e3e3e3; background: #fafafa; cursor: not-allowed; }
+  .btn[disabled]:hover { color: #b9b9b9; border-color: #e3e3e3; }
+
+  /* 解答框：题卡下方同屏内联（不是浮层，§5） */
+  .solution .card-head { background: var(--card-header); }
+  .sol-sec { margin-bottom: 10px; }
+  .sol-sec .sol-label { font-weight: 600; display: block; margin-bottom: 4px; }
+  .sol-meta { font-size: 12px; color: var(--text-2); }
+
+  /* 解答读取失败：直接报异常，不做友好降级、不设重试（2026-11-22 用户令） */
+  .sol-error {
+    border: 1px solid #ffccc7; background: #fff2f0;
+    border-radius: 4px; padding: 10px 12px; color: #a8071a;
+    font-size: 13px; line-height: 1.7;
+  }
+  .sol-error .err-title { font-weight: 600; display: block; margin-bottom: 2px; }
+  .sol-error code {
+    display: inline-block; margin-top: 4px; padding: 1px 5px;
+    background: rgba(0,0,0,.05); border-radius: 3px;
+    font-family: Consolas, 'Courier New', monospace; font-size: 12px;
+  }
+
+  /* 空态（Empty.PRESENTED_IMAGE_SIMPLE 观感） */
+  .empty { text-align: center; padding: 40px 16px; color: var(--text-2); }
+  .empty .box {
+    width: 64px; height: 40px; margin: 0 auto 10px;
+    border: 1px solid var(--border); border-radius: 4px; background: #fbfdff;
+  }
+  .empty .desc { font-size: 14px; }
+
+  /* 告警（目录不可达） */
+  .alert {
+    margin: 12px 0; padding: 8px 12px; border-radius: var(--radius);
+    background: #fffbe6; border: 1px solid #ffe58f; color: var(--text);
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .alert .msg { font-weight: 600; }
+  .alert .desc { font-size: 13px; color: var(--text-2); }
+
+  /* 首屏 Spin */
+  .spin { text-align: center; padding: 32px; color: var(--text-2); }
+
+  /* 状态切换器（原型专用，真实页面没有） */
+  .switcher {
+    margin-top: 28px; padding: 12px 16px; background: #fff;
+    border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+  .switcher .sw-title { font-weight: 600; margin-bottom: 8px; }
+  .switcher .sw-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw-btn {
+    border: 1px solid var(--border); background: #fff; color: var(--text-2);
+    border-radius: var(--radius); padding: 3px 12px; font-size: 13px;
+    cursor: pointer; font-family: var(--font);
+  }
+  .sw-btn[aria-pressed="true"] { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+
+  .meta-note {
+    margin-top: 20px; padding: 10px 14px; background: #fff;
+    border-left: 3px solid var(--primary); border-radius: 4px;
+    font-size: 12px; color: var(--text-2); line-height: 1.7;
+  }
+  .meta-note code { background: #f2f6ff; padding: 1px 4px; border-radius: 3px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <a class="brand" href="#" onclick="return false">
+    <span class="brand-name">QED-Engine</span>
+    <span class="brand-sub">从公理到证明</span>
+  </a>
+  <div class="header-actions">
+    <button class="hbtn" type="button">使用手册</button>
+    <button class="hbtn" type="button">刷新</button>
+    <button class="hbtn" type="button">返回</button>
+  </div>
+</header>
+
+<main class="main">
+  <div class="title-row">
+    <h1 class="page-title">学习中心·课后练习</h1>
+    <div class="domain-wrap">
+      <span class="label-2">领域</span>
+      <select class="select" aria-label="领域">
+        <option>数学（高等数学）</option>
+        <option>计算机科学（AI 方向）</option>
+      </select>
+    </div>
+  </div>
+  <span class="hint">课后练习跟着您的学习进度走：学到哪儿，就练到哪儿；这一领域的基础课随时可练。</span>
+
+  <!-- 目录不可达（仅 catalog 态显示）：直接报异常，不设重试 -->
+  <div class="alert" id="catalogAlert" hidden>
+    <div>
+      <div class="msg">课程目录不可达</div>
+      <div class="desc">
+        请求 <code>GET /learn/courses</code> 返回 <code>503 Service Unavailable</code>：
+        暂时读不到课程与领域清单。
+      </div>
+    </div>
+  </div>
+
+  <div id="stage" class="stack">
+
+    <!-- ① 正常态：单题屏 -->
+    <section id="s-normal" class="stack">
+      <div class="card">
+        <div class="card-head">
+          <span class="l1">课程归属：数学分析</span>
+          <span class="l2">知识点：确界原理</span>
+        </div>
+        <div class="card-body">
+          <div class="stem">
+            <p>设 <i>X</i> 为非空有上界的实数集，证明：存在唯一实数 <i>M</i> 使得</p>
+            <div class="formula">M = sup X</div>
+            <p>且对任意 ε &gt; 0，存在 x ∈ X 满足 x &gt; M − ε。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 解答框：题面下方同屏内联的参考（不是弹窗），点「查看解答」才显示 -->
+      <div class="card solution" id="solutionBox" hidden>
+        <div class="card-head"><span class="l1">习题解答</span></div>
+        <div class="card-body">
+          <div class="sol-sec">
+            <span class="sol-label">解答</span>
+            <p>由确界原理，非空有上界的实数集必有上确界，记 M = sup X。</p>
+          </div>
+          <div class="sol-sec">
+            <span class="sol-label">讲解</span>
+            <p>唯一性：若 M、M′ 均为上确界，则 M ≤ M′ 且 M′ ≤ M，故 M = M′。</p>
+          </div>
+          <div class="sol-meta">题解出处：书后解答</div>
+        </div>
+      </div>
+
+      <!-- 动作行：恒在题面（及展开后的解答）下方，排列＝上一题 / 查看解答 / 下一题 -->
+      <div class="actions">
+        <button class="btn" type="button" disabled>上一题</button>
+        <button class="btn" type="button" id="toggleSolution">查看解答</button>
+        <button class="btn" type="button">下一题</button>
+      </div>
+    </section>
+
+    <!-- ② 首屏取数 -->
+    <div id="s-loading" class="spin" hidden>加载中…</div>
+
+    <!-- 系统异常：三处读取失败一律直接报异常（2026-11-22 用户令） -->
+    <div id="s-error-plan" class="stack" hidden>
+      <div class="card">
+        <div class="card-body">
+          <div class="sol-error">
+            <span class="err-title">练习数据读取失败</span>
+            请求 <code>GET /learn/practice/plan?domain=…</code> 返回
+            <code>503 Service Unavailable</code>：练习数据暂时不可用。
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="s-error-solution" class="stack" hidden>
+      <div class="card">
+        <div class="card-head">
+          <span class="l1">课程归属：数学分析</span>
+          <span class="l2">知识点：确界原理</span>
+        </div>
+        <div class="card-body">
+          <div class="stem">
+            <p>设 <i>X</i> 为非空有上界的实数集，证明：存在唯一实数 <i>M</i> = sup X。</p>
+          </div>
+        </div>
+      </div>
+      <div class="card solution">
+        <div class="card-head"><span class="l1">习题解答</span></div>
+        <div class="card-body">
+          <div class="sol-error">
+            <span class="err-title">解答读取失败</span>
+            请求 <code>GET /learn/questions/{id}/solution</code> 返回
+            <code>503 Service Unavailable</code>：练习数据暂时不可用。
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" disabled>上一题</button>
+        <button class="btn" type="button">收起解答</button>
+        <button class="btn" type="button">下一题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 原型专用：形态切换（真实页面没有这一块） -->
+  <div class="switcher">
+    <div class="sw-title">原型形态切换（仅供评审，真实页面无此控件）</div>
+    <div class="sw-row" id="swRow">
+      <button class="sw-btn" data-view="normal">① 单题屏（正常）</button>
+      <button class="sw-btn" data-view="solution">② 展开解答</button>
+      <button class="sw-btn" data-view="loading">③ 首屏取数</button>
+      <button class="sw-btn" data-view="error-plan">④ 练习数据读取失败</button>
+      <button class="sw-btn" data-view="error-solution">⑤ 解答读取失败</button>
+      <button class="sw-btn" data-view="error-catalog">⑥ 课程目录不可达</button>
+    </div>
+  </div>
+
+  <div class="meta-note">
+    <strong>口径说明</strong>（正本＝
+    <code>docs/design/frontend/learning-practice-ui.md</code>，本原型不新增口径）：<br>
+    · 一屏一题；位次只存前端本地，<strong>不写「第 N / M 题」</strong>，不进 URL、不落表（§4 序 2、§11）<br>
+    · 卡头只写课程归属（<strong>不带领域名</strong>）＋知识点；<strong>不显示来源行</strong>、
+      <strong>不显示章节位置</strong>（§4 序 1／3，2026-11-22 用户裁：只需课程＋知识点）<br>
+    · 解答＝题面下方<strong>同屏内联的参考</strong>（不是弹窗），点「查看解答」才显示；换题／换领域／刷新即清空（§5）<br>
+    · 动作行恒在题面（及展开后的解答）下方，排列＝<strong>上一题 / 查看解答 / 下一题</strong>
+      （2026-11-22 用户令）<br>
+    · <strong>状态只有两类</strong>（2026-11-22 用户令，取代原四类空态）：<strong>正常</strong>
+      与<strong>系统异常</strong>。筛选全在后端——领域下拉<strong>只列已有题的领域</strong>，
+      计划<strong>只出已学到且配齐解答的题</strong>，因此前端<strong>不存在</strong>「没题」「没学到」
+      「没配齐解答」这类空态<br>
+    · <strong>读取失败直接报异常</strong>（异常信息带请求与状态码），<strong>不设「重试」按钮</strong>
+      （2026-11-22 用户令）<br>
+    · 核心屏<strong>无作答输入框、无判分回显</strong>（§9 后置）；零 <code>POST</code>／<code>PATCH</code>
+  </div>
+</main>
+
+<script>
+  /* 形态切换：纯展示，无业务逻辑 */
+  var VIEWS = {
+    normal: ['s-normal'],
+    solution: ['s-normal'],
+    loading: ['s-loading'],
+    'error-plan': ['s-error-plan'],
+    'error-solution': ['s-error-solution'],
+    'error-catalog': ['s-normal']
+  };
+  var ALL = ['s-normal', 's-loading', 's-error-plan', 's-error-solution'];
+
+  function show(view) {
+    ALL.forEach(function (id) {
+      document.getElementById(id).hidden = true;
+    });
+    (VIEWS[view] || VIEWS.normal).forEach(function (id) {
+      document.getElementById(id).hidden = false;
+    });
+    document.getElementById('catalogAlert').hidden = view !== 'error-catalog';
+    var box = document.getElementById('solutionBox');
+    box.hidden = view !== 'solution';
+    document.getElementById('toggleSolution').textContent =
+      view === 'solution' ? '收起解答' : '查看解答';
+    document.querySelectorAll('.sw-btn').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.view === view));
+    });
+  }
+
+  document.getElementById('swRow').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.sw-btn');
+    if (btn) show(btn.dataset.view);
+  });
+
+  /* 真实页面里这两个按钮在同一位置切换 */
+  document.getElementById('toggleSolution').addEventListener('click', function () {
+    var box = document.getElementById('solutionBox');
+    var open = box.hidden;
+    box.hidden = !open;
+    this.textContent = open ? '收起解答' : '查看解答';
+  });
+
+  show('normal');
+</script>
+</body>
+</html>

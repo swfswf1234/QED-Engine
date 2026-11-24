@@ -304,8 +304,8 @@ P2 已消（W1）；P1 的归一批次随退表简化——`qed_learn_kp_detail`
   `qe_kp_detail` 小节引言加定档引用块、共享主表 `from_detail_id` **备注列**记语义平移（DDL 注释原文未动）、
   §7.6 加两条（简化批次归属＋退表形态与改名分流相反）、§7.8 新增 **T10／T11**；② [REQ-134 壳](2026-10-21-af-table-architecture-design.md)
   退为指针（新增「逐列形状的地位」节与七行差异表、裁决点 R-1~R-7 定档、**自陈两处事实错**＝长叙述归根侧池、
-  「档 B 消解裁决点＝零」）；③ [REQ-131 总纲壳](../../../plans/2026-10-20-doc-knowledge-cluster-master-outline.md) 回填 C-2／C-3
-  并声明 C-1／C-4／C-5／C-6 仍未裁；④ [ARCH-027-M4 壳](../../../plans/2026-09-23-knowledge-exploration.md) 案 C
+  「档 B 消解裁决点＝零」）；③ [REQ-131 总纲壳](../2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md) 回填 C-2／C-3
+  并声明 C-1／C-4／C-5／C-6 仍未裁；④ [ARCH-027-M4 壳](../2026-11/2026-09-23-knowledge-exploration.md) 案 C
   `qe_learn_kp_source` 作废注记＋过程与证据条；⑤ [cross-project-contracts.md](../../../design/cross-project-contracts.md)
   §4 在途登记随步（REQ-134 退指针＋**对方台账已自成 REQ-136 承接行的观察**）与 §6 新增「知识点梳理工作区」能力组行。
   随步时新查到的对方事实＝其 `docs/trackers/todo.md` 的 PLAN-024 行自陈「请求接收（根仓库 REQ-136，并入 REQ-123／REQ-129）」，

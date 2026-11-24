@@ -1,0 +1,1 @@
+{"tabId":"95225A1434D725102A8CA24E1D2F745E","expression":"(function(){try{show('done');return {ok:true,dot:document.getElementById('bookDot').className,mid:document.getElementById('midTitle').textContent}}catch(e){return {ok:false,err:String(e),line:e.lineNumber}}})()"}

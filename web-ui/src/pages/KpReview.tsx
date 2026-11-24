@@ -33,27 +33,31 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  Alert, Button, Card, Checkbox, Input, InputNumber, Modal, Select, Space, Splitter, Tag, Typography,
+  Alert, Button, Card, Checkbox, Input, InputNumber, Modal, Radio, Select, Space, Splitter, Tag, Typography,
 } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useSearchParams } from 'react-router-dom';
 import BlockList from '../components/parsing/BlockList';
+import MarkdownView from '../components/MarkdownView';
 import { blocksOf, imageSizeOf } from '../components/parsing/CompareView';
 import { renderInlineMath } from '../components/parsing/blocks';
 import { DEFAULT_TYPOGRAPHY, tocEntriesFromLine } from '../components/parsing/typography';
 import KpTreeGraph from '../components/KpTreeGraph';
 import { kpTreeLayout } from '../components/kpTreeLayout';
 import {
-  EXERCISE_STATUS_LABEL, KP_JOB_MAX_POLLS, KP_JOB_STOP_MESSAGE, KP_REVIEW_NOTE_MAX_LEN, KP_REVISION_NOTE_DEFAULT,
-  MERGE_MIN_DONE_BOOKS, bookLabelOf, bodyCutOf, bodyTailOf, booksOf, chapterRowOf, cutBody, exercisePackSections,
-  pageOrderedDraft, pageOrderedTree, parseLitOf, stageOfBook, textbooksOf, undeclaredKindCount,
-  useKpReviewStore,
+  EXERCISE_SOLUTION_KIND_LABEL, EXERCISE_VERIFY_COLOR, EXERCISE_VERIFY_LABEL,
+  KP_JOB_MAX_POLLS, KP_JOB_STOP_MESSAGE,
+  KP_REVIEW_NOTE_MAX_LEN, KP_REVISION_NOTE_DEFAULT, MERGE_MIN_DONE_BOOKS, bookLabelOf, bodyCutOf, bodyTailOf, booksOf,
+  chapterRowOf, cutBody, exerciseDisplayNumbers, exercisePackSections, exercisePendingItems, exerciseSolutionKindOf, exerciseVerifyOf, keysUnderNode,
+  pageOrderedDraft, pageOrderedTree, parseLitOf, stageOfBook, textbooksOf, undeclaredKindCount, useKpReviewStore,
 } from '../stores/kpReview';
-import type { BookStage, DraftNode } from '../stores/kpReview';
-import type { KpExerciseItem, KpExerciseStatus, KpReadNodeType } from '../api/kp';
+import type { BookStage, DraftNode, ExerciseSelectPreset, ExerciseSelectScope } from '../stores/kpReview';
+import type { KpExerciseItem, KpReadNodeType } from '../api/kp';
 import {
-  applyCourseMerge, getCourseKnowledge, getCourseMerge, setCourseMergeStandard,
-  type KnowledgePoint, type MergeApplyResponse, type MergeOverview,
+  applyCourseMerge, getCourseKnowledge, getCourseMerge, getExerciseSyncStatus,
+  setCourseMergeStandard, syncCourseExercises, syncPendingExercises,
+  type ExerciseSyncBookResult, type ExerciseSyncStatus, type KnowledgePoint,
+  type MergeApplyResponse, type MergeOverview,
 } from '../api/learn';
 import { PAGE_BATCH, POINT_KEY_PREFIX, flowPages } from '../stores/learnWorkbench';
 import { outlineRowStyle } from './LearnWorkbench';
@@ -67,6 +71,21 @@ const NODE_TYPE_LABEL: Record<KpReadNodeType, string> = {
   exercise: '习题',
   other: '其他',
 };
+
+/** 详情栏快捷勾选＋正文筛选（2026-11-18 用户令）：全部＋四种审核读数；成功组即 `ok` 确认 */
+const EXERCISE_QUICK_SELECT: Array<{ preset: ExerciseSelectPreset; label: string }> = [
+  { preset: 'all', label: '全部' },
+  { preset: 'ok', label: '成功' },
+  { preset: 'suspect', label: EXERCISE_VERIFY_LABEL.suspect },
+  { preset: 'reject', label: EXERCISE_VERIFY_LABEL.reject },
+  { preset: 'failed', label: EXERCISE_VERIFY_LABEL.failed },
+];
+
+/** 快捷勾选的范围选项（2026-11-24 用户令）：本章默认、全本全局 */
+const EXERCISE_SCOPE_OPTIONS: Array<{ value: ExerciseSelectScope; label: string }> = [
+  { value: 'chapter', label: '本章' },
+  { value: 'book', label: '全本' },
+];
 
 /** 梳理屏自带的版式默认（W24／T15 甲）：不读解析屏的 `qed.parsing.typography`，眉脚页数默认隐藏 */
 const BODY_TYPOGRAPHY = { ...DEFAULT_TYPOGRAPHY, showFurniture: false };
@@ -263,6 +282,7 @@ function outlineDisplayTitles(name: string): string[] {
  * 左栏＝目录（非编辑模式＝纯净目录；行＝缩进＋名称）。
  * 「解析目录」只在目录零行时出（2026-11-06 用户令）：目录生成后这枚撤下，重跑只走第三行
  * 「重新解析目录」——两枚不同时在场，避免同一件事两个入口。
+ * 习题面左栏是纯目录（一层章），零标题零空态零按钮：两枚目录操作都在右栏（REQ-169）。
  */
 function OutlinePane() {
   const draft = useKpReviewStore((s) => s.draft);
@@ -272,12 +292,20 @@ function OutlinePane() {
   const outlineEmpty = useKpReviewStore((s) => s.outlineEmpty);
   const draftError = useKpReviewStore((s) => s.draftError);
   const editMode = useKpReviewStore((s) => s.editMode);
+  const exercise = useKpReviewStore((s) => s.exercise);
+  const pendingView = useKpReviewStore((s) => s.exercisePendingView);
   const addDraft = useKpReviewStore((s) => s.addDraft);
   const selectNode = useKpReviewStore((s) => s.selectNode);
+  const selectPending = useKpReviewStore((s) => s.selectExercisePending);
   const submitParseAll = useKpReviewStore((s) => s.submitParseAll);
 
   // 第八令 W17＝整本解析那枚从第三行挪到目录下方常驻；点亮律仍走 `parseLitOf` 那一句判据
   const lit = parseLitOf(bookId, outlineEmpty);
+  // 待梳理＝一层章投影后挂不上章的题行（2026-11-17 用户令：单个标题、无子标题）
+  const pendingItems = useMemo(
+    () => (bookKind === 'exercise' ? exercisePendingItems(draft, exercise) : []),
+    [bookKind, draft, exercise],
+  );
 
   const addRoot = () => {
     const key = addDraft(null);
@@ -286,14 +314,16 @@ function OutlinePane() {
 
   return (
     <div data-testid="outline-pane">
-      <Space size={6} style={{ marginBottom: 8 }}>
-        <Text strong style={{ fontSize: 13 }}>目录</Text>
-        {editMode && (
-          <Button size="small" data-testid="footer-add-root" icon={<PlusOutlined />} onClick={addRoot}>＋新章</Button>
-        )}
-      </Space>
+      {bookKind !== 'exercise' && (
+        <Space size={6} style={{ marginBottom: 8 }}>
+          <Text strong style={{ fontSize: 13 }}>目录</Text>
+          {editMode && (
+            <Button size="small" data-testid="footer-add-root" icon={<PlusOutlined />} onClick={addRoot}>＋新章</Button>
+          )}
+        </Space>
+      )}
       {draftError && <Alert data-testid="draft-error" type="error" showIcon style={{ marginBottom: 8 }} message={draftError} />}
-      {outlineEmpty && draft.length === 0 && (
+      {bookKind !== 'exercise' && outlineEmpty && draft.length === 0 && (
         <div data-testid="outline-empty">
           <Text type="secondary" style={{ fontSize: 12 }}>这本书还没有目录行</Text>
         </div>
@@ -322,7 +352,7 @@ function OutlinePane() {
                   <Text strong={node.depth === 1} style={{ fontSize: 13 }}>
                     <span dangerouslySetInnerHTML={{ __html: renderInlineMath(title) }} />
                   </Text>
-                  {node.confirmed === 1 && i === titles.length - 1 && (
+                  {bookKind !== 'exercise' && node.confirmed === 1 && i === titles.length - 1 && (
                     <Tag color="success" data-testid={`outline-confirmed-${node.key}`} style={{ marginLeft: 6 }}>
                       已确认
                     </Tag>
@@ -334,17 +364,33 @@ function OutlinePane() {
           </div>
         );
       })}
-      {outlineEmpty && (
+      {bookKind === 'exercise' && pendingItems.length > 0 && (
+        <div
+          data-testid="exercise-pending"
+          data-active={pendingView}
+          onClick={() => selectPending()}
+          style={{
+            cursor: 'pointer',
+            marginTop: 10,
+            paddingLeft: 4,
+            borderLeft: pendingView ? '2px solid #1677ff' : '2px solid transparent',
+          }}
+        >
+          <Text strong style={{ fontSize: 13 }}>待梳理</Text>
+          <Text type="secondary" style={{ fontSize: 12, marginLeft: 6 }}>{pendingItems.length}</Text>
+        </div>
+      )}
+      {bookKind !== 'exercise' && outlineEmpty && (
         <div style={{ marginTop: 8 }}>
           <Button
             size="small"
             type={lit.all ? 'primary' : 'default'}
             disabled={!lit.all}
-            data-testid={bookKind === 'exercise' ? 'match-outline' : 'parse-outline'}
+            data-testid="parse-outline"
             data-lit={lit.all}
             onClick={() => void submitParseAll()}
           >
-            {bookKind === 'exercise' ? '匹配目录' : '解析目录'}
+            解析目录
           </Button>
         </div>
       )}
@@ -805,8 +851,6 @@ function ActionRow() {
   const closeReparseModal = useKpReviewStore((s) => s.closeReparseModal);
   const setReparseTarget = useKpReviewStore((s) => s.setReparseTarget);
   const submitReparse = useKpReviewStore((s) => s.submitReparse);
-  const submitParseAll = useKpReviewStore((s) => s.submitParseAll);
-  const submitExerciseParse = useKpReviewStore((s) => s.submitExerciseParse);
   const reload = useKpReviewStore((s) => s.reload);
 
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -822,6 +866,63 @@ function ActionRow() {
   const [requirement, setRequirement] = useState('');
   const [panelWidth, setPanelWidth] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
+  /** 习题集专有：同步状态弹窗（第三行刷新钮之后）。教材面永不出现。 */
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<ExerciseSyncStatus | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncResult, setSyncResult] = useState<ExerciseSyncBookResult | null>(null);
+  const [syncError, setSyncError] = useState('');
+
+  /** 开窗即读四数；read 失败如实报错，不假造零读数。 */
+  const openSync = () => {
+    setSyncOpen(true);
+    setSyncStatus(null);
+    setSyncResult(null);
+    setSyncError('');
+    if (!courseId || !bookId) return;
+    setSyncBusy(true);
+    getExerciseSyncStatus(courseId, bookId)
+      .then(setSyncStatus)
+      .catch((err: unknown) => setSyncError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setSyncBusy(false));
+  };
+
+  /** 「开始同步」＝整本跑一次写腿（AF confirm 后也会自动调，这里给人工补救入口）；成功后回读四数。 */
+  const runSync = () => {
+    if (!courseId || !bookId) return;
+    setSyncBusy(true);
+    setSyncError('');
+    syncCourseExercises(courseId, bookId)
+      .then((res) => {
+        setSyncResult(res.books.find((b) => b.book_ref === bookId) ?? res.books[0] ?? null);
+        return getExerciseSyncStatus(courseId, bookId);
+      })
+      .then(setSyncStatus)
+      .catch((err: unknown) => setSyncError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setSyncBusy(false));
+  };
+
+  /** 「只补未同步」＝只处理 gap 那批（已入库的行零触碰，重跑幂等）；成功后回读四数。 */
+  const runSyncPending = () => {
+    if (!courseId || !bookId) return;
+    setSyncBusy(true);
+    setSyncError('');
+    syncPendingExercises(courseId, bookId)
+      .then((res) => {
+        setSyncResult({
+          book_ref: res.book_ref, ok: res.ok ?? true,
+          exercise_rows: res.exercise_rows, skipped_no_pack: res.skipped_no_pack,
+          skipped_unconfirmed: res.skipped_unconfirmed, skipped_no_problem: res.skipped_no_problem,
+          skipped_no_solution: res.skipped_no_solution, created: res.created,
+          updated: res.updated, unchanged: res.unchanged,
+          skipped_duplicates: res.skipped_duplicates,
+        });
+        return getExerciseSyncStatus(courseId, bookId);
+      })
+      .then(setSyncStatus)
+      .catch((err: unknown) => setSyncError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setSyncBusy(false));
+  };
   const lit = parseLitOf(bookId, outlineEmpty);
   const mergeEnabled = doneBooksInCourse >= MERGE_MIN_DONE_BOOKS;
 
@@ -932,31 +1033,7 @@ function ActionRow() {
   return (
     <>
       <Space align="center" size={10} wrap data-testid="action-row" style={{ display: 'flex', marginBottom: 6 }}>
-        {bookKind === 'exercise' ? (
-          <>
-            {/* 习题集面没有「解析目录」（2026-11-10 令）：目录由匹配教材给出，匹配不上才自建一层章节目录 */}
-            <Button
-              size="small"
-              type={lit.reparse ? 'primary' : 'default'}
-              disabled={!lit.reparse}
-              data-testid="exercise-match"
-              data-lit={lit.reparse}
-              onClick={() => void submitParseAll()}
-            >
-              重新匹配目录
-            </Button>
-            <Button
-              size="small"
-              type={lit.content ? 'primary' : 'default'}
-              disabled={!lit.content}
-              data-testid="exercise-parse-top"
-              data-lit={lit.content}
-              onClick={() => void submitExerciseParse()}
-            >
-              习题解析
-            </Button>
-          </>
-        ) : (
+        {bookKind !== 'exercise' && (
           <>
             <Button
               size="small"
@@ -990,17 +1067,30 @@ function ActionRow() {
             </Button>
           </>
         )}
-        <Text type="secondary" style={{ fontSize: 12 }} data-testid="done-books">
-          {`本课程梳理完成教材 ${doneBooksInCourse} 本`}
-        </Text>
+        {bookKind !== 'exercise' && (
+          <Text type="secondary" style={{ fontSize: 12 }} data-testid="done-books">
+            {`本课程梳理完成教材 ${doneBooksInCourse} 本`}
+          </Text>
+        )}
+        {bookKind === 'exercise' && (
+          <Button
+            size="small"
+            data-testid="sync-status"
+            onClick={openSync}
+          >
+            同步状态
+          </Button>
+        )}
         <Button
           size="small"
           icon={<ReloadOutlined />}
+          data-testid="refresh"
           loading={loading}
           onClick={() => void reload()}
         >
           刷新
         </Button>
+        <JobProgressLine />
       </Space>
       {modalOpen && (
         <Modal
@@ -1052,6 +1142,54 @@ function ActionRow() {
                 onChange={(event) => setReviewNote(event.target.value)}
               />
             </div>
+          </div>
+        </Modal>
+      )}
+      {syncOpen && (
+        <Modal
+          open
+          title="习题同步状态"
+          data-testid="sync-modal"
+          onCancel={() => setSyncOpen(false)}
+          footer={[
+            <Button key="close" data-testid="sync-close" onClick={() => setSyncOpen(false)}>关闭</Button>,
+            <Button
+              key="pending"
+              data-testid="sync-pending"
+              loading={syncBusy}
+              disabled={!syncStatus || syncStatus.gap === 0}
+              onClick={runSyncPending}
+            >
+              只补未同步
+            </Button>,
+            <Button
+              key="sync"
+              type="primary"
+              data-testid="sync-start"
+              loading={syncBusy}
+              onClick={runSync}
+            >
+              开始同步
+            </Button>,
+          ]}
+        >
+          <div data-testid="sync-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {syncError && <Text type="danger" data-testid="sync-error">{syncError}</Text>}
+            {syncBusy && !syncStatus && <Text type="secondary">正在读取同步情况…</Text>}
+            {syncStatus && (
+              <div data-testid="sync-counts">
+                <div data-testid="sync-rows">在册习题行：{syncStatus.exercise_rows}</div>
+                <div data-testid="sync-ready">已确认且有题包：{syncStatus.confirmed_with_pack}</div>
+                <div data-testid="sync-synced">已同步进练习：{syncStatus.synced}</div>
+                <div data-testid="sync-gap">待同步缺口：{syncStatus.gap}</div>
+              </div>
+            )}
+            {syncResult && (
+              <div data-testid="sync-receipt" style={{ fontSize: 12 }}>
+                {`本次新增 ${syncResult.created ?? 0}／更新 ${syncResult.updated ?? 0}／未变 ${syncResult.unchanged ?? 0}；`
+                  + `跳过 未确认 ${syncResult.skipped_unconfirmed ?? 0}、无题包 ${syncResult.skipped_no_pack ?? 0}、无解答 ${syncResult.skipped_no_solution ?? 0}。`}
+              </div>
+            )}
           </div>
         </Modal>
       )}
@@ -1203,347 +1341,355 @@ function ActionRow() {
   );
 }
 
-/** 在飞痕迹（第七令・W16）＝第三行下方只剩一句灰字：批次号、五格计数与关闭钮一律不进界面 */
+/**
+ * 在飞痕迹（第七令・W16）＝一句灰字，批次号、五格计数与关闭钮一律不进界面。
+ * REQ-169 W3 起挂在第三行「刷新」钮之后（同一行），不再单独占第三行下方一行；
+ * 刷新钮不因在飞而置灰——批跑着也要能重读工作区。
+ */
 function JobProgressLine() {
   const job = useKpReviewStore((s) => s.job);
   const inFlightBatch = useKpReviewStore((s) => s.inFlightBatch);
   const bookKind = useKpReviewStore((s) => s.bookKind);
   if (job?.phase !== 'running' && !inFlightBatch) return null;
   const stopped = job !== null && job.phase === 'running' && job.polls >= KP_JOB_MAX_POLLS;
-  const exercise = bookKind === 'exercise' || job?.stage === 'exercise';
-  const line = `${exercise ? '习题' : '目录'}解析进行中`;
+  // 阶段已知就按阶段报（习题书也跑纯目录批）；只有批次号、不知阶段时不猜腿别：
+  // 习题集有目录与习题两条腿，报中性一句；教材沿用既有那句
+  const line = job
+    ? `${job.stage === 'exercise' ? '习题' : '目录'}解析进行中`
+    : (bookKind === 'exercise' ? '梳理进行中' : '目录解析进行中');
   return (
-    <div data-testid="job-running" style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, marginBottom: 8 }}>
+    <span data-testid="job-running" style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
       {stopped ? `${line}：${KP_JOB_STOP_MESSAGE}` : line}
-    </div>
+    </span>
   );
 }
 
-/** 题包状态三值的色（文案唯一常量表在 store）：齐＝绿、仅题面＝中性、题面未取到＝红 */
-const EXERCISE_STATUS_COLOR: Record<KpExerciseStatus, string> = {
-  complete: 'success',
-  problem_only: 'default',
-  source_missing: 'error',
-};
-
-/** 题框的页脚读数：题行自己的页区间（不是题包的来源页） */
-function itemPageLabel(item: KpExerciseItem): string {
-  if (item.page_start === null || item.page_start === undefined) return '';
-  const end = item.page_end ?? item.page_start;
-  return end !== item.page_start ? `第 ${item.page_start}–${end} 页` : `第 ${item.page_start} 页`;
-}
-
-/** 选中目录行及其全部后代（题框按 `parent_id` 归节；选中章＝其下所有节的题） */
-function keysUnder(draft: readonly DraftNode[], selectedKey: string | null): Set<string> | null {
-  if (!selectedKey) return null;
-  const keep = new Set<string>([selectedKey]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const node of draft) {
-      if (node.parentKey && keep.has(node.parentKey) && !keep.has(node.key)) {
-        keep.add(node.key);
-        grew = true;
-      }
-    }
-  }
-  return keep;
-}
-
 /**
- * 一枚题框（W3）：题号／状态／页区间／来源在题头，正文三段（题目／解答／来源）按题包顺序铺开。
- * 正文只在题包读出后渲染；空解答出「未配到解答」（有些习题集本就没有解答，不是缺项）。
+ * 一枚题框（2026-11-16 用户令）：方框本身是选择按钮——框头勾选框＋层级编号＋配对徽章，
+ * 框内题目在上、习题解在下（无解答出「未配到解答」占位，读失败出「题面未取到」／「解答未取到」）。
+ * 点框或点勾选框都切换勾选态；勾选态整框高亮。
+ * 2026-11-18 用户令：编号＝「章序号、章内题序」；首行 `题目 1、25：` 加粗 15px，题面正文
+ * 常规字号字重；空一行后独立加粗「习题解」标题，解答正文同为常规格式。
+ * 2026-11-20 用户令：**习题解默认收起**，点「习题解」标题在题框内就地展开／收起（逐题独立、不弹层）；
+ * 题目恒常显，缺解答与读数失败在收起态也如实可见，不把「没有解答」藏进点开之后。
  */
-function ExerciseBox({ item }: { item: KpExerciseItem }) {
+function ExerciseBox({ item, displayNo }: { item: KpExerciseItem; displayNo: string }) {
   const pack = useKpReviewStore((s) => s.exercisePacks[item.node_id]);
   const epoch = useKpReviewStore((s) => s.exercisePacksEpoch);
-  const picked = useKpReviewStore((s) => s.exerciseSelected.includes(item.node_id));
   const loadPack = useKpReviewStore((s) => s.loadExercisePack);
+  const selected = useKpReviewStore((s) => s.exerciseSelected.includes(item.node_id));
   const toggle = useKpReviewStore((s) => s.toggleExerciseItem);
+  const [solutionOpen, setSolutionOpen] = useState(false);
 
   useEffect(() => {
     void loadPack(item.node_id);
   }, [item.node_id, epoch, loadPack]);
 
   const sections = useMemo(() => exercisePackSections(pack?.content ?? ''), [pack?.content]);
-  const confirmed = (item.confirmed ?? 0) === 1;
-  const sourcePages = (item.source_pages ?? []).filter((page) => Number.isInteger(page));
+  const pairTag = item.pair_state === 'matched'
+    ? <Tag color="success" data-testid={`exercise-pair-${item.node_id}`} data-pair="matched">配上</Tag>
+    : item.pair_state === 'missing'
+      ? (
+        <Tag color="warning" data-testid={`exercise-pair-${item.node_id}`} data-pair="missing">
+          未配对{item.pair_reason ? `・${item.pair_reason}` : ''}
+        </Tag>
+      )
+      : null;
+  const verify = exerciseVerifyOf(item);
+  const verifyTag = verify === null ? null : (
+    <Tag
+      color={EXERCISE_VERIFY_COLOR[verify]}
+      data-testid={`exercise-verify-${item.node_id}`}
+      data-verify={verify}
+      title={item.verify_note || undefined}
+      style={{ marginLeft: 'auto', marginInlineEnd: 0 }}
+    >
+      {EXERCISE_VERIFY_LABEL[verify]}
+    </Tag>
+  );
+
+  const body = (key: 'problem' | 'solution', html: string, missing: string) => (
+    <div data-testid={`exercise-body-${item.node_id}-${key}`} style={{ lineHeight: 1.9 }}>
+      {missing !== '' ? (
+        <Text type="secondary">{missing}</Text>
+      ) : (
+        <MarkdownView markdown={html} />
+      )}
+    </div>
+  );
+
+  // 解答缺失／读数失败要在**收起态**就如实可见，故先算一次，标题旁的灰字与展开后的占位同源
+  const solutionMissing = pack?.error ? '解答未取到' : sections.solution === '' ? '未配到解答' : '';
 
   return (
-    <Card
-      size="small"
-      data-testid={`exercise-box-${item.node_id}`}
-      style={{ marginBottom: 8 }}
-      title={(
-        <Space size={6} wrap>
-          <Checkbox
-            data-testid={`exercise-pick-${item.node_id}`}
-            aria-label={`选重解析 ${item.item_no || item.node_id}`}
-            checked={picked}
-            disabled={confirmed}
-            onChange={() => toggle(item.node_id)}
-          />
-          <Text strong style={{ fontSize: 13 }}>{item.item_no || '（未编号）'}</Text>
-          <Tag color={EXERCISE_STATUS_COLOR[item.status]} data-testid={`exercise-status-${item.node_id}`}>
-            {EXERCISE_STATUS_LABEL[item.status]}
-          </Tag>
-          {confirmed && <Tag data-testid={`exercise-confirmed-${item.node_id}`}>已确认</Tag>}
-          {item.match_state === 'done' && (
-            <Text
-              type="secondary"
-              style={{ fontSize: 12 }}
-              data-testid={`exercise-reading-${item.node_id}`}
-            >
-              {item.target_item ? `对应教材题 ${item.target_item}` : '无对应教材题'}
-              {item.exercise_type ? ` · ${item.exercise_type}` : ''}
-            </Text>
-          )}
-          {item.match_state === 'failed' && (
-            <Tag color="error" data-testid={`exercise-reading-failed-${item.node_id}`}>
-              读数失败
-            </Tag>
-          )}
-          <Text type="secondary" style={{ fontSize: 12 }}>{itemPageLabel(item)}</Text>
-          {sourcePages.length > 0 && (
-            <Text type="secondary" style={{ fontSize: 12 }}>{`来源第 ${sourcePages.join('、')} 页`}</Text>
-          )}
-        </Space>
-      )}
+    <div
+      data-testid={`exercise-problem-box-${item.node_id}`}
+      data-selected={selected}
+      onClick={() => toggle(item.node_id)}
+      style={{
+        border: `1px solid ${selected ? '#1677ff' : '#d9d9d9'}`,
+        borderRadius: 6,
+        padding: '8px 10px',
+        marginBottom: 10,
+        background: selected ? '#e6f4ff' : '#fff',
+        cursor: 'pointer',
+      }}
     >
-      {pack?.loading && (
-        <Text type="secondary" data-testid={`exercise-pack-loading-${item.node_id}`} style={{ fontSize: 12 }}>
-          题包取字中…
-        </Text>
-      )}
-      {!pack?.loading && pack?.error && (
-        <Text type="danger" data-testid={`exercise-pack-error-${item.node_id}`} style={{ fontSize: 12 }}>
-          {pack.error}
-        </Text>
-      )}
-      {!pack?.loading && !pack?.error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div data-testid={`exercise-problem-${item.node_id}`}>
-            <Text type="secondary" style={{ fontSize: 12 }}>题目</Text>
-            <div
-              style={{ fontSize: 13, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}
-              dangerouslySetInnerHTML={{ __html: renderInlineMath(sections.problem || '（题面未取到）') }}
-            />
-          </div>
-          <div data-testid={`exercise-solution-${item.node_id}`}>
-            <Text type="secondary" style={{ fontSize: 12 }}>解答</Text>
-            <div
-              style={{ fontSize: 13, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}
-              dangerouslySetInnerHTML={{ __html: renderInlineMath(sections.solution || '未配到解答') }}
-            />
-          </div>
-          <div data-testid={`exercise-source-${item.node_id}`} style={{ fontSize: 12, color: '#666' }}>
-            {`来源：${sections.source || '—'}`}
-          </div>
-        </div>
-      )}
-    </Card>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <Checkbox
+          checked={selected}
+          data-testid={`exercise-select-${item.node_id}`}
+          onClick={(event) => event.stopPropagation()}
+          onChange={() => toggle(item.node_id)}
+        />
+        {pairTag}
+        {verifyTag}
+      </div>
+      <div
+        data-testid={`exercise-label-${item.node_id}-problem`}
+        style={{ marginTop: 8, fontSize: 15, fontWeight: 600 }}
+      >
+        题目{' '}
+        <span title={item.item_no ? `原题 ${item.item_no}` : undefined} data-testid={`exercise-no-${item.node_id}`}>
+          {displayNo}
+        </span>
+        ：
+      </div>
+      {body('problem', sections.problem, pack?.error ? '题面未取到' : '')}
+      {/* 「习题解」是可点的折叠标题：吞掉冒泡，否则点它会顺带切换整框勾选 */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={solutionOpen}
+        data-testid={`exercise-solution-toggle-${item.node_id}`}
+        data-open={solutionOpen}
+        onClick={(event) => {
+          event.stopPropagation();
+          setSolutionOpen((open) => !open);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          event.stopPropagation();
+          setSolutionOpen((open) => !open);
+        }}
+        style={{
+          marginTop: 16,
+          fontSize: 15,
+          fontWeight: 600,
+          cursor: 'pointer',
+          userSelect: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        <span aria-hidden>{solutionOpen ? '▾' : '▸'}</span>
+        习题解
+        {solutionMissing !== '' ? (
+          <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+            （{solutionMissing}）
+          </Text>
+        ) : null}
+      </div>
+      {solutionOpen ? body('solution', sections.solution, solutionMissing) : null}
+    </div>
   );
 }
 
 /**
- * 中栏＝题框列表（W3）：目录行选中即按节筛（章连同其下全部节），未选中＝整册；
- * 顺序按题行页区间升序、同页按题号自然序（跨父行各自计序，屏幕不重编题号）。
- * 勾选与「全选」只对未确认的题开放；重解析按钮在题头工具条，提交后走既有批次轮询。
+ * 中栏＝正文（2026-11-16 用户令）：每题一枚可勾选方框（题目＋习题解两段）。
+ * 点「待梳理」＝只铺全部悬空题；选目录章＝只铺该章全部题；都不选＝整册；
+ * 详情栏快捷钮再按审核读数筛一层（2026-11-18 用户令）。
+ * 顺序按题行页区间升序、同页按题号自然序；屏上层级编号由 store 派生（不改库内题号）。
  */
 function ExercisePane() {
-  const domains = useKpReviewStore((s) => s.domains);
-  const bookId = useKpReviewStore((s) => s.bookId);
   const draft = useKpReviewStore((s) => s.draft);
   const selectedKey = useKpReviewStore((s) => s.selectedKey);
   const exercise = useKpReviewStore((s) => s.exercise);
-  const picked = useKpReviewStore((s) => s.exerciseSelected);
-  const inFlightBatch = useKpReviewStore((s) => s.inFlightBatch);
-  const job = useKpReviewStore((s) => s.job);
-  const selectAll = useKpReviewStore((s) => s.selectAllExerciseItems);
-  const submitRetry = useKpReviewStore((s) => s.submitExerciseRetry);
-
-  const chapter = draft.find((node) => node.key === selectedKey);
-  const bookLabel = bookLabelOf(domains, bookId);
-  const sectionTitle = chapter ? outlineDisplayTitles(chapter.name)[0] : '全部题目';
-  const title = bookLabel ? `${bookLabel}・${sectionTitle}` : sectionTitle;
-  const busy = job?.phase === 'running' || Boolean(inFlightBatch);
+  const pendingView = useKpReviewStore((s) => s.exercisePendingView);
+  const verifyFilter = useKpReviewStore((s) => s.exerciseVerifyFilter);
 
   const items = useMemo(() => {
-    const keep = keysUnder(draft, selectedKey);
+    if (pendingView) return exercisePendingItems(draft, exercise);
+    const keep = keysUnderNode(draft, selectedKey);
     return (exercise?.items ?? [])
       .filter((item) => !keep || keep.has(`${POINT_KEY_PREFIX}${item.parent_id ?? ''}`))
-      .slice()
-      .sort((a, b) => {
-        const page = (a.page_start ?? Number.MAX_SAFE_INTEGER) - (b.page_start ?? Number.MAX_SAFE_INTEGER);
-        if (page !== 0) return page;
-        return a.item_no.localeCompare(b.item_no, 'zh-Hans-CN', { numeric: true });
-      });
-  }, [draft, selectedKey, exercise]);
+      .filter((item) => verifyFilter === null || exerciseVerifyOf(item) === verifyFilter);
+  }, [draft, selectedKey, exercise, pendingView, verifyFilter]);
 
-  const selectable = items.filter((item) => (item.confirmed ?? 0) === 0).map((item) => item.node_id);
-  const allSelected = selectable.length > 0 && selectable.every((id) => picked.includes(id));
-  const someSelected = selectable.some((id) => picked.includes(id));
-  const counts = (exercise?.items ?? []).reduce(
-    (acc, item) => {
-      acc[item.status] += 1;
-      return acc;
-    },
-    { complete: 0, problem_only: 0, source_missing: 0 } as Record<KpExerciseStatus, number>,
-  );
+  const ordered = useMemo(() => items.slice().sort((a, b) => {
+    const page = (a.page_start ?? Number.MAX_SAFE_INTEGER) - (b.page_start ?? Number.MAX_SAFE_INTEGER);
+    if (page !== 0) return page;
+    return a.item_no.localeCompare(b.item_no, 'zh-Hans-CN', { numeric: true });
+  }), [items]);
+  const displayNos = useMemo(() => exerciseDisplayNumbers(draft, exercise), [draft, exercise]);
 
   return (
-    <>
-      <Space size={8} wrap style={{ marginBottom: 8 }}>
-        <Text strong style={{ fontSize: 13 }} data-testid="exercise-title">{title}</Text>
-        <Text type="secondary" style={{ fontSize: 12 }} data-testid="exercise-counts">
-          {`题行 ${exercise?.items.length ?? 0} · 题解齐 ${counts.complete} · 仅题面 ${counts.problem_only} · 题面未取到 ${counts.source_missing}`}
-        </Text>
-      </Space>
-      <Space size={8} wrap style={{ marginBottom: 8 }}>
-        <Checkbox
-          data-testid="exercise-select-all"
-          indeterminate={someSelected && !allSelected}
-          checked={allSelected}
-          disabled={selectable.length === 0 || busy}
-          onChange={(event) => selectAll(selectable, event.target.checked)}
-        >
-          全选
-        </Checkbox>
-        <Button
-          size="small"
-          type="primary"
-          data-testid="exercise-retry-selected"
-          disabled={busy || picked.length === 0}
-          onClick={() => void submitRetry()}
-        >
-          {`重新解析所选（${picked.length}）`}
-        </Button>
-      </Space>
-      {!exercise && (
-        <div data-testid="exercise-empty">
-          <Text type="secondary" style={{ fontSize: 12 }}>这本书还没有题目行：先在第三行「习题解析」跑一次。</Text>
-        </div>
-      )}
-      {exercise && (exercise.items.length === 0) && (
-        <div data-testid="exercise-empty">
-          <Text type="secondary" style={{ fontSize: 12 }}>还没有切出题目：先在第三行「习题解析」跑一次。</Text>
-        </div>
-      )}
-      {exercise && exercise.items.length > 0 && items.length === 0 && (
-        <div data-testid="exercise-chapter-empty">
-          <Text type="secondary" style={{ fontSize: 12 }}>这一章下还没有题框。</Text>
-        </div>
-      )}
-      {items.map((item) => <ExerciseBox key={item.node_id} item={item} />)}
-    </>
+    <div data-testid="exercise-pane" style={{ paddingRight: 6 }}>
+      {ordered.map((item) => (
+        <ExerciseBox key={item.node_id} item={item} displayNo={displayNos.get(item.node_id) ?? item.item_no} />
+      ))}
+    </div>
   );
 }
 
 /**
- * 右栏＝习题集说明面（W4）：模式徽章（配套：目标教材名／独立）、完成读数、目标教材选择、
- * 整本解析入口与未匹配解答披露。未匹配只披露、不入库，也不挡完成。
+ * 右栏＝详情（2026-11-16 用户令：就这些按钮）：① 习题集类别标签；② 《重新生成目录》按钮
+ * （弹窗二选一：自动生成＝整本目录批；手动选择生成＝选一本本课程教材或「不匹配目录（独立梳理）」）；
+ * ③ 章名（未选中＝整册）与勾选计数；④ 三枚操作钮——审核成功／重新梳理／整章重新梳理。
  */
 function ExerciseSidePane() {
   const domains = useKpReviewStore((s) => s.domains);
   const domainId = useKpReviewStore((s) => s.domainId);
   const courseId = useKpReviewStore((s) => s.courseId);
-  const progress = useKpReviewStore((s) => s.progress);
+  const bookId = useKpReviewStore((s) => s.bookId);
+  const draft = useKpReviewStore((s) => s.draft);
   const exercise = useKpReviewStore((s) => s.exercise);
+  const selectedKey = useKpReviewStore((s) => s.selectedKey);
   const targetId = useKpReviewStore((s) => s.exerciseTargetId);
-  const outlineEmpty = useKpReviewStore((s) => s.outlineEmpty);
+  const selectedCount = useKpReviewStore((s) => s.exerciseSelected.length);
+  const selectScope = useKpReviewStore((s) => s.exerciseSelectScope);
   const inFlightBatch = useKpReviewStore((s) => s.inFlightBatch);
   const job = useKpReviewStore((s) => s.job);
   const setTarget = useKpReviewStore((s) => s.setExerciseTarget);
+  const outline = useKpReviewStore((s) => s.submitExerciseOutline);
+  const curate = useKpReviewStore((s) => s.submitExerciseCuration);
+  const confirmSelection = useKpReviewStore((s) => s.confirmExerciseSelection);
+  const selectItems = useKpReviewStore((s) => s.selectExerciseItems);
+  const setSelectScope = useKpReviewStore((s) => s.setExerciseSelectScope);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<'auto' | 'manual'>('auto');
+  const [dialogTarget, setDialogTarget] = useState('');
 
   const course = domains.find((row) => row.domain_id === domainId)
     ?.courses.find((row) => row.course_id === courseId) ?? null;
   const textbooks = textbooksOf(course);
   const busy = job?.phase === 'running' || Boolean(inFlightBatch);
-  const done = exercise?.done === true && !busy;
-  const items = exercise?.items ?? [];
-  const standaloneFixed = items.length > 0 && exercise?.kind === 'standalone';
-  const mode = exercise?.kind ?? (targetId ? 'companion' : 'standalone');
-  const effectiveTarget = exercise?.target_book_id ?? targetId;
-  const targetLabel = bookLabelOf(domains, effectiveTarget) || effectiveTarget || '';
-  const targetInCourse = Boolean(bookLabelOf(domains, effectiveTarget));
-  const targetStage = stageOfBook(progress.get(courseId ?? '')?.get(effectiveTarget ?? ''), 'textbook');
-  const unmatched = exercise?.unmatched ?? [];
+  const effectiveTarget = targetId !== null ? targetId : (exercise?.target_book_id ?? '');
+  const kind = exerciseSolutionKindOf(exercise, effectiveTarget);
+
+  const chapterRow = selectedKey ? draft.find((row) => row.key === selectedKey) : undefined;
+  // 与左栏同一枚清洗：库里目录行带引导点与页尾时，详情也只显示净名
+  const chapterName = chapterRow ? outlineDisplayTitles(chapterRow.name).join(' ') : '整册';
+
+  const openDialog = () => {
+    setDialogMode('auto');
+    setDialogTarget(effectiveTarget);
+    setDialogOpen(true);
+  };
+  const submitDialog = () => {
+    setDialogOpen(false);
+    if (dialogMode === 'auto') void outline();
+    else void setTarget(dialogTarget);
+  };
 
   return (
-    <div data-testid="exercise-side" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <Space size={6} wrap>
-        <Tag
-          data-testid="exercise-mode"
-          data-kind={mode}
-          color={mode === 'companion' ? 'blue' : 'default'}
-        >
-          {mode === 'companion'
-            ? `配套：${targetLabel || '未指定目标教材'}${targetInCourse ? '' : '（不在本课程）'}`
-            : '独立'}
-        </Tag>
-        <Tag data-testid="exercise-done" data-done={done} color={done ? 'success' : 'default'}>
-          {done ? '题目已齐' : '题目未齐'}
-        </Tag>
-      </Space>
-      <Text type="secondary" style={{ fontSize: 12 }} data-testid="exercise-stats">
-        {`题行 ${items.length} · 题包 ${exercise?.packs ?? 0} · 待重解析 ${exercise?.pending_reparse ?? 0}`}
-      </Text>
-      <div>
-        <div style={{ marginBottom: 4 }}>
-          <Text type="secondary" style={{ fontSize: 12 }}>配套对象</Text>
-        </div>
+    <div data-testid="exercise-side" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Tag
+        data-testid="exercise-kind"
+        data-kind={kind}
+        color={kind === 'companion' ? 'blue' : 'default'}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        {EXERCISE_SOLUTION_KIND_LABEL[kind]}
+      </Tag>
+      {/* 纵向 flex 默认拉伸子项：显式按内容宽收，尺寸与下方三枚操作钮同档 */}
+      <Button
+        size="small"
+        data-testid="exercise-outline"
+        style={{ alignSelf: 'flex-start' }}
+        disabled={busy || !bookId}
+        onClick={openDialog}
+      >
+        重新生成目录
+      </Button>
+      <div data-testid="exercise-chapter" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+        <Text strong style={{ fontSize: 13 }}>{chapterName}</Text>
+        {/* 范围下拉（2026-11-24 用户令）：快捷勾选按本章（默认）或全本取题，章名与计数同一把范围尺 */}
         <Select
+          aria-label="勾选范围"
+          data-testid="exercise-select-scope"
+          value={selectScope}
           size="small"
-          aria-label="配套对象"
-          data-testid="exercise-target"
-          style={{ width: '100%' }}
-          value={targetId ?? ''}
-          disabled={standaloneFixed || busy}
-          onChange={(value: string) => setTarget(value === '' ? null : value)}
-          options={[
-            { value: '', label: '独立（不配教材）' },
-            ...textbooks.map((book) => ({
-              value: book.book_id,
-              label: `${book.label}${stageOfBook(progress.get(courseId ?? '')?.get(book.book_id), 'textbook') === 'done' ? '' : '（未整本确认）'}`,
-            })),
-          ]}
+          style={{ width: 72 }}
+          disabled={busy || !bookId}
+          onChange={(value: ExerciseSelectScope) => setSelectScope(value)}
+          options={EXERCISE_SCOPE_OPTIONS}
         />
-        {standaloneFixed && (
-          <Text type="secondary" style={{ fontSize: 12 }} data-testid="exercise-target-fixed">
-            本书已按独立模式成行；改配套需整本重解析。
-          </Text>
-        )}
-        {mode === 'companion' && effectiveTarget && targetStage !== 'done' && (
-          <Text type="warning" style={{ fontSize: 12 }} data-testid="exercise-target-warning">
-            目标教材尚未整本确认，提交会被拒绝。
-          </Text>
-        )}
+        <Text type="secondary" style={{ fontSize: 12 }}>已选 {selectedCount} 题</Text>
       </div>
-      {items.length === 0 && outlineEmpty && (
-        <Text type="secondary" style={{ fontSize: 12 }} data-testid="exercise-need-outline">
-          这本书还没有目录行：先在左栏「匹配目录」。
-        </Text>
-      )}
-      {unmatched.length > 0 && (
-        <div data-testid="exercise-unmatched">
-          <Text strong style={{ fontSize: 12 }}>{`${unmatched.length} 条解答未对上题目（未入库）`}</Text>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
-            {unmatched.map((row, index) => {
-              const pages = (row.source_pages ?? []).filter((page) => Number.isInteger(page));
-              const where = pages.length > 0 ? ` · 第 ${pages.join('、')} 页` : '';
-              return (
-                <Text
-                  key={`${row.item_no}-${index}`}
-                  data-testid="exercise-unmatched-item"
-                  type="secondary"
-                  style={{ fontSize: 12 }}
-                >
-                  {`${row.item_no || '（未编号）'}${where} · ${row.reason}`}
-                </Text>
-              );
-            })}
+      <Space size={4} wrap data-testid="exercise-quick-select">
+        {EXERCISE_QUICK_SELECT.map(({ preset, label }) => (
+          <Button
+            key={preset}
+            size="small"
+            data-testid={`exercise-quick-${preset}`}
+            disabled={busy || !bookId}
+            onClick={() => selectItems(preset)}
+          >
+            {label}
+          </Button>
+        ))}
+      </Space>
+      <Space size={8} wrap>
+        <Button
+          size="small"
+          type="primary"
+          data-testid="exercise-confirm"
+          disabled={busy || !bookId}
+          onClick={() => void confirmSelection()}
+        >
+          审核成功
+        </Button>
+        <Button
+          size="small"
+          data-testid="exercise-recurate"
+          disabled={busy || !bookId}
+          onClick={() => void curate('selected')}
+        >
+          重新梳理
+        </Button>
+        <Button
+          size="small"
+          data-testid="exercise-recurate-chapter"
+          disabled={busy || !bookId || !chapterRow}
+          onClick={() => void curate('chapter')}
+        >
+          整章重新梳理
+        </Button>
+      </Space>
+      {dialogOpen && (
+        <Modal
+          open
+          title="重新生成目录"
+          okText={dialogMode === 'auto' ? '自动生成' : '选定目录'}
+          cancelText="取消"
+          onOk={submitDialog}
+          onCancel={() => setDialogOpen(false)}
+          destroyOnHidden
+        >
+          <div data-testid="exercise-outline-dialog" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Radio.Group value={dialogMode} onChange={(event) => setDialogMode(event.target.value)}>
+              <Radio data-testid="exercise-outline-auto" value="auto">自动生成</Radio>
+              <Radio data-testid="exercise-outline-manual" value="manual">手动选择生成</Radio>
+            </Radio.Group>
+            {dialogMode === 'manual' && (
+              <Select
+                aria-label="手动选择目录"
+                data-testid="exercise-target"
+                style={{ width: '100%' }}
+                value={dialogTarget}
+                onChange={(value: string) => setDialogTarget(value)}
+                options={[
+                  { value: '', label: '不匹配目录（独立梳理）' },
+                  ...textbooks.map((book) => ({ value: book.book_id, label: book.label })),
+                ]}
+              />
+            )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
@@ -1578,7 +1724,6 @@ export default function KpReview() {
       </div>
       <PickerRow />
       <ActionRow />
-      <JobProgressLine />
       {error && (
         <Alert
           type="warning"
@@ -1598,7 +1743,7 @@ export default function KpReview() {
         {bookKind === 'exercise' ? (
           <>
             <Splitter.Panel defaultSize={BODY_DEFAULT_PX} min={BODY_MIN_PX}>
-              <Card size="small" title="题目" data-testid="exercise-card" style={{ ...paneInPanelStyle, minWidth: 0 }}>
+              <Card size="small" title="正文" data-testid="exercise-card" style={{ ...paneInPanelStyle, minWidth: 0 }}>
                 <ExercisePane />
               </Card>
             </Splitter.Panel>
@@ -1607,7 +1752,7 @@ export default function KpReview() {
               min={DETAIL_MIN_PX}
               collapsible={{ start: true, end: true, showCollapsibleIcon: true }}
             >
-              <Card size="small" title="习题集" data-testid="exercise-side-card" style={paneInPanelStyle}>
+              <Card size="small" title="详情" data-testid="exercise-side-card" style={paneInPanelStyle}>
                 <ExerciseSidePane />
               </Card>
             </Splitter.Panel>

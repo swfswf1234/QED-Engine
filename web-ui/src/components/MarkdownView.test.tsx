@@ -22,6 +22,18 @@ describe('MarkdownView（原始文档对照渲染）', () => {
     expect(screen.getByText(/\\frac\{a\}/)).toBeInTheDocument();
   });
 
+  it('未闭合的开 `$$` → 按文本降级，不生成 KaTeX 报错块', () => {
+    const { container } = render(<MarkdownView markdown={'提示 $x$ 如上。\n\n$$\n'} />);
+    expect(container.querySelector('.katex-error')).toBeNull();
+    expect(screen.getByText(/提示/)).toBeInTheDocument();
+  });
+
+  it('公式块内套 `\\(…\\)` 定界符 → 剥离后照常排版', () => {
+    const { container } = render(<MarkdownView markdown={'$$\n\\(|f(x)| \\leqslant 1\\)\n$$'} />);
+    expect(container.querySelector('.katex-display')).not.toBeNull();
+    expect(container.querySelector('.katex-error')).toBeNull();
+  });
+
   it('行内公式 $x^2$ 渲染', () => {
     const { container } = render(<MarkdownView markdown={'函数 $f(x)=x^2$ 是连续的。'} />);
     expect(container.querySelector('.katex')).not.toBeNull();

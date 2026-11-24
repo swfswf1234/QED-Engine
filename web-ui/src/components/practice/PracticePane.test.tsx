@@ -44,13 +44,32 @@ const ROW: QuestionRow = {
   meta: {}, retired: false, created_at: '', updated_at: '',
 };
 
+/** 梳理屏同步进来的闪卡（`source_ref.node_id` 是「已梳」判据；题面已带章名＋题号） */
+const CURATED: QuestionRow = {
+  question_id: 'q-ex1', course_id: 'ma', kp_id: null, kind: 'flashcard', question_type: null,
+  stem: '第1章 实数 1.\n\n证明 $\\sqrt{2}$ 不是有理数。', options: null,
+  answer_back: '反设 $\\sqrt{2}=p/q$，奇偶性矛盾。', difficulty: 'medium', kp_type: null,
+  source_kind: 'textbook_chapter', book_ref: 'b05', answer_source: 'same_page',
+  source_ref: { node_id: 'afx-q1', label: '1', chapter_name: '第1章 实数', page_start: 30, page_end: 30 },
+  gen_batch: '', model_ref: '', meta: {}, retired: false, created_at: '', updated_at: '',
+};
+const CURATED_B: QuestionRow = {
+  ...CURATED,
+  question_id: 'q-ex2',
+  book_ref: 'b07',
+  stem: '第2章 数列极限 5.\n\n求 $\\lim_{n\\to\\infty} 1/n$。',
+  source_ref: { node_id: 'afx-q2', label: '5', chapter_name: '第2章 数列极限', page_start: 51, page_end: 51 },
+};
+
 const calls: string[] = [];
 let posted: Record<string, unknown> | null = null;
+let attemptPost: Record<string, unknown> | null = null;
 let questionRows: QuestionRow[] = [ROW];
 
 beforeEach(() => {
   calls.length = 0;
   posted = null;
+  attemptPost = null;
   questionRows = [ROW];
   usePracticeStore.setState({
     courseId: null, sourceBooks: [], sourceBookId: null, answerBookId: null,
@@ -62,6 +81,17 @@ beforeEach(() => {
     calls.push(`${init?.method ?? 'GET'} ${url}`);
     if (url.includes('/learn/question-books')) return jsonResponse(BOOKS);
     if (url.includes('/pages/')) return jsonResponse(PAGE);
+    if (url.includes('/learn/attempts') && init?.method === 'POST') {
+      attemptPost = JSON.parse(String(init.body));
+      return jsonResponse({
+        attempt_id: 1, question_id: 'q-ex1', is_correct: true, method: 'self', judge_note: '',
+        score_trend: 'new', resolved: false, answered_at: '', expected_answer: null, explanation: null,
+        review: {
+          target_kind: 'question', target_id: 'q-ex1', kp_type: null,
+          interval_index: 1, due_at: '', next_due_at: '',
+        },
+      });
+    }
     if (url.includes('/learn/questions') && init?.method === 'POST') {
       posted = JSON.parse(String(init.body));
       return jsonResponse({
@@ -126,5 +156,44 @@ describe('练习面题源工作区 PracticePane（课级全量）', () => {
     expect(screen.getByText('归属 kp-c1')).toBeInTheDocument();
     // kp_id 为空的课级题不补占位标签
     expect(screen.getAllByText(/归属/)).toHaveLength(1);
+  });
+
+  it('已梳习题按书／章分组且与本课题分离；两枚筛选只改本区', async () => {
+    questionRows = [ROW, CURATED, CURATED_B];
+    render(<PracticePane courseId="ma" />);
+    expect(await screen.findByText('本课题（1）')).toBeInTheDocument();
+    expect(screen.getByText('已梳习题（2/2）')).toBeInTheDocument();
+    expect(screen.getByTestId('curated-group-第1章 实数')).toBeInTheDocument();
+    expect(screen.getByTestId('curated-group-第2章 数列极限')).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '已梳书' }));
+    fireEvent.click(await screen.findByText('教材·b05'));
+    await waitFor(() => expect(screen.getByText('已梳习题（1/2）')).toBeInTheDocument());
+    expect(screen.queryByTestId('curated-group-第2章 数列极限')).not.toBeInTheDocument();
+    expect(screen.getByText('本课题（1）')).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '已梳章' }));
+    fireEvent.click(await screen.findByRole('option', { name: '第1章 实数' }));
+    await waitFor(() => expect(screen.getByText('已梳习题（1/2）')).toBeInTheDocument());
+  });
+
+  it('已梳闪卡就地自评：翻开看题解、记得走自评腿并回显判定', async () => {
+    questionRows = [CURATED];
+    render(<PracticePane courseId="ma" />);
+    expect(await screen.findByText('已梳习题（1/1）')).toBeInTheDocument();
+    fireEvent.click(await screen.findByText('翻开背文'));
+    await waitFor(() => expect(screen.getByTestId('curated-question-q-ex1').textContent).toContain('奇偶性矛盾'));
+    // antd 会在两个汉字之间自动补空格（「记 得」）
+    fireEvent.click(screen.getByRole('button', { name: /记\s*得/ }));
+    await waitFor(() => expect(attemptPost).toMatchObject({
+      question_id: 'q-ex1', self_result: 'correct', origin: 'new',
+    }));
+    expect(await screen.findByText('已记住')).toBeInTheDocument();
+  });
+
+  it('无已梳习题＝本区出空态指引，本课题照常', async () => {
+    render(<PracticePane courseId="ma" />);
+    expect(await screen.findByText(/还没有已梳习题/)).toBeInTheDocument();
+    expect(screen.getByText('本课题（1）')).toBeInTheDocument();
   });
 });

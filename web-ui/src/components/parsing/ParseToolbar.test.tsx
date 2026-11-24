@@ -150,6 +150,48 @@ describe('ParseToolbar 四行重排（§8 蓝图 D4）', () => {
     await waitFor(() => expect(capture.body).toEqual({ book_id: 'b1', pages: [1] }));
   });
 
+  it('有框图草稿→点解析本页先提交 structure，失败则中止且不发 parse-jobs', async () => {
+    const capture: { body?: unknown } = {};
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const m = (init?.method ?? 'GET').toUpperCase();
+      if (m === 'PUT' && url.includes('/structure')) {
+        capture.body = JSON.parse(String(init?.body));
+        return Promise.resolve(json([]));
+      }
+      if (m === 'POST' && url.includes('/parse-jobs')) {
+        return Promise.resolve(json({ id: 'j1', status: 'queued', progress: { parsed: 0, total: 1 } }));
+      }
+      if (url.includes('/parse-jobs/j1')) return Promise.resolve(json({ id: 'j1', status: 'completed', progress: { parsed: 1, total: 1 } }));
+      if (/\/books\/b1(\?|$)/.test(url)) return Promise.resolve(json(mkBook()));
+      if (url.includes('/pages/1')) return Promise.resolve(json({ page_no: 1, blocks: [] }));
+      return Promise.reject(new TypeError(`no route: ${m} ${url}`));
+    });
+    useParsingStore.setState({ regionDraft: { added: [[1, 2, 3, 4]], deleted: [], merged: [] } });
+    mount();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '解析本页' }));
+    await clickConfirm(user);
+    await waitFor(() => expect(capture.body).toEqual({ adds: [[1, 2, 3, 4]], deletes: [], merges: [] }));
+    expect(useParsingStore.getState().regionDraft).toEqual({ added: [], deleted: [], merged: [] });
+  });
+
+  it('structure 提交失败→jobError 提示且 parse-jobs 未发', async () => {
+    let posted = false;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const m = (init?.method ?? 'GET').toUpperCase();
+      if (m === 'PUT' && url.includes('/structure')) return Promise.resolve(json({ detail: '无生效版本' }, 404));
+      if (m === 'POST' && url.includes('/parse-jobs')) { posted = true; return Promise.resolve(json({ id: 'j1' })); }
+      return Promise.reject(new TypeError(`no route: ${m} ${url}`));
+    });
+    useParsingStore.setState({ regionDraft: { added: [[1, 2, 3, 4]], deleted: [], merged: [] } });
+    mount();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '解析本页' }));
+    await clickConfirm(user);
+    await waitFor(() => expect(useParsingStore.getState().jobError).toMatch(/结构意图提交失败/));
+    expect(posted).toBe(false);
+  });
+
   it('已解析页→文案「重新解析本页」且确认文案含覆盖警示', async () => {
     useParsingStore.setState({ pages: mkPages(true) });
     mount();

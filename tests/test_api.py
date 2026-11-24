@@ -1956,7 +1956,7 @@ def test_axiom_sync_books_axiom_offline_maps_503(monkeypatch):
 
 
 def test_axiom_sync_books_real_tracker_shape(monkeypatch):
-    """真实 8901 形状（E2E 暴露）：书籍字段为 file_path、知识行 domain_id 可为 None → payload file_path 取真值、domain 回退空串。"""
+    """真实 8901 形状（E2E 暴露）：书籍字段为 file_path、知识行 domain_id 可为 None、书行不带 roles → payload file_path 取真值、domain 回退空串、roles 为空数组不造默认角色。"""
 
     knowledge_rows = [{"knowledge_id": "kt-mathanalysis-1", "domain_id": None, "course_id": "math_analysis"}]
     details = {
@@ -1981,6 +1981,7 @@ def test_axiom_sync_books_real_tracker_shape(monkeypatch):
         assert body[0]["file_path"] == "raw/math-advanced/math_analysis/rudin_41ed7e1e.pdf"
         assert body[0]["domain_id"] == ""
         assert body[0]["course_id"] == "math_analysis"
+        assert body[0]["roles"] == []
         return httpx.Response(200, json={"synced": 1, "updated": 0, "books": []})
 
     client = _client(
@@ -2253,7 +2254,17 @@ def test_kp_passthrough_is_a_verbatim_mirror_of_8902(monkeypatch):
         "GET /api/v1/books/b05/kp": (
             200,
             {"book_id": "b05", "in_flight_batch": None,
-             "nodes": [{"node_id": "afkp-1", "name": "一致收敛的判别法"}], "review_flags": []},
+             "nodes": [{"node_id": "afkp-1", "name": "一致收敛的判别法"}], "review_flags": [],
+             "exercise": {
+                 "kind": "companion", "target_book_id": "b05", "packs": 1, "pending_reparse": 0,
+                 "unmatched": [], "done": False,
+                 "items": [{
+                     "node_id": "afkp-9", "item_no": "1", "parent_id": "afkp-1",
+                     "pair_state": "missing", "pair_reason": "解答缺失",
+                     "verify_state": "done", "verify_verdict": "suspect",
+                     "verify_note": "解答从第 2 题起，与题面不对应",
+                 }],
+             }},
         ),
         "PATCH /api/v1/kp/nodes/afkp-1": (
             200, {"node_id": "afkp-1", "summary": "改过的摘要", "rev": 2}
@@ -2332,6 +2343,12 @@ def test_kp_passthrough_is_a_verbatim_mirror_of_8902(monkeypatch):
     assert (accepted.status_code, accepted.json()["gen_batch"]) == (202, "afkp-2f1c")
     assert progress.json()["counts"] == {"draft": 0, "candidate": 18}
     assert workspace.json()["nodes"][0]["name"] == "一致收敛的判别法"
+    assert workspace.json()["exercise"]["items"][0] == {
+        "node_id": "afkp-9", "item_no": "1", "parent_id": "afkp-1",
+        "pair_state": "missing", "pair_reason": "解答缺失",
+        "verify_state": "done", "verify_verdict": "suspect",
+        "verify_note": "解答从第 2 题起，与题面不对应",
+    }
     assert patched.json()["rev"] == 2
     assert confirmed.json()["missing"] == []
     assert narrative_written.json()["content"] == "第一节先讲一致收敛的判别法。"

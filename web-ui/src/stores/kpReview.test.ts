@@ -23,10 +23,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { message } from 'antd';
 import { mockFetch } from '../test/setup';
 import {
-  COVER_PAGE, DISABLED_LEGS, EXERCISE_STATUS_LABEL, KP_JOB_MAX_POLLS, KP_JOB_POLL_MS, KP_REVIEW_NOTE_MAX_LEN,
+  COVER_PAGE, DISABLED_LEGS, EXERCISE_SOLUTION_KIND_LABEL, EXERCISE_VERIFY_COLOR, EXERCISE_VERIFY_LABEL,
+  KP_JOB_MAX_POLLS, KP_JOB_POLL_MS, KP_REVIEW_NOTE_MAX_LEN,
   MERGE_MIN_DONE_BOOKS, addLocalNode, bodyCutOf, bodyTailOf, bookLabelOf, booksOf, buildDraft, catalogOf, chapterAncestorOf, chapterRowOf,
   countDoneBooks,
-  cutBody, exerciseBooksOf, exercisePackSections, normKey,
+  cutBody, exerciseBooksOf, exerciseChapterView, exerciseDisplayNumbers, exercisePackSections, exercisePendingItems, exercisePracticeReady, exerciseSolutionKindOf, exerciseVerifyOf, normKey,
   pageOrderedDraft, parseLitOf, pickDefaultBook,
   pickDefaultCourse, progressOfKpNodes, sectionStatsOf, siblingRowsOf, stageOfBook, textbooksOf,
   undeclaredKindCount, useKpReviewStore, validateLocalTree,
@@ -1620,12 +1621,158 @@ describe('缓冲类型面（页面按这些字段消费，改名即断）', () =
   });
 });
 
-describe('习题集面（REQ-158：两框分记・题包三值・整本解析与选中重解析）', () => {
-  it('题包状态三值只有三句中文：AF 键名不上屏，也不反译成别的词', () => {
-    expect(EXERCISE_STATUS_LABEL).toEqual({
-      complete: '题解齐', problem_only: '仅题面', source_missing: '题面未取到',
+describe('习题集面（2026-11-16 用户令：目录｜正文｜详情三部分・待梳理三分区・三枚操作钮）', () => {
+  it('类别三值：有目标＝习题集解+教材习题；无目标有题行＝习题集本身；其余＝其他类别', () => {
+    expect(EXERCISE_SOLUTION_KIND_LABEL).toEqual({
+      companion: '习题集解+教材习题', self_collection: '习题集本身', other: '其他类别',
     });
-    expect(Object.keys(EXERCISE_STATUS_LABEL)).toHaveLength(3);
+    expect(exerciseSolutionKindOf(null, '')).toBe('other');
+    expect(exerciseSolutionKindOf(EXERCISE_READING, '')).toBe('self_collection');
+    expect(exerciseSolutionKindOf(EXERCISE_READING, 'b05')).toBe('companion');
+    const empty = { ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0 };
+    expect(exerciseSolutionKindOf(empty, '')).toBe('other');
+    expect(exerciseSolutionKindOf(empty, 'b05')).toBe('companion');
+  });
+
+  it('审核四态映射（`KA-70`）：唯一文案／色值表；failed 记「审核失败」，未判与域外结论不给值', () => {
+    expect(EXERCISE_VERIFY_LABEL).toEqual({ ok: '确认', suspect: '存疑', reject: '否认', failed: '审核失败' });
+    expect(EXERCISE_VERIFY_COLOR).toMatchObject({ ok: 'success', suspect: 'warning', reject: 'error' });
+    expect(EXERCISE_VERIFY_COLOR.failed).toBeUndefined();
+    const base = EXERCISE_READING.items[0];
+    expect(exerciseVerifyOf({ ...base, verify_state: 'done', verify_verdict: 'ok' })).toBe('ok');
+    expect(exerciseVerifyOf({ ...base, verify_state: 'done', verify_verdict: 'suspect' })).toBe('suspect');
+    expect(exerciseVerifyOf({ ...base, verify_state: 'done', verify_verdict: 'reject' })).toBe('reject');
+    expect(exerciseVerifyOf({ ...base, verify_state: 'failed', verify_verdict: 'ok' })).toBe('failed');
+    expect(exerciseVerifyOf({ ...base, verify_state: '', verify_verdict: 'ok' })).toBeNull();
+    expect(exerciseVerifyOf({ ...base, verify_state: 'done', verify_verdict: 'mismatch' })).toBeNull();
+    expect(exerciseVerifyOf({ ...base, verify_state: 'done' })).toBeNull();
+  });
+
+  it('快捷勾选：全部／成功／存疑／否认／审核失败按徽章读数整批替换勾选并记筛选组；零命中可见拒绝、不动现有勾选与筛选', async () => {
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(store().selectExerciseItems('suspect')).toBe(0);
+    expect(store().jobError).toContain('存疑');
+    expect(store().exerciseSelected).toEqual([]);
+    expect(store().exerciseVerifyFilter).toBeNull();
+
+    await open(
+      {
+        tree: exerciseTree(),
+        exerciseOf: {
+          b08: {
+            ...EXERCISE_READING,
+            items: [
+              { ...EXERCISE_READING.items[0], verify_state: 'done', verify_verdict: 'ok' },
+              { ...EXERCISE_READING.items[1], verify_state: 'done', verify_verdict: 'suspect' },
+              { ...EXERCISE_READING.items[2], verify_state: 'done', verify_verdict: 'reject' },
+              { ...EXERCISE_READING.items[3], verify_state: 'failed' },
+            ],
+          },
+        },
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(store().selectExerciseItems('ok')).toBe(1);
+    expect(store().exerciseSelected).toEqual(['afx-q1']);
+    expect(store().exerciseVerifyFilter).toBe('ok');
+    expect(store().selectExerciseItems('suspect')).toBe(1);
+    expect(store().exerciseSelected).toEqual(['afx-q2']);
+    expect(store().exerciseVerifyFilter).toBe('suspect');
+    expect(store().selectExerciseItems('reject')).toBe(1);
+    expect(store().exerciseSelected).toEqual(['afx-q3']);
+    expect(store().selectExerciseItems('failed')).toBe(1);
+    expect(store().exerciseSelected).toEqual(['afx-q4']);
+    expect(store().selectExerciseItems('all')).toBe(4);
+    expect(store().exerciseSelected).toEqual(['afx-q1', 'afx-q2', 'afx-q3', 'afx-q4']);
+    expect(store().exerciseVerifyFilter).toBeNull();
+
+    // 退出筛选的入口：待梳理视图与选章（筛选只服务当前章／整册这轮查看）
+    store().selectExerciseItems('suspect');
+    store().selectExercisePending();
+    expect(store().exerciseVerifyFilter).toBeNull();
+    expect(store().exercisePendingView).toBe(true);
+    store().selectExercisePending();
+    store().selectExerciseItems('suspect');
+    await store().selectNode('kp:afkp-c1');
+    expect(store().exerciseVerifyFilter).toBeNull();
+  });
+
+  it('题库供给判据：后台整体展示全部题，课后练习只收人工确认（2026-11-20 用户令三步链）', () => {
+    // 第三步＝确认这道题（切分／题目／题解都对）；课后练习只吃确认过的
+    const items = [
+      { ...EXERCISE_READING.items[0], confirmed: 1 },
+      { ...EXERCISE_READING.items[1], confirmed: 0 },
+      { ...EXERCISE_READING.items[2], confirmed: 0 },
+      { ...EXERCISE_READING.items[3], confirmed: 1 },
+    ];
+    const reading = { ...EXERCISE_READING, items };
+    // 后台整体展示＝全量题行都在（不是只铺确认过的），供给判据只决定「进不进课后练习」
+    expect(reading.items).toHaveLength(4);
+    // 后台＝全量（已梳理 + 待梳理都在屏上，题框不得因确认态被藏）
+    expect(items.filter((item) => exercisePracticeReady(item) !== null)).toHaveLength(2);
+    expect(items.filter((item) => exercisePracticeReady(item) !== null).map((i) => i.node_id))
+      .toEqual(['afx-q1', 'afx-q4']);
+    // 未确认＝null（且不是 false：调用方据此区分「未确认」与「已确认但缺解」）
+    expect(exercisePracticeReady(items[1])).toBeNull();
+    // 已确认但题包缺解答＝false（不入库，与服务端 `has_solution()` 同律）
+    expect(exercisePracticeReady({ ...items[0], status: 'problem_only' })).toBe(false);
+    expect(exercisePracticeReady({ ...items[0], status: 'source_missing' })).toBe(false);
+    expect(exercisePracticeReady(items[0])).toBe(true);
+  });
+
+  it('待梳理平铺：一层章挂不上的题行全进待梳理（2026-11-17 用户令：单标题、无子标题）', () => {
+    const draft = buildDraft(kpNodes('b08'));
+    const items = exercisePendingItems(draft, {
+      ...EXERCISE_READING,
+      items: [
+        EXERCISE_READING.items[0],
+        { ...EXERCISE_READING.items[1], parent_id: 'zzz-悬空' },
+        { ...EXERCISE_READING.items[2], parent_id: null },
+        { ...EXERCISE_READING.items[3], parent_id: 'afkp-c1s1' },
+      ],
+    });
+    expect(items.map((item) => item.node_id)).toEqual(['afx-q2', 'afx-q3', 'afx-q4']);
+    expect(exercisePendingItems(draft, null)).toEqual([]);
+  });
+
+  it('勾选与待梳理视图：点框切换勾选、点标题清章选并只铺悬空题、再点取消、重新选章退出视图', async () => {
+    await open(
+      {
+        tree: exerciseTree(),
+        exerciseOf: {
+          b08: {
+            ...EXERCISE_READING,
+            items: [
+              EXERCISE_READING.items[0],
+              { ...EXERCISE_READING.items[1], parent_id: 'zzz-悬空' },
+            ],
+          },
+        },
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    store().toggleExerciseItem('afx-q1');
+    expect(store().exerciseSelected).toEqual(['afx-q1']);
+    store().toggleExerciseItem('afx-q1');
+    expect(store().exerciseSelected).toEqual([]);
+
+    await store().selectNode('kp:afkp-c1');
+    expect(store().selectedKey).toBe('kp:afkp-c1');
+    store().selectExercisePending();
+    expect(store().exercisePendingView).toBe(true);
+    expect(store().selectedKey).toBeNull();
+    store().selectExercisePending();
+    expect(store().exercisePendingView).toBe(false);
+
+    store().selectExercisePending();
+    store().toggleExerciseItem('afx-q1');
+    expect(store().exercisePendingView).toBe(false);
+    store().selectExercisePending();
+    await store().selectNode('kp:afkp-c2');
+    expect(store().exercisePendingView).toBe(false);
   });
 
   it('题包正文按二级标题切三段：`# 题号` 行与字段外的行都不进任何一段', () => {
@@ -1635,6 +1782,21 @@ describe('习题集面（REQ-158：两框分记・题包三值・整本解析与
       source: '第 2 页 习题 1',
     });
     expect(exercisePackSections('# 2\n\n## 题目\n只题面\n')).toEqual({ problem: '只题面', solution: '', source: '' });
+  });
+
+  it('题包开标记掉在上一节末尾（AF 实况形态）：悬空 `$$` 归下一节，解答公式照常成块', () => {
+    const pack = '# 【424】\n\n## 题目\n\n【424】 求极限。\n\n$$\n\n## 解答\n\n\\begin{array}{r l} \\text {解} & x \\end{array}\n$$\n\n## 来源\np.46\n';
+    const sections = exercisePackSections(pack);
+    expect(sections.problem).toBe('【424】 求极限。');
+    expect(sections.solution.startsWith('$$')).toBe(true);
+    expect(sections.solution).toContain('\\begin{array}');
+    expect(sections.source).toBe('p.46');
+
+    // 配平的题包不许动：题目自带完整公式块时归题目段
+    const balanced = '# 3\n\n## 题目\n\n$$\nE=mc^2\n$$\n\n## 解答\n好\n';
+    const kept = exercisePackSections(balanced);
+    expect(kept.problem).toBe('$$\nE=mc^2\n$$');
+    expect(kept.solution).toBe('好');
   });
 
   it('书籍框只列已声明种类的书（教材＋习题集同框、未声明种类单独计数）', () => {
@@ -1712,13 +1874,169 @@ describe('习题集面（REQ-158：两框分记・题包三值・整本解析与
     expect(store()).toMatchObject({ bookKind: 'exercise', bookId: 'b08', exerciseBookId: 'b08', textbookId: null });
   });
 
-  it('配套模式进场＝目标教材回填到人工选择位（整本解析按它上送）', async () => {
+  it('配套模式进场＝目标教材回填；左栏当场改读目标教材目录（匹配成功即更新）', async () => {
     await open(
-      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING_COMPANION } },
+      {
+        tree: exerciseTree(),
+        exerciseOf: { b08: EXERCISE_READING_COMPANION },
+        b05: kpNodes('b05').map((row) => ({ ...row, name: `目标:${row.name}` })),
+      },
       { course: 'ma', book: 'b08' },
     );
     expect(store().exercise?.kind).toBe('companion');
     expect(store().exerciseTargetId).toBe('b05');
+    expect(store().draft[0].name).toBe('目标:第1章 实数');
+    expect(structuralReads()).toContain(`GET ${API_BASE}/books/b05/kp`);
+  });
+
+  it('手动选择目录：选中即重读目标教材目录，清空回本书目录（左栏随选择即换）', async () => {
+    await open(
+      {
+        tree: exerciseTree(),
+        exerciseOf: { b08: EXERCISE_READING },
+        b05: kpNodes('b05').map((row) => ({ ...row, name: `目标:${row.name}` })),
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(store().draft[0].name).toBe('第1章 实数');
+
+    await store().setExerciseTarget('b05');
+    expect(store().exerciseTargetId).toBe('b05');
+    expect(store().draft[0].name).toBe('目标:第1章 实数');
+    expect(exerciseSolutionKindOf(store().exercise, 'b05')).toBe('companion');
+
+    await store().setExerciseTarget('');
+    expect(store().exerciseTargetId).toBe('');
+    expect(store().draft[0].name).toBe('第1章 实数');
+    expect(exerciseSolutionKindOf(store().exercise, '')).toBe('self_collection');
+  });
+
+  it('习题面目录只一层章：第二层整棵撤下，题行按父链归到留下的章（2026-11-13 用户令）', async () => {
+    await open(
+      {
+        tree: exerciseTree(),
+        exerciseOf: {
+          b08: {
+            ...EXERCISE_READING,
+            items: [
+              { ...EXERCISE_READING.items[0], parent_id: 'afkp-c1s1' },
+              { ...EXERCISE_READING.items[1], parent_id: 'afkp-c1s2' },
+              EXERCISE_READING.items[3],
+            ],
+          },
+        },
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(store().draft.map((row) => row.nodeId)).toEqual(['afkp-c1', 'afkp-c2']);
+    expect(store().draft.every((row) => row.depth === 1 && row.parentKey === null)).toBe(true);
+    // 撤下第二层不等于把题丢了：题行归到章，按章筛题仍收得到
+    expect(store().exercise?.items.map((item) => item.parent_id)).toEqual(['afkp-c1', 'afkp-c1', 'afkp-c2']);
+    await store().selectNode('kp:afkp-c1');
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1', 'afx-q2'] }]);
+  });
+
+  it('配套模式＝按教材已梳理的章划分习题：左栏只留目标教材的一层章，题行归到教材章', async () => {
+    await open(
+      {
+        tree: exerciseTree(),
+        exerciseOf: {
+          b08: {
+            ...EXERCISE_READING_COMPANION,
+            items: [
+              { ...EXERCISE_READING.items[0], parent_id: 'afkp-c1s1' },
+              { ...EXERCISE_READING.items[1], parent_id: 'afkp-c2' },
+            ],
+          },
+        },
+        b05: kpNodes('b05'),
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(store().draft.map((row) => row.nodeId)).toEqual(['afkp-c1', 'afkp-c2']);
+    expect(store().exercise?.items.map((item) => item.parent_id)).toEqual(['afkp-c1', 'afkp-c2']);
+    await store().selectNode('kp:afkp-c2');
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{
+      book_id: 'b08', stage: 'exercise', target_book_id: 'b05', retry_node_ids: ['afx-q2'],
+    }]);
+  });
+
+  it('习题面左栏只留章节与习题行：附件名行（other）与知识点行都不进目录（目录只包括章节）', async () => {
+    await open(
+      {
+        tree: exerciseTree(),
+        b08: [
+          kpNode({ node_id: 'afkp-cover', name: '封面', node_kind: 'outline', node_type: 'other', depth: 1, order_hint: 1 }),
+          kpNode({ node_id: 'afkp-c1', name: '第一章 极限', node_kind: 'outline', node_type: 'chapter', depth: 1, order_hint: 2 }),
+          kpNode({ node_id: 'afkp-c1s1', name: '§1 数列', node_kind: 'outline', node_type: 'point', depth: 2, parent_id: 'afkp-c1', order_hint: 3 }),
+          kpNode({ node_id: 'afkp-ans', name: '习题答案', node_kind: 'outline', node_type: 'exercise', depth: 1, order_hint: 4 }),
+        ],
+        exerciseOf: { b08: EXERCISE_READING },
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(store().draft.map((row) => row.nodeId)).toEqual(['afkp-c1', 'afkp-ans']);
+    expect(store().draft.every((row) => row.depth === 1)).toBe(true);
+  });
+
+  it('教材面两层逐字不动：一层章投影只作用于习题面', async () => {
+    await open({ tree: exerciseTree() }, { course: 'ma', book: 'b07' });
+    expect(store().draft.map((row) => row.depth)).toEqual([1, 2, 2, 1]);
+    expect(store().draft.map((row) => row.nodeId)).toEqual(['afkp-c1', 'afkp-c1s1', 'afkp-c1s2', 'afkp-c2']);
+  });
+
+  it('exerciseChapterView：三层孙行归到顶层章；认不到父的题行原样留着（整册视图仍可见）', () => {
+    const rows = buildDraft([
+      ...kpNodes('b08'),
+      kpNode({ node_id: 'afkp-c1s1p1', name: '细目', node_kind: 'outline', node_type: 'point', depth: 3, parent_id: 'afkp-c1s1', order_hint: 9 }),
+    ]);
+    const view = exerciseChapterView(rows, {
+      ...EXERCISE_READING,
+      items: [
+        { ...EXERCISE_READING.items[0], parent_id: 'afkp-c1s1p1' },
+        { ...EXERCISE_READING.items[1], parent_id: 'zzz-认不到' },
+      ],
+    });
+    expect(view.draft.map((row) => row.nodeId)).toEqual(['afkp-c1', 'afkp-c2']);
+    expect(view.exercise?.items.map((item) => item.parent_id)).toEqual(['afkp-c1', 'zzz-认不到']);
+    expect(exerciseChapterView(rows, null)).toEqual({ draft: view.draft, exercise: null });
+  });
+
+  it('exerciseDisplayNumbers：章号＋章内题序（页序与题号自然序），未落章回退原题号', () => {
+    const rows = buildDraft(kpNodes('b08'));
+    const numbers = exerciseDisplayNumbers(rows, {
+      ...EXERCISE_READING,
+      items: [
+        ...EXERCISE_READING.items,
+        { ...EXERCISE_READING.items[0], node_id: 'afx-qx', item_no: '7', parent_id: 'zzz-认不到', page_start: 12, page_end: 12 },
+      ],
+    });
+    expect(numbers.get('afx-q1')).toBe('1、1');
+    expect(numbers.get('afx-q2')).toBe('1、2');
+    expect(numbers.get('afx-q3')).toBe('1、3');
+    expect(numbers.get('afx-q4')).toBe('2、1');
+    expect(numbers.get('afx-qx')).toBe('7');
+    expect(exerciseDisplayNumbers(rows, null).size).toBe(0);
+  });
+
+  it('exerciseDisplayNumbers：中文章号按名取号（第一章→1），章内按页序与题号自然序', () => {
+    const rows = buildDraft([
+      kpNode({ node_id: 'chap-a', name: '第一章 分析引论', node_kind: 'outline', node_type: 'chapter', depth: 1, order_hint: 1, anchors: pages(10, 80) }),
+      kpNode({ node_id: 'chap-b', name: '第二章 一元函数微分学', node_kind: 'outline', node_type: 'chapter', depth: 1, order_hint: 2, anchors: pages(81, 148) }),
+    ]);
+    const numbers = exerciseDisplayNumbers(rows, {
+      kind: 'standalone', target_book_id: null, packs: 0, pending_reparse: 0, unmatched: [], done: false,
+      items: [
+        { node_id: 'q10', item_no: '10', parent_id: 'chap-a', page_start: 20, page_end: 20, status: 'complete', pack: true, confirmed: 0 },
+        { node_id: 'q9', item_no: '9', parent_id: 'chap-a', page_start: 19, page_end: 19, status: 'complete', pack: true, confirmed: 0 },
+        { node_id: 'q1', item_no: '1', parent_id: 'chap-b', page_start: 85, page_end: 85, status: 'complete', pack: true, confirmed: 0 },
+      ],
+    });
+    expect(numbers.get('q9')).toBe('1、1');
+    expect(numbers.get('q10')).toBe('1、2');
+    expect(numbers.get('q1')).toBe('2、1');
   });
 
   it('题包读腿：同题只发一次，正文进缓存；判空文件与缺档都出同一句中文空态', async () => {
@@ -1742,68 +2060,153 @@ describe('习题集面（REQ-158：两框分记・题包三值・整本解析与
     });
   });
 
-  it('勾选规则：确认行不可选（出提示不改勾选集）；全选只并进选得中的行', async () => {
+  it('目录已就绪而零题行＝整本习题批；配套模式随带目标', async () => {
     await open(
-      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
+      {
+        tree: exerciseTree(),
+        exerciseOf: { b08: { ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0, unmatched: [] } },
+      },
       { course: 'ma', book: 'b08' },
     );
-    store().toggleExerciseItem('afx-q4');
-    expect(store().exerciseSelected).toEqual([]);
-    expect(store().notice).toContain('已人工确认');
-    store().clearNotice();
-    store().toggleExerciseItem('afx-q1');
-    store().toggleExerciseItem('afx-q1');
-    expect(store().exerciseSelected).toEqual([]);
-    store().selectAllExerciseItems(['afx-q1', 'afx-q2', 'afx-q4'], true);
-    expect(store().exerciseSelected).toEqual(['afx-q1', 'afx-q2']);
-    store().selectAllExerciseItems(['afx-q1'], false);
-    expect(store().exerciseSelected).toEqual(['afx-q2']);
-  });
-
-  it('整本解析＝`stage: exercise` 整书提交；独立模式不带目标，配套模式随带人工目标', async () => {
-    await open(
-      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
-      { course: 'ma', book: 'b08' },
-    );
-    expect(await store().submitExerciseParse()).toBe(true);
+    expect(store().exerciseOwnOutlineEmpty).toBe(false);
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
     expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise' }]);
-    expect(store().job).toMatchObject({ phase: 'running', stage: 'exercise' });
     store().dismissJob();
 
     await open(
-      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING_COMPANION } },
+      {
+        tree: exerciseTree(),
+        exerciseOf: { b08: { ...EXERCISE_READING_COMPANION, items: [], packs: 0, pending_reparse: 0, unmatched: [] } },
+      },
       { course: 'ma', book: 'b08' },
     );
-    expect(await store().submitExerciseParse()).toBe(true);
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
     expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise', target_book_id: 'b05' }]);
     store().dismissJob();
   });
 
-  it('选中重解析＝`retry_node_ids` 与勾选集逐枚相等；独立模式不带目标，配套模式随带目标', async () => {
+  it('重新梳理＝勾选未确认题优先，零勾选退当前章／整册；配套模式随带目标', async () => {
     await open(
-      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING_COMPANION } },
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
       { course: 'ma', book: 'b08' },
     );
-    store().toggleExerciseItem('afx-q1');
-    store().toggleExerciseItem('afx-q3');
-    expect(await store().submitExerciseRetry()).toBe(true);
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
     expect(jobBodies).toEqual([{
-      book_id: 'b08', stage: 'exercise', target_book_id: 'b05', retry_node_ids: ['afx-q1', 'afx-q3'],
+      book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1', 'afx-q2', 'afx-q3'],
     }]);
-    expect(store().exerciseSelected).toEqual([]);
     store().dismissJob();
 
     await open(
       { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
       { course: 'ma', book: 'b08' },
     );
-    store().toggleExerciseItem('afx-q1');
-    expect(await store().submitExerciseRetry()).toBe(true);
-    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1'] }]);
+    store().toggleExerciseItem('afx-q2');
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q2'] }]);
+    store().dismissJob();
+
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
+      { course: 'ma', book: 'b08' },
+    );
+    await store().selectNode('kp:afkp-c1');
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{
+      book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1', 'afx-q2', 'afx-q3'],
+    }]);
+    store().dismissJob();
+
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING_COMPANION } },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{
+      book_id: 'b08', stage: 'exercise', target_book_id: 'b05',
+      retry_node_ids: ['afx-q1', 'afx-q2', 'afx-q3'],
+    }]);
     store().dismissJob();
   });
 
-  it('重解析的三条拒绝都不出网：零题行／零勾选／配套缺目标', async () => {
+  it('整章重新梳理＝只收当前选中章的未确认题；未选章＝可见拒绝、零出网', async () => {
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(await store().submitExerciseCuration('chapter')).toBe(false);
+    expect(store().jobError).toContain('选一章');
+    expect(writeCalls()).toEqual([]);
+
+    await store().selectNode('kp:afkp-c2');
+    expect(await store().submitExerciseCuration('chapter')).toBe(false);
+    expect(store().jobError).toContain('未确认');
+    expect(writeCalls()).toEqual([]);
+
+    await store().selectNode('kp:afkp-c1');
+    expect(await store().submitExerciseCuration('chapter')).toBe(true);
+    expect(jobBodies).toEqual([{
+      book_id: 'b08', stage: 'exercise', retry_node_ids: ['afx-q1', 'afx-q2', 'afx-q3'],
+    }]);
+  });
+
+  it('审核成功＝逐题 confirm 勾选未确认题（已确认跳过），成功后清空勾选并重读', async () => {
+    const success = vi.spyOn(message, 'success');
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(await store().confirmExerciseSelection()).toBe(false);
+    expect(store().jobError).toContain('勾选');
+    expect(writeCalls()).toEqual([]);
+
+    store().toggleExerciseItem('afx-q1');
+    store().toggleExerciseItem('afx-q4');
+    expect(store().exerciseSelected).toEqual(['afx-q1', 'afx-q4']);
+    expect(await store().confirmExerciseSelection()).toBe(true);
+    expect(confirmBodies).toEqual([{ confirmed: true }]);
+    expect(store().exerciseSelected).toEqual([]);
+    expect(success).toHaveBeenCalledWith('已确认 1 题：习题+习题解写入数据根。');
+    const reads = calls.filter((call) => call === `GET ${API_BASE}/books/b08/kp`);
+    expect(reads.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('这一范围没有未确认题＝拒绝且零出网', async () => {
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING } },
+      { course: 'ma', book: 'b08' },
+    );
+    // c2 下只有一枚已确认行
+    await store().selectNode('kp:afkp-c2');
+    expect(await store().submitExerciseCuration('selected')).toBe(false);
+    expect(store().jobError).toContain('未确认');
+    expect(writeCalls()).toEqual([]);
+  });
+
+  it('本书目录零行＝重新梳理拒绝并指向《重新生成目录》，不再自动链式接批', async () => {
+    const hub: Hub = {
+      tree: exerciseTree(),
+      b08: [],
+      exerciseOf: { b08: { ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0, unmatched: [] } },
+      progress: [PROGRESS_RUNNING, PROGRESS_OK],
+    };
+    await open(hub, { course: 'ma', book: 'b08' });
+    expect(store().exerciseOwnOutlineEmpty).toBe(true);
+    expect(await store().submitExerciseCuration('selected')).toBe(false);
+    expect(store().jobError).toContain('重新生成目录');
+    expect(writeCalls()).toEqual([]);
+
+    // 目录由《重新生成目录》（自动腿）单独发令；收口后也不再自动接习题批
+    expect(await store().submitExerciseOutline()).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]);
+    hub.b08 = kpNodes('b08');
+    await store().pollKpJobOnce();
+    await store().pollKpJobOnce();
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]);
+    expect(store().job).toMatchObject({ phase: 'ok', stage: 'outline' });
+    store().dismissJob();
+  });
+
+  it('零题行＋目录就绪＝类别落「其他类别」，重新梳理发整本习题批', async () => {
     await open(
       {
         tree: exerciseTree(),
@@ -1811,24 +2214,28 @@ describe('习题集面（REQ-158：两框分记・题包三值・整本解析与
       },
       { course: 'ma', book: 'b08' },
     );
-    expect(await store().submitExerciseRetry()).toBe(false);
-    expect(store().jobError).toContain('还没有题目行');
-    expect(writeCalls()).toEqual([]);
+    expect(exerciseSolutionKindOf(store().exercise, '')).toBe('other');
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise' }]);
+    store().dismissJob();
+  });
 
+  it('跑完一轮仍零题行＝记下会话读数，题行回来即撤回；类别不因它改判', async () => {
     await open(
       {
         tree: exerciseTree(),
-        exerciseOf: { b08: { ...EXERCISE_READING_COMPANION, target_book_id: null } },
+        exerciseOf: { b08: { ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0, unmatched: [] } },
+        progress: [PROGRESS_RUNNING, PROGRESS_OK],
       },
       { course: 'ma', book: 'b08' },
     );
-    expect(store().exerciseTargetId).toBeNull();
-    expect(await store().submitExerciseRetry()).toBe(false);
-    expect(store().jobError).toContain('还没有勾选');
-    store().toggleExerciseItem('afx-q1');
-    expect(await store().submitExerciseRetry()).toBe(false);
-    expect(store().jobError).toContain('配套模式缺目标教材');
-    expect(writeCalls()).toEqual([]);
+    expect(await store().submitExerciseCuration('selected')).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'exercise' }]);
+    await store().pollKpJobOnce();
+    await store().pollKpJobOnce();
+    expect(store().exerciseEmptyRun).toBe(true);
+    expect(exerciseSolutionKindOf(store().exercise, '')).toBe('other');
+    store().dismissJob();
   });
 
   it('习题批次终态＝题包缓存换代（已挂载题框重取新正文），成功话术报题行数', async () => {
@@ -1844,7 +2251,7 @@ describe('习题集面（REQ-158：两框分记・题包三值・整本解析与
     );
     await store().loadExercisePack('afx-q1');
     expect(Object.keys(store().exercisePacks)).toEqual(['afx-q1']);
-    await store().submitExerciseParse();
+    await store().submitExerciseCuration('selected');
     await store().pollKpJobOnce();
     await store().pollKpJobOnce();
     expect(store().job?.phase).toBe('ok');
@@ -1852,5 +2259,57 @@ describe('习题集面（REQ-158：两框分记・题包三值・整本解析与
     expect(store().exercisePacksEpoch).toBe(1);
     expect(success).toHaveBeenLastCalledWith('解析完成：习题 6 行');
     store().dismissJob();
+  });
+
+  it('一键梳理目录（重新生成目录的自动腿）＝只发整本目录批，收口不接习题批（目录部分单独确认）', async () => {
+    const hub: Hub = {
+      tree: exerciseTree(),
+      b08: [],
+      exerciseOf: { b08: { ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0, unmatched: [] } },
+      progress: [PROGRESS_RUNNING, PROGRESS_OK],
+    };
+    await open(hub, { course: 'ma', book: 'b08' });
+    expect(await store().submitExerciseOutline()).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]);
+    expect(store().job).toMatchObject({ phase: 'running', stage: 'outline' });
+
+    hub.b08 = kpNodes('b08');
+    await store().pollKpJobOnce();
+    await store().pollKpJobOnce();
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]);
+    expect(store().job).toMatchObject({ phase: 'ok', stage: 'outline' });
+    store().dismissJob();
+  });
+
+  it('一键梳理目录不预判类别：零题行也照发目录批', async () => {
+    await open(
+      {
+        tree: exerciseTree(),
+        b08: [],
+        exerciseOf: { b08: { ...EXERCISE_READING, items: [], packs: 0, pending_reparse: 0 } },
+      },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(exerciseSolutionKindOf(store().exercise, '')).toBe('other');
+    expect(await store().submitExerciseOutline()).toBe(true);
+    expect(jobBodies).toEqual([{ book_id: 'b08', stage: 'outline' }]);
+    store().dismissJob();
+  });
+
+  it('一键梳理目录只在习题面：教材面拒绝且零出网', async () => {
+    await open({ tree: exerciseTree() }, { course: 'ma', book: 'b07' });
+    expect(store().bookKind).toBe('textbook');
+    expect(await store().submitExerciseOutline()).toBe(false);
+    expect(writeCalls()).toEqual([]);
+  });
+
+  it('在飞批次＝一键梳理目录拒绝且不叠批', async () => {
+    await open(
+      { tree: exerciseTree(), exerciseOf: { b08: EXERCISE_READING }, inFlight: 'afkp-live' },
+      { course: 'ma', book: 'b08' },
+    );
+    expect(await store().submitExerciseOutline()).toBe(false);
+    expect(store().jobError).toContain('afkp-live');
+    expect(writeCalls()).toEqual([]);
   });
 });

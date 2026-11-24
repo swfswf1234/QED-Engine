@@ -128,6 +128,7 @@
 
 ## 遗留与移交
 
+- **改判注（2026-11-18，R5 取消・S2 回执已出・本壳清单整体作废）**：用户 2026-11-18 裁决「取消（撤销都删定档）」，撤销 2026-10-18／10-23「两列都删」复裁 ⇒ 本节下列 **R5 双仓同批改面清单整体作废**：`qed_domain.path_results` 与 `qed_course.related_targets` **长期保留**，根侧 `shared_tables.py` 两枚 INSERT 离线腿**永久 dormant**，「根侧腿在 R5 落地前不得先行改」规则失去对象（不再有 R5 落地窗口），「交人工（D 类）」条的「R5 落地后同批 DROP 两列」**撤销**（生产库与开发库均不 DROP）。**催办 S2 已兑现**＝对方会话 2026-11-18 署名出具 R1~R6 逐条回执（R1~R4／R6 落地、R5 取消）并把其 `QED-080` 行收口移入其 `completed.md`，正文见其 `docs/plans/2026-09-24-v1-task-chain.md`「REQ-119 逐条回执」节与「承载根仓库 REQ-119」节改判注。**「活列」陈述更正**＝下列清单原称 `path_results`「有写入与透出」「真在写（`:305`）」系事实错：`knowledge_repository.py:305` 只是 `PATCH /domains/{id}` 的条件 setter（`if path_results is not None`），现网无客户端调用该 PATCH 写此列；真实学习路径图 `{notes,edges,graph_td}` 活在 `courses.json` 的 `path` 键与 report 响应（`api/main.py:364`／`:824`／`:1265`、`cli.py:943`／`:949`），**非该库列**；`related_targets` 唯一写入＝`create_course` 的 `[]`（`knowledge_repository.py:271`）。两列现网信息量为零、删除代价＝双仓破坏性改面＋约 13 个测试文件 fixture 翻动＋备份窗口、收益为零 ⇒ 取消。**「新发现交对方」条仍有效在册**＝对方 `schema.py` 的 `qed_llm_calls` 兜底 Table 缺 `meta` 与三枚 `idx_llm_*`、`provider` 无注释（现锚 `schema.py:47-56`，原记 `:50-77` 已漂移），与对方 `database-design.md`「兜底 DDL 随步对齐」自述漂移，**超出 REQ-119／QED-080 冻结判据、本轮不修**，留待对方缺陷台账窗口。本注不改写下列历史清单原文（含行号，多数已漂移），以本注为准；根侧本批零代码、零 DDL、零库内写，经用户授权统一管理两仓此任务。
 - **交 QED-Tracker（W2 已随 2026-10-18 放行完成，剩 S2 回执与 R5 执行）**：本稿全文 R1~R6 已代登进其文档面（其 todo `QED-080` ＋
   其 `2026-09-24-v1-task-chain.md` 承接节）。对方 `qed_*` 形状变更须走其 `ensure_schema` 重建自愈，**择窗并先备份**（重建清
   探索产物）；R5 属破坏性契约变更，删除须连 8901 响应字段与其 `api.md` 同批摘除，落地后同批通知根侧随步。

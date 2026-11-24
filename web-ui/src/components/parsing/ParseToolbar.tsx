@@ -55,6 +55,7 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
   const loadPage = useParsingStore((s) => s.loadPage);
   const gotoPage = useParsingStore((s) => s.gotoPage);
   const createParseJob = useParsingStore((s) => s.createParseJob);
+  const submitStructure = useParsingStore((s) => s.submitStructure);
   const fetchPendingPages = useParsingStore((s) => s.fetchPendingPages);
   const ingestBook = useParsingStore((s) => s.ingestBook);
   const ingestBusy = useParsingStore((s) => s.ingestBusy);
@@ -108,25 +109,31 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
     () => ingestBook(book.book_id),
   );
 
+  /** 解析前先提交当前页框图草稿（PUT structure，页级全量声明）；失败即中止解析，避免白跑任务 */
+  const withStructure = async (run: () => void | Promise<void>) => {
+    if (!(await submitStructure())) return;
+    await run();
+  };
+
   const parsePageLabel = pageParsed ? '重新解析本页' : '解析本页';
   const onParsePage = () => ask(
     parsePageLabel,
     pageParsed
       ? `将覆盖第 ${pageNo} 页现有解析结果，确认？`
       : `识别第 ${pageNo} 页并生成块，确认？`,
-    () => createParseJob([pageNo]),
+    () => withStructure(() => createParseJob([pageNo])),
   );
 
   const onParseAll = () => ask(
     '重新全部解析',
     `将覆盖全部 ${total} 页现有解析结果并生成新版本，确认？`,
-    () => createParseJob(undefined),
+    () => withStructure(() => createParseJob(undefined)),
   );
 
   const onFirstParseAll = () => ask(
     '全本解析',
     `将解析全部 ${total} 页并生成解析产物，确认？`,
-    () => createParseJob(undefined),
+    () => withStructure(() => createParseJob(undefined)),
   );
 
   const onParsePending = async () => {
@@ -144,7 +151,7 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
     ask(
       '解析全部未完成页',
       `将解析 ${pages.length} 个未解析/失败页（当前可读 ${barDone} / 共 ${barTotal} 页），确认？`,
-      () => createParseJob(pages),
+      () => withStructure(() => createParseJob(pages)),
     );
   };
 
@@ -269,7 +276,7 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
               {draftDirty && (
                 <>
                   <Button size="small" onClick={resetRegionDraft}>清空草稿</Button>
-                  <Text type="secondary" style={{ fontSize: 12 }}>框图修改暂未生效（本地预览，落库等待引擎承接）</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>框图修改将在下次解析时提交生效（页级意图，随解析按框出字）</Text>
                 </>
               )}
               <Text type="secondary" style={{ fontSize: 12 }}>拉伸/移动即时落库；右键框可修改范围或删除</Text>

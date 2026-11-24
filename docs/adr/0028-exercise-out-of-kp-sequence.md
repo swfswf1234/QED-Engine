@@ -29,7 +29,7 @@
 | 共享主表 `math_analysis` | 11 章＋82 点，名称形态扫描**无习题样条目** | — |
 
 ⇒ 今日污染行数＝0，但这是**巧合而非防线**：b05 的 23 枚习题行恰好都落在被现有过滤排除的档位上。
-而并行行 [REQ-146](../plans/2026-11-01-practice-exercise-kp-association.md) 的 S1 正要把「章末习题段
+而并行行 [REQ-146](../history/plans/2026-11/2026-11-01-practice-exercise-kp-association.md) 的 S1 正要把「章末习题段
 做成目录行（`node_type=exercise`，父＝所属章）」——父为章即 depth 2，**正是会被提升成「知识点」的
 形状**。先落闸再开 S1，是本决定的排他性动机。
 
@@ -40,7 +40,7 @@
 | G1 | **判据定义**：「知识点序列」＝共享主表 `qed_knowledge_point` 的 outline／point 行，以及由它们渲染的一切读面（知识探索两级视图、课程学习序列、`GET /learn/search`、练习面挂点表）。习题的承载位＝Axiom-Flow `af_kp` 结构面（`node_type=exercise`）＋练习面的页区间与答案配对；**共享主表永不含习题行** | 没有定义就谈不上「不入」：把边界钉在**表**与**读面**上，而不是钉在某个界面 | 总纲 §五 `node_kind` 行注释、`knowledge-point-exploration-ui.md` §11 |
 | G2 | **关口①＝梳理侧区分，已由既有派生键兑现并被升格**：`toc_kind='exercise'` 或祖先为习题 ⇒ `node_type=exercise`（判序正本在 `cross-project-contracts.md`，实测 b05 已出 23 行）。本决定把它从「屏侧标签语言」升格为**提升判据的输入**，并要求该键语义在对方侧保持稳定；**不向对方发新增改码请求** | 用户令的第一关已在现网成立，缺的是根侧消费它；发函要求对方再改一次是重复建设 | `cross-project-contracts.md` §6（升格登记） |
 | G3 | **关口②＝写共享表再筛一次**：提升腿 `_kp_split_workspace` 在现有两道过滤之后加第三道行级判据＝`node_type == 'exercise'` 排除，并计入 `excluded.exercise`；`node_type` 缺席时回落 `toc_kind == 'exercise'`。整本闸门（`qt_books.roles` 含 `textbook` ＋ `_is_textbook`）判据不动——**整本闸与行级闸是同一关口的两道**，缺一不可 | 只有行级判据能挡住「教材内的习题段」；保留两道是为了同一判据在两种粒度上各自成立，回落是为了在上游少发一枚键时仍不失效 | `api/learn.py` 的 `_kp_split_workspace`／`_sync_book_knowledge` 响应 `excluded` |
-| G4 | **与 REQ-146 的分工裁定**（消解 Q3 冲突披露）：该行 S1 照做——习题行只成在 **8902 结构面**；其 S4「挂点／挂章」按名匹配主表的**章行与点行**，**永不匹配、也永不新建**习题行，主表无对应行时 `kp_id=null` 记未归档。据此两级闸与该行不冲突，该行 S 判据**不改**；落闸排在该行编码之前 | 冲突来自「习题行进入共享主表提升池」这一条路径，把它掐掉后双方各得其所：练习面有题可抽，知识点序列仍干净 | [REQ-146 壳](../plans/2026-11-01-practice-exercise-kp-association.md)「现网取证」随步注记、执行壳前置条件 |
+| G4 | **与 REQ-146 的分工裁定**（消解 Q3 冲突披露）：该行 S1 照做——习题行只成在 **8902 结构面**；其 S4「挂点／挂章」按名匹配主表的**章行与点行**，**永不匹配、也永不新建**习题行，主表无对应行时 `kp_id=null` 记未归档。据此两级闸与该行不冲突，该行 S 判据**不改**；落闸排在该行编码之前 | 冲突来自「习题行进入共享主表提升池」这一条路径，把它掐掉后双方各得其所：练习面有题可抽，知识点序列仍干净 | [REQ-146 壳](../history/plans/2026-11/2026-11-01-practice-exercise-kp-association.md)「现网取证」随步注记、执行壳前置条件 |
 | G5 | **学习面零可见**：不新增「习题计数」「习题层」图元或文字，`GET …/knowledge-points` 响应不出现 exercise 行；读面也不需要知道本闸存在 | 「图上没有的东西」不应以提示的形式回来（设计正本「图上可直读的信息不再写成文字」同源）；一旦给计数，习题就重新进了序列的视野 | `knowledge-point-exploration-ui.md` §11 |
 
 考虑过的替代方案与排除原因：① **主表加第四枚 `node_kind='exercise'` 承载习题行**——排除：
@@ -70,5 +70,5 @@ REQ-146 S1 一落地即变必然；③ **只靠整本闸门**——排除：整�
   [knowledge-point-exploration-ui.md](../design/frontend/knowledge-point-exploration-ui.md) §11（G5）；
 - 相邻决定：[ADR 0027](0027-kp-human-confirm-column.md)（同批用户令的另一半＝确认位落共享主表）；
 - 执行承载：[REQ-149 壳](../history/plans/2026-11/2026-11-02-exercise-out-of-kp-sequence.md)；
-- 被消解的冲突：REQ-147 壳「待裁点」Q3 与 [REQ-146](../plans/2026-11-01-practice-exercise-kp-association.md) S1；
+- 被消解的冲突：REQ-147 壳「待裁点」Q3 与 [REQ-146](../history/plans/2026-11/2026-11-01-practice-exercise-kp-association.md) S1；
 - 取证：`tmp/kp_exercise_leak_probe.py` 与其 JSON 读数（只读、全程 GET）。

@@ -1,0 +1,1 @@
+{"tabId":"CCEE08ACA5E239C1C88021ACF30676A2","expression":"(function(){document.querySelector('[data-view=\"sol-failed\"]').click();var e=document.querySelector('#s-sol-failed .sol-error');return {view:'sol-failed',hasError:!!e,text:(e?e.innerText:'').slice(0,90),retryBtns:[].slice.call(document.querySelectorAll('#s-sol-failed button')).map(function(b){return b.innerText})}})()"}

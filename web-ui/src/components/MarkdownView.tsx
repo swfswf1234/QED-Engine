@@ -5,10 +5,20 @@ import { Typography } from 'antd';
 
 const { Text } = Typography;
 
+/** 剥公式首尾的 `\(…\)`／`\[…\]` 定界符残留：块内再套定界符 KaTeX 必报错 */
+function stripFormulaDelimiters(latex: string): string {
+  let s = latex.trim();
+  for (;;) {
+    if (s.startsWith('\\(') || s.startsWith('\\[')) s = s.slice(2).trimStart();
+    else if (s.endsWith('\\)') || s.endsWith('\\]')) s = s.slice(0, -2).trimEnd();
+    else return s;
+  }
+}
+
 /** KaTeX 渲染（失败返回 null，调用方降级原样文本） */
 function tryRenderKatex(latex: string, displayMode: boolean): string | null {
   try {
-    return katex.renderToString(latex, { displayMode, throwOnError: false });
+    return katex.renderToString(stripFormulaDelimiters(latex), { displayMode, throwOnError: false });
   } catch {
     return null;
   }
@@ -72,7 +82,10 @@ function segmentMarkdown(md: string): MarkdownSegment[] {
         buf.push(cur);
         i += 1;
       }
-      segments.push({ kind: 'formula', text: buf.join('\n').trim() || (closed ? '' : line.trim()) });
+      // 未闭合不当公式：否则 KaTeX 吃裸 `$$` 出报错块；有内容按段落文本降级
+      const text = buf.join('\n').trim();
+      if (closed) segments.push({ kind: 'formula', text });
+      else if (text !== '') segments.push({ kind: 'paragraph', text });
       continue;
     }
     const headingMatch = line.match(/^(#{1,4})\s+(.*)$/);

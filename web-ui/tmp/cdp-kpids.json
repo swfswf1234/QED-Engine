@@ -1,0 +1,1 @@
+{"tabId":"95225A1434D725102A8CA24E1D2F745E","expression":"(function(){var r=document.getElementById('swRow');var b=document.querySelector('[data-view=\"machine\"]');return {row:!!r,btn:!!b,parent:b?b.parentElement.id:null,pressed:b?b.getAttribute('aria-pressed'):null}})()"}

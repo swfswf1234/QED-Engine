@@ -22,6 +22,11 @@
 !.qoder/skills/
 !.qoder/settings.json
 
+# DSH agent 端技能正本入库；其余缓存继续忽略。
+# 目录模式必须写成内容模式，否则被排除目录的子项无法重新纳入。
+/.dsh/*
+!.dsh/skills/
+
 # Python
 __pycache__/
 *.pyc

@@ -9,6 +9,7 @@ import annotationPaneSource from '../components/learning/AnnotationPane.tsx?raw'
 import advancePaneSource from '../components/learning/AdvancePane.tsx?raw';
 import chapterNoteSource from '../components/learning/ChapterNotePane.tsx?raw';
 import learnStoreSource from '../stores/learnWorkbench.ts?raw';
+import practiceSource from '../pages/Practice.tsx?raw';
 import shelfSource from '../pages/LearnShelf.tsx?raw';
 import workbenchSource from '../pages/LearnWorkbench.tsx?raw';
 import { describe, expect, it } from 'vitest';
@@ -35,10 +36,11 @@ export const BANNED_V1_WORKBENCH_TOKENS = [
   '生成本章总结与学习要点', '生成本章总结', '生成本章学习导读', '生成知识点总结',
 ];
 
-/** 学习面在册文件（书架清单＋单屏工作台＋其右栏组件）：以源码原文参与守护断言 */
+/** 学习面在册文件（书架清单＋单屏工作台＋课后练习核心屏＋其右栏组件）：以源码原文参与守护断言 */
 const PLANE_SOURCES: Array<[string, string]> = [
   ['pages/LearnShelf.tsx', shelfSource],
   ['pages/LearnWorkbench.tsx', workbenchSource],
+  ['pages/Practice.tsx', practiceSource],
   ['stores/learnWorkbench.ts', learnStoreSource],
   ['components/learning/AnnotationPane.tsx', annotationPaneSource],
   ['components/learning/AnnotationForm.tsx', annotationFormSource],
@@ -46,8 +48,10 @@ const PLANE_SOURCES: Array<[string, string]> = [
   ['components/learning/ChapterNotePane.tsx', chapterNoteSource],
 ];
 
-/** 工作台一族（不含书架清单） */
-const WORKBENCH_SOURCES = PLANE_SOURCES.filter(([name]) => !name.includes('LearnShelf'));
+/** 工作台一族（不含书架清单与课后练习核心屏：两面的口径词表各不相同） */
+const WORKBENCH_SOURCES = PLANE_SOURCES.filter(
+  ([name]) => !name.includes('LearnShelf') && !name.includes('Practice'),
+);
 
 /** 右栏「批注」四段闭集的必含口径词（缺一个就说明 §6 的批注形态被改回旧话术；生成钮不在此列） */
 const RIGHT_PANE_REQUIRED = [
@@ -140,5 +144,43 @@ describe('学习面不透传裸错误串（REQ-144 W7）', () => {
 
   it('store 里被渲染的两枚字段只装学习者话术（notice／progressError 不接 describeError）', () => {
     expect(learnStoreSource).not.toMatch(/(?:notice|progressError):\s*describeError\(/);
+  });
+});
+
+/**
+ * 课后练习核心屏单题流守护（REQ-130 §A／R8＋§4/§5/§6 三裁，用户 2026-11-18）
+ * 旧四区（今日面板／题源工作区／已梳习题／错题本）本轮从核心屏下线、实现不下架：核心屏源码里
+ * 再出现这些口径词、或卡头写出「第 N / M 题」位次，就是这一面的形态被改回去。
+ * 「该题暂无解答」禁用态与「来源：」行、题型标签位随显示门（§6）与服务端口径（§4 序 3）一起下线。
+ */
+export const BANNED_PRACTICE_ZONE_TOKENS = [
+  '今日面板', '题源工作区', '已梳习题', '错题本', '题源书', '抽取', '确认入库', '提交作答', '复习队列', '选择课程',
+  '该题暂无解答', '来源：', '弹窗',
+];
+
+/** 单题流的必含口径词：缺一个就说明这一面被改成别的形态（解答＝题卡下方同屏框，故「收起解答」必须在） */
+const PRACTICE_REQUIRED = [
+  '课程归属', '知识点', '上一题', '下一题', '查看解答', '收起解答', '习题解答', '领域', '使用手册', '刷新',
+];
+
+describe('课后练习核心屏单题流守护（REQ-130 §A）', () => {
+  const visible = visibleStrings(practiceSource);
+
+  it('用户可见字面量不含旧四区口径词', () => {
+    for (const text of visible) {
+      for (const token of BANNED_PRACTICE_ZONE_TOKENS) {
+        expect(text, `课后练习核心屏出现旧四区口径词「${token}」`).not.toContain(token);
+      }
+    }
+  });
+
+  it('卡头不写位次：源码里出现「第 N / M 题」即判红', () => {
+    expect(visible.join('\n')).not.toMatch(/第\s*[N0-9]\s*\/\s*[M0-9]/);
+  });
+
+  it('单题流口径词都在用户可见话术里', () => {
+    for (const word of PRACTICE_REQUIRED) {
+      expect(visible.join('\n'), `课后练习核心屏缺口径词「${word}」`).toContain(word);
+    }
   });
 });

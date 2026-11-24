@@ -728,7 +728,7 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
 | `kp_type` | VARCHAR(16) | – | 可空 | 知识点四分类**快照** | 间隔序列依据；主表 `type` 后改不回溯 |
 | `source_kind` | VARCHAR(16) | – | NOT NULL，默认 `'exercise_book'` | 题源闭集 `exercise_book`/`textbook_chapter`/`solutions_book`/`manual`/`generated` | 题源分类依据是 `qt_books.roles` 而非 `kind` |
 | `book_ref` | VARCHAR(64) | IDX | NOT NULL，默认 `''` | 来源书（`qt_books.book_id`） | 书目级稳定，版本换代不碎树 |
-| `source_ref` | JSON | – | 可空 | 溯源 `{page,block_indexes,answer_page?,section?}` | 页序＝PDF 页序；题面页与答案页分开记 |
+| `source_ref` | JSON | – | 可空 | 溯源 `{page,block_indexes,answer_page?,section?}`；梳理同步腿（REQ-168）另写 `{node_id,label,chapter_id,chapter_name,page_start,page_end,book_ref,source_book_id,source_pages,job_id,gen_batch}` | 页序＝PDF 页序；题面页与答案页分开记。`node_id`＝AF 题行稳定身份，**同时是该腿的同步幂等键**（非空即「已梳题」，人工抽取行没有这一键） |
 | `answer_source` | VARCHAR(16) | – | NOT NULL，默认 `'none'` | 闭集 `same_page`/`solution_section`/`sibling_book`/`manual`/`llm`/`none` | `sibling_book` 依赖 `qt_knowledge.textbook_ref↔exercise_ref` 配对；`none` 强制转 flashcard |
 | `gen_batch` | VARCHAR(64) | IDX | NOT NULL，默认 `''` | 入库批次 | 抽取或生成一次作业一批，整批可核销；v1 取代作业表 |
 | `model_ref` | VARCHAR(128) | – | NOT NULL，默认 `''` | 产出者标识（`manual`/`extract`/模型名） | 不含密钥；人工面不可改 |
@@ -736,6 +736,15 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
 | `retired` | TINYINT(1) | IDX | NOT NULL，默认 0 | 坏题软删位 | 人工写、机器不写 1；作答复历全量保留 |
 | `created_at` | DATETIME | – | NOT NULL | UTC 创建时间 | |
 | `updated_at` | DATETIME | – | NOT NULL | UTC 更新时间 | |
+
+**两条入库腿与各自的幂等键**（REQ-168 W2 增补，零 DDL）：人工抽取腿经 `POST /learn/questions`
+按 `(course_id, stem_hash)` 跳重；梳理同步腿经 `POST /learn/courses/{course_id}/exercises/sync`
+按 `source_ref.node_id` **命中改列、未命中插入**——不以 `stem_hash` 作同步键（重梳理改了题面时
+`stem_hash` 就变，按 hash 同步会替同一道题造出重影行）。同步腿的行恒为 `kind=flashcard`：题面进
+`stem`（带「章名 + 题号」前缀）、题解进 `answer_back`，`explanation` 留空、不进判分路径（裁决 ⑨）；
+`source_kind` 按宿主书 `qt_books.roles` 推出，`answer_source` 按题行 `source_book_id` 是否等于宿主书
+取 `sibling_book`／`same_page`。既有 `UNIQUE (course_id, stem_hash)` 与 `idx_question_book` 覆盖该腿
+的写入与按书筛选，故无需新列新索引。
 
 **建表语句**：
 

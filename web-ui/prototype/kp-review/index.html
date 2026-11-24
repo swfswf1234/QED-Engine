@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知识点梳理原型 · QED-Engine</title>
+<!--
+  知识点梳理屏原型（静态界面稿，无关后端逻辑）
+  - 范围（用户 2026-11-22 裁定）：① 选书行与书级状态 + ② 三栏版式与阅读主流程
+  - 口径正本：docs/design/frontend/kp-review-ui.md（§3 入选项、§4 四态、§6 默认落位、§9 版式）
+  - 数据：全部假数据，不连 8900/8902
+  - 不进构建：本目录不在 web-ui/src/ 下，vite build 不打包；双击即开
+-->
+<style>
+  :root {
+    --primary:#1677ff; --primary-bg:#e6f4ff; --border:#d6e4ff; --border-2:#e6efff;
+    --text:#000; --text-2:#333; --layout:#eef3fb; --card-header:#f7faff;
+    --header-grad:linear-gradient(90deg,#0d5bd4 0%,#1677ff 100%);
+    --gold:#faad14; --light-green:#73d13d; --green:#52c41a;
+    --radius:6px;
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);font-size:14px;color:var(--text);background:var(--layout)}
+  .header{height:56px;background:var(--header-grad);display:flex;align-items:center;
+    justify-content:space-between;padding:0 32px;color:#fff}
+  .brand{font-size:18px;font-weight:600;letter-spacing:1px}
+  .brand small{font-size:13px;color:#d6e4ff;font-weight:400;margin-left:8px}
+
+  /* 固定头部：标题行 + 选书行 + 操作行（§9 共 116px） */
+  .fixed-head{padding:12px 24px;background:#fff;border-bottom:1px solid var(--border-2)}
+  h1.page-title{font-size:20px;font-weight:600;margin:0 0 8px}
+  .pick-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .pick{display:flex;align-items:center;gap:8px}
+  .pick-label{color:var(--text-2);white-space:nowrap}
+  .select{padding:4px 11px;border:1px solid var(--border);border-radius:var(--radius);
+    background:#fff;color:var(--text);font-size:14px;font-family:var(--font);min-width:190px}
+  .ops-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:var(--radius);
+    padding:4px 14px;font-size:14px;cursor:pointer;font-family:var(--font)}
+  .btn:hover{border-color:var(--primary);color:var(--primary)}
+  .btn[disabled]{color:#b9b9b9;border-color:#e3e3e3;background:#fafafa;cursor:not-allowed}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn-primary:hover{color:#fff;opacity:.9}
+  .inflight{color:#999;font-size:12px;margin-left:6px}
+
+  /* 书级四态：只由颜色承载，禁止状态词条（§4） */
+  .book-opt{display:flex;align-items:center;gap:6px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+  .st-none{background:transparent;border:1px solid #ccc}
+  .st-curating{background:var(--gold)}
+  .st-machine{background:var(--light-green)}
+  .st-done{background:var(--green)}
+  .badge{font-size:11px;color:var(--text-2);border:1px solid var(--border);
+    border-radius:3px;padding:0 4px;line-height:16px}
+
+  /* 三栏工作区（§9）：占满剩余高度，滚动只在栏内 */
+  .workspace{display:flex;gap:8px;padding:8px;height:calc(100dvh - 56px - 152px);min-height:320px}
+  .pane{background:#fff;border:1px solid var(--border-2);border-radius:var(--radius);
+    display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+  .pane.dir{flex:0 0 300px}
+  .pane.mid{flex:1 1 0%}
+  .pane.detail{flex:0 0 340px}
+  .pane-head{background:var(--card-header);border-bottom:1px solid var(--border-2);
+    padding:8px 12px;font-weight:600;flex:none}
+  .pane-body{overflow-y:auto;padding:8px 12px;flex:1;min-height:0}
+  .pane-foot{border-top:1px solid var(--border-2);padding:8px 12px;display:flex;
+    gap:8px;justify-content:space-between;flex:none}
+
+  .tree-row{padding:6px 8px;border-radius:4px;cursor:pointer;margin-bottom:2px}
+  .tree-row:hover{background:var(--primary-bg)}
+  .tree-row.sel{background:var(--primary-bg);border-left:3px solid var(--primary);padding-left:5px}
+  .tree-row.ch{font-weight:600}
+  .tree-row.pt{padding-left:22px;color:var(--text-2)}
+  .tree-row.other{padding-left:22px;color:#999}
+  .badge-toc{font-size:11px;color:var(--primary);border:1px solid var(--border);
+    border-radius:3px;padding:0 4px;margin-left:6px}
+
+  .md-p{line-height:1.9;margin:6px 0}
+  .md-h{font-size:16px;font-weight:600;margin:12px 0 6px}
+  .formula{text-align:center;font-family:'Cambria Math',Georgia,serif;margin:8px 0}
+  .empty-quiet{color:#999;font-size:13px;padding:16px 0;text-align:center}
+
+  .detail-title{font-size:15px;font-weight:600;margin:0 0 4px}
+  .detail-meta{font-size:12px;color:var(--text-2);margin-bottom:10px}
+  .field-label{font-size:12px;color:var(--text-2);margin:10px 0 4px}
+  .textarea{width:100%;min-height:70px;border:1px solid var(--border);border-radius:4px;
+    padding:6px 8px;font-family:var(--font);font-size:13px;resize:vertical;color:var(--text)}
+  .btn-sm{padding:2px 10px;font-size:12px}
+
+  /* 原型专用切换器 */
+  .switcher{margin:10px 24px;padding:10px 14px;background:#fff;border:1px dashed var(--border);border-radius:var(--radius)}
+  .sw-title{font-weight:600;margin-bottom:8px}
+  .sw-row{display:flex;gap:8px;flex-wrap:wrap}
+  .sw-btn{border:1px solid var(--border);background:#fff;color:var(--text-2);
+    border-radius:var(--radius);padding:3px 12px;font-size:13px;cursor:pointer;font-family:var(--font)}
+  .sw-btn[aria-pressed="true"]{background:var(--primary-bg);border-color:var(--primary);color:var(--primary)}
+  .note{margin:10px 24px;padding:10px 14px;background:#fff;border-left:3px solid var(--primary);
+    font-size:12px;color:var(--text-2);line-height:1.7}
+  .note code{background:#f2f6ff;padding:1px 4px;border-radius:3px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="brand">QED-Engine<small>从公理到证明</small></div>
+</div>
+
+<div class="fixed-head">
+  <h1 class="page-title">知识点梳理</h1>
+  <div class="pick-row">
+    <div class="pick"><span class="pick-label">领域</span>
+      <select class="select"><option>数学（高等数学）</option></select></div>
+    <div class="pick"><span class="pick-label">课程</span>
+      <select class="select"><option>数学分析</option></select></div>
+    <div class="pick"><span class="pick-label">书籍</span>
+      <select class="select" id="bookSelect">
+        <option data-st="done">数学分析原理　教材</option>
+        <option data-st="machine">微积分学教程 第一卷　教材</option>
+        <option data-st="curating" selected>微积分学教程 第二卷　教材</option>
+        <option data-st="none">微积分学教程 第三卷　教材</option>
+        <option data-st="done" data-kind="exercise">数学分析习题集　习题集</option>
+      </select>
+      <span class="dot st-curating" id="bookDot" title="当前书籍书级状态色"></span></div>
+  </div>
+  <div class="ops-row">
+    <button class="btn" disabled>重新解析目录</button>
+    <button class="btn">内容解析</button>
+    <button class="btn" disabled>合并梳理</button>
+    <button class="btn">刷新</button>
+    <span class="inflight" id="inflightText" hidden>梳理进行中…</span>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- 左栏：目录 -->
+  <div class="pane dir">
+    <div class="pane-head">目录</div>
+    <div class="pane-body" id="treeBody">
+      <div class="tree-row ch" data-node="c1">第1章 实数系和复数系</div>
+      <div class="tree-row pt" data-node="p11">导引</div>
+      <div class="tree-row pt" data-node="p12">有序集</div>
+      <div class="tree-row pt" data-node="p13">域</div>
+      <div class="tree-row ch" data-node="c2">第2章 基础拓扑</div>
+      <div class="tree-row pt sel" data-node="p21">有限集、可数集和不可数集</div>
+      <div class="tree-row pt" data-node="p22">度量空间</div>
+      <div class="tree-row pt" data-node="p23">紧集</div>
+      <div class="tree-row other" data-node="o1">附录・符号表</div>
+    </div>
+    <div class="pane-foot"><button class="btn btn-sm" disabled>解析目录</button></div>
+  </div>
+
+  <!-- 中栏：知识展示 -->
+  <div class="pane mid">
+    <div class="pane-head" id="midTitle">微积分学教程 第二卷・有限集、可数集和不可数集</div>
+    <div class="pane-body">
+      <div class="md-h">有限集、可数集和不可数集</div>
+      <p class="md-p">一个集合称为<span style="background:#fffbe6">有限的</span>，如果它与某个自然数集 {1, 2, …, n} 一一对应；空集也视为有限集。</p>
+      <p class="md-p">否则称该集合为<span style="background:#fffbe6">无限的</span>。与自然数集一一对应的集合称为<span style="background:#fffbe6">可数集</span>。</p>
+      <div class="formula">ℵ₀ = |ℕ|</div>
+      <p class="md-p">不可数集的基数严格大于 ℵ₀，实数集即为一例（Cantor 对角线法）。</p>
+      <p class="empty-quiet" id="midQuiet" hidden>这一行还没有解析正文。</p>
+    </div>
+  </div>
+
+  <!-- 右栏：知识点详情 -->
+  <div class="pane detail">
+    <div class="pane-head">详情</div>
+    <div class="pane-body">
+      <div class="detail-title" id="dTitle">有限集、可数集和不可数集</div>
+      <div class="detail-meta" id="dMeta">节点 p21・起点页 p.12</div>
+      <div class="field-label">总结</div>
+      <div class="textarea" id="dSummary">本节区分有限集、可数集与不可数集，并给出基数 ℵ₀ 与 Cantor 定理的基本结论。</div>
+      <div class="field-label">批注</div>
+      <div class="empty-quiet" style="text-align:left;padding:4px 0">（暂无）</div>
+      <div class="field-label">锚点</div>
+      <div style="font-size:12px;color:var(--text-2)">page_block p.12</div>
+    </div>
+    <div class="pane-foot">
+      <button class="btn btn-sm">上一个</button>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm">单点重生成</button>
+        <button class="btn btn-sm btn-primary">确认</button>
+      </div>
+      <button class="btn btn-sm">下一个</button>
+    </div>
+  </div>
+</div>
+
+<div class="switcher">
+  <div class="sw-title">原型形态切换（仅供评审，真实页面无此控件）</div>
+  <div class="sw-row" id="swRow">
+    <button class="sw-btn" data-view="normal" aria-pressed="true">① 正常（梳理中・金）</button>
+    <button class="sw-btn" data-view="machine">② 机器完成・浅绿</button>
+    <button class="sw-btn" data-view="done">③ 人工完成・深绿</button>
+    <button class="sw-btn" data-view="none">④ 未开始・无色</button>
+    <button class="sw-btn" data-view="inflight">⑤ 在飞批次</button>
+    <button class="sw-btn" data-view="exercise">⑥ 习题集面</button>
+    <button class="sw-btn" data-view="no-content">⑦ 无解析正文</button>
+  </div>
+</div>
+
+<div class="note">
+  <strong>口径说明</strong>（正本＝<code>docs/design/frontend/kp-review-ui.md</code>，本原型不新增口径）：<br>
+  · <strong>状态只由颜色承载</strong>（§4）：无色／金 <code>#faad14</code>／浅绿 <code>#73d13d</code>／深绿 <code>#52c41a</code>，
+  <strong>不出现「未梳理／梳理中／已梳理」词条</strong>；在飞批次一律金色<br>
+  · 书级四态只认回包 <code>stage</code> 读数，浅绿<strong>不屏侧自造</strong>；习题集完成只认 <code>exercise.done</code>（§5）<br>
+  · 一屏只选一本书，默认落位＝第一本非完成教材（§3／§6），换书即清另一面<br>
+  · 三栏占满顶栏以下视口，<strong>页面不滚动，滚动只在各栏内</strong>；目录 300 / 中栏弹性 / 详情 340（§9）<br>
+  · 目录行序按<strong>书页顺序</strong>而非库序；上移／下移编辑态仍走库序（§9）<br>
+  · 操作行在飞时「刷新」后同一行追加灰字，刷新钮不置灰（§9）<br>
+  · 本原型只覆盖<strong>选书行与书级状态＋三栏版式与阅读主流程</strong>；习题集题框与教材合并弹窗不在本轮
+</div>
+
+<script>
+  var STATES = {
+    normal:{st:'curating',title:'微积分学教程 第二卷・有限集、可数集和不可数集'},
+    machine:{st:'machine',title:'微积分学教程 第一卷・导引'},
+    done:{st:'done',title:'数学分析原理・有序集'},
+    none:{st:'none',title:'微积分学教程 第三卷・第 1 页（封面）'},
+    inflight:{st:'curating',title:'微积分学教程 第二卷・第 1 页（封面）'},
+    exercise:{st:'done',title:'正文'},
+    'no-content':{st:'curating',title:'微积分学教程 第二卷・第 1 页（封面）'}
+  };
+  var sel = document.getElementById('bookSelect');
+
+  function show(view){
+    var cfg = STATES[view] || STATES.normal;
+    sel.selectedIndex = ['done','machine','curating','none','done'].indexOf(cfg.st) >= 0
+      ? ['none','curating','machine','done'].indexOf(cfg.st) : 2;
+    if(view === 'exercise'){ sel.selectedIndex = 4; }
+    // 书级状态只由圆点颜色承载，不写状态文字（§4）；下拉选项与选中节点同色
+    var dot = document.getElementById('bookDot');
+    dot.className = 'dot st-' + cfg.st;
+    document.getElementById('inflightText').hidden = view !== 'inflight';
+    document.getElementById('midTitle').textContent = cfg.title;
+    document.getElementById('midQuiet').hidden = view !== 'no-content';
+    document.querySelectorAll('.pane-body').forEach(function(p){
+      if(p.id === 'treeBody') return;
+      p.style.opacity = view === 'no-content' ? '.5' : '1';
+    });
+    document.getElementById('dTitle').textContent = view === 'exercise' ? '（习题集面：题框见 §8）' : '有限集、可数集和不可数集';
+    document.getElementById('dMeta').textContent = view === 'exercise' ? '本轮原型不覆盖题框' : '节点 p21・起点页 p.12';
+    document.querySelectorAll('.sw-btn').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.view===view))});
+  }
+  document.getElementById('swRow').addEventListener('click',function(ev){
+    var b = ev.target.closest('.sw-btn');
+    if(b) show(b.dataset.view);
+  });
+  // 点目录行只移动选中线与中右栏标题（阅读主流程，零写请求）
+  document.getElementById('treeBody').addEventListener('click',function(ev){
+    var r = ev.target.closest('.tree-row');
+    if(!r) return;
+    document.querySelectorAll('.tree-row').forEach(function(x){x.classList.remove('sel')});
+    r.classList.add('sel');
+    var name = r.textContent.trim();
+    var book = sel.options[sel.selectedIndex].text.split('　')[0];
+    document.getElementById('midTitle').textContent = book + '・' + name;
+    document.getElementById('dTitle').textContent = name;
+  });
+  show('normal');
+</script>
+</body>
+</html>

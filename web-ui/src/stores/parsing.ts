@@ -9,10 +9,10 @@
 import { create } from 'zustand';
 import {
   createParseJob, getBook, getBookPage, getPageEdits, getParsingTree, getParseJob,
-  ingestBook as apiIngestBook, listBooks, listPageStates, listParseJobs, putBlockEdit, syncBooks,
+  ingestBook as apiIngestBook, listBooks, listPageStates, listParseJobs, putBlockEdit, putStructure as apiPutStructure, syncBooks,
 } from '../api/axiom';
 import { ApiError } from '../api/client';
-import type { BlockEdit, BlockEditInput, BookMeta, PageData, ParseJob, ParsingTreeNode, ParsingTreeSources } from '../api/axiom';
+import type { BlockEdit, BlockEditInput, BookMeta, PageData, ParseJob, ParsingTreeNode, ParsingTreeSources, StructureRequest } from '../api/axiom';
 import {
   loadTypographyPrefs,
   type TypographyPrefs,
@@ -126,6 +126,8 @@ export interface ParsingStore {
   /** 未解析/失败页清单（可读作用域内无可读产物的页；8902 不可达时退回最近全本 failed_pages） */
   fetchPendingPages: (bookId?: string) => Promise<number[]>;
   submitEdit: (blockIndex: number, input: BlockEditInput) => Promise<boolean>;
+  /** 解析前把本地 regionDraft 提交到 PUT structure（页级意图全量声明）；空草稿直返 true 不发请求 */
+  submitStructure: () => Promise<boolean>;
   confirmPageBlocks: (blockCount: number, skipIndex: number) => Promise<{ confirmed: number; skipped: number }>;
   clearCompare: () => void;
 }
@@ -427,6 +429,34 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
       set((st) => ({ edits: { ...st.edits, [editKey(bookId, pageNo, blockIndex)]: record! } }));
       // 类型改判的生效值由 8902 读侧叠加进块序列：重取本页让版式/流式两态按新类型重排
       if (input.corrected_type !== undefined) void fetchPage(bookId, pageNo);
+      return true;
+    },
+
+    submitStructure: async () => {
+      const s = get();
+      const bookId = s.compareBookId;
+      const pageNo = s.comparePageNo;
+      const draft = s.regionDraft;
+      const dirty = draft.added.length + draft.deleted.length + draft.merged.length > 0;
+      if (!dirty) return true; // 无框退化路径：不发请求，行为与现状一致
+      if (!bookId) {
+        set({ jobError: '结构意图提交失败：未选中书目' });
+        return false;
+      }
+      // 前端草稿 → 8902 StructureRequest：删/合用块下标定位，服务端受理时换算几何锚（Q4 归本仓）
+      const body: StructureRequest = {
+        adds: draft.added,
+        deletes: draft.deleted.map((block_index) => ({ block_index })),
+        merges: draft.merged.map((group) => ({ targets: group.map((block_index) => ({ block_index })) })),
+      };
+      const [, err] = await apiPutStructure(bookId, pageNo, body)
+        .then((rows) => [rows, null] as const)
+        .catch((e) => [null, e] as const);
+      if (err) {
+        set({ jobError: `结构意图提交失败：${errText(err)}` });
+        return false;
+      }
+      set({ regionDraft: { added: [], deleted: [], merged: [] } }); // 落库成功即撤草稿，避免重复声明叠加
       return true;
     },
 

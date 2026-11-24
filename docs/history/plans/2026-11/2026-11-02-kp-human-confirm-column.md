@@ -199,7 +199,7 @@ S1→W2、S2→W3、S3→W4＋W5、S4→W2＋W3、S5→W6（生产交付）＋W1
   零新端点、零新列、屏侧不直写共享表）与 **W9**（未定位目录行的人工补锚通路：详情面「所属页」可改，
   写入复用已在册工作区写腿；落点已由只读实核定死＝`PATCH …/kp/nodes/{node_id}` 的请求模型 `KpNodePatch` 含 `anchors`（`Axiom-Flow/src/axiom_flow/schemas.py:813`，该键出现即整批替换该行的锚集合）⇒ 零新端点、零 DDL、不改对方请求模型）。
   F1-2（四分类键 `type` 无生产者：AF 内容批把回包里的 `type` 随「不新建点行」一并丢弃、根侧提升字段集也不带它，质性门因此对现网点行永不生效；`node_type` 那枚四值标签另形，已由对方 `KA-44` 读时派生并在屏上出）由用户「允许修改」另登
-  [REQ-152 壳](../../../plans/2026-11-03-kp-type-production-and-carry-chain.md)，不在本行扩写；
+  [REQ-152 壳](2026-11-03-kp-type-production-and-carry-chain.md)，不在本行扩写；
   F2-5（重解析 `supersede` 与 `confirmed` 是否并存）转只读探针取证，归属待裁，
   取证落 [REQ-151 壳](2026-11-03-kp-curation-module-master-task.md)；
   缺入口的四段断链正文同见该壳「现网取证」。
