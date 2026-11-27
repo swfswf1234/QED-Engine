@@ -4,9 +4,9 @@
 关闭结果：Achieved（2026-11-03 用户人工验收通过；S1~S5 逐条达成，8900 重启后现网复跑提升腿幂等、`excluded` 四键可读，读数见「过程与证据」）
 任务类型：B
 最后更新：2026-11-03
-关联 ADR：[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（本行唯一决定来源：G1 序列定义／
+关联 ADR：[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（本行唯一决定来源：G1 序列定义／
 G2 关口①升格／G3 关口②行级闸／G4 与 REQ-146 分工／G5 学习面零可见）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项 demo 门）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项 demo 门）
 关联设计：[cross-project-contracts.md](../../../design/cross-project-contracts.md) §6（`node_type` 派生
 判序与提升通路正本）、[database-design.md](../../../architecture/database-design.md) §五
 `node_kind` 注释、[knowledge-point-exploration-ui.md](../../../design/frontend/knowledge-point-exploration-ui.md)
@@ -82,7 +82,7 @@ REQ-146 S1 把章末习题段做成「父＝所属章」的目录行，即 depth
 ## 过程与证据
 
 - 2026-11-02｜立项（用户令原文见开头引用块）：决定已落
-  [ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)；取证由只读探针取得（全程 GET，零写库、
+  [ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)；取证由只读探针取得（全程 GET，零写库、
   零 DDL、零 dataset 触碰）；与 REQ-146 的冲突披露原登在
   [REQ-147 壳「待裁点」Q3](2026-11-01-kp-explore-coverage-and-read-truth.md)，本行成立后由 G4 消解。
 - 2026-11-02｜**正本随步先于动码（W3 的成文部分与 W4 的契约部分已落）**：

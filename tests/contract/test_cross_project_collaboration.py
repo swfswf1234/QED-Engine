@@ -25,18 +25,19 @@ def _todo_rows() -> list[dict[str, str]]:
     columns = ("ID", "类别", "优先级", "状态", "任务描述", "成功标准")
     lines = TODO.read_text(encoding="utf-8").splitlines()
     header = f"| {' | '.join(columns)} |"
-    start = lines.index(header)
     rows = []
-    for line in lines[start + 2:]:
+    in_table = False
+    for line in lines:
         stripped = line.strip()
-        # 分节标题（### 主线分组 / #### 块级子分组）、空行、重复表头与分隔行（每分节独立表格）不是任务行，跳过
-        if not line.startswith("|"):
-            if line.startswith("###") or not stripped:
-                continue
-            break
-        if stripped == header or stripped.startswith("| ---"):
+        if stripped == header:
+            in_table = True
             continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not stripped.startswith("|"):
+            in_table = False
+            continue
+        if stripped.startswith("| ---") or not in_table:
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
         assert len(cells) == len(columns), line
         rows.append(dict(zip(columns, cells, strict=True)))
     return rows
@@ -63,6 +64,36 @@ def test_todo_request_rows_annotate_target_project():
         match = TARGET_RE.search(row["任务描述"])
         assert match, f"{row['ID']} 任务描述列缺少「请求：<目标仓库>」标注"
         assert match.group(1) in SUB_PROJECTS, row["ID"]
+
+
+def test_support_task_guard_scans_rows_after_the_first_section(tmp_path, monkeypatch):
+    columns = ("ID", "类别", "优先级", "状态", "任务描述", "成功标准")
+    header = f"| {' | '.join(columns)} |"
+    separator = "| --- | --- | --- | --- | --- | --- |"
+    core = "| REQ-999 | 核心任务 | 高 | 进行中 | [core](../plans/core.md) | S1 core |"
+    support = (
+        "| REQ-998 | 跨项目支持任务 | 中 | 待开始 | "
+        "[support](../plans/support.md)（请求：QED-Tracker）；父任务：REQ-999 | S1 support |"
+    )
+    todo = tmp_path / "docs" / "trackers" / "todo.md"
+    todo.parent.mkdir(parents=True)
+    todo.write_text(
+        "# todo\n\n### core\n\n" + header + f"\n{separator}\n{core}\n\n"
+        "### ordinary\n\nscope\n\n" + header + f"\n{separator}\n{support}\n",
+        encoding="utf-8",
+    )
+    shell = tmp_path / "docs" / "plans" / "support.md"
+    shell.parent.mkdir()
+    shell.write_text("# support\n\n本项目交付物。\n", encoding="utf-8")
+    monkeypatch.setitem(globals(), "TODO", todo)
+    standard = tmp_path / "cross-project.md"
+    standard.write_text(
+        "本项目内完成即可关闭。\n不得把“等待对方关闭 todo”写成本项目关闭前置。\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(globals(), "STANDARD", standard)
+    assert [row["ID"] for row in _todo_rows()] == ["REQ-999", "REQ-998"]
+    test_cross_project_support_tasks_close_on_local_deliverables()
 
 
 def test_collaboration_standard_declares_template_fields():
@@ -103,3 +134,32 @@ def test_todo_request_rows_track_receipt_progress():
         assert any(marker in content for marker in ("承接", "回执", "对方执行", "待开始")), (
             f"{row['ID']} 承载壳 {shell.name} 未记录对方承接/回执状态"
         )
+
+def test_subproject_git_commands_are_absolutely_forbidden():
+    content = STANDARD.read_text(encoding="utf-8")
+    assert "任何 git 命令" in content
+    assert "包括只读" in content
+    assert "不得以用户逐个授权" in content
+    assert "授权例外" not in content
+    assert "用户明确逐个授权例外" not in content
+
+
+def test_cross_project_support_tasks_close_on_local_deliverables():
+    """ADR 0036：跨项目支持任务只承诺根仓库交付物，不等待对方关闭。"""
+    rows = _todo_rows()
+    support_rows = [row for row in rows if row["类别"] == "跨项目支持任务"]
+    for row in support_rows:
+        match = TARGET_RE.search(row["任务描述"])
+        assert match and match.group(1) in SUB_PROJECTS, (
+            f"{row['ID']} 跨项目支持任务缺少目标仓库标注"
+        )
+        link = PLAN_LINK_RE.search(row["任务描述"])
+        assert link, f"{row['ID']} 缺少承载壳"
+        shell = (TODO.parent.parent / "plans" / link.group("file")).resolve()
+        assert any(marker in shell.read_text(encoding="utf-8") for marker in ("本项目", "根侧")), (
+            f"{row['ID']} 承载壳未声明本项目交付边界"
+        )
+    content = STANDARD.read_text(encoding="utf-8")
+    assert "本项目内完成即可关闭" in content
+    assert "不得把“等待对方关闭 todo”写成本项目关闭前置" in content
+    assert "对方完成并关闭其 todo 后" not in content

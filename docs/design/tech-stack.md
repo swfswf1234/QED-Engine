@@ -8,7 +8,7 @@
 关联测试：`tests/contract/test_design_documents.py`
 关联 ADR：`../history/adr/v0.1/0002-frontend-and-port-centralization.md`、`../history/adr/v0.1/0003-shared-qed-database-independence.md`、`../history/adr/v0.1/0005-control-center-service-hosting.md`
 
-> 评估过程与对比实验不随个人笔记类目沉淀（`learning/` 已于 2026-09-22 退役，[ADR 0015](../adr/0015-learning-category-retirement.md)，旧笔记靠 Git 历史找回）；本文档只保存选型结论与理由。新增/替换技术先更新本文档再实现。
+> 评估过程与对比实验不随个人笔记类目沉淀（`learning/` 已于 2026-09-22 退役，[ADR 0015](../history/adr/v1.1/0015-learning-category-retirement.md)，旧笔记靠 Git 历史找回）；本文档只保存选型结论与理由。新增/替换技术先更新本文档再实现。
 
 ## 技术栈总览
 

@@ -12,7 +12,7 @@ ResourceWatch/blocks.ts/typography.ts/regions.ts）
 `web-ui/src/components/parsing/ParseToolbar.test.tsx`（§8 四行与动作三态/确认弹窗）、
 `web-ui/src/components/parsing/PageImagePane.test.tsx`（§10 框编辑交互与右键菜单）、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
-关联 ADR：[ADR 0014](../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
+关联 ADR：[ADR 0014](../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
 关联设计：[frontend-architecture.md](../../architecture/frontend-architecture.md)（8903 信息架构与视觉规范）、
 [downloads-ui.md](downloads-ui.md)（左树与状态点风格参照）、
 [local-model-management.md](../local-model-management.md)（模型生命周期操作面）、
@@ -36,7 +36,7 @@ ResourceWatch/blocks.ts/typography.ts/regions.ts）
 
 ## 2. 范围与非目标
 
-本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../adr/0017-design-doc-structure-contract.md) 事实源唯一铁律：UI 文档只写消费语义，不复制端点形状与数据契约）：
+本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md) 事实源唯一铁律：UI 文档只写消费语义，不复制端点形状与数据契约）：
 
 | 内容 | 唯一事实源 |
 | --- | --- |

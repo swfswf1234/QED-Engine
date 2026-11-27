@@ -17,11 +17,12 @@ DOCUMENT_DIRECTORIES = (
     "adr",
     "standards",
     "guides",
+    "goals",
     "plans",
     "trackers",
     "history",
 )
-ACTIVE_GUIDES = {"index.md", "development.md", "operations.md"}
+REQUIRED_GUIDES = {"index.md", "development.md", "operations.md", "local-dev.md"}
 
 
 def test_document_directories_use_explicit_index_entrypoints():
@@ -45,13 +46,13 @@ def test_active_architecture_and_guides_use_stable_names():
     assert not versioned
 
 
-def test_guides_are_human_handbooks_and_an_index():
+def test_guides_have_required_subset_and_allow_additional_handbooks():
     guide_names = {path.name for path in (DOCS / "guides").glob("*.md")}
-    assert guide_names == ACTIVE_GUIDES
+    assert REQUIRED_GUIDES <= guide_names
 
     index = (DOCS / "guides" / "index.md").read_text(encoding="utf-8")
-    assert "development.md" in index
-    assert "operations.md" in index
+    for filename in REQUIRED_GUIDES - {"index.md"}:
+        assert filename in index
 
 
 def test_docs_index_only_navigates_document_areas():
@@ -61,6 +62,7 @@ def test_docs_index_only_navigates_document_areas():
         "design/index.md",
         "adr/index.md",
         "guides/index.md",
+        "goals/index.md",
         "plans/index.md",
         "trackers/index.md",
         "standards/index.md",

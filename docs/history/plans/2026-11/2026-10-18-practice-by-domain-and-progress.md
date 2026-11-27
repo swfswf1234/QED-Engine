@@ -4,11 +4,11 @@
 任务类型：B
 最后更新：2026-11-22
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（设计骨架与事实源唯一铁律）、
-[ADR 0020](../../../adr/0020-task-closure-cadence-and-thin-registration.md)（达成即收与薄登记）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（设计骨架与事实源唯一铁律）、
+[ADR 0020](../../adr/v1.1/0020-task-closure-cadence-and-thin-registration.md)（达成即收与薄登记）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）
 关联设计：[learning-practice-ui.md](../../../design/frontend/learning-practice-ui.md)（本面正本，2026-11-18 已按
 本壳 §C 重写为「领域＋进度门＋单题流」，2026-11-22 经用户评审转「已确认」）、[learning-course-ui.md](../../../design/frontend/learning-course-ui.md)（学习进度事实源与
 站点整体风格的定档方）、[frontend-overview.md](../../../design/frontend/frontend-overview.md) §3/§4/§5/§6
@@ -26,7 +26,7 @@
 > 后端两枚只读面（`GET …/practice/plan`、`GET …/questions/{id}/solution`）与契约登记已落码，
 > §B 正文同步改为落码口径；前端单题核心屏、W3 demo 门与 §G 题量复查在途。
 
-> **轮次归属（2026-10-24 用户裁定的四段收口顺序，正文见 [主链壳](../../../plans/2026-09-22-learning-design-mainline.md)「轮次收口顺序」节）**＝
+> **轮次归属（2026-10-24 用户裁定的四段收口顺序，正文见 [主链壳](2026-09-22-learning-design-mainline.md)「轮次收口顺序」节）**＝
 > 本行是 **③ 课后练习段**，也是四段中唯一有硬上游的一段：题量与到期队列须由 ② 段课程学习的实际进度算出、
 > 题源的知识点关联须由 ① 段梳理确认后的知识点树给出，故**本段排在 ①② 收口之后开工**。
 
@@ -57,7 +57,7 @@
 | 学习进度事实源 | 课程学习面的 point 行推进＝`POST …/progress` 写 `qe_unit_progress`（`status ∈ done/skipped/pending`），派生进度按 point 行计数；练习面目前**不读**该进度 | `docs/design/frontend/learning-course-ui.md` §V2.3 对应正文（REQ-117 归档壳 §V2.3 为裁决沿革） |
 | 领域坐标 | 学习课程行带 `domain_ref`/`course_ref`/`direction` 三引用；知识点主表按「领域 → 课程 → 知识点」三层；知识探索面 `#/knowledge` 已按领域组织 | `docs/plans/2026-09-22-learning-design-mainline.md` 表契约段、`docs/design/frontend/knowledge-point-exploration-ui.md` |
 
-> **2026-10-21 改判注记（ADR 0026／[REQ-137](../../plans/2026-10/2026-10-21-v1-root-table-family-freeze.md) 判定批，执行未落地）**：
+> **2026-10-21 改判注记（ADR 0026／[REQ-137](../2026-10/2026-10-21-v1-root-table-family-freeze.md) 判定批，执行未落地）**：
 > 上表三行的形状已被更上层定档覆盖——`qe_review_task` 与 `qe_unit_progress` **整表退出**（练习域三表
 > 收为两表 `qe_question`／`qe_attempt`，调度态改由作答流水重放派生；学习进度事实源改
 > `qe_learning` 的 `target_kind='kp'` 行），`qe_question` 退 `unit_id`／`learn_course_id`／`course_label`

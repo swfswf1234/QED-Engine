@@ -248,7 +248,7 @@ CREATE TABLE af_block_edits (
   `paddleocr`）；`GET /monitor/mineru` 等探针；模型槽位 `model/mineru/`（PaddleOCR-VL 预留
   `model/paddleocr-vl/`）+ `manifest.json`；资源互斥 `QED_RESOURCE_GUARD`。
 - 规划中的 8900/8902 端点（本表所列）在实现前只登记于本设计文档；`api-contracts.md` 以
-  「规划契约」非解析表登记，实施后转正（见 [code-document-traceability.md](../../../standards/code-document-traceability.md)）。
+  「规划契约」非解析表登记，实施后转正（见 [code-document-traceability.md](../../../standards/code-standards.md)）。
 
 ### 8. 引擎适配（模型无感知）
 

@@ -60,9 +60,9 @@ Axiom-Flow 双份，漂移复发，且 architecture/ 对 af_*/8902 的正确形�
 ## 关联
 
 - PLAN-053 计划壳（Achieved 2026-09-24 按归档判定 Delete 移除——todo「设计文档结构契约轮
-  （ARCH-029）」行与 W1~W9 执行记录见 [completed.md](../trackers/completed.md) ARCH-029 行）；
-- [文档治理规范](../standards/doc-governance.md)「设计文档结构契约」节（本决策正文落点）；
-- [ADR 0014](0014-parsing-ownership-and-model-boundary.md)（解析能力归属——parsing-flow
+  （ARCH-029）」行与 W1~W9 执行记录见 [completed.md](../../../trackers/completed.md) ARCH-029 行）；
+- [文档治理规范](../../../standards/doc-governance.md)「设计文档结构契约」节（本决策正文落点）；
+- [ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属——parsing-flow
   删除的两节内容按其边界归 Axiom-Flow 事实源）；[ADR 0016](0016-todo-registration-one-task-one-plan.md)（本轮登记方式）；
 - 验收：doc-governance 新节存在；六篇 §1/§2 骨架齐备且阿拉伯编号；全仓 `af_*` DDL 与
   8902 端点表无二次维护、parsing-flow §5/§6 引用清零（history/ 与 completed.md 除外）；

@@ -35,6 +35,7 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+.zz-probe/
 backend/*.egg-info/
 
 # Node
@@ -47,8 +48,9 @@ build/
 *.log
 *.pid
 
-# 临时文件
-/tmp/
+# 临时文件（整目录可清；tmp/tool/ 为 ADR 0031 通用工具脚本例外位，纳入版本控制）
+/tmp/*
+!/tmp/tool/
 
 # 数据库运维产物（清理归档，不入库；备份位已退役，快照唯一落点＝dataset/backups/，ADR 0019）
 /backend/database/*.sql.backup

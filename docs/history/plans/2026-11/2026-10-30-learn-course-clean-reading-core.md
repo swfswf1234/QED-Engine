@@ -4,9 +4,9 @@
 任务类型：B
 最后更新：2026-11-03
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900；梳理成品经 ④ 透传面读，学习域读写经 ⑥ 自有面）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行、进展只落本壳）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项的 demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项的 demo 门）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：`af_kp` 归对方，本仓只经 HTTP 消费）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（D2 `qe_unit` 退役＝序列读时投影；D5 主表三列与长文不落库；D10 主表唯一产面＝`POST /learn/knowledge-points`）
 关联设计：[frontend/learning-course-ui.md](../../../design/frontend/learning-course-ui.md)（本面设计正本，§4／§5.1／§5.2／§6／§7／§9 随步）、

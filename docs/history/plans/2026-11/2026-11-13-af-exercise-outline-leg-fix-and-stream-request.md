@@ -11,7 +11,7 @@
 最后更新：2026-11-22
 关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析与模型边界）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（`af_kp` 归对方，根侧只经 HTTP 读）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
 关联设计：[cross-project-contracts.md](../../../design/cross-project-contracts.md) §6（8902 能力面）、
 [kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（梳理屏习题面形态正本）、
 Axiom-Flow `docs/design/knowledge-analysis.md` 的 `KA-2`（不拿别的页顶替）／`KA-7`（未归档池）／

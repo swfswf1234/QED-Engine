@@ -4,7 +4,7 @@
 任务类型：B
 最后更新：2026-11-14
 关联 ADR：[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（本行判据正本在台账）、
-[ADR 0020](../../../adr/0020-task-closure-cadence-and-thin-registration.md)（收口节拍与薄登记）；前端唯一入口 8900 见 AGENTS.md「强制约束」
+[ADR 0020](../../adr/v1.1/0020-task-closure-cadence-and-thin-registration.md)（收口节拍与薄登记）；前端唯一入口 8900 见 AGENTS.md「强制约束」
 关联设计：[parsing-ui.md](../../../design/frontend/parsing-ui.md)（解析管理对照面与未完成页按钮口径）、
 [api-contracts.md](../../../architecture/api-contracts.md)（④ 类 `GET /books/{id}/pages` 透传）、
 [cross-project-contracts.md](../../../design/cross-project-contracts.md)（8902 读面契约）

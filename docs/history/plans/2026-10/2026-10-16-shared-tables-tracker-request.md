@@ -3,7 +3,7 @@
 状态：Closed（**Partial**，2026-10-23 收口：S1／S3／S4 达成，**S2「对方逐条回执」未兑现且 R5 未执行**；用户两裁原文见「过程与证据」2026-10-23 条；残余归对方会话，判 Retain 归档）
 任务类型：A
 最后更新：2026-10-23
-关联 ADR：[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（`qed_*` 共享表所有权与命名空间）、[ADR 0003](../../adr/v0.1/0003-shared-qed-database-independence.md)（共享 qed 库＝独立性铁律的明确例外）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
+关联 ADR：[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（`qed_*` 共享表所有权与命名空间）、[ADR 0003](../../adr/v0.1/0003-shared-qed-database-independence.md)（共享 qed 库＝独立性铁律的明确例外）、[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（事实源唯一）、[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
 关联设计：[cross-project-contracts.md](../../../design/cross-project-contracts.md) §4（`qed_*` 共享表 schema 变更顺序）、[database-design.md](../../../architecture/database-design.md)（总纲，零 DDL）、[REQ-118 审理壳](2026-10-15-shared-tables-field-freeze.md)（四表逐列定档结论的唯一出处）、QED-Tracker [database-design.md](../../../../QED-Tracker/docs/architecture/database-design.md)（`qed_domain`/`qed_course` 结构事实源，**只读**）
 关联 Tracker：docs/trackers/todo.md（REQ-119 登记，普通任务轮 ARCH-035 节；**2026-10-23 该行已原子移出 todo、关闭结果 `Partial` 写入 [completed.md](../../../trackers/completed.md)**）；对方承接行＝QED-Tracker `docs/trackers/todo.md` 的 `QED-080`（实读现状＝`Candidate／待开始`）
 归档判定：Retain（跨项目请求原文、证据锚点与回执口径属不可替代过程证据）

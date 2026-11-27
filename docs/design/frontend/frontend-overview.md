@@ -6,7 +6,7 @@
 最后更新：2026-11-22
 关联代码：`web-ui/`（React 19 + TypeScript + Vite + AntD 5，构建产物 `web-ui/dist/` 由 `scripts/serve_web.py` 静态托管 8903）
 关联测试：`tests/test_web.py`（serve_web 契约 + web-ui 源码 token）、`web-ui/src/**/*.test.tsx`（vitest）
-关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0024](../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门 / 范围锁死）
+关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0039](../../adr/0039-demo-gate-and-current-schema-rebuild-tiers.md)（demo 门 / 范围锁死）
 
 > 本文是 QED-Engine 前端（8903）的**设计总纲与单一事实源**，但**不止于「前端」**——它以**前端可见的视角把整个核心流程走通**（下载 → 解析 → 文档分析处理 → 学习中心消费），并据此**完善整个界面**：视觉 / 文案 / 全流程 / 模块划分 /
 > 分工边界在此定死，各模块详设文档在此挂指针。技术架构（技术栈、目录组织、路由机制、端口、
@@ -98,7 +98,7 @@
 - **学习中心零过程性**：下载 / 解析 / 分析的状态、进度、技术术语一律不入学习面。
 - **后台管理零学习辅助**：管理面不承载「引导学习」的交互与文案，只做生产与管理。
 - **独立性降级**：8901 / 8902 离线时各视图显示离线提示 / 降级，不白屏不报错；8900 离线时页面本地判定兜底 + 错误横幅（铁律见 [frontend-architecture.md](../../architecture/frontend-architecture.md)）。
-- **范围锁死（ADR 0024）**：本文与各模块详设未提及的功能不加；缺失功能先回文档面补设计再裁决。
+- **范围锁死（ADR 0039）**：本文与各模块详设未提及的功能不加；缺失功能先回文档面补设计再裁决。
 
 ## 7. 待定项与已决项
 

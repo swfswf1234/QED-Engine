@@ -1,11 +1,11 @@
 # ADR 0022：任务治理链路口径澄清（缺陷登记·关闭结果·成功标准冻结·归并裁决）
 
-状态：Accepted
+状态：Superseded
 日期：2026-09-30
 领域：工程治理
 决策阶段：v0.1
 取代：—
-被取代：—
+被取代：[ADR 0038](../../../adr/0038-integrated-task-governance.md)
 
 ## 背景
 
@@ -13,7 +13,7 @@
 ADR 0016/0020/0021 + 六枚契约守护 + `qed-*` 技能 + `guides/development.md` + `AGENTS.md` 分级表），
 发现规则本身没有互相打脸的地方说不清、同形任务给出不同结论：
 
-- **两条相反要求**：[ADR 治理](../standards/adr-governance.md)与[任务生命周期](../standards/task-lifecycle.md)
+- **两条相反要求**：[ADR 治理](../../../standards/adr-governance.md)与[任务生命周期](../../../standards/task-lifecycle.md)
   「计划准入」写「B、C 类**必须**建立独立计划」，而「缺陷处理」写「缺陷修复**不**单独建立计划」——
   缺陷修复多数是代码改动（B 类），两条对同一工作给出相反结论，实际执行一直按后者走却无前者的字面约束。
 - **同形不同值**：残余移交型关闭的关闭结果没有口径。REQ-098（W5 移交 ARCH-025 线 1）记 `Achieved`，
@@ -37,7 +37,7 @@ ADR 0016/0020/0021 + 六枚契约守护 + `qed-*` 技能 + `guides/development.m
    不为其单建 `plans/` 壳；「B、C 类必须建独立计划」不适用于缺陷类工作。关闭条件仍是回归测试通过。
 2. **缺陷与设计小修两通道的判据**：改动落在**代码行为**（含端点、状态机、UI 逻辑）→ 登记 `DEFECT-NNN`
    入 todo；改动只落在**文档正文**（设计描述错漏、措辞、契约文字）→ 登记
-   [设计类小修与 bug 修复台账](../plans/design-bugfix-log.md)，不入 todo。同一现象两边都有记录时，
+   [设计类小修与 bug 修复台账](../../../plans/design-bugfix-log.md)，不入 todo。同一现象两边都有记录时，
    todo 行为事实源、台账条目为文档侧留痕（判例：DEFECT-006 与 BUGFIX-023）。
 3. **关闭结果按「本任务成功标准是否全部达成」取值**：
    - 成功标准全达成，残余只是后续观察窗、他人排期或承接方的在途工作 → `Achieved`（判例：REQ-098）；
@@ -48,7 +48,7 @@ ADR 0016/0020/0021 + 六枚契约守护 + `qed-*` 技能 + `guides/development.m
    ADR 0021 第 1 条先找承载）。**不得**通过追加、改写「目标与成功标准」把新工作并入既有任务，也不得
    把既有壳改判扩范围；确需改动该节必须经用户确认，并在壳内留下一行裁决记录（日期 + 改动理由）。
    长期滚动壳同样受约束：其「无终态」豁免只免除收口节拍，不免除范围冻结。
-   （勘误：2026-10-01 按 [ADR 0023](0023-todo-row-carries-scope-and-criteria.md) 决定 2，本条冻结
+   （勘误：2026-10-01 按 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md) 决定 2，本条冻结
    对象由壳「目标与成功标准」节移至台账行的「成功标准」列，壳只留目标陈述与指针；
    冻结判据不变。）
 5. **归并、降级与改判他轮归属须用户裁决**：任何改动他轮/他行的 `类别`、归属节或承载关系的整理动作
@@ -65,7 +65,7 @@ ADR 0016/0020/0021 + 六枚契约守护 + `qed-*` 技能 + `guides/development.m
 7. **关闭证据允许「待提交」占位**：收口时改动尚未提交，可写 `待提交（用户发令提交后由收尾会话补登 hash）`
    并在 completed.md 留同一注记；**无 hash 不构成拒绝关闭的理由**。用户发令提交后，收尾会话在下一次
    触达该台账时补登提交 hash。
-   （勘误：2026-10-01 按 [ADR 0023](0023-todo-row-carries-scope-and-criteria.md) 决定 5，本条占位
+   （勘误：2026-10-01 按 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md) 决定 5，本条占位
    落点移至计划壳「## 过程与证据」节与 completed.md，不再写 todo 行；口径不变。）
 
 ## 后果
@@ -84,21 +84,21 @@ ADR 0016/0020/0021 + 六枚契约守护 + `qed-*` 技能 + `guides/development.m
 - 不取代任何现行 ADR：本决定是对 [ADR 0016](0016-todo-registration-one-task-one-plan.md)（登记形态）、
   [ADR 0020](0020-task-closure-cadence-and-thin-registration.md)（关闭节拍与证据）与
   [ADR 0021](0021-round-proliferation-cap-and-per-row-doc-anchor.md)（承载归属）的**口径澄清与补充**，
-  三者状态与决定内容均不变，属 [ADR 治理](../standards/adr-governance.md) 意义上的正文关联。
+  三者状态与决定内容均不变，属 [ADR 治理](../../../standards/adr-governance.md) 意义上的正文关联。
 
 ## 关联
 
 - 部分补充：[ADR 0016](0016-todo-registration-one-task-one-plan.md)（缺陷例外与登记形态澄清）、
   [ADR 0020](0020-task-closure-cadence-and-thin-registration.md)（关闭结果取值与证据占位）、
   [ADR 0021](0021-round-proliferation-cap-and-per-row-doc-anchor.md)（归并动作的裁决准入）
-- 被后续结构改判：[ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（本 ADR 七条决定的判据与口径
+- 被后续结构改判：[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（本 ADR 七条决定的判据与口径
   均不变，仅两处落点随台账结构改判搬迁——决定 4 的成功标准冻结对象从壳「目标与成功标准」节移到
   todo 行的「成功标准」列（壳只留目标陈述与指针），决定 7 的「待提交」占位落点从 todo 证据列移到
   壳与 completed.md，不改变本 ADR 的决定与状态）
-- 标准：[任务生命周期](../standards/task-lifecycle.md)（「计划准入与分拆」「缺陷处理」「关闭判定」
-  「收口节拍、薄登记上限与承载归属」四处落文）、[文档治理规范](../standards/doc-governance.md)、
-  [ADR 治理](../standards/adr-governance.md)
-- 入口：根 `AGENTS.md`「协作流程」技能正本声明、[开发指南](../guides/development.md)「开发流程（六步）」
+- 标准：[任务生命周期](../../../standards/task-lifecycle.md)（「计划准入与分拆」「缺陷处理」「关闭判定」
+  「收口节拍、薄登记上限与承载归属」四处落文）、[文档治理规范](../../../standards/doc-governance.md)、
+  [ADR 治理](../../../standards/adr-governance.md)
+- 入口：根 `AGENTS.md`「协作流程」技能正本声明、[开发指南](../../../guides/development.md)「开发流程（六步）」
 - 技能：`.qoder/skills/qed-intake`、`qed-plan`、`qed-closeout`
-- 壳：[普通任务轮滚动记录](../plans/2026-09-29-ordinary-tasks-round.md)（W10 承载本批）
+- 壳：[普通任务轮滚动记录](../../../plans/2026-09-29-ordinary-tasks-round.md)（W10 承载本批）
 - 判例：REQ-098（Achieved 移交型）、REQ-006（Partial 移交型）、DEFECT-006 / BUGFIX-023（两通道同现象）

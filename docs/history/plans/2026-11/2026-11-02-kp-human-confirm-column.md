@@ -5,7 +5,7 @@
 最后更新：2026-11-06
 关联 ADR：[ADR 0027](../../../adr/0027-kp-human-confirm-column.md)（本行唯一决定来源）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（总纲承载建表语句、逐字对齐）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（重建档位＋B 类壳首工作项 demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（重建档位＋B 类壳首工作项 demo 门）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（本行对其「存在性＝确认态」取向作部分改判，
 其 D5 三列与 D6 的 `is_canonical` 判定不动）
 关联设计：[database-design.md](../../../architecture/database-design.md) §五 `qed_knowledge_point`、
@@ -174,7 +174,7 @@ S1→W2、S2→W3、S3→W4＋W5、S4→W2＋W3、S5→W6（生产交付）＋W1
   contentWidth 1400、`kpTreeLayout.test.ts` 按宽推框宽）。本行零几何改动，此项不留作绿色断言。
 - 2026-11-03｜**门禁归因（并行会话的在途治理轮，不代改）**：本轮收尾跑 `pytest tests/contract -q` 得
   **6 failed / 88 passed**，六条全部指向另一会话正在推进的 ADR 0029（未跟踪新文件
-  `docs/adr/0029-tracker-round-hierarchy-and-row-scope-cap.md` ＋已改的 `test_tracker_governance.py`／
+  `docs/history/adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md` ＋已改的 `test_tracker_governance.py`／
   `task-lifecycle.md`／`todo.md`）＝① `test_local_markdown_links_resolve`（该 ADR 链向尚未存在的
   `plans/2026-11-03-kp-curation-module-master-task.md`）；② `test_todo_plan_rows_exactly_mirror_active_plan_bodies`
   （盘上有两枚 2026-11-03 新壳而无对应 todo 行）；③④⑤ 分层轮／承载轮节与轮次标题叙述的新守护；

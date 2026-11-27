@@ -4,13 +4,13 @@
 任务类型：B
 最后更新：2026-11-14
 关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力与 `af_*` 表族归 Axiom-Flow）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前重建档位、demo 门、范围锁死）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前重建档位、demo 门、范围锁死）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（根私有三张；主表 `aliases`／`narrative_ref`／`angles`；D6 负面清单）
 关联设计：[REQ-116 壳](2026-10-15-doc-analysis-processing.md)（「文档分析处理」四职责与 `#/admin/analysis` 定名在册正本）、
-[REQ-131 集群总纲壳](../2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md)（C-1／C-4／C-5／C-6 仍未裁、阶段一／二切分、候选池归 AF 的定档）、
+[REQ-131 集群总纲壳](2026-10-20-doc-knowledge-cluster-master-outline.md)（C-1／C-4／C-5／C-6 仍未裁、阶段一／二切分、候选池归 AF 的定档）、
 [REQ-136 综合请求壳](../2026-10/2026-10-21-af-family-rebuild-consolidated-request.md)（发往 Axiom-Flow 的请求面，**2026-10-24 以 `Achieved` 收口**＝`af_*` 定档四张、逐列正本在对方 PLAN-024）、
 [REQ-134 壳](../2026-10/2026-10-21-af-table-architecture-design.md)（af_ 承载设计，已退为指针，其两表前提本轮待更正）、
 [REQ-137 壳（已归档）](../2026-10/2026-10-21-v1-root-table-family-freeze.md)（主表三列与两条腿的交付来源）、
@@ -22,7 +22,7 @@ Axiom-Flow [database-design.md](../../../../Axiom-Flow/docs/architecture/databas
 归档判定：Retain（两屏的核心流程核查证据、缺口归属判定与用户裁决过程属不可替代的过程记录；
 实施结论晋升 `design/frontend/` 后本壳仍作缺口—裁决—落地三件事的对账凭据）
 
-> **轮次归属（2026-10-24 用户裁定的四段收口顺序，正文见 [主链壳](../../../plans/2026-09-22-learning-design-mainline.md)「轮次收口顺序」节）**＝
+> **轮次归属（2026-10-24 用户裁定的四段收口顺序，正文见 [主链壳](2026-09-22-learning-design-mainline.md)「轮次收口顺序」节）**＝
 > 本行是 **① 知识点梳理段** 的**核查正本与判据来源**：不跑 demo 门、不做屏实施（实施与随步归 REQ-141，版式归 REQ-140，
 > 对方面归 REQ-139），本行仍自留 W2 的 P3 段落级修正落库与 DEFECT-022 两腿。
 > **2026-10-25 两腿按 REQ-141 的两批两门归位**＝DEFECT-022（图片裁切回退态）是纯前端小修、属**批次 F**，可与梳理屏骨架同批；
@@ -192,7 +192,7 @@ Axiom-Flow [database-design.md](../../../../Axiom-Flow/docs/architecture/databas
 | 待改面 | 现值 | 改动 | 归属 |
 | --- | --- | --- | --- |
 | [REQ-116 壳](2026-10-15-doc-analysis-processing.md) H1 标题 ＋ [todo.md:52](../../../trackers/todo.md) 行链接文本 | 「文档分析处理模块设计稿（解析产物→目录/知识点/学习链路/习题讲解·待晋升·细节移交 Axiom-Flow）」 | **不改**（导航另立一格后本项失去触发条件；若 Q2 裁③④摘出，另行处理其标题与晋升面） | 本壳（留待 Q2） |
-| [REQ-131 壳](../2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md) 「六」节 C-1 行与状态句、W2 状态 | 「仍未答」 | 回填两半项定档＝命名「知识点梳理」＋导航「管理台新菜单／独立路由」 | [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md) 的 W7 |
+| [REQ-131 壳](2026-10-20-doc-knowledge-cluster-master-outline.md) 「六」节 C-1 行与状态句、W2 状态 | 「仍未答」 | 回填两半项定档＝命名「知识点梳理」＋导航「管理台新菜单／独立路由」 | [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md) 的 W7 |
 | [frontend-overview.md](../../../design/frontend/frontend-overview.md) §4 ③ 清单与 §5 后台管理表 | 只有「文档分析处理」一行 | **新增一行**「知识点梳理」及其路由段，而非把现有行的显示名改掉 | REQ-141 的 W7 |
 | [design/index.md](../../../design/index.md) 待晋升段、[parsing-ui.md](../../../design/frontend/parsing-ui.md) 相邻模块指针 | 「文档分析处理」 | 增新屏指针；`parsing-ui.md` 正文不动（版式口径改判归 REQ-140） | REQ-141 的 W7 |
 | 晋升目标位 | `design/frontend/doc-analysis.md` | 新屏设计正本另出 `design/frontend/kp-review-ui.md`；`doc-analysis.md` 仍留给 REQ-116 | REQ-141 的 W7 |

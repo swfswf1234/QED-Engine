@@ -4,8 +4,8 @@
 任务类型：B
 最后更新：2026-10-09
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（8900 唯一入口）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)、
-[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一铁律——论文状态派生只落 downloads-flow）
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)、
+[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（事实源唯一铁律——论文状态派生只落 downloads-flow）
 关联设计：[downloads-flow.md](../../../design/downloads-flow.md)（W1 晋升论文行状态派生节的宿主）、
 [downloads-ui.md](../../../design/frontend/downloads-ui.md)（W1 晋升论文展示行展示规范的宿主）、
 [dataset-conventions.md](../../../design/dataset-conventions.md)（W1 增 kind=paper 落盘豁免注）、

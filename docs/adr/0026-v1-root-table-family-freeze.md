@@ -38,6 +38,11 @@
 执行成本的关键缓解：生产 `qed` 库**未建**根私有七表（总纲 §7.8 T3），生产侧零迁移；
 `qed_test` 属备份确认档（§7.3），本来就要在 REQ-132 W3 归一窗口重建。
 
+> 当前勘误（2026-11-27）：`qed_test` 已归自由重建档；`qed_llm_calls` 因外部写方例外只允许
+> 追加式 ALTER，生产 `qed` 库 DDL 仍属人工窗口。现行档位以
+> [database-design.md §7.3](../architecture/database-design.md) 与
+> [ADR 0039](0039-demo-gate-and-current-schema-rebuild-tiers.md) 为准。
+
 ## 决定
 
 | ID | 决定 | 理由 | 落点 |
@@ -95,7 +100,7 @@
   「链路编译……产出块序列（text/公式/图/quiz/flashcard）」、S4 端到端亦含「注册→编译→学习→判分→
   推进→结课」，而 D2 判编译整链退役等于抽掉承载物。第六批用户答复原文＝「A 全批同改」，其定义
   明列编译／单元／候选池三端点族退役，据此改判；[todo](../trackers/todo.md) 该行与
-  [主链壳](../plans/2026-09-22-learning-design-mainline.md)「目标」节、
+  [主链壳](../history/plans/2026-11/2026-09-22-learning-design-mainline.md)「目标」节、
   [roadmap](../trackers/roadmap.md) 第五轮行同批随步。
 - **中性**：`qed_test` 内三名并存（T2）在本批一并归一；`qed_knowledge_point` 加三列对
   8901/8902 是追加式、只读方零破坏，按 R3 走「改本文 + 改接口契约 + 跨项目契约登记」，不发函。
@@ -118,8 +123,8 @@
   [learning-practice-ui.md](../design/frontend/learning-practice-ui.md) 与
   [knowledge-point-exploration-ui.md](../design/frontend/knowledge-point-exploration-ui.md)、
   [code-map.md](../architecture/code-map.md)（映射现状代码，随步归执行壳 W7）；
-- 前序决策：[ADR 0018](0018-data-root-whitelist-and-meta-json-ban.md)（数据根白名单——本 ADR
-  明确**不新增条目**，其决定 1 不动）、[ADR 0024](0024-preschema-rebuild-tiers-and-demo-gate.md)
+- 前序决策：[ADR 0018](../history/adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md)（数据根白名单——本 ADR
+  明确**不新增条目**，其决定 1 不动）、[ADR 0024](../history/adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)
   （重建档位与 demo 门）、[ADR 0025](0025-database-design-master-doc-and-ddl-ownership.md)
   （总纲为三项目总正本并承载建表语句）；
 - 判定链：[REQ-132 壳 W5 逐表判定表](../history/plans/2026-10/2026-10-21-qe-family-rename-and-refactor.md)

@@ -1,4 +1,4 @@
-"""学习域·知识点主表存储（M5）：`qed_knowledge_point`（共享主数据，26 列）。
+"""学习域·知识点主表存储（M5）：`qed_knowledge_point`（共享主数据，27 列）。
 
 模块职责：第四张共享表的幂等建表与追加式补列、norm_key 规范化、point 行直登记与检索聚合、
 outline 整树幂等替换与归属移动；事实源＝docs/architecture/database-design.md §五。

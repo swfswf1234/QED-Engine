@@ -3,7 +3,7 @@
 状态：Closed（Achieved，2026-10-22 收口：S1~S5 全达成，判 Retain 归档）
 任务类型：B
 最后更新：2026-10-22
-关联 ADR：[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（本壳承载其 D1~D8 执行）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（备份确认档三步与 demo 门）、[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（总纲为逐列正本并承载建表语句）、[ADR 0018](../../../adr/0018-data-root-whitelist-and-meta-json-ban.md)（数据根白名单——本批**不新增条目**）
+关联 ADR：[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（本壳承载其 D1~D8 执行）、[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（备份确认档三步与 demo 门）、[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（总纲为逐列正本并承载建表语句）、[ADR 0018](../../adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md)（数据根白名单——本批**不新增条目**）
 关联设计：[database-design.md](../../../architecture/database-design.md)（逐列与 DDL 正本）、[api-contracts.md](../../../architecture/api-contracts.md) §⑥（端点族退役与新增）、[frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 三面读面）、[cross-project-contracts.md](../../../design/cross-project-contracts.md)（共享表加列的跨项目口径）、[dataset-conventions.md](../../../design/dataset-conventions.md)（`parsed/**` 白名单与产物布局）
 关联 Tracker：docs/trackers/todo.md（REQ-137 登记，普通任务轮 ARCH-035 节）；2026-10-22 该行已原子移出 todo、关闭结果 `Achieved` 写入 [completed.md](../../../trackers/completed.md)；前序＝[REQ-132 壳](2026-10-21-qe-family-rename-and-refactor.md)（其 W5 判定七→六张、W3 库内归一窗口与本壳 W1 同批）
 归档判定：Retain（三张逐列定档形状、三刀取证锚、黄金样本对拍判据与退役端点清单属不可替代口径）
@@ -618,7 +618,7 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
     `knowledge-point-exploration-ui.md`（两界面**本面契约零变化**）、`project-status.md` 当前主线
     新增本轮条目；`code-map.md` 判定本批不改（它映射现状代码，随步归 W7）。
   - **在册壳与台账随步六处（防漂移，均只落指针不改他轮 S 判据）**＝
-    [主链壳](../../../plans/2026-09-22-learning-design-mainline.md)「目标」节改判注记 ＋ 其关联 ADR 行补 ADR 0026；
+    [主链壳](../2026-11/2026-09-22-learning-design-mainline.md)「目标」节改判注记 ＋ 其关联 ADR 行补 ADR 0026；
     [REQ-132 壳](2026-10-21-qe-family-rename-and-refactor.md) W5 判定表读法注记、三处未裁项解答
     （并表／`learn_course_id` 列名／排序规则归一时机）、遗留第 1 条「六张」读法作废；
     [M2 练习轮壳](../2026-11/2026-10-18-practice-by-domain-and-progress.md) 概念表改判注记（其「不改服务端练习域
@@ -858,7 +858,7 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
      4. 核验＝与 A 段第 4 步同一组只读 SQL（把 `TABLE_SCHEMA` 换成 `qed`）。
      5. 生产侧**不做**任何数据搬迁与 `DROP`；失败即停、不重试，读数回填本壳。
    - **执行者注意**：口令只经 backend `Settings`／`MYSQL_PWD` 传入，绝不写进命令行、日志或本壳；
-     `mysql`/`mysqldump` 需全路径（本机 CLI 判例见 [本地开发环境](../../../standards/local-dev.md)）；
+     `mysql`/`mysqldump` 需全路径（本机 CLI 判例见 [本地开发环境](../../../guides/local-dev.md)）；
      dump 导入须带 `--binary-mode`；备份只服务本窗口，验收通过即清（ADR 0019 决定 4）。
 6. **REQ-136 发函口径是否改判为「已收函」**仍待用户裁决（其 R1~R5 状态列归该行会话，本壳不动）。
 7. **ADR 0026 D2 与 ARCH-027 主链行 S 判据的冲突——已由第六批「A 全批同改」裁为选法①**：
@@ -867,7 +867,7 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
    等于抽掉两枚判据的承载物。**第六批用户答复原文＝「A 全批同改」，其定义明列「编译／单元／
    候选池端点族退役」**，据此采三条待裁选法中的**①（改判 ARCH-027 行 S2／S4）**，同批把改判写进
    [todo](../../../trackers/todo.md) 该行并引本条为据；判定批阶段的「未裁前编译端点族不删」限制解除。
-   指针另有两处＝[主链壳](../../../plans/2026-09-22-learning-design-mainline.md)「目标」节改判注记与
+   指针另有两处＝[主链壳](../2026-11/2026-09-22-learning-design-mainline.md)「目标」节改判注记与
    [roadmap 第五轮行](../../../trackers/roadmap.md)的改判句。
 8. **本窗口备份与取证件的清理（P6 出口项，命令原文交人工；ADR 0019 决定 4＝备份只服务本窗口，
    验收通过或窗口放弃即清）**：因 `dataset/backups/**` 对 agent 全拦且本轮零迁移，回退锚与取证

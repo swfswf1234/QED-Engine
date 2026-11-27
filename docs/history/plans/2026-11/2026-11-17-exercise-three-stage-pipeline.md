@@ -8,10 +8,10 @@ S1~S5 逐条达成——W1 demo 门的 b07 半边已由 2026-11-17/18 真机批�
 均已解除——vitest 70 文件 1229 passed＋build 产出已上 8903、AF W18/19/22 全部落码）
 任务类型：B
 最后更新：2026-11-22
-关联 ADR：[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）
 关联设计：[kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（梳理屏习题面形态正本）、
 [api-contracts.md](../../../architecture/api-contracts.md)（8900 端点形状总纲）、
 Axiom-Flow `docs/design/knowledge-analysis.md`（`KA-*` 判据正本，本壳只消费读面形状）

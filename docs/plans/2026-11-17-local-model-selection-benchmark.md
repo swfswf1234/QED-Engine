@@ -2,10 +2,10 @@
 
 状态：In Progress
 任务类型：C
-最后更新：2026-11-17
-关联 ADR：待实验结论形成后提交选型决定；治理依据 ADR 0022
+最后更新：2026-11-27
+关联 ADR：待实验结论形成后提交选型决定；治理依据 ADR 0022、ADR 0036
 关联设计：[本地模型管理](../design/local-model-management.md)、[LLM 网关](../design/llm-gateway.md)
-关联 Tracker：docs/trackers/todo.md（REQ-174，归属 ARCH-028；参数观察承接 REQ-100）
+关联 Tracker：`docs/trackers/todo.md` REQ-174（父任务：REQ-194）
 归档判定：Retain（保留样本、参数、实测与选型依据）
 
 ## 选型结论（2026-11-17 实测）
@@ -62,7 +62,7 @@ GSQ仅用4008输出完成；这支持GSQ的位置类效率优势，但不能外�
 
 在 RTX 4080 16GB、Windows 桌面和 LM Studio 上，比较当前磁盘三款文字模型，给出有效可调参数、
 质量与耗时对照、最佳已测配置和剩余验证边界。验收判据正本见 todo 的 REQ-174 行。
-这是独立 C 类实验，不改变 ARCH-028 和 REQ-100 原有 B 类壳的目标或冻结判据。
+本行为 REQ-194 下的普通任务，属于独立 C 类实验；不改变父任务 REQ-194 或长期任务 REQ-100 的目标或冻结判据。
 
 ## 范围与非目标
 
@@ -319,6 +319,8 @@ LM Studio 0.4.24+1；llama.cpp CUDA12 runtime 2.73.0；正式SDK 2.1.0；Windows
 - 2026-11-17：新授权下 estimate-only 成功：GSQ 16K/full GPU/parallel1 估算 14.57 GiB；
   UD 8K/full GPU/parallel1、估算请求MTP off时为15.30GiB（不代表实际关闭状态）。UD 的 key 同时匹配两款，CLI 明确选第一款
   qwen3.8-27b；实际加载必须核对具体路径，不能把估算当身份/显存实测。
+
+- 2026-11-27 身份迁移（ADR 0036）：FEAT-003 → REQ-194；REQ-174 当前为普通任务，父任务 REQ-194。2026-11-17 及以前过程证据保留原文与旧编号。
 
 ## 验证与验收
 

@@ -1,8 +1,9 @@
-# AI Agent 知识收件箱（ai-agent-knowledge-inbox）
+# AI 开发指引优化（ai-agent-knowledge-inbox）
 
-状态：Current（长期滚动收件箱）
-最后更新：2026-09-11
-关联任务：REQ-062（长期任务，见 [todo.md](../trackers/todo.md)）
+状态：In Progress
+最后更新：2026-11-26
+关联 Tracker：`docs/trackers/todo.md` REQ-062
+长期滚动：无终态
 
 > **定位声明**：本文档是**长期积累收件箱**，不是一次性计划——**不随任务完成归档**
 > （plans/ 归档规则的例外，本声明即依据）。承载「agent 利用过程中的有价值信息」
@@ -86,8 +87,15 @@
   指向同一结论，易误判为门禁坏了或自己放错位置。
 - 解法：前端的设计关联不走 code-map，改由 `tests/test_web.py` 两枚互指守护承接（`LEARN_UI_DESIGN` 常量指向详设档 ＋ 源码「设计关联」注释指针）；
   凡计划条目写「code-map 补前端行」的，应在取证后直接判**不适用**并给出替代落点，不留待办行。
-- 建议归类：治理（可考虑在 code-map.md「受管面」节或 code-document-traceability.md 补一句「前端不适用，替代＝`tests/test_web.py` 互指」；
+- 建议归类：治理（可考虑在 code-map.md「受管面」节或 code-standards.md 补一句「前端不适用，替代＝`tests/test_web.py` 互指」；
   `architecture/`、`standards/` 属实质规则面，本轮未改正文，待评审）
+- 状态：待评审
+
+### [2026-11-25] REQ-180 DSH 工具约定被遗忘与无谓提权：技能正文压缩后不重注、批准只有 one-shot
+- 场景：REQ-179 收尾后的开发验证中，同一人日反复出现"查询被当危险操作反复提权""shell 与 rg 出错率过半""工作区外写被拒后换姿势重试"。
+- 反复探索点：本机可信工具事实只写在项目级 `.dsh/skills/dsh-tooling-conventions`，跨项目不生效；技能正文在上下文压缩后不再注入（只重发目录），长会话中被遗忘；误以为 DSH 有按路径的批准规则与 allow-always，实际只有全会话 `ask|never` + one-shot 批准。
+- 解法：机器级 `~/.dsh/AGENTS.md` 约定卡（每轮注入、压缩后重注）+ 全局技能正本承载细节；约定"读/测试零提权、越界与稳定文档改在 justification 写明 WHAT/SCOPE"；ADR 0031 + REQ-180 承接落点。安装版事实源：`dsh-agent-instructions/README.md`、`dsh-user-approval/README.md`、标准预设 `standard.patch.yml` 的 persona 遮蔽全局 personaPrefix。
+- 建议归类：流程/环境（已由 ADR 0031 + REQ-180 承接落点为机器级约定与仓库标准，本条留档作模式警示：跨会话必守的约定必须放在每轮注入且压缩后重注的载体，不能只放技能；批准能力要读安装版事实源，不凭印象假设）
 - 状态：待评审
 
 ## 已晋升记录
@@ -95,4 +103,4 @@
 | 日期 | 来源任务 | 内容摘要 | 晋升去向 |
 | --- | --- | --- | --- |
 | 2026-08-26 | REQ-062 首批 | conda 环境名 `QED_env` 权威声明、命令矩阵、conda run 多行限制、PowerShell 无 Unix 工具、服务在线状态影响测试 | [development.md](../guides/development.md)「环境准备（AI 开发速查）」 |
-| 2026-09-11 | REQ-072 | guides 重整回退重评：环境事实归 [local-dev.md](../standards/local-dev.md)、命令留 [development.md](../guides/development.md)；原「已知坑清单」环境类（conda 多行/`ModuleNotFoundError`/PowerShell 无 Unix 工具/`conda run` 缓冲崩溃）分流至 local-dev.md「常见环境坑」，非环境类（服务在线状态影响测试）回收入件箱待评审 | [local-dev.md](../standards/local-dev.md)、[development.md](../guides/development.md) |
+| 2026-09-11 | REQ-072 | guides 重整回退重评：环境事实归 [local-dev.md](../guides/local-dev.md)、命令留 [development.md](../guides/development.md)；原「已知坑清单」环境类（conda 多行/`ModuleNotFoundError`/PowerShell 无 Unix 工具/`conda run` 缓冲崩溃）分流至 local-dev.md「常见环境坑」，非环境类（服务在线状态影响测试）回收入件箱待评审 | [local-dev.md](../guides/local-dev.md)、[development.md](../guides/development.md) |

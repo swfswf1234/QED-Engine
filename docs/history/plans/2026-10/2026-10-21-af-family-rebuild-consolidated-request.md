@@ -4,9 +4,9 @@
 任务类型：A
 最后更新：2026-10-24
 关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力与 `af_*` 表族归 Axiom-Flow）、
-[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一）、
+[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（事实源唯一）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位与 demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位与 demo 门）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（决定 3：前缀即所有权，`af_*` 列级正本在对方仓库文档）
 关联设计：逐列形状正本＝Axiom-Flow PLAN-024（`Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md`，
 2026-10-21 同日定档、2026-10-23 该轮 Achieved 自关后归档；根侧 [REQ-134 壳](2026-10-21-af-table-architecture-design.md) 已退为指针，只作被否选项的证据与根侧取证锚）；

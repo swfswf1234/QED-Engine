@@ -2,10 +2,10 @@
 
 设计状态：Accepted
 实现状态：Implemented
-最后更新：2026-11-03
+最后更新：2026-11-25
 确认状态：已确认
-关联代码：`backend/qed_engine/api/main.py`、`backend/qed_engine/api/schemas.py`、`backend/qed_engine/api/control.py`、`backend/qed_engine/api/tracker.py`、`backend/qed_engine/api/axiom.py`、`backend/qed_engine/clients/axiom_client.py`、`backend/qed_engine/services/log_viewer.py`、`backend/qed_engine/services/monitor.py`（探索会话与 LLM 网关模块的契约事实源见设计文档，归属见 [code-map.md](code-map.md)）
-关联测试：`tests/test_api.py`、`tests/test_tracker_client.py`、`tests/test_web.py`、`tests/test_log_viewer.py`、`tests/test_monitor.py`、`tests/test_self_restart.py`、`tests/test_explore_sessions.py`、`tests/test_llm_gateway.py`、`tests/test_llm_endpoints.py`、`tests/contract/test_api_endpoint_inventory.py`
+关联代码：`backend/qed_engine/api/main.py`、`backend/qed_engine/api/schemas.py`、`backend/qed_engine/api/control.py`、`backend/qed_engine/api/retrieval.py`、`backend/qed_engine/services/retrieval.py`、`backend/qed_engine/api/tracker.py`、`backend/qed_engine/api/axiom.py`、`backend/qed_engine/clients/axiom_client.py`、`backend/qed_engine/services/log_viewer.py`、`backend/qed_engine/services/monitor.py`（探索会话与 LLM 网关模块的契约事实源见设计文档，归属见 [code-map.md](code-map.md)）
+关联测试：`tests/test_api.py`、`tests/test_tracker_client.py`、`tests/test_web.py`、`tests/test_log_viewer.py`、`tests/test_retrieval.py`、`tests/test_monitor.py`、`tests/test_self_restart.py`、`tests/test_explore_sessions.py`、`tests/test_llm_gateway.py`、`tests/test_llm_endpoints.py`、`tests/contract/test_api_endpoint_inventory.py`
 关联 ADR：`../history/adr/v0.1/0002-frontend-and-port-centralization.md`、`../history/adr/v0.1/0007-qed-engine-backend-gateway.md`、`../history/adr/v0.1/0008-frontend-react-refactor.md`、`../history/adr/v0.1/0010-documentation-versioning.md`、`../adr/0014-parsing-ownership-and-model-boundary.md`、`../adr/0026-v1-root-table-family-freeze.md`
 
 > 本文件是 **QED-Engine 的固定 API 接口文档**（ADR 0010），按**接口类型**组织（REQ-046），
@@ -22,7 +22,7 @@
 数据域语义 API、服务托管与监控诊断。**密钥绝不下发**——子项目不经过中心获取 key，而是直读
 根 `.env`，中心只回答"用哪个模型、是否已配置"。
 
-8900 是 `.env` 的唯一只读语义代理。接口按类型分为**六类**（共 127 端点，清单与状态见
+8900 是 `.env` 的唯一只读语义代理。接口按类型分为**六类**（共 128 端点，清单与状态见
 「端点总表」，逐端点语义见对应分节）：
 
 | 类型 | 范围 | 端点数 |
@@ -31,7 +31,7 @@
 | ② 配置语义类 | 模型路由表、供应商配置状态、统一数据库快照 | 3 |
 | ③ 数据透传·QED-Tracker | 目录/任务/教程/书籍/领域课程 + 探索会话与领域探索门面（8900 自有） | 46 |
 | ④ 数据透传·Axiom-Flow | 书目/单本详情/PDF 流/页/逐页状态/manifest/块编辑与判定/ingest/parse-jobs/parsing-tree ＋ 知识点梳理透传十条 | 27 |
-| ⑤ 监控诊断与 LLM 网关 | 日志/GPU/槽位探针与启停/选择 + LLM 调用族 + MySQL 即时探测 | 19 |
+| ⑤ 监控诊断、LLM 网关与共享检索 | 日志/GPU/槽位探针与启停/选择 + LLM 调用族 + MySQL 即时探测 + 可信术语定义取证 | 20 |
 | ⑥ 学习域（8900 自有） | 课程学习（`qe_learning` 单表继承）+ 知识点主表与星图（`qed_knowledge_point`）+ 练习与复习（`qe_question`/`qe_attempt`）——v1.0 三表口径，编译/单元树/候选池已退役 | 27 |
 
 **启动自检**：LLM 供应商可达性与 MySQL 连接在 8900 启动时各探测一次——LLM
@@ -161,6 +161,7 @@
 | GET | /api/v1/kp/nodes/{node_id}/narrative | ④ | 在用 |
 | PUT | /api/v1/books/{book_id}/kp/outline | ④ | 在用 |
 | GET | /api/v1/books/{book_id}/kp/export | ④ | 在用 |
+| POST | /api/v1/retrieval/definitions | ⑤ | 在用 |
 | GET | /api/v1/logs/{service} | ⑤ | 在用 |
 | GET | /api/v1/monitor/gpu | ⑤ | 在用 |
 | GET | /api/v1/monitor/{slot} | ⑤ | 在用 |
@@ -879,11 +880,38 @@ af_kp 的读写面**接口与库变更全归 Axiom-Flow**：8900 不建列、不
 其他界面）。`/books/sync` 同时依赖 8901（取数），8901 不可达 → 503
 `QED-Tracker 服务不可达（同步取数失败）：…`。
 
-## ⑤ 监控诊断与 LLM 网关
+## ⑤ 监控诊断、LLM 网关与共享检索
 
-支撑前端控制台的组件监控（GPU / 模型槽位 / 日志 / 8900 自身重启）与 LLM 网关。
-实现于 `services/log_viewer.py`、`services/monitor.py` 与 `services/llm/`（网关/客户端/
-模型管理器/调用记录），路由挂 `api/control.py`。
+支撑前端控制台的组件监控（GPU / 模型槽位 / 日志 / 8900 自身重启）、LLM 网关，以及供
+Axiom-Flow / QED-Tracker 复用的可信术语定义取证。实现于 `services/log_viewer.py`、
+`services/monitor.py`、`services/retrieval.py` 与 `services/llm/`（网关/客户端/模型管理器/
+调用记录）；检索路由独立挂 `api/retrieval.py`，其余路由挂 `api/control.py`。
+
+### POST /api/v1/retrieval/definitions
+
+零模型、零数据库的术语定义取证。请求只接受术语与消歧背景，不接受任意 URL、路径、代理或
+密钥；未知字段、空术语、超过 8 词、单词超过 120 字符或 `limit` 越界均返回 422。
+
+```json
+{"terms": ["图灵机", "Turing machine"], "domain": "计算机科学", "language": "zh", "limit": 1}
+```
+
+- `language ∈ {zh,en}`，默认 `zh`；`limit` 为每词证据上限，默认 1，范围 1～3。
+- 首批来源为 Wikipedia 官方 MediaWiki API（精确标题、API 内重定向、导言与修订号）和
+  Stanford Encyclopedia of Philosophy 的固定图灵机页；后者仅接受固定别名与匹配领域，
+  英文证据不伪装成中文原文。来源覆盖失败按词返回原因，不隐藏缺词。
+- 顶层 `status` 与词级 `status` 均为 `ok/partial/no_evidence/unavailable`：`ok` 表示本次
+  实际尝试来源均成功且有证据；`partial` 表示已有证据但存在失败或缺词；`no_evidence` 表示
+  请求成功但无证据；`unavailable` 表示无证据且网络或解析失败。状态不宣称绝对正确或全来源覆盖。
+- 每条证据含 `source_id/title/url/institution/source_type/excerpt/locator/language/fetched_at/
+  revision/content_sha256/license/matched_term`。摘录为原文短引，hash 对实际返回摘录计算；
+  许可不明为 `unknown`，不合成统一定义或可信度小数。
+- 安全与预算：HTTPS 443、精确主机/路径白名单、DNS 全公网校验后固定 IP 连接（保留原域名
+  Host/SNI 与证书校验）、不跟随 HTTP 重定向、拒绝压缩传输；每批总 deadline 10s、最多 8 次
+  HTTP 尝试、并发 2、单响应与解码后正文各不超过 1MiB、单摘录 1200 字符、整批 16000 字符。
+  出网失败如实降级，不使用系统代理，不关闭 TLS。
+- 进程内 LRU 缓存最多 1000 项，正结果 24h、负结果 5min；缓存键含术语、领域、语言、limit
+  与来源策略版本。响应顶层含 `elapsed_ms/cache_hit`，词级含 `reasons/cache_hit`。
 
 ### GET /api/v1/logs/{service}
 
@@ -1061,8 +1089,10 @@ GPU 状态（nvidia-smi 解析 + Windows 性能计数器 + 系统内存）：型
 
 按**槽位来源**路由（`manifest.source` > `QED_API_SELECT` 默认）：api 按 `QED_API_PROVIDER` 选厂商
 （当前 qwen），local 走本地模型（文字槽位渠道 runtime / 图像 MinerU，经 `QED_RESOURCE_GUARD`
-互斥）。密钥只在请求头，绝不下发、不入响应体；成功/失败均落 `qed_llm_calls` 记录表
-（单表三项目可写）。详情契约事实源：[llm-gateway.md](../design/llm-gateway.md)。
+互斥）。密钥只在请求头，绝不下发、不入响应体；8900 网关调用成功/失败均落 `qed_llm_calls`
+记录表。生产调用账由 8900 统一写；8901 local 可直写，8902 本地写器仅用于隔离测试与历史兼容验证。
+列级设计正本见 [database-design.md](database-design.md)，调用语义见
+[llm-gateway.md](../design/llm-gateway.md)。
 
 > **解析与网关边界（[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)）**：
 > 文档解析不经 `/llm/vision` 网关——Axiom-Flow 解析管线经引擎适配器直连本地模型服务

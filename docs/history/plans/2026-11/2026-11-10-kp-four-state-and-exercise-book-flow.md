@@ -3,9 +3,9 @@
 状态：Completed
 任务类型：B
 最后更新：2026-11-14
-关联 ADR：[ADR 0021](../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（一任务一行一壳）、
+关联 ADR：[ADR 0021](../../adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项演示门）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项演示门）
 关联设计：[REQ-151 壳](2026-11-03-kp-curation-module-master-task.md)（六段链路与模块总任务行）、
 [REQ-143 壳](2026-10-26-kp-generation-leg-and-one-click-summary.md)（内容解析与详情面）、
 [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（梳理屏三栏与 8900 透传）、

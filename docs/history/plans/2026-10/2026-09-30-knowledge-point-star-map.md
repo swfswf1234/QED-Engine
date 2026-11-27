@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：B
 最后更新：2026-10-01
-关联 ADR：无新增（沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；
+关联 ADR：无新增（沿用 [ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；
 共享表族约定见 [ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)，所有权例外判例
 `qed_llm_calls` 与 `qed_learn_*`——是否为此再立 ADR 属待裁项 D1）
 关联设计：[database-design.md](../../../architecture/database-design.md)（qed_* 共享表族与学习表族节，
@@ -11,7 +11,7 @@
 [frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 视觉与服务架构）、
 [learning-star-map.md](learning-star-map.md)（星图 UI 面已于 2026-09-30 晋升的事实源）
 关联 Tracker：docs/trackers/todo.md（ARCH-027-M5 任务行；主链与 M1~M4 见
-[学习设计轮主链壳](../../../plans/2026-09-22-learning-design-mainline.md)）
+[学习设计轮主链壳](../2026-11/2026-09-22-learning-design-mainline.md)）
 归档判定：Retain（设计稿 + 裁决过程 + DeepTutor 借鉴判定表为长期证据，收口时归档 history/plans/）
 
 > 本壳是学习设计轮 **M5 模块**（知识点体系数据层 + 学习中心「知识梳理星图」导航层）的唯一固定
@@ -35,7 +35,7 @@
    `qed_domain`/`qed_course` 数据渲染真实星图，知识点层走空态。
 5. **主链「非目标」窄化**：主链壳原「知识图谱（暂不做）」指的是 GraphRAG 式自动图挖掘
    （R1 拒绝项），本模块的星图＝**既有课程体系数据的导航层**，不属于该项范围；已在
-   [主链壳](../../../plans/2026-09-22-learning-design-mainline.md) 随步改写该非目标行并加指针。
+   [主链壳](../2026-11/2026-09-22-learning-design-mainline.md) 随步改写该非目标行并加指针。
 6. **界面反馈轮（2026-09-30 用户四条 + 三项选择）**：demo 首版走查后用户裁定主流程界面按
    **「大气、简洁、可视化强」** 方向重做，四条为：①页面上能看图直接看出的东西不展示（「领域」
    字样标签、`4 条轨迹 · 12 门课程 · 已确认知识点 0` 统计行全部删除）；②图例与操作解释不写在界面上，

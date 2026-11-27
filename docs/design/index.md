@@ -53,7 +53,7 @@ REQ-104/110/113/114 四行合一份晋升为
 
 | 文档 | 设计状态 | 实现状态 | 内容 |
 | --- | --- | --- | --- |
-| [cross-project-contracts.md](cross-project-contracts.md) | Accepted | In Progress | 三项目协同与对接契约（总指引层）：运行与验证矩阵（单项目态/合并态双基准）、契约演进规则（兼容/破坏二分）、错误超时与离线透传、对接点总表、qed 库共享约定（qed_* 共享表只读）、8901/8902 能力面契约（端点形状指针在子仓库与 api-contracts）、8903 前端对接、独立性约定 |
+| [cross-project-contracts.md](cross-project-contracts.md) | Accepted | In Progress | 三项目协同与对接契约（总指引层）：运行与验证矩阵（单项目态/合并态双基准）、契约演进规则（兼容/破坏二分）、错误超时与离线透传、对接点总表、qed 库共享约定（qed_* 共享表按所有权与契约读写）、8901/8902 能力面契约（端点形状指针在子仓库与 api-contracts）、8903 前端对接、独立性约定 |
 | [service-hosting.md](service-hosting.md) | Accepted | Implemented | 服务托管：8900 控制中心对三 Python 服务的注册表/探测/进程管理启停（ARCH-012 已实装） |
 | [dataset-conventions.md](dataset-conventions.md) | Accepted | In Progress | 三项目共享数据根约定：dataset/ raw 原始 + parsed 整理后两区，元数据入 DB（meta/ 退役，REQ-032） |
 | [tech-stack.md](tech-stack.md) | Accepted | In Progress | 跨项目技术选型结论与理由：FastAPI 三服务、React 19 + AntD 前端、MySQL 8 共享 qed 库、单线路模型、MinerU 解析 |
@@ -95,7 +95,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | 文档 | 设计状态 | 实现状态 | 内容 |
 | --- | --- | --- | --- |
 | [downloads-flow.md](downloads-flow.md) | Accepted | Implemented | 文档下载管理·后台全链路：领域 6 态 / 课程 5 态状态机、8900 五态门面 6 端点、终态写点矩阵、课程收集五阶段规则（原 course-acquisition-flow 并入）、8901 对齐缺口 |
-| [parsing-flow.md](parsing-flow.md) | Accepted | Implemented | 文档解析管理·后端全链路（8900/8902/模型服务三方职责边界 + 全链路数据流（窗口分块/续跑/空白页/版本激活）、统一 blocks schema、产物布局、引擎适配、状态与降级；af_* 结构与 8902 契约唯一事实源在 Axiom-Flow，本档 §2 指针表登记去处） |
+| [parsing-flow.md](parsing-flow.md) | Accepted | Implemented | 文档解析管理·后端全链路（8900/8902/模型服务三方职责边界 + 全链路数据流（窗口分块/续跑/空白页/版本激活）、统一 blocks schema、产物布局、引擎适配、状态与降级；af_* 列级结构以根数据库总设计为正本、8902 端点契约以 Axiom-Flow 为准，本档 §2 指针表登记去处） |
 
 ## 治理说明
 

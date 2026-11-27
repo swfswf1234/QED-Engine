@@ -7,6 +7,7 @@
 失效后果：任务 ID、计划镜像或 roadmap 漂移，终态行滞留 todo、执行进展混进成功标准列、无锚行与已关闭轮次残留节无人发现，任务状态失真
 """
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -14,43 +15,91 @@ ROOT = Path(__file__).resolve().parents[2]
 TRACKERS = ROOT / "docs" / "trackers"
 PLANS = ROOT / "docs" / "plans"
 TASK_ID = re.compile(r"[A-Z][A-Z0-9]*-[A-Z0-9]{3}(?:-[A-Z][A-Z0-9]*)?")
-# 任务描述列计划链接（ADR 0016 一任务一行一壳）：链接后允许「——」追加一句话任务定义/
+# 任务描述列计划链接（ADR 0038 一任务一行一壳）：链接后允许「——」追加一句话任务定义/
 # 目标效果（不得含方括号与竖线），链接与描述均不改变标题/状态镜像校验口径。
 PLAN_LINK = re.compile(
     r"^\[(?P<title>[^]]+)]\(\.\./plans/(?P<path>[^)]+\.md)\)(?:\s*——\s*(?P<note>[^|\[\]]*))?$"
 )
 ACTIVE_STATUSES = {"Accepted", "In Progress", "Blocked"}
-# ADR 0020（部分补充 ADR 0016）：todo 状态列只允许**进行中态**枚举——终态（已关闭/已完成/
-# 已实施/已达成/Completed 等）表示任务已终止，必须原子移出 todo 写入 completed.md。
-# 中文简化视图（待开始/进行中/待验收）与计划状态机英文值（Accepted/In Progress/Blocked）并存，
-# 带 plans 链接的行仍由镜像规则约束为 ACTIVE_STATUSES。
-TODO_OPEN_STATUSES = {"待开始", "进行中", "待验收", "Accepted", "In Progress", "Blocked"}
-# ADR 0023：台账行只承载「任务描述 + 成功标准」两样关键事实，证据与逐日进展落 plans/ 壳。
-# 成功标准列是**固定验收判据**——立项时写定、S 编号条目化、不随执行改写，故禁止出现日期戳与
-# 进展词（那些属于壳的过程记录）。长期行的 S 条目是滚动复核判据，不触发关闭。
+PLAN_STATUS_TO_TODO = {
+    "Accepted": "待开始",
+    "In Progress": "进行中",
+    "Blocked": "Blocked",
+}
+TODO_OPEN_STATUSES = {"待开始", "进行中", "待验收", "Blocked"}
 TODO_COLUMNS = ("ID", "类别", "优先级", "状态", "任务描述", "成功标准")
+TASK_CATEGORIES = {"核心任务", "普通任务", "长期任务", "修复任务", "跨项目支持任务"}
+PRIMARY_SECTIONS = (
+    "前端 UI 显示轮",
+    "管理台控制&模型优化轮",
+    "QED-Tracker 持续优化轮",
+    "Axiom-Flow 持续优化轮",
+)
+ORDINARY_SECTION = "普通任务轮"
+LONGTERM_SECTION = "长期任务"
+LONGTERM_TASK_IDS = {"REQ-062", "REQ-050", "REQ-100"}
+ORDINARY_CATEGORIES = {"普通任务", "修复任务", "跨项目支持任务"}
+PARENT_CATEGORIES = {"核心任务", "长期任务"}
+EXECUTION_STATUSES = {"进行中", "待验收"}
+MAX_CONCURRENT_TASKS = 5
+ARCH_MIGRATION = {
+    "ARCH-043": None,
+    "ARCH-043-LEARN": "FEAT-001",
+    "ARCH-043-ADMIN": "FEAT-002",
+    "ARCH-042": None,
+    "ARCH-028": "FEAT-003",
+    "ARCH-042-CAP": "FEAT-004",
+    "ARCH-035": None,
+    "ARCH-044": None,
+    "ARCH-044-IMPORT": "FEAT-005",
+    "ARCH-025": None,
+    "ARCH-025-L1": "FEAT-006",
+    "ARCH-025-L3": "FEAT-007",
+}
+FEATURE_TO_REQ_MIGRATION = {
+    "FEAT-001": "REQ-192",
+    "FEAT-002": "REQ-193",
+    "FEAT-003": "REQ-194",
+    "FEAT-004": "REQ-195",
+    "FEAT-005": "REQ-196",
+    "FEAT-006": "REQ-197",
+    "FEAT-007": "REQ-198",
+}
+SUCCESS_CRITERIA_BASELINE = {
+    "REQ-192": "41b0ef7f7fda68b0d7667b3e4d48cdf70bb29fc91dae6d8d184656fb1851aad4",
+    "REQ-193": "553d9539a2c075c4bd03317e51a43955d370467c1f58063577f97478980f019e",
+    "REQ-194": "220d5d51ba59a9bc1f6fad6adb5f3f743c19aa5b94edffda2089fb6c7e1cdf92",
+    "REQ-195": "a70b6ee41f3752847f9811b4cf0c95f02d5e0d8f4cc9ecbadb709719f4830a0d",
+    "REQ-196": "c62d8a6ff26ca7430204125bd7223c89c987a5dd07cd5729ded7832ee2dab1bf",
+    "REQ-190": "1bd9da7af82e8384e8702f5e2982872ea8274c979b5abb23c18b73758baa7b2c",
+    "REQ-197": "399a6b74d82a3465a3c1a74bd407ac21896d329c4a0b0d8bee17131d42beb3b3",
+    "REQ-198": "e915f0391933ed8873604d7f0a76353420e3205f85486b532d4e75aadc24ae7d",
+    "REQ-180": "2e8bf9714e02ebac78fdfa1bc4fdbee68a9a83d99618198db30106e17680b210",
+    "REQ-181": "36c88e1d33432b486c2ec4068ba6e9fbdaa5138f61f1a61a6d048b8ad72724c8",
+    "REQ-174": "a4eeb32c2869066664c088350ba4eeb77e322352a9160658a57ad4e1192ab80e",
+    "REQ-175": "3735c47a501f183e794baca1014927de8455dfa70dc65d0ad7dd853b20be8ae7",
+    "REQ-176": "31e2839b9d43a6bcc26f11b659a2dc53d2a3ca2126a6c0e39b1ab3a38a524bb0",
+    "REQ-183": "cf3cc309ec8c3e2d06221148fbd345562028b70af68a5c569295b795554ceced",
+    "REQ-184": "2d8cb4a2ce325603f978586b4aaea6684f1371b0a4d9847e55fe90c575a0f57b",
+    "REQ-191": "ff400b4d60d538970324a5131e347d858b9bb63a0a6c2b2ec932824cf0dcadf2",
+    "REQ-182": "ccce23534c871bf39234ae2018a752b3ee771f5c60e53ae6ca4e594fc9bd5eec",
+    "REQ-046": "7a42743f49c216e0bf21e63ad3a3aa119fd0f6e71d30e4e7f7c7bdf1df46f8c5",
+    "REQ-062": "e3fb29ff158a6b3d0e13b3a6963b0c1e62814a1e5e3f4f2593f860fd2870a6ac",
+    "REQ-050": "837141b320dac02b83d1bb63d92bfc380b1acafca1a82c8b0f5e68023e21d2ea",
+    "REQ-100": "662dfa46225d147929d996213bd30ee1b0cf5e5600d00d9f3a1015221f4c0a13",
+}
 SUCCESS_CRITERIA_MAX_CHARS = 400
 SUCCESS_CRITERIA_FIRST_ITEM = re.compile(r"S1(?![0-9])")
 PROCESS_NARRATIVE = re.compile(
     r"已(?:收口|实施|修复|完成|关闭|落地|达成)|\d{4}-\d{2}-\d{2}|待提交"
 )
-# 长期滚动壳的无终态声明（ADR 0020）：只有 类别=长期 的任务行镜像的壳可以声明。
 LONGTERM_MARKER = "长期滚动：无终态"
-# 文档锚（ADR 0021）：任务描述列必须链接承载该行的仓库内文档（plans/ 壳或其他 docs 文档）。
-# 镜像测试只认「整格＝plans 链接」的唯一镜像行，其余行用行内链接取锚不受镜像约束。
 DOC_LINK = re.compile(r"\]\(([^)\s]+\.md)\)")
-# ADR 0029（台账分层与轮节瘦身）：轮节三段式＝标题只写轮名 → 节下备注段 → 任务表；
-# 含主线行的节二选一声明形态；任务描述列只写范围，取证与沿革落壳。
 TODO_HEADER = f"| {' | '.join(TODO_COLUMNS)} |"
 ROUND_HEADING_MAX_CHARS = 64
 ROUND_HEADING_FORBIDDEN = ("——", "；")
 TASK_DESC_MAX_CHARS = 500
-# 声明的字面形态＝节下备注段里的粗体标记（`**分层轮**`／`**承载轮**`）；正文里提到「默认承载轮」
-# 这类词不带粗体，不会被误判成声明。
-MODULE_MASTER_MARKER = "总任务"
-LAYERED_ROUND = "**分层轮**"
-CARRIER_ROUND = "**承载轮**"
-LAYERED_ROUND_ROW_BUDGET = 8
+PARENT_ANCHOR = re.compile(r"父任务：([A-Z][A-Z0-9]*-[A-Z0-9]{3}(?:-[A-Z][A-Z0-9]*)?)")
 
 
 def _table(path: Path, columns: tuple[str, ...]) -> list[dict[str, str]]:
@@ -83,7 +132,7 @@ def _field(content: str, name: str) -> str:
 def _doc_tables(path: Path, columns: tuple[str, ...]) -> list[dict[str, str]]:
     """跨分节扫描同表头的全部表格行：分节标题、空行与**正文段落只作表格分隔**，不作终止。
 
-    ADR 0029 L1 把轮次叙述从 `### ` 标题挪到标题与表头之间的备注段，`_table` 的「首个非表格行
+    ADR 0038 L1 把轮次叙述从 `### ` 标题挪到标题与表头之间的备注段，`_table` 的「首个非表格行
     即终止」口径会从此截断后续分节，故 todo 的行集合改用本扫描器。
     """
     return _doc_tables_lines(path.read_text(encoding="utf-8").splitlines(), columns, strict=True)
@@ -92,7 +141,7 @@ def _doc_tables(path: Path, columns: tuple[str, ...]) -> list[dict[str, str]]:
 def _todo_sections() -> list[tuple[str, str, list[dict[str, str]]]]:
     """按 `### ` 切节，返回 `(节标题, 节下备注段, 该节任务行)`；`#`／`##` 级标题不开节。
 
-    备注段＝标题与任务表头之间的非空正文（分层声明与轮次叙述的落点，ADR 0029 L1／L2）。
+    备注段＝标题与任务表头之间的非空正文（分层声明与轮次叙述的落点，ADR 0038 L1／L2）。
     """
     sections: list[tuple[str, list[str]]] = []
     heading = ""
@@ -104,7 +153,7 @@ def _todo_sections() -> list[tuple[str, str, list[dict[str, str]]]]:
             heading, bucket = line.removeprefix("### ").strip(), []
             continue
         if line.startswith("####"):
-            # 块级子分组（ADR 0021「分节标题与承载」）只是节内导航，不切断本节的行集合
+            # 块级子分组（ADR 0038「分节标题与承载」）只是节内导航，不切断本节的行集合
             bucket.append(line)
             continue
         if line.startswith("#"):
@@ -188,27 +237,47 @@ def test_task_ids_are_stable_unique_and_rows_are_complete():
     assert all(all(row.values()) for row in todo)
 
 
-def test_task_categories_follow_hierarchy_enum():
-    """类别列只允许 主线/支线/长期，且主线/长期必须存在（大类与持续任务不缺位）。"""
+def test_task_categories_follow_functional_enum():
+    """ADR 0036：任务类别固定为五类；没有在途修复行不构成枚举缺项。"""
+    assert TASK_CATEGORIES == {"核心任务", "普通任务", "长期任务", "修复任务", "跨项目支持任务"}
     rows = _todo_rows()
     categories = {row["类别"] for row in rows}
-    assert categories <= {"主线", "支线", "长期"}
-    assert "主线" in categories
-    assert "长期" in categories
+    assert categories <= TASK_CATEGORIES
+    assert not any(row["ID"].startswith(("ARCH-", "FEAT-")) for row in rows)
+    for row in rows:
+        expected_prefix = "DEFECT-" if row["类别"] == "修复任务" else "REQ-"
+        assert row["ID"].startswith(expected_prefix), (
+            f"{row['ID']} 的 {row['类别']} 应使用 {expected_prefix} 编号"
+        )
+
+
+def test_current_task_rename_preserves_success_criteria_hashes():
+    """ADR 0036 迁移只改身份；仍活跃任务的 S 列必须与冻结基线逐字一致。"""
+    rows = {row["ID"]: row for row in _todo_rows()}
+    active_baseline = rows.keys() & SUCCESS_CRITERIA_BASELINE.keys()
+    expected_by_hash = {digest: task_id for task_id, digest in SUCCESS_CRITERIA_BASELINE.items()}
+    wrong_identity = {}
+    mismatches = {}
+    for task_id, row in rows.items():
+        digest = hashlib.sha256(row["成功标准"].encode("utf-8")).hexdigest()
+        if digest in expected_by_hash and task_id != expected_by_hash[digest]:
+            wrong_identity[task_id] = expected_by_hash[digest]
+        if task_id in active_baseline and digest != SUCCESS_CRITERIA_BASELINE[task_id]:
+            mismatches[task_id] = digest
+    assert not wrong_identity, f"任务改名改变了任务身份: {wrong_identity}"
+    assert not mismatches, f"任务改名改写了成功标准: {mismatches}"
 
 
 def test_todo_plan_rows_exactly_mirror_active_plan_bodies():
+    standing = {"ai-agent-knowledge-inbox.md", "design-bugfix-log.md"}
     plan_rows = {}
     for row in _todo_rows():
         link = PLAN_LINK.fullmatch(row["任务描述"])
-        if not link:
+        if not link or link.group("path") in standing:
             continue
         assert link.group("path") not in plan_rows
         plan_rows[link.group("path")] = (row, link.group("title"))
 
-    # 长期滚动收件箱（REQ-062）与设计类小修/bug 台账（REQ-069/ADR 0012）不属计划，
-    # 不参与 todo Plan 行镜像（豁免清单与理由见 test_plan_governance.STANDING_DOCS）
-    standing = {"ai-agent-knowledge-inbox.md", "design-bugfix-log.md"}
     plan_files = {
         path.name: path
         for path in PLANS.glob("*.md")
@@ -219,8 +288,11 @@ def test_todo_plan_rows_exactly_mirror_active_plan_bodies():
         content = path.read_text(encoding="utf-8")
         row, linked_title = plan_rows[filename]
         assert linked_title == content.splitlines()[0].removeprefix("# ")
-        assert row["状态"] == _field(content, "状态")
-        assert row["状态"] in ACTIVE_STATUSES
+        plan_status = _field(content, "状态")
+        expected_todo_status = PLAN_STATUS_TO_TODO[plan_status]
+        assert row["状态"] == expected_todo_status or (
+            row["状态"] == "待验收" and plan_status == "In Progress"
+        )
         tracker = _field(content, "关联 Tracker")
         assert "docs/trackers/todo.md" in tracker
         assert row["ID"] in tracker
@@ -241,7 +313,7 @@ def test_roadmap_is_status_free_and_references_registered_tasks():
 
 
 def test_todo_status_column_uses_open_status_enum_only():
-    """G1（ADR 0020）：状态列只允许进行中态；终态词必须移出 todo 写入 completed.md。"""
+    """G1（ADR 0038）：状态列只允许进行中态；终态词必须移出 todo 写入 completed.md。"""
     for row in _todo_rows():
         assert row["状态"] in TODO_OPEN_STATUSES, (
             f"{row['ID']} 状态列 {row['状态']!r} 不在进行中态枚举 "
@@ -250,7 +322,7 @@ def test_todo_status_column_uses_open_status_enum_only():
 
 
 def test_todo_success_criteria_column_is_fixed_and_bounded():
-    """G2（ADR 0020 上限 + ADR 0023 验收判据列）：成功标准列必须 S 编号条目化、不承载执行进展、
+    """G2（ADR 0038 上限 + ADR 0023 验收判据列）：成功标准列必须 S 编号条目化、不承载执行进展、
     长度受限——固定判据写在行里，逐日证据与下一条件写进 plans/ 壳的「过程与证据」节。"""
     rows = _todo_rows()
     unnumbered = [row["ID"] for row in rows
@@ -281,23 +353,24 @@ def test_success_criteria_progress_detector_flags_narrative_not_criteria():
     assert not SUCCESS_CRITERIA_FIRST_ITEM.search("见壳 S2 起的判据清单")
 
 
-def test_longterm_rolling_shells_are_mirrored_only_by_longterm_rows():
-    """无终态声明（LONGTERM_MARKER）只允许 类别=长期 的任务行镜像的壳使用（ADR 0020）。"""
+def test_longterm_rolling_shells_are_mirrored_only_by_longterm_tasks():
+    """ADR 0036：只有长期任务节的三行可声明无终态，类别直接写长期任务。"""
     for row in _todo_rows():
         link = PLAN_LINK.fullmatch(row["任务描述"])
         if not link:
             continue
-        path = PLANS / f"{link.group('path')}.md"
+        path = PLANS / link.group("path")
         if not path.exists():
             continue
-        if LONGTERM_MARKER in path.read_text(encoding="utf-8"):
-            assert row["类别"] == "长期", (
-                f"{row['ID']} 镜像的壳声明「{LONGTERM_MARKER}」但类别为 {row['类别']}"
+        metadata = path.read_text(encoding="utf-8").split("\n## ", 1)[0]
+        if LONGTERM_MARKER in metadata:
+            assert row["ID"] in LONGTERM_TASK_IDS and row["类别"] == "长期任务", (
+                f"{row['ID']} 声明无终态但不是长期任务节的长期任务"
             )
 
 
 def test_todo_task_rows_carry_a_document_anchor():
-    """G5（ADR 0021）：每行任务描述列必须链接一个仓库内文档（活跃壳或其他 docs 文档）——
+    """G5（ADR 0038）：每行任务描述列必须链接一个仓库内文档（活跃壳或其他 docs 文档）——
     过程、边界与细节留在被链文档，todo 不承载叙述。链接文件必须存在。"""
     offenders = []
     dead_links = []
@@ -310,30 +383,28 @@ def test_todo_task_rows_carry_a_document_anchor():
             if not target.exists():
                 dead_links.append((row["ID"], href))
     assert not offenders, (
-        f"任务描述列无任何文档锚的行 {offenders}——按 ADR 0021 每行须链接承载它的"
-        " plans/ 壳或其他事实源文档（缺陷/待开始条目可链承载轮壳的登记表条目）"
+        f"任务描述列无任何文档锚的行 {offenders}——按 ADR 0038 每行须链接承载它的"
+        " plans/ 壳或其他事实源文档（缺陷/待开始条目可链父任务壳的登记表条目）"
     )
     assert not dead_links, f"文档锚指向不存在文件的行 {dead_links}"
 
 
-def test_todo_section_view_aggregates_exactly_the_flat_rows():
-    """G8 探测器自证：分节视图既不丢行也不增行，且备注段不进任务行集合。
-
-    挪节与 `####` 子分组改的是归属不是集合；`## 规则` 的指针表不是任务表，不得混入。
-    """
+def test_todo_sections_follow_the_confirmed_navigation_order():
+    """ADR 0036：四个主要轮置顶，普通任务轮随后，长期任务单表收尾。"""
+    sections = _todo_sections()
     flat = [row["ID"] for row in _todo_rows()]
-    sectioned = [row["ID"] for _, _, rows in _todo_sections() for row in rows]
+    sectioned = [row["ID"] for _, _, rows in sections for row in rows]
     assert sectioned == flat
-    assert len({title for title, _, _ in _todo_sections()}) >= 5
-    assert all(rows for _, _, rows in _todo_sections()), "出现空任务节的标题"
-    assert any(LAYERED_ROUND in note for _, note, _ in _todo_sections()), (
-        f"全台账无一分节声明 {LAYERED_ROUND}——主线轮都退化成细则清单，"
-        f"G8b 的行预算与 {MODULE_MASTER_MARKER} 标记、G8d 的壳锚都失去对象"
-    )
+    assert [title for title, _, _ in sections] == [
+        *PRIMARY_SECTIONS,
+        ORDINARY_SECTION,
+        LONGTERM_SECTION,
+    ]
+    assert all(rows for _, _, rows in sections), "出现空任务节"
 
 
 def test_todo_round_headings_carry_no_narrative():
-    """G8a（ADR 0029 L1）：`### ` 轮节标题只写轮名——长度受限、不含破折号与分号。
+    """G8a（ADR 0038 L1）：`### ` 轮节标题只写轮名——长度受限、不含破折号与分号。
 
     轮次定位、批次沿革、收口顺序与裁决出处写节下备注段（标题与表头之间的正文）。
     """
@@ -349,43 +420,38 @@ def test_todo_round_headings_carry_no_narrative():
     )
 
 
-def test_round_sections_declare_layered_or_carrier_form():
-    """G8b（ADR 0029 L2）：含主线行的节必须在节下备注以字面标记二选一声明 `**分层轮**`／`**承载轮**`。
+def test_primary_rounds_contain_only_core_tasks():
+    sections = {title: (note, rows) for title, note, rows in _todo_sections()}
+    registered = {row["ID"]: row for row in _todo_rows()}
+    for title in PRIMARY_SECTIONS:
+        note, rows = sections[title]
+        assert "范围" in note and "边界" in note, f"{title} 缺少范围或边界说明"
+        assert all(row["类别"] == "核心任务" for row in rows), title
+        assert all(PARENT_ANCHOR.search(row["任务描述"]) is None for row in rows), title
 
-    分层轮只留主线行与模块总任务行（任务描述含「总任务」）且总行数受限；`承载轮` 全台账至多一节
-    （默认承载轮＝普通任务轮），细则行一律落它。
-    """
-    carriers = []
-    for title, note, rows in _todo_sections():
-        if not any(row["类别"] == "主线" for row in rows):
-            continue
-        layered = LAYERED_ROUND in note
-        carrier = CARRIER_ROUND in note
-        assert layered != carrier, (
-            f"节「{title[:24]}」含主线行但节下备注未二选一声明 {LAYERED_ROUND}／{CARRIER_ROUND}"
-            "——主线轮要么只列模块总任务，要么是指定的默认承载轮"
+    ordinary_note, ordinary_rows = sections[ORDINARY_SECTION]
+    assert "范围" in ordinary_note and "边界" in ordinary_note
+    assert all(row["类别"] in ORDINARY_CATEGORIES for row in ordinary_rows)
+    for row in ordinary_rows:
+        anchors = PARENT_ANCHOR.findall(row["任务描述"])
+        assert len(anchors) == 1, f"{row['ID']} 必须且只能回指一枚父任务"
+        assert anchors[0] in registered, f"{row['ID']} 的父任务未注册"
+        assert registered[anchors[0]]["类别"] in PARENT_CATEGORIES, (
+            f"{row['ID']} 的父任务不是核心任务或长期任务"
         )
-        if carrier:
-            carriers.append(title)
-            continue
-        unmarked = [
-            row["ID"]
-            for row in rows
-            if row["类别"] != "主线" and MODULE_MASTER_MARKER not in row["任务描述"]
-        ]
-        assert len(rows) <= LAYERED_ROUND_ROW_BUDGET, (
-            f"分层轮节「{title[:24]}」有 {len(rows)} 行，超预算 {LAYERED_ROUND_ROW_BUDGET}"
-            f"——细则行挪进默认承载轮（该节行号 {[row['ID'] for row in rows]}）"
-        )
-        assert not unmarked, (
-            f"分层轮节「{title[:24]}」里不是模块总任务的行 {unmarked}——把细则行挪进默认承载轮，"
-            f"或把该行改写为该模块的总任务行（任务描述含「{MODULE_MASTER_MARKER}」）"
-        )
-    assert len(carriers) <= 1, f"声明 {CARRIER_ROUND} 的节多于一节 {carriers}"
+
+    _, longterm_rows = sections[LONGTERM_SECTION]
+    content = (TRACKERS / "todo.md").read_text(encoding="utf-8")
+    longterm_body = content.split(f"### {LONGTERM_SECTION}\n", 1)[1].split("\n## ", 1)[0]
+    assert "#### " not in longterm_body, "长期任务不得再拆子表"
+    assert longterm_body.count(TODO_HEADER) == 1, "长期任务必须且只能有一张表"
+    assert [row["ID"] for row in longterm_rows] == ["REQ-062", "REQ-050", "REQ-100"]
+    assert all(row["类别"] == "长期任务" for row in longterm_rows)
+    assert all(PARENT_ANCHOR.search(row["任务描述"]) is None for row in longterm_rows)
 
 
 def test_todo_task_description_column_is_within_scope_cap():
-    """G8c（ADR 0029 L4）：任务描述列只写「做什么＋目标/效果＋锚」，长度受限。
+    """G8c（ADR 0038 L4）：任务描述列只写「做什么＋目标/效果＋锚」，长度受限。
 
     现网取证数字、文件行号、令文与裁值沿革、代价登记、工作项拆解与逐批门禁输出都不属于行。
     """
@@ -396,31 +462,38 @@ def test_todo_task_description_column_is_within_scope_cap():
     ]
     assert not offenders, (
         f"任务描述列超 {TASK_DESC_MAX_CHARS} 字符的行 {offenders}——先逐行核对承载壳是否已有该正文，"
-        "缺失先回填壳（带日期戳）再瘦身，不得直接删（ADR 0029 L5）"
+        "缺失先回填壳（带日期戳）再瘦身，不得直接删（ADR 0038 L5）"
     )
 
 
-def test_layered_round_master_rows_anchor_a_plan_shell():
-    """G8d（ADR 0029 L3）：分层轮的模块总任务行必须锚一枚 `plans/` 壳。
-
-    原则上整格镜像自己的一枚壳（ADR 0016 一任务一行一壳）；同一滚动壳分线承载多枚总任务时行内链
-    该壳并在壳的分线登记表各留条目。细节与过程只有壳这一个落点。
-    """
-    offenders = [
-        (title[:24], row["ID"])
-        for title, note, rows in _todo_sections()
-        if LAYERED_ROUND in note
-        for row in rows
-        if row["类别"] != "主线" and "../plans/" not in row["任务描述"]
-    ]
-    assert not offenders, (
-        f"分层轮里无 plans/ 壳锚的总任务行 {offenders}——每枚任务都要对应一枚壳，"
-        "细节与过程写进壳（用户 2026-11-03 令 3）"
+def test_ordinary_execution_slots_are_capped_at_five():
+    """G9（ADR 0038／0036）：普通任务轮进行中与待验收任务合计至多五枚。"""
+    ordinary = next(
+        rows for title, _, rows in _todo_sections() if title == ORDINARY_SECTION
     )
+    active = [row["ID"] for row in ordinary if row["状态"] in EXECUTION_STATUSES]
+    assert len(active) <= MAX_CONCURRENT_TASKS, active
+
+
+def test_arch_rows_are_migrated_without_reusing_active_ids():
+    """ADR 0036：ARCH 与 FEAT 均退出活跃身份，历史分线最终落到稳定 REQ。"""
+    ids = {row["ID"] for row in _todo_rows()}
+    rows = {row["ID"]: row for row in _todo_rows()}
+    assert not any(task_id.startswith(("ARCH-", "FEAT-")) for task_id in ids)
+    for old_id, interim_id in ARCH_MIGRATION.items():
+        assert old_id not in ids
+        if interim_id is not None:
+            new_id = FEATURE_TO_REQ_MIGRATION[interim_id]
+            if new_id in ids:
+                assert rows[new_id]["类别"] == "核心任务", (
+                    f"{old_id} 的现行身份 {new_id} 不再是核心任务"
+                )
+    if "REQ-190" in rows:
+        assert rows["REQ-190"]["类别"] == "核心任务"
 
 
 def test_todo_section_headings_point_at_live_rounds_or_generic_sections():
-    """G6（ADR 0021）：分节标题出现的任务 ID 必须是台账活跃行——轮次已关闭而其节残留
+    """G6（ADR 0038）：分节标题出现的任务 ID 必须是台账活跃行——轮次已关闭而其节残留
     （或残留支线仍挂在已归档轮名下）即红，须把该节条目并入承载轮或长期任务节。"""
     registered = {row["ID"] for row in _todo_rows()}
     lines = (TRACKERS / "todo.md").read_text(encoding="utf-8").splitlines()
@@ -433,5 +506,5 @@ def test_todo_section_headings_point_at_live_rounds_or_generic_sections():
                 stale.append((line.removeprefix("### ").strip(), task_id))
     assert not stale, (
         f"分节标题引用了非活跃任务 ID 的节 {stale}——已关闭轮次不留节，"
-        "其残留支线按 ADR 0021 并入普通任务轮或长期任务节"
+        "其残留支线按 ADR 0038 并入普通任务轮或长期任务节"
     )

@@ -1,15 +1,15 @@
 # （请求：Axiom-Flow）解析页区域驱动重解析与块结构编辑（parsing-region-edit-request）
 
-状态：Accepted
+状态：Completed（2026-11-25 用户裁决按 Partial 收口，见「过程与证据」末条）
 任务类型：A
-最后更新：2026-09-30
-关联 ADR：[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、
-[ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md)、
-[ADR 0018](../adr/0018-data-root-whitelist-and-meta-json-ban.md)（对方落库方案须自行核对其存储规范）
-关联设计：[parsing-flow.md](../design/parsing-flow.md)（blocks 产物 schema 根侧快照）、
-[parsing-ui.md](../design/frontend/parsing-ui.md)（消费界面现状）
+最后更新：2026-11-25
+关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)、
+[ADR 0018](../../adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md)（对方落库方案须自行核对其存储规范）
+关联设计：[parsing-flow.md](../../../design/parsing-flow.md)（blocks 产物 schema 根侧快照）、
+[parsing-ui.md](../../../design/frontend/parsing-ui.md)（消费界面现状）
 关联 Tracker：docs/trackers/todo.md REQ-099（任务行登记在普通任务轮 ARCH-035 节，分线归属＝ARCH-025-L1；承接根侧 REQ-098 承载壳
-[2026-09-26-req098-parsing-region-edit-typography.md](../history/plans/2026-09/2026-09-26-req098-parsing-region-edit-typography.md)，该壳已 2026-09-29 收口归档）
+[2026-09-26-req098-parsing-region-edit-typography.md](../2026-09/2026-09-26-req098-parsing-region-edit-typography.md)，该壳已 2026-09-29 收口归档）
 归档判定：Retain（移交存根随 REQ-099 关闭归档；对方侧台账为实施事实源）
 
 ## 目标与成功标准
@@ -20,7 +20,7 @@
 需求定义方=根仓库用户，**实施形态（表结构/内部设计）由 Axiom-Flow 侧自定**，
 本稿只给能力需求与消费侧验收判据；本文件为**根侧讨论稿**，对方台账为实施事实源。
 
-**成功标准正本在台账行**（ADR 0023）：验收判据逐条见[任务台账](../trackers/todo.md)
+**成功标准正本在台账行**（ADR 0023）：验收判据逐条见[任务台账](../../../trackers/todo.md)
 `REQ-099` 行的「成功标准」列，本壳不复制判据条目；R1～R6 能力需求逐条正文见
 「能力需求清单」节，执行进展与证据见「过程与证据」节。
 
@@ -71,10 +71,10 @@
   对方 todo 两行），门禁与提交细节见上方登记表 W1/W2；对方台账为实施事实源。
 - **2026-09-28 R6 增补**：用户裁决根侧 REQ-098 §4.6「解析全部未完成页」数据源移交对方（选项 B），
   同步入对方承接壳（登记表 W5）。
-- **2026-09-29 根侧降级稳态**：REQ-098 按 [parsing-ui.md](../design/frontend/parsing-ui.md) §4.5 降级稳态
+- **2026-09-29 根侧降级稳态**：REQ-098 按 [parsing-ui.md](../../../design/frontend/parsing-ui.md) §4.5 降级稳态
   收口（见 completed.md 对应行），结构操作全量启用待本请求 R1/R2 回执，由
-  [ARCH-025 滚动壳](2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md) 线 1 承接。
-- **2026-09-30 台账结构改判（[ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)）**：
+  [ARCH-025 滚动壳](../../../plans/2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md) 线 1 承接。
+- **2026-09-30 台账结构改判（[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)）**：
   R1~R6 回执与联调判据正本移入 todo 行「成功标准」列，原行内移交/回执叙述迁入本节。
 
 ## 验证与验收
@@ -90,3 +90,18 @@
 
 关闭条件：R1～R3 回执落地并联调通过（R4/R5 可转 ARCH-025 滚动壳长线跟踪）；
 或用户裁决整行拒绝/移交。关闭时本壳 Retain 归档（存根），REQ-099 行移 completed.md。
+
+- **2026-11-25｜收口（Partial，用户裁决「REQ-099 按 Partial 关＋欠账另起行」）**：S4 达成＝事实源在对方
+  PLAN-018 与其 completed.md，根侧仅存移交存根、零双写。S3 部分达成＝R6 的「未完成页清单/ skip_parsed」
+  二择一由对方 `GET /books/{id}/pages` 落地，根侧 `api/axiom.py`／`axiom_client.py`／`web-ui/src/api/axiom.ts`
+  已透传消费；R4/R5 属对方裁定长线不阻塞。**S1/S2 未达成，故 Partial**：S1 逐条回执缺位——对方 PLAN-018
+  2026-11-23 按用户口述「真机验证通过、功能经另一条链完成」关闭，其 W3/W5/W7/W8 无独立落码或书面回执
+  （对方 completed.md:19、归档壳 :35-42）；S2 硬判据未达——前端虽有 `putStructure` 接线
+  （`web-ui/src/api/axiom.ts:295-303`、`stores/parsing.ts:435-461`、`ParseToolbar.tsx:112-125`），但 8900
+  无 `PUT …/pages/{no}/structure` 透传（实测 `backend/qed_engine/api/axiom.py` 仅 `_project_structure` 的
+  KP 派生），`api-contracts.md` §④ 仍标「8900 透传待实施」，`parsing-ui.md` 仍记 R1 未承接，
+  「画 N 框→解析→出 N 块且 bbox 一致」无端到端判据测试。门槛「AF 达 V1.0」未满足而对方实施已发生
+  （程序倒挂），不因口述真机通过而改判 S1/S2 达成。**欠账另起行**＝8900 structure 透传＋契约登记＋读视图
+  regions 合并＋端到端判据＋W6 逐条书面回执，登记为 REQ-181（见 todo 行与对应壳）。R4/R5 长线仍归
+  ARCH-025-L1 跟踪。收口门禁＝全量 pytest **993 passed**／ruff **All checks passed**／契约 **94 passed**
+  （本行零代码改动）。壳 Retain 归档 `history/plans/2026-11/`；待提交 hash 由收尾会话补登。

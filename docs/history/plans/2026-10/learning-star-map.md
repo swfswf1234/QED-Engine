@@ -13,11 +13,11 @@
 `web-ui/src/components/EChart.test.tsx`、`web-ui/src/pages/Knowledge.test.tsx`、
 `web-ui/src/pages/CourseKnowledge.test.tsx`、`web-ui/src/stores/starMap.test.ts`、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
-关联 ADR：[ADR 0017](../../../adr/0017-design-doc-structure-contract.md（本文档结构契约与事实源唯一铁律）、
-[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md（前端唯一入口 8900）
-关联设计：[frontend-architecture.md](../../../architecture/frontend-architecture.md（8903 信息架构与视觉规范）、
-[api-contracts.md](../../../architecture/api-contracts.md（学习域端点契约事实源）、
-[database-design.md](../../../architecture/database-design.md（知识点两表结构事实源）
+关联 ADR：[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、
+[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）
+关联设计：[frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 信息架构与视觉规范）、
+[api-contracts.md](../../../architecture/api-contracts.md)（学习域端点契约事实源）、
+[database-design.md](../../../architecture/database-design.md)（知识点两表结构事实源）
 关联计划：形态演进（首版扇区环布局 → 森林版式）与实施取证由
 [M5 知识点体系与知识梳理星图壳](2026-09-30-knowledge-point-star-map.md承载，关闭后归档
 `history/plans/`；本档只写设计态。复习入口（课程节点悬停行的「今日复习 N 条」与课程知识点页

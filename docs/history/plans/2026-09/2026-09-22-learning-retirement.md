@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：A
 最后更新：2026-09-22
-关联 ADR：[ADR 0015](../../../adr/0015-learning-category-retirement.md)（learning/ 个人学习资料类目退役）
+关联 ADR：[ADR 0015](../../adr/v1.1/0015-learning-category-retirement.md)（learning/ 个人学习资料类目退役）
 关联设计：[tech-stack.md](../../../design/tech-stack.md)（选型结论承接位）、
 [downloads-flow.md](../../../design/downloads-flow.md)（阶段 0 事实源改道）
 关联 Tracker：docs/trackers/todo.md（REQ-090 任务行 + PLAN-052 镜像行）

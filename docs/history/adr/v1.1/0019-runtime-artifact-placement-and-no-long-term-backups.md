@@ -60,7 +60,7 @@
    台账约束不变）。**仓库内不设备份位**：根 `backups/` 与 `backend/database/backups/` 退役
    （内容清理、`.gitignore` 对应条目移除）。长期可追溯性由台账承载（completed.md 与计划壳
    的收口记录），不靠物理 dump。`backend/database/backup-qed.ps1` 保留为「生成回滚快照」的
-   工具，须在[运维指南](../guides/operations.md)登记其用途与快照去向。
+   工具，须在[运维指南](../../../guides/operations.md)登记其用途与快照去向。
 5. **`scripts/` 只留必要面**：`scripts/` 只允许存放被 docs / tests / code-map 引用的必要脚本；
    一次性诊断脚本与其输出落 `tmp/`（用后即清），不进 `scripts/`；构建缓存（`__pycache__/`）
    不属项目资产，随时可清。
@@ -92,12 +92,12 @@
 
 ## 关联
 
-- 规则正文落点：[存储规范](../standards/storage-conventions.md)「仓库根运行时产物与备份面」节；
-  [运维指南](../guides/operations.md)（日志表与快照用途）、
-  [服务托管设计](../design/service-hosting.md)（单元日志路径口径）、
-  [api-contracts.md](../architecture/api-contracts.md)（`/logs/{service}` 与 `/services` 的 `log_path`）。
+- 规则正文落点：[存储规范](../../../standards/storage-conventions.md)「仓库根运行时产物与备份面」节；
+  [运维指南](../../../guides/operations.md)（日志表与快照用途）、
+  [服务托管设计](../../../design/service-hosting.md)（单元日志路径口径）、
+  [api-contracts.md](../../../architecture/api-contracts.md)（`/logs/{service}` 与 `/services` 的 `log_path`）。
 - 本决定执行载体：任务壳
-  [运行时产物与备份面规范化](../history/plans/2026-09/2026-09-29-runtime-artifact-placement-round.md)
+  [运行时产物与备份面规范化](../../plans/2026-09/2026-09-29-runtime-artifact-placement-round.md)
   （含 `/logs` 陈旧读路径 DEFECT 行与清理执行记录）。
 - 前序裁决：[ADR 0018](0018-data-root-whitelist-and-meta-json-ban.md)（数据根顶层白名单与
   `backups/` 例外区）、[ADR 0013](0013-dev-standards-system.md)（存储规范设立）、

@@ -3,11 +3,11 @@
 状态：Completed
 任务类型：A
 最后更新：2026-11-10
-关联 ADR：[ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行的存在依据：分层
-轮只列主线行＋模块总任务行，细则行一律落默认承载轮）、[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)
+关联 ADR：[ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行的存在依据：分层
+轮只列主线行＋模块总任务行，细则行一律落默认承载轮）、[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)
 （一任务一行一壳）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在台账行、
 过程与取证落本壳）、[ADR 0027](../../../adr/0027-kp-human-confirm-column.md)（确认位库侧形状，F1-1 的前置）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题两级闸，本模块的序列洁净判据）
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题两级闸，本模块的序列洁净判据）
 关联设计：[knowledge-point-exploration-ui.md](../../../design/frontend/knowledge-point-exploration-ui.md)、
 [api-contracts.md](../../../architecture/api-contracts.md) §④ 透传面与 §⑥ 根侧学习面、
 [database-design.md](../../../architecture/database-design.md) §五 `qed_knowledge_point` 与 `af_*`、
@@ -101,7 +101,7 @@ DEFECT-025／DEFECT-027 判 `Not Applicable`、DEFECT-026 判 `Achieved`（三�
 
 ## 前置条件
 
-1. **治理前置**＝本壳按 [ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md) L3 成立：
+1. **治理前置**＝本壳按 [ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md) L3 成立：
    分层轮的模块总任务行原则上整格镜像一枚自己的壳；本壳只写统筹与取证，细则判据仍在各承载行。
 2. **零改码前置**＝本行本轮只出文档与只读探针；任何触及 Axiom-Flow 代码的工作须逐轮明示授权
    （项目总纲「子项目工作区只读」），本壳不代授权。
@@ -161,7 +161,7 @@ DEFECT-025／DEFECT-027 判 `Not Applicable`、DEFECT-026 判 `Achieved`（三�
 - 2026-11-06｜W4 回填（用户四裁的执行承载行＝REQ-156）：书级三态的判据正本落 [REQ-156 壳](2026-11-06-kp-book-stage-coloring-af-derived-read.md)「三态口径」节，本壳只留指针不复制条目。同日期取证三件决定它必须等对方回执——① 未定位只在批次流水里点名（`Axiom-Flow/src/axiom_flow/orchestrator/knowledge.py:2338`），`af_kp` 行本身不带标记；② 对方没有「列某书批次」的读面，只有 `GET …/kp-jobs/{gen_batch}`（`api/main.py:1109`）；③ 确认门放行空总结（`db/repositories.py:1527`），故「全部确认」不蕴含「未定位零枚」。三条合取的判定因此交给对方读面派生（乙案），8900 零改码中继。**同日收尾更新**：用户令「只关心前端显示和AF完成后的逻辑」后，改由 8900 按同一统计域读时派生兜底（AF 自带 `stage` 时让位），「零改码」不再成立，详见归档壳收尾节。
   **与消费面的接缝（W4 后半的正本落点）**：梳理屏＝本判据的**呈现方**（REQ-141／REQ-143 承载，本轮 REQ-156 落色）；课程学习段＝**序列与进度方**，它消费的「已进序列」由提升腿按课程级归并落共享表决定（[REQ-145](2026-11-01-kp-course-level-merge-and-explore-source.md)／[REQ-150](2026-11-02-review-to-learn-content-and-reconcile.md)），**不等于**书级「完成」——一本书可以已完成整本确认而部分行尚未进序列，也可以已进若干行而整本不为绿；知识探索面按课程画一套骨架、书对其透明，不消费本判据（见 [knowledge-point-exploration-ui.md](../../../design/frontend/knowledge-point-exploration-ui.md) 的书透明硬边界）。
 - 2026-11-03｜立项（用户三令 ②③ 的直接产物）：先写
-  [ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md) 与守护 G8（`tests/contract/test_tracker_governance.py`
+  [ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md) 与守护 G8（`tests/contract/test_tracker_governance.py`
   的 G8a~G8d 四条断言）使其**先红**——红在实测对象上：轮节标题 203 字符、学习设计轮 11 行、
   14 枚任务描述超 500 字符（最肥 REQ-143 达 6531）。本轮只动台账与壳，零业务代码。
 - 2026-11-03｜全链只读审计取证（十一段流程 ＋ F1-1~F1-4／F2-5~F2-7 七项发现，逐条带文件·行号）：
@@ -183,7 +183,7 @@ DEFECT-025／DEFECT-027 判 `Not Applicable`、DEFECT-026 判 `Achieved`（三�
   由 6531 字符降为壳承载），每行「成功标准」列逐字节复用（脚本断言，ADR 0029 L6），`## 规则` 指针表补
   G8a~G8d 三行。节形态声明由叙述句改判为**字面粗体标记**（`**分层轮**`／`**承载轮**`），理由＝备注里
   叙述性提到另一形态会被 G8b 的 `layered != carrier` 判成双重声明；同批改判随步进
-  [ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md) L2 与
+  [ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md) L2 与
   [任务生命周期](../../../standards/task-lifecycle.md) 三处正文。门禁＝
   `D:/software/anaconda3/envs/QED_env/python.exe -m pytest tests/contract -q` **94 passed**
   （含 G8 四断言由红转绿＋镜像双射保持绿）。

@@ -211,7 +211,7 @@ def _find_npm() -> str | None:
     回退 npm。缺失打印提示返回 None。"""
     npm = shutil.which("npm.cmd") or shutil.which("npm")
     if npm is None:
-        print("npm not found: 请安装 Node.js 并确认 npm 在 PATH 中（版本见 docs/standards/local-dev.md）")
+        print("npm not found: 请安装 Node.js 并确认 npm 在 PATH 中（版本见 docs/guides/local-dev.md）")
     return npm
 
 

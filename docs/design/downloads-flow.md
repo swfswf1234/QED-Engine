@@ -6,7 +6,7 @@
 确认状态：已确认
 关联代码：backend/qed_engine/api/domain_explore.py、backend/qed_engine/api/explore.py、backend/qed_engine/services/explore_sessions.py、backend/qed_engine/services/shared_tables.py、backend/qed_engine/clients/tracker_client.py、web-ui/src/pages/Downloads.tsx、web-ui/src/components/{DownloadsTree,DomainCard,DomainConfirmModal,CourseConfirmModal,ExploreFlowModal}.tsx、web-ui/src/api/{tracker,explore-helpers}.ts、web-ui/src/stores/downloads.ts（端点请求/返回细节见 [api-contracts](../architecture/api-contracts.md)，不重复登记）
 关联测试：tests/test_domain_explore.py、tests/test_explore_sessions.py、web-ui/src/pages/Downloads.test.tsx、web-ui/src/components/DownloadsTree.state.test.tsx
-关联 ADR：[ADR 0011](../history/adr/v0.1/0011-pending-design-location.md)（设计晋升位置）、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（8900 网关唯一入口）、[ADR 0017](../adr/0017-design-doc-structure-contract.md)（设计文档结构契约）
+关联 ADR：[ADR 0011](../history/adr/v0.1/0011-pending-design-location.md)（设计晋升位置）、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（8900 网关唯一入口）、[ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md)（设计文档结构契约）
 关联文档：[downloads-ui.md](frontend/downloads-ui.md)（UI 展示规范与异常降级的用户可见表现唯一事实源）、[api-contracts](../architecture/api-contracts.md)（8900 端点请求/返回细节唯一事实源）；8901 原生契约以 QED-Tracker `docs/architecture/api.md` 为事实源（不复制）
 关联计划：[arch019-explore-ui-logic](../history/plans/2026-09/2026-09-08-arch019-explore-ui-logic.md)、
 [arch019-explore-backend-chain](../history/plans/2026-09/2026-09-08-arch019-explore-backend-chain.md)（PLAN-033/034 晋升来源）；
@@ -301,7 +301,7 @@ flowchart LR
 - 课程体系先于教材收集确定，不仅包含课程清单，还包含**学习顺序**（先修的在前、依赖的在后）。
 - 来源：参考顶尖高校课程安排（Top 10 US Math PhD Qualifying Exams 水准），事实源为前端
   `COURSE_ORDER`（旧学习资料《突破朗道位垒》已随 learning/ 类目 2026-09-22 退役，
-  [ADR 0015](../adr/0015-learning-category-retirement.md)，靠 Git 历史找回）。
+  [ADR 0015](../history/adr/v1.1/0015-learning-category-retirement.md)，靠 Git 历史找回）。
 - 课程体系变更属内容维护，直接更新数据，不视为架构变更。
 
 ### 6.2 阶段 1：第一轮评估（选书）

@@ -4,7 +4,7 @@
 关闭结果：Achieved（S1~S6 逐条达成；S4 括号内「web-ui 注释」子面经用户 2026-10-15 裁决列为遗留移交项，非本轮承接且不受契约与链接门禁守护，不计本行未做核心项）
 任务类型：B
 最后更新：2026-10-15
-关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死纪律适用本轮）；本轮为 `design/` 结构重组，按 AGENTS.md 分级走 REQ + 计划壳，不新立 ADR
+关联 ADR：[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死纪律适用本轮）；本轮为 `design/` 结构重组，按 AGENTS.md 分级走 REQ + 计划壳，不新立 ADR
 关联设计：[design/index.md](../../../design/index.md)、[frontend-architecture.md](../../../architecture/frontend-architecture.md)；迁入 `design/frontend/` 的五份 UI 文档（admin-console / admin-dashboard / downloads-ui / parsing-ui / learning-practice-ui）与本轮新增前端总设计（文档分析处理详设拆出为 [REQ-116](../2026-11/2026-10-15-doc-analysis-processing.md)）
 关联 Tracker：docs/trackers/todo.md（REQ-115 登记，普通任务轮节；2026-10-15 收口原子移出入 completed.md）
 归档判定：Retain（结构重组 + 五份文档迁移 + 31 份 history 冻结归档链接改道 + 守护递归改造，属不可替代过程证据）

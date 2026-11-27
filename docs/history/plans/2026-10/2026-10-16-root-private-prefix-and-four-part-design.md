@@ -3,7 +3,7 @@
 状态：Closed（Achieved，2026-10-23 与 [REQ-132](2026-10-21-qe-family-rename-and-refactor.md) 同批改判并收口：S1~S5 逐条全达成，其中 S2 的 `af_*` 五表与 S3 的定档目标名两处判据内容已被上游改判取代，取代关系写入「过程与证据」；判 Retain 归档）
 任务类型：B
 最后更新：2026-10-23
-关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一：总纲零 DDL）、[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（共享 `qed_*` 表族）、[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)
+关联 ADR：[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)、[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（事实源唯一：总纲零 DDL）、[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（共享 `qed_*` 表族）、[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)
 关联设计：[database-design.md](../../../architecture/database-design.md)（本轮落点：四段式重排 + 前缀口径）、[cross-project-contracts.md](../../../design/cross-project-contracts.md)（schema 变更顺序）、[downloads-flow.md](../../../design/downloads-flow.md) §5.2/§5.4（降级直写口径）
 关联 Tracker：docs/trackers/todo.md（REQ-120 登记，普通任务轮 ARCH-035 节；**2026-10-23 该行已原子移出 todo、关闭结果 `Achieved` 写入 [completed.md](../../../trackers/completed.md)**）；**二次改名（摘除 `learn_` 段）与逐表重构由 [REQ-132 壳](2026-10-21-qe-family-rename-and-refactor.md) 承接**（2026-10-21 用户改判，见「过程与证据」；该壳同日同批收口，本壳关闭条件即挂它的收口）
 归档判定：Retain（前缀改名的现名/目标名对照与四段式重排理由属不可替代口径）
@@ -178,7 +178,7 @@ todo.md `REQ-120` 行「成功标准」列，本壳不复制判据。
 - W3（代码改名，已落地）：改动为纯表名字符串替换，回滚＝还原该批代码 diff，不涉及数据。
 - W4（`RENAME TABLE`）：回滚＝反方向七条 `RENAME TABLE qe_learn_x TO qed_learn_x`（同名对象必须
   不存在）；`RENAME TABLE` 为原子操作且不改数据，回滚不需要备份数据行，但执行前仍按
-  [ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md) 备份确认档对整个 `qed_test`
+  [ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md) 备份确认档对整个 `qed_test`
   库这七表做整表 JSON 临时备份，验收确认后按 ADR 0019 决定 4 清理不留残留。
 
 ## 关闭与归档

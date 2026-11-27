@@ -6,10 +6,10 @@
 任务类型：B
 最后更新：2026-11-06
 关联 ADR：[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在台账行、过程落本壳）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项 demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项 demo 门）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（零新列零 DDL 的约束来源）、
 [ADR 0027](../../../adr/0027-kp-human-confirm-column.md)（人工确认位的口径来源，本行只消费不覆写）、
-[ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行＝知识点梳理模块细则行，
+[ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行＝知识点梳理模块细则行，
 回指模块总任务行 REQ-151）
 关联设计：[cross-project-contracts.md](../../../design/cross-project-contracts.md)（跨项目请求的登记面）、
 [api-contracts.md](../../../architecture/api-contracts.md) §④（af_kp 透传面：8900 原样中继，新键随体走）、

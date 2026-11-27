@@ -35,11 +35,14 @@ include = ["qed_engine*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers --import-mode=importlib"
+# 不在仓库根生成 .pytest_cache/；pytest 结果缓存无长期价值（ADR 0019 运行面纪律）
+addopts = "--strict-markers --import-mode=importlib -p no:cacheprovider"
 
 [tool.ruff]
 target-version = "py312"
 line-length = 120
+# 缓存落仓库 tmp/（整目录可清且被 .gitignore 忽略），避免根目录 .ruff_cache/
+cache-dir = "tmp/ruff-cache"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

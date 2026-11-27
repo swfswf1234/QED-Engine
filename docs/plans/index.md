@@ -1,7 +1,7 @@
 # 计划索引
 
 状态：Current
-最后更新：2026-11-23
+最后更新：2026-11-27
 
 本目录保存对应**进行中任务的讨论与计划**（不确定文档，ADR 0010）；待评审设计随计划承载，
 确定后按 [ADR 0011](../history/adr/v0.1/0011-pending-design-location.md) 迁入 `design/` 或合并固定文档。
@@ -16,41 +16,32 @@
 
 ## 活跃计划
 
-### 持续优化滚动记录（2026-09-22）
-- ARCH-024 任务行承载壳（QED-Tracker V1.0 持续优化轮三线滚动优化记录），状态见任务台账
-- ARCH-025 任务行承载壳（Axiom-Flow（V1.0）优化轮的一总线＋两分线记录：台账侧为总线行（本轮结束条件）与两枚分线行
-  ARCH-025-L1 解析与知识库优化／L3 解析后的文档渲染，两向的优化项与 bug 逐条登在本壳两张
-  登记表；大任务分下来的小任务行登记在普通任务轮（ARCH-035）节并回指分线。启动门槛只约束 L1 的对方侧实施＝对方达 V1.0，
-  L3 的根侧阶段一腿不受约束；2026-11-06 起知识点梳理另有独立任务、不入本轮，原方向 2 分线行撤销），状态见任务台账
+状态与任务清单只以[任务台账](../trackers/todo.md)为准，本索引不维护第二张状态表。
 
-### 学习设计轮（2026-09-22 并轮、2026-09-23 重划、2026-09-30 增 M5、2026-10-01 增 M6、2026-10-24 定四段收口顺序；原 ARCH-022 + ARCH-026）
-- ARCH-027 主链任务行承载壳（课程注册·知识点推进·判分与掌握门，含 L1~L9/R1 判定表、模块壳一览与
-  **「轮次收口顺序」节＝① 知识点梳理 → ② 课程学习 → ③ 课后练习 → ④ 知识探索链路复核**），状态见任务台账
-- 模块支线行各配固定壳：M1／M2／M3／M5／M6 与 M4（知识探索）六壳均已关闭归档——M3 2026-11-07（S4 真机冒烟并入 REQ-159），
-  M4 2026-11-14 按「不重要舍弃任务收尾」记 Not Applicable（见下方已归档节）
-- ① 知识点梳理段（一本书六段）已于 2026-11-14 整段收尾：模块总任务行 REQ-151 壳 2026-11-10 Achieved 归档，六段承载行、
-  段外支撑、请求与回执、整本验收合并行（REQ-138／139／140／141／143／145／150／152／157／159／161／162／163／164／165／166）
-  同日转终态（Achieved 5／Partial 7／Not Applicable 5，逐行结果见 completed.md），17 壳移入 `../history/plans/2026-11/`；
-  ② 课程学习段与 ④ 知识探索段承载壳早已收口，M4 随本轮关闭；ARCH-025 轮侧仍只留总线行（本轮结束条件）与 L1／L3 两分线行；
-  ③ 课后练习段承载行＝REQ-130（按领域与实际学习进度重组，2026-11-22 按 Partial 关闭归档）与 REQ-168（习题梳理与课后练习全链：题包落数据根 → 同步腿
-  幂等投影 `qe_question` → 练习面按书／章消费，供给门只吃人工确认行）／REQ-177（三阶段链路与审核披露），集群总纲
-  （三段切线与归属裁定）＝REQ-131；原「习题行带页区间→练习面就地抽取」的承接行 REQ-146 已于 2026-11-22 按
-  `Not Applicable`（需求已被取代、无实际执行）关闭归档（见下方已归档节）——
-  逐壳路径与状态一律见任务台账行，本索引不双写（活跃计划文件名不得进本索引，由 `test_plan_governance` 守护）
+### 主要轮（导航分组）
 
-### 其他
-- [AI Agent 知识收件箱](ai-agent-knowledge-inbox.md)（REQ-062，**长期滚动收件箱**：agent
-  利用经验捕获 → 审核三判据 → 批量晋升正式文档 → 体系优化；**不随任务归档**，例外依据见其头部声明）
-- REQ-099 请求承载壳（（请求：Axiom-Flow）解析页区域驱动重解析与块结构编辑讨论稿，R1~R6），状态见任务台账；
-  其来源任务 REQ-098 承载壳已 2026-09-29 收口归档（见下方「已归档计划」）
+- **前端 UI 显示轮**：收纳前端整体原型、主界面与后台 UI、响应与缓冲优化等核心任务；具体页面切片进普通任务轮。
+- **管理台控制&模型优化轮**：收纳服务启停、状态与资源监控、模型能力、本地模型稳定性等核心任务。
+- **QED-Tracker 持续优化轮**：收纳已有书籍、论文与网上资源的获取、整理、筛选和登记等核心任务。
+- **Axiom-Flow 持续优化轮**：收纳文档解析、知识库、解析后的文档渲染等核心任务。
 
-### 普通任务轮（2026-09-29 立项，2026-09-30 定为默认承载轮）
-- ARCH-035 任务行承载壳（普通任务轮滚动记录：零散缺陷、`design/` 小修与治理/规范化批次的条目登记表；
-  ADR 0021 起为新增小任务的**默认落点**，并入的已关闭轮残余支线在本壳加条目），状态见任务台账；
-  本节自 2026-10-25 起承载 ARCH-025 分线的全部小任务行、2026-11-06 起另承载知识点梳理段细则行（该段 2026-11-14 整段收尾，其行与壳全部移出），
-  现册一张表（2026-11-23 按用户令并表，#### 子分组撤销）＝REQ-099／173／174／175／176／179＋主线行 ARCH-035；REQ-131 于 2026-11-23 收尾归档（三成员行均已终态、评审四问悬置，Not Applicable）；REQ-116／138～145／150／152／157／159～166 与 ARCH-027-M3／M4 已关闭归档，REQ-146／168～171／177／178 及 REQ-172＋DEFECT-028 于 2026-11-22/23 收尾归档）——  用户裁决「该轮一个总线写明本轮结束条件＋三个分线写具体的三个大任务，大任务分下来的小任务都在普通轮」，  2026-10-24 那版「五枚行收拢进 ARCH-025 节」的形态同日作废
+### 普通任务轮
+
+QED-Engine 端有明确结束目标的普通任务、修复任务与跨项目支持任务逐行回指唯一父任务；进行中与待验收合计不超过五枚。具体任务、状态和计划链接只以[任务台账](../trackers/todo.md)为准。
+
+### 长期任务
+
+- **AI 开发指引优化（REQ-062）**：沉淀配合 AI 开发的有效约定、技能与经验。
+- **文档优化（REQ-050）**：文档结构、历史与临时产物治理、代码架构审核、治理规范与 ADR 整理。
+- **本地模型优化（REQ-100）**：模型接入与更新、性能、资源利用率和参数标定。
+
+任务类别、唯一父任务、长期单表与执行槽口径见[任务生命周期](../standards/task-lifecycle.md)「任务实体与功能归属」；本索引不复述。
 
 ## 已归档计划（2026-11）
+- [DSH 约定固化与审核姿态（dsh-conventions-and-approval-posture）](../history/plans/2026-11/2026-11-25-dsh-conventions-and-approval-posture.md)（REQ-180，**Achieved** 2026-11-27 关闭：机器级约定卡＋全局技能落位且可读回；ADR 0031 归档至 history（Superseded by 0037）、0019/0023 补充句仍在；两份标准交叉指针与 `.gitignore` tmp/tool 例外在册；S6 经用户裁定按「无本任务引入的新失败」解释——契约 117 passed / 3 failed，三红为 W37 归因范围外存量，技能自检 9/15/0）
+- [学习设计轮·主链路（课程注册·链路编译·判分推进）（learning-design-mainline）](../history/plans/2026-11/2026-09-22-learning-design-mainline.md)（ARCH-027，**Partial** 2026-11-25 关闭：四段全部终态，S5 收口达成、S1~S3 达成／按 ADR 0026 D2 判退，S4 部分达成——M3 本地模型出题＋判分＋一键回退真机冒烟未跑；全量 993 passed／ruff clean／契约 94 passed）
+- [习题集梳理缺口回流文档下载管理（exercise-gap-feedback-to-downloads）](../history/plans/2026-11/2026-11-14-exercise-gap-feedback-to-downloads.md)（REQ-173，**Not Applicable** 2026-11-25 关闭：用户 11-14 裁「先不做只挂红」、11-23 裁「保留在册」，W1~W5 从未开工；底层需求已由 REQ-168/177/178 习题链实质覆盖，下载页缺口分区/检索/收敛能力不存在，重启需用户发令）
+- [（请求：Axiom-Flow）解析页区域驱动重解析与块结构编辑（parsing-region-edit-request）](../history/plans/2026-11/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)（REQ-099，**Partial** 2026-11-25 关闭：S4 达成、S3 部分达成（R6 页清单落地）；S1 逐条回执缺位、S2 8900 structure 透传与「画 N 框→出 N 块」判据未达，欠账另立 REQ-181；R4/R5 长线归 ARCH-025-L1）
 - [文档知识生产线集群总纲（doc-knowledge-cluster-master-outline）](../history/plans/2026-11/2026-10-20-doc-knowledge-cluster-master-outline.md)（REQ-131，**Not Applicable** 2026-11-23 关闭：三成员行 REQ-116／ARCH-027-M4／REQ-130 全部终态、评审四问 C-1/C-4/C-5/C-6 悬置，集群演进已用事实回答归属与排期，总纲整合对象消失；C-2/C-3 定档与 M3 归并已提前兑现）
 - [（请求：Axiom-Flow）习题集目录腿缺陷修复与整段抄录提速(af-exercise-outline-leg-fix-and-stream-request)](../history/plans/2026-11/2026-11-13-af-exercise-outline-leg-fix-and-stream-request.md)（REQ-172，**Not Applicable** 2026-11-23 关闭：缺陷修复被教材复用链取代（b07 现网 8 章齐、零 reference 行）；R4 整段抄录与 R5 页集披露未落地且触发场景消失（`toc_outline`/`toc_entries` 全局 0 次）；S1 对方回执未兑现；同源缺陷行 DEFECT-028（编号更正后）同批收尾＝缺陷现象已消除）
 - [（请求：Axiom-Flow）习题切分四条缺陷修复・图片 URL 与解答边界（af-exercise-split-and-image-url-request）](../history/plans/2026-11/2026-11-22-af-exercise-split-and-image-url-request.md)（REQ-179，**Achieved** 2026-11-24 关闭：R1~R4 AF 全部落地——图片改写可代理 URL、占位解答改「不可用」标记、题面只含本题、KA-56 补解答结束边界 `solution_end`；S5 以 b17《数学分析原理（英文版）习题完整答案》全本重跑替代 b07（用户指定本书实测）：配套命中（b17→b05）、无目录经 `Problem N.M` 派生 8 章、章名复用教材、194 题行＋194 题包全量重建、审核 done 103＋待审 91、越界／截断未再现主导类；附带发现两项 AF 侧待办随壳留档（修补批归属门 422、KA-36 空锚作废缺口——后者经用户裁决 SQL 一次性作废 91 枚旧行）；根侧同日附带修复＝梳理屏快捷勾选范围下拉框（本章默认／全本），vitest 70 文件 1237 全绿＋8903 真机往返正确）
@@ -137,7 +128,7 @@
 - [架构文档契约形态轮（architecture-contract-shape-round）](../history/plans/2026-09/2026-09-24-architecture-contract-shape-round.md)（ARCH-031，Achieved 2026-09-24：api-contracts/database-design 收口为只写当前契约+事实源唯一+门禁防漂移形态，端点总表↔app.routes 85 条双向守护、qed_* 零 DDL+ER 图+读写矩阵，两文档转已确认；收口复跑契约 68 + 全量 483 绿；壳 Retain 归档）
 - [存储链路规范化轮（storage-chain-governance-round）](../history/plans/2026-09/2026-09-24-storage-chain-governance-round.md)（ARCH-032，Achieved 2026-09-26：W1~W8 全达成——ADR 0018 立档、dataset-conventions/storage-conventions 实况化（白名单哨兵/active_job_id 指针/tmp 规则）、契约守护 3 新增、缺口台账 REQ-091~096、两端存储链路设计约束固化（dataset-conventions 新增原则节/exploration-pipeline/download-pipeline 约束注记）；QED-Tracker A 轮回执已收（QED-071：D3 留痕判废+R2 年龄清扫+B 轮设计契约定稿）；门禁 W7：契约 68 + 全量 483 绿；壳 Retain 归档）
 - [跨项目契约总指引轮滚动记录（运行矩阵·契约演进·错误透传·归属指引）（cross-project-contract-guide-round）](../history/plans/2026-09/2026-09-24-cross-project-contract-guide-round.md)（ARCH-030，Achieved 2026-09-24：总指引内容并入 [cross-project-contracts.md](../design/cross-project-contracts.md) §9~§12 与 [four-service-architecture.md](../architecture/four-service-architecture.md) 改动归属判定表；8901/8902 只留能力面（端点详表收回子仓库，ADR 0017 铁律）；壳 Retain 归档）
-- 设计文档结构契约轮（design-doc-structure-contract）（PLAN-053 / ARCH-029，Achieved 2026-09-24：按归档判定 Delete 移除——规范正文并入 [ADR 0017](../adr/0017-design-doc-structure-contract.md) 与 [doc-governance.md](../standards/doc-governance.md)「设计文档结构契约」节，六篇现状以各自文档为准，关闭证据见 completed.md ARCH-029 行）
+- 设计文档结构契约轮（design-doc-structure-contract）（PLAN-053 / ARCH-029，Achieved 2026-09-24：按归档判定 Delete 移除——规范正文并入 [ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md) 与 [doc-governance.md](../standards/doc-governance.md)「设计文档结构契约」节，六篇现状以各自文档为准，关闭证据见 completed.md ARCH-029 行）
 - [文档解析管理·与 Axiom-Flow 交互全链路（parsing-flow）](../history/plans/2026-09/2026-09-14-parsing-management-axiom-flow-chain.md)（PLAN-044，Achieved 2026-09-23：用户裁决晋升收口——**独立晋升 [design/parsing-flow.md](../design/parsing-flow.md)**（与 parsing-ui.md 合并评估裁决＝不合并、互链分工）；af_* 全量 DDL 根侧快照吸收版本作用域与结局分列迁移演进；剩余端点（GET /parse-jobs 列表）实现与登记随收口并入；Retain 归档）
 - [根仓库前端（8903）渲染优化滚动记录（web-ui-rendering-optimization）](../history/plans/2026-09/2026-09-22-web-ui-rendering-optimization.md)（PLAN-051 / ARCH-026，Not Applicable 2026-09-22：2026-09-22 并轮裁决——渲染线成为学习设计轮 W1 前置（2026-09-23 重划后由 M1 学习面 UI 与渲染基线壳承接），壳 Superseded；登记表为空、无遗留条目迁入；Retain 归档）
 - [learning/ 类目退役改造计划（learning-retirement）](../history/plans/2026-09/2026-09-22-learning-retirement.md)（PLAN-052 / REQ-090，Achieved 2026-09-22：ADR 0015 类目退役——docs/learning/ 8 份文件整体删除、doc-governance 三条目与契约目录清单摘除、现行引用改道正式稳定文档；Retain 归档）
@@ -160,7 +151,7 @@
 - [8900 书籍路由集对齐（book-route-alignment）](../history/plans/2026-09/2026-09-11-book-route-alignment.md)（PLAN-040，Achieved 2026-09-11：`POST /books` 目标契约/201 + `cancel` + 删旧端点；门禁全绿）
 - [领域探索阶段修正与第二轮主线收尾（arch019-stage-fixes-closeout）](../history/plans/2026-09/2026-09-11-arch019-stage-fixes-closeout.md)（PLAN-041，Achieved 2026-09-11：`已生成` 可探索 + 离线默认 `未开始` + 导入 409 修复；随 ARCH-019 收尾归档）
 - [联调问题解决清单（QED-Engine ↔ QED-Tracker）](../history/plans/2026-09/2026-09-08-integration-issues-checklist.md)（REQ-068-PLAN，Achieved 2026-09-11：ISSUE-001~008 全部 Closed，随 ARCH-019 收尾归档）
-- 根开发指南重整（dev-guide-rework，已删除：REQ-072 关闭，事实并入 `docs/guides/development.md`、`docs/guides/index.md`、`docs/standards/local-dev.md`；Delete 判定）
+- 根开发指南重整（dev-guide-rework，已删除：REQ-072 关闭，事实并入 `docs/guides/development.md`、`docs/guides/index.md`、`docs/guides/local-dev.md`；Delete 判定）
 - Agent 开发流程规范体系（agent-doc-governance，已删除：REQ-071 关闭，事实并入新增 `standards/code-standards.md`、`standards/storage-conventions.md`、`AGENTS.md` 骨架与 ADR 0013；Delete 判定）
 - [课程详情弹窗状态机优化（course-detail-state-machine）](../history/plans/2026-09/2026-09-09-course-detail-state-machine.md)（PLAN-035，已归档：合并入 PLAN-037 文档下载管理页面交互规范，DEFECT-002 治理合规化）
 - [书目详情"确认下载"链路重构（book-detail-download-flow）](../history/plans/2026-09/2026-09-09-book-detail-download-flow.md)（PLAN-036，已归档：合并入 PLAN-037 文档下载管理页面交互规范，DEFECT-002 治理合规化）
@@ -196,6 +187,6 @@
 - [2026-08 LLM 状态收敛与 DB 启动快照轮（llm-status-convergence）](../history/plans/2026-08/2026-08-llm-status-convergence.md)（ARCH-014，Completed 2026-08-21）
 - [2026-08 前端重构主轮（frontend-react-refactor）](../history/plans/2026-08/2026-08-frontend-react-refactor.md)（ARCH-011，Completed 2026-08-21）
 - [2026-08 下载管理界面重构轮（downloads-manage-redesign）](../history/plans/2026-08/2026-08-downloads-manage-redesign.md)（ARCH-015，Completed 2026-08-21）
-- [文档与代码双向追溯规范精简计划（traceability-refactor）](../history/plans/2026-08/2026-08-30-traceability-refactor.md)（PLAN-027，已归档：内容确定后移出的规则已并入 standards/code-document-traceability.md）
+- [文档与代码双向追溯规范精简计划（traceability-refactor）](../history/plans/2026-08/2026-08-30-traceability-refactor.md)（PLAN-027，已归档：内容确定后移出的规则已并入 standards/code-standards.md）
 - [架构文档 Mermaid 图设计计划（architecture-diagrams）](../history/plans/2026-08/2026-08-31-architecture-diagrams.md)（PLAN-029，已归档：合并至 architecture/ 三份固定文档）
 

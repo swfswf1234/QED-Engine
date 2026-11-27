@@ -1,11 +1,11 @@
 # ADR 0020：任务收口节拍与薄登记上限（达成即收，过程叙述归壳）
 
-状态：Accepted
+状态：Superseded
 日期：2026-09-29
 领域：工程治理
 决策阶段：v0.1
 取代：—
-被取代：—
+被取代：[ADR 0038](../../../adr/0038-integrated-task-governance.md)
 
 ## 背景
 
@@ -16,7 +16,7 @@ TODO 任务，反而总是喜欢新建 TODO 任务，搞得很乱」，可复现
 - **过程叙述沉积 todo**：ARCH-028 主线行「证据/下一条件」列 985 字符，把 W7~W12 逐批实施过程、
   裁决原文、缺陷修复细节全部抄进 todo，而其计划壳内已有同一内容的逐条登记——todo 成为第二事实源，
   两处必然漂移（0016 想消灭的正是这种双副本）。全表其余行中位数约 130 字符，上限缺失使长行无人拦。
-- **状态列自造词**：DEFECT-005 状态列写「已实施」，不在 [task-lifecycle.md](../standards/task-lifecycle.md)
+- **状态列自造词**：DEFECT-005 状态列写「已实施」，不在 [task-lifecycle.md](../../../standards/task-lifecycle.md)
   「状态导航」的 todo 状态枚举内；其修复与回归用例（`test_concurrent_ensure_serialized_never_two_running`）
   已随 2026-09-26 增强批落地，却因状态列是自由文本而无人关行。
 - **活跃壳无关闭节拍**：契约测试 `test_tracker_governance.py` 的状态镜像只对**带 plans 链接**的任务行
@@ -51,9 +51,9 @@ TODO 任务，反而总是喜欢新建 TODO 任务，搞得很乱」，可复现
    `test_tracker_governance.py::test_longterm_rolling_shells_are_mirrored_only_by_longterm_rows`。
 5. **新建前先找承载**：新增工作先查是否有可承载的既有轮次/长期线（0016 第 3 条）——能在已有壳
    开登记表条目或挂支线行的，不另立新行；确需新增轮次/主线仍须用户确认。
-6. **同步义务与首批判例整改**：修订 [task-lifecycle.md](../standards/task-lifecycle.md)
+6. **同步义务与首批判例整改**：修订 [task-lifecycle.md](../../../standards/task-lifecycle.md)
    （新增「收口节拍与薄登记上限」节、状态导航补枚举封闭口径、evidence 列格式补上限与落点口径）与
-   [任务台账](../trackers/todo.md) 规则节；同批改写 `docs/guides/development.md` 开发流程节与
+   [任务台账](../../../trackers/todo.md) 规则节；同批改写 `docs/guides/development.md` 开发流程节与
    `qed-intake` / `qed-closeout` 技能指路。判例整改（2026-09-29 用户四裁决）：ARCH-028 取「主线轮
    保留（W9 水位门 + W11 网关熔断）＋新建长期行 REQ-100（本地模型调试与优化）」，W6/S3 掉线根因
    定谳观察窗整体移交该长期线，主线关闭不再依赖真实崩溃；DEFECT-005 按新节拍关闭移入 completed.md，
@@ -68,7 +68,7 @@ TODO 任务，反而总是喜欢新建 TODO 任务，搞得很乱」，可复现
   必须显式写在状态列**才能保持壳活跃；「写了才算移交」正是本决策要的形状。
 - 长期壳获得合法豁免，但豁免面被 G4 类别校验锁死在 `类别=长期` 行，主线轮无法用它长期赖账。
 - 不取代任何现行 ADR：0016 的决定（一任务一行一壳、薄登记、轮次须用户确认）全部保留且不变，
-  本 ADR 只为其补充机械执行防线与收口节拍，属[ADR 治理](../standards/adr-governance.md)意义上的
+  本 ADR 只为其补充机械执行防线与收口节拍，属[ADR 治理](../../../standards/adr-governance.md)意义上的
   **部分补充**（正文关联，0016 状态保持 Accepted）；亦不改动
   [ADR 0012](0012-ai-development-conduct.md) 的变更分级框架。
 
@@ -80,20 +80,20 @@ TODO 任务，反而总是喜欢新建 TODO 任务，搞得很乱」，可复现
 - 被后续部分补充：[ADR 0022](0022-task-chain-clarifications.md)（为本 ADR 的收口节拍补「关闭结果按
   成功标准是否全达成取值」「成功标准冻结不扩载」与「关闭证据允许待提交占位」，不改变本 ADR 的
   决定与状态）
-- 被后续结构改判：[ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（本 ADR 的收口节拍、G1/G3/G4
+- 被后续结构改判：[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（本 ADR 的收口节拍、G1/G3/G4
   守护与「达成即收」判定全部保留；G2 的判据对象从「证据/下一条件」列改判为「成功标准」列，
   过程叙述的落点由「壳与证据列」收敛为壳的「过程与证据」节，并另补 G7，不改变本 ADR 的
   决定与状态）
-- 标准：[任务生命周期](../standards/task-lifecycle.md)（新增「收口节拍与薄登记上限」节；
+- 标准：[任务生命周期](../../../standards/task-lifecycle.md)（新增「收口节拍与薄登记上限」节；
   （勘误：2026-09-30 该节因 [ADR 0021](0021-round-proliferation-cap-and-per-row-doc-anchor.md) 补 G5/G6
   更名为「收口节拍、薄登记上限与承载归属」，本 ADR 的决定内容不变））、
-  [ADR 治理](../standards/adr-governance.md)、[文档治理规范](../standards/doc-governance.md)
+  [ADR 治理](../../../standards/adr-governance.md)、[文档治理规范](../../../standards/doc-governance.md)
 - 测试：`tests/contract/test_tracker_governance.py`（G1 状态枚举全行、G2 证据列上限、长期声明类别校验）、
   `tests/contract/test_plan_governance.py`（G3 达成即收 + 探测器有效性自证用例）
-  （勘误：2026-09-30 [ADR 0023](0023-todo-row-carries-scope-and-criteria.md) 将 G2 判据对象改为
+  （勘误：2026-09-30 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md) 将 G2 判据对象改为
   「成功标准」列（S 编号 + 禁过程叙述 + ≤400），计划守护另增 G7 过程与证据节，本 ADR 的决定内容不变）
 - 任务：ARCH-028（主线保留 W9/W11）、REQ-100（新建长期线）、DEFECT-005（按新节拍关闭）、
-  ARCH-035（W2 治理批次承载，见[任务台账](../trackers/todo.md)）
-- 壳：[普通任务轮滚动记录](../plans/2026-09-29-ordinary-tasks-round.md)、
-  [本地模型稳定性轮](../plans/2026-09-23-local-model-stability-round.md)、
-  [本地模型调试与优化（长期滚动）](../plans/2026-09-29-local-model-debug-optimization-longterm.md)
+  ARCH-035（W2 治理批次承载，见[任务台账](../../../trackers/todo.md)）
+- 壳：[普通任务轮滚动记录](../../../plans/2026-09-29-ordinary-tasks-round.md)、
+  [本地模型稳定性轮](../../../plans/2026-09-23-local-model-stability-round.md)、
+  [本地模型调试与优化（长期滚动）](../../../plans/2026-09-29-local-model-debug-optimization-longterm.md)

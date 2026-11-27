@@ -20,6 +20,9 @@ PLAN_FILE = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md")
 STANDING_DOCS = {"ai-agent-knowledge-inbox.md", "design-bugfix-log.md"}
 ACTIVE_STATUSES = {"Accepted", "In Progress", "Blocked"}
 TASK_TYPES = {"A", "B", "C", "D"}
+TASK_ID = re.compile(r"[A-Z][A-Z0-9]*-[A-Z0-9]{3}(?:-[A-Z][A-Z0-9]*)?")
+LONGTERM_TASK_IDS = {"REQ-062", "REQ-050", "REQ-100"}
+LONGTERM_MARKER = "长期滚动：无终态"
 REQUIRED_FIELDS = (
     "状态",
     "任务类型",
@@ -74,6 +77,22 @@ def test_active_plans_have_complete_metadata_and_sections():
             assert section in content, f"{filename}: 缺少 {section}"
 
 
+def test_longterm_marker_belongs_only_to_the_three_longterm_tasks():
+    owners = set()
+    for filename, plan in _active_plans().items():
+        tracker_ids = TASK_ID.findall(_field(plan["content"], "关联 Tracker"))
+        assert tracker_ids, f"{filename}: 关联 Tracker 缺少任务 ID"
+        owner = tracker_ids[0]
+        owners.add(owner)
+        metadata = plan["content"].split("\n## ", 1)[0]
+        assert (LONGTERM_MARKER in metadata) == (owner in LONGTERM_TASK_IDS), filename
+
+    assert {"REQ-050", "REQ-100"} <= owners
+    inbox = (PLANS / "ai-agent-knowledge-inbox.md").read_text(encoding="utf-8")
+    assert "REQ-062" in inbox.split("\n## ", 1)[0]
+    assert LONGTERM_MARKER in inbox.split("\n## ", 1)[0]
+
+
 def test_blocked_plans_declare_evidence_and_recovery_contract():
     for filename, plan in _active_plans().items():
         content = plan["content"]
@@ -93,10 +112,8 @@ def test_plan_index_is_navigation_only_and_routes_status_to_todo():
         assert filename not in index
 
 
-# ADR 0020「达成即收」：活跃壳的工作项全部达成而状态仍为进行中，即为应关闭未关闭。
-# 长期滚动壳（无终态）以 LONGTERM_MARKER 声明豁免，且只允许 类别=长期 的任务行镜像
-# （见 test_tracker_governance.test_longterm_rolling_shells_are_mirrored_only_by_longterm_rows）。
-LONGTERM_MARKER = "长期滚动：无终态"
+# ADR 0038「达成即收」：活跃壳的工作项全部达成而状态仍为进行中，即为应关闭未关闭。
+# ADR 0036：长期滚动壳以 LONGTERM_MARKER 声明豁免；长期任务在 todo 中直接使用长期类别。
 SETTLED_PATTERN = re.compile(r"已(?:收口|实施|修复|完成|关闭|落地|达成)|达成")
 OPEN_PATTERN = re.compile(r"未(?:开始|实施|落地|收口|完成)|待|部分|后置|移交|阻塞|滚动|降级|—")
 
@@ -129,7 +146,7 @@ def _all_work_items_settled(content: str) -> bool:
 
 
 def test_active_plans_close_once_every_work_item_is_settled():
-    """G3（ADR 0020 达成即收）：工作项全部达成的活跃壳必须转为终态，不得长期 In Progress。"""
+    """G3（ADR 0038 达成即收）：工作项全部达成的活跃壳必须转为终态，不得长期 In Progress。"""
     for filename, plan in _active_plans().items():
         content = plan["content"]
         if LONGTERM_MARKER in content:
@@ -138,7 +155,7 @@ def test_active_plans_close_once_every_work_item_is_settled():
             continue
         raise AssertionError(
             f"{filename}: 「## 工作项」全部条目已达成，状态仍为 {plan['status']}"
-            "——按 ADR 0020 达成即收：关闭计划（终态 + 关闭结果）并同步 todo/completed.md"
+            "——按 ADR 0038 达成即收：关闭计划（终态 + 关闭结果）并同步 todo/completed.md"
         )
 
 

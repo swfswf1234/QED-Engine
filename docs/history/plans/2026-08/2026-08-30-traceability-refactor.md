@@ -4,7 +4,7 @@
 最后更新：2026-08-30
 任务类型：D
 关联 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`（追溯机制依据）
-关联设计：`../standards/code-document-traceability.md`（精简目标）
+关联设计：`../../../standards/code-standards.md`（精简目标）
 关联 Tracker：docs/trackers/todo.md（PLAN-027）
 归档判定：内容确定后移出的 ARCH-NNN/DES-NNN 规则归入 architecture/ 或 design/ 维护规则，
 计划壳归档至 `../history/plans/2026-08/`

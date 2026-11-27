@@ -4,9 +4,9 @@
 任务类型：B
 最后更新：2026-11-14
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端与下游只经 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项演示门）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项演示门）
 关联设计：[api-contracts.md](../../../architecture/api-contracts.md) §④ `POST /books/sync` 与 §6.1 同步 payload 表、
 [cross-project-contracts.md](../../../design/cross-project-contracts.md) §2 书目同步口径、
 Axiom-Flow [todo.md](../../../../Axiom-Flow/docs/trackers/todo.md)（其 REQ-155 是发函行，其在册承接面＝ARCH-036 底座）、

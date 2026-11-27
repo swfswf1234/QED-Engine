@@ -4,7 +4,7 @@
 关闭结果：Achieved（S1~S5 逐条真机与门禁取证达成；两处实现/设计漂移与三项冒烟新发现经用户 2026-10-16 裁决移交 REQ-117，不属本行判据项，不计未做核心项）
 任务类型：B
 最后更新：2026-10-16
-关联 ADR：`../../adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后整篇迁 `design/`）、`../../../adr/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../../../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收）
+关联 ADR：`../../adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后整篇迁 `design/`）、`../../adr/v1.1/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../../../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收）
 关联设计：`../../../design/frontend/parsing-ui.md`（§9 双栏对照与 §9.1 版式重排版＝中栏渲染复用源）、`../../../architecture/frontend-architecture.md`、`../../../architecture/api-contracts.md`、`../../../architecture/database-design.md`、`../../../standards/doc-governance.md`
 关联 Tracker：docs/trackers/todo.md（REQ-105 登记）
 归档判定：Retain（设计本体按用户 2026-10-15 裁决**留改不晋升**，随本壳整体归档 `history/plans/2026-10/`；晋升义务由 [REQ-117](2026-10-15-learn-course-study-redesign.md) v2 稿承接）

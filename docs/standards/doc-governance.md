@@ -1,9 +1,9 @@
 # 文档治理规范
 
 状态：Current
-最后更新：2026-09-30
+最后更新：2026-11-27
 确认状态：已确认
-治理对象：文档分类与事实边界、设计文档结构契约、确认状态、文档生命周期、任务与文档绑定、写作命名索引元数据、归档与删除
+治理对象：文档分类与事实边界、设计文档结构契约、goals 服务目标文档分类、确认状态、文档生命周期、任务与文档绑定、写作命名索引元数据、归档与删除
 依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`../history/adr/v0.1/0010-documentation-versioning.md`、`../history/adr/v0.1/0011-pending-design-location.md`
 关联测试：`tests/contract/test_document_structure.py`、`tests/contract/test_markdown_links.py`、`tests/contract/test_standard_governance.py`
 
@@ -15,8 +15,9 @@
 
 **职责划分**：本文档只治理文档**共性**链路（分类边界、确认状态、生命周期、命名、元数据、
 归档总纲）。各文档类型的**专项机制**由专项标准承接：计划状态机与关闭判定→
-[任务生命周期](task-lifecycle.md)（暂定），ADR 准入/编号/状态/取代→[ADR 治理规范](adr-governance.md)（暂定），
-测试分层与门禁→[测试架构与门禁](testing.md)（暂定）；本文档不复制其正文。
+[任务生命周期](task-lifecycle.md)（已确认），ADR 准入/编号/状态/取代→[ADR 治理规范](adr-governance.md)（已确认），
+测试分层与门禁→[测试架构与门禁](testing.md)（已确认），服务目标稿五层结构与任务同步→
+[goals 文档结构契约](goals-document-contract.md)（暂定）；本文档不复制其正文。
 
 具体任务状态查 [任务台账](../trackers/todo.md)，长期决策查 [ADR 索引](../adr/index.md)，
 项目管理办法总入口见[规范索引](index.md)。指南只维护可重复操作；新文档遵守对应 standard，
@@ -36,11 +37,12 @@
 | `docs/index.md` 与各目录 `index.md` | 只导航当前文件，不保存正文事实。 |
 | `architecture/` | **固定架构文档**：①三项目四服务总体架构；②架构设计图（项目组件、分层、前端/后端技术栈）；③API 设计文档；④数据库设计文档（只写共享表设计）；⑤code-map（按主流程和测试流程、按模块划分）；⑥前端项目设计（代码架构）；⑦后端项目设计（代码架构）。类目确定如现状，新增类目必须经 todo + plans/ 文档阐明原因和修改影响。 |
 | `design/` | **固定设计文档**，按模块划分：知识探索、课程学习、课后练习、控制台、仪表盘、文档下载管理（进行中）、文档解析管理等。**只有 plans/ 下评审确认完毕才晋升**为 design/ 文档；此前只在 plans/ 列计划与讨论。变更分级（大改 vs 小修/bug）见下方「变更分级」节。 |
-| `standards/` | **项目管理办法**（工程治理规则唯一事实源）：[本地开发环境](local-dev.md)（机器标识与环境依赖）与本文档（文档链路治理）为**确认文档**；其余标准暂定，经各自评审轮确认后转正。 |
-| `adr/` | 长期决策登记，当前按 [ADR 治理规范](adr-governance.md)（暂定）约束。 |
+| `standards/` | **项目管理办法**（工程治理规则唯一事实源）：当前过渡态 8 份标准中 7 份已确认；[goals 文档结构契约](goals-document-contract.md)暂定，ADR 0034 正式转正后迁入 `design/`，最终形成 7 份＋index。本地环境事实归 `guides/`，代码追溯规则归代码规范。 |
+| `adr/` | 长期决策登记，当前按 [ADR 治理规范](adr-governance.md)（已确认）约束。 |
 | `guides/` | 人类可读的**操作文档**与**开发文档**（介绍项目怎么开发、怎么运维），可包含架构信息；为人类设计，由人类判断何时整理，agent 开发时不主动涉及。例外（ADR 0012）：`development.md` 的「开发流程」节由人类授权承载 agent 开发流程细则。 |
+| `goals/` | **服务目标文档**：按 8900/8901/8902/8903 表达服务边界、服务目标、基线目标、待开发功能与非目标；结构契约见 [goals 文档结构契约](goals-document-contract.md)，任务事实仍由 plans/todo 承载。 |
 | `plans/` | **临时计划**：进行中任务的讨论与计划，todo 任务结束即归档。**规范文档**：整理完成后晋升、替代或合并进 `architecture/`、`standards/`、`design/` 固定文档。例外：长期滚动文档（[AI Agent 知识收件箱](../plans/ai-agent-knowledge-inbox.md)、[设计类小修与 bug 修复台账](../plans/design-bugfix-log.md)）常驻本目录，豁免清单由 `test_plan_governance.py::STANDING_DOCS` 守护。 |
-| `trackers/` | 任务台账（todo，按主线及分支 + 长期拆分）、实时状态快照（project-status，主线完成或长期任务重大变化时记录）、能力路线图（**在第五轮主线·学习设计轮 ARCH-027 后结束并归档**，结论写入固定文档）、关闭台账。 |
+| `trackers/` | 任务台账（todo，按四个主要轮、普通任务轮与长期任务组织）、实时状态快照（project-status，主任务完成或长期任务重大变化时记录）、无执行状态的能力路线图（roadmap）、关闭台账（completed）。 |
 | `history/` | 选择性保留的长期审计证据、旧基线文档和 Git 锚点。 |
 
 一个事实只设一个维护位置，其他文档使用链接。标准不得复制操作命令、设计契约或 ADR 决策理由。
@@ -88,8 +90,9 @@ surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`�
 - 所有受治理文档（`architecture/`、`design/`、`standards/` 正文文档）声明 `确认状态：暂定 | 已确认`。
 - **已确认**：经评审通过的事实源，agent 与项目开发优先读取；**暂定**：可读可执行、待评审，
   地位低于已确认文档。
-- 初始登记：`standards/doc-governance.md`、`standards/local-dev.md` 为**已确认**；现有其余
-  `architecture/`、`standards/`、`design/` 文档全部为**暂定**，随设计评审/主线轮分批转正。
+- 当前过渡态：8 份标准中 7 份已确认，`standards/goals-document-contract.md` 暂定；本地环境事实已迁至
+  `guides/local-dev.md`，代码追溯规则由 `standards/code-standards.md` 承接。ADR 0034 正式转正后，
+  goals 契约迁入 `design/`，standards 最终为 7 份＋index。`architecture/`、`design/` 文档各自声明确认状态。
 - 转正评审：设计按模块确认后晋升 design/ 并标已确认；标准按各自评审轮确认后转正。
 
 - **冲突优先级**：同一事实的多份文档内容冲突时，按优先级取舍：已确认 > 暂定；`architecture/` >
@@ -101,7 +104,7 @@ surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`�
   - 已确认文档与暂定文档冲突时，以已确认为准实现，同时记录冲突并在 todo 中登记待解决项。
 - **转正评审触发条件**（满足任一）：
   1. 用户在对话中明确说「确认/通过/批准」该文档；
-  2. 该文档关联的主线任务（todo）状态变为 Completed 且门禁通过；
+  2. 该文档关联的主任务、子任务或缺陷修复（todo）达成且门禁通过；
   3. 该文档已通过相关契约测试（architecture/ 和 design/ 的元数据测试 + 链接测试）且无 pending
      评审标注。
   转正操作：将 `确认状态：暂定` 改为 `确认状态：已确认`，更新 `最后更新` 日期。转正后若发现
@@ -109,9 +112,8 @@ surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`�
 
 ### 版本与固定文档
 
-- 当前项目版本为 v0.1（跑通完整服务）；`adr/index.md` 声明当前版本，ADR 是当前版本的架构
-  决策登记（决策阶段字段保持决定首次形成的阶段）。版本节奏由人类规划（例如 v0.1 在
-  `trackers/roadmap.md` 完成时结束），agent 不自行判定版本切换。
+- 当前项目版本为 v1.1（目标重排与文档梳理）；`adr/index.md` 声明当前版本，ADR 是当前版本的架构
+  决策登记（决策阶段字段保持决定首次形成的阶段）。版本节奏由人类规划，agent 不自行判定版本切换。
 - **版本末期**（用户确认升版本时）：将本版本 ADR 决策合并进 `architecture/` 或其他固定文档，
   `history/` 记录前版本；API 接口文档与数据库设计文档的变更设计先在 `plans/`（不确定文档）
   中进行，版本末期确认更新后落 `architecture/`，更新前旧版本进 `history/`。
@@ -120,8 +122,8 @@ surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`�
   不进 `design/`；存量 Draft 文档豁免就地保留。
 - `architecture/` 中活跃文档不绑定产品版本号（见下文命名规则）；版本差异由 history/ 归档与
   ADR 决策阶段体现。
-- 每次主线 TODO 任务完成后梳理一遍文档一致性：① `guides/` 由人类判断是否需要更新过时内容
-  或新增说明（agent 不主动整理 guides/）；② 检查主线涉及模块在 `architecture/`、`design/`
+- 每次主任务、子任务或缺陷修复完成后梳理一遍文档一致性：① `guides/` 由人类判断是否需要更新
+  过时内容或新增说明（agent 不主动整理 guides/）；② 检查任务涉及模块在 `architecture/`、`design/`
   中的相关文档是否需要新增、修改或删除；③ 检查承载壳 `## 过程与证据` 节（ADR 0023）与
   `completed.md` 关闭行的证据是否完整，确保文档与代码实现保持一致；④ 完成的任务从 todo 移入
   `completed.md`。
@@ -139,15 +141,15 @@ flowchart LR
     E -- 操作/实现 --> G[同步指南与台账]
     F --> H[todo 与 plans 同步清理]
     G --> H
-    H --> I[主线收尾梳理]
+    H --> I[任务收尾梳理]
 ```
 
 - 新建文档链路：todo 登记 → 在 `plans/` 建计划（临时）→ 按计划实现（TDD）→ 验证与代码评审 →
   设计/契约晋升为 `design/` 或 `architecture/` 固定文档，或操作结果同步 `guides/` 与 `trackers/`。
 - todo 完成时**同时清理 todo 任务与对应 plans/ 文档**（临时计划归档至 `history/plans/` 或删除）；
   规范文档整理完成后晋升/替代/合并进固定文档，计划壳随之归档或删除。
-- 主线完成或长期任务重大变化在 `trackers/project-status.md` 记录；能力路线图在 ARCH-027 后
-  结束并归档（结论写入固定文档）。
+- 主任务完成或长期任务重大变化在 `trackers/project-status.md` 记录；能力路线图只保留无执行状态的
+  方向，不因历史轮次结束而自动归档，具体任务状态仍只查 `todo.md`。
 
 #### plan 晋升流程
 
@@ -177,10 +179,9 @@ plan 状态机到达 `Completed` 且 `关闭结果：Achieved`，且该 plan 包
 
 - 本节只约束**文档侧绑定关系**：todo 任务行直接链接其计划壳，壳的「关联 Tracker」回指任务行
   ID（单向登记）；先设计后经确认再按计划实现；任务关闭时按计划两态判定同步清理 todo 行与壳。
-- **登记形态的唯一正文在[任务生命周期](task-lifecycle.md)**：一任务一行一壳（ADR 0016）、多壳
-  任务按子项 ID 各占一行一壳（判例 ARCH-027-M1~M4）、行内锚与镜像行分工、豁免级（纯措辞/
-  错别字/无行为修正以差异与验证记录承接，无需计划）、长期无终态行的形态与声明，均以其为准，
-  本节不重述。
+- **登记形态的唯一正文在[任务生命周期](task-lifecycle.md)**：一任务一行一壳（ADR 0038）、五类
+  任务与唯一父锚、行内锚与状态镜像、豁免级（纯措辞/错别字/无行为修正以差异与验证记录承接，
+  无需计划）、长期任务单表与声明，均以其为准，本节不重述。
 
 ### 写作、命名与索引
 

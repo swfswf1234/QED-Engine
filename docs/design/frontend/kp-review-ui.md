@@ -10,7 +10,7 @@
 关联测试：`web-ui/src/pages/KpReview.test.tsx`、`web-ui/src/stores/kpReview.test.ts`、
 `web-ui/src/api/kp.test.ts`、`tests/contract/test_design_documents.py`
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（设计文档结构契约与事实源唯一铁律）
+[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（设计文档结构契约与事实源唯一铁律）
 关联设计：[api-contracts.md](../../architecture/api-contracts.md)（8900 端点形状总纲）；
 Axiom-Flow `docs/design/knowledge-analysis.md`（`KA-*` 判据正本，本档只消费其读面形状）
 

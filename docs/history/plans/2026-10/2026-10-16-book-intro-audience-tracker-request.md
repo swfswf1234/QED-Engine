@@ -3,7 +3,7 @@
 状态：Closed
 任务类型：A
 最后更新：2026-10-23
-关联 ADR：[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（事实源唯一）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位）、[ADR 0003](../../adr/v0.1/0003-shared-qed-database-independence.md)（共享 qed 库＝独立性铁律的明确例外）
+关联 ADR：[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（事实源唯一）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（1.0 前 schema 重建档位）、[ADR 0003](../../adr/v0.1/0003-shared-qed-database-independence.md)（共享 qed 库＝独立性铁律的明确例外）
 关联设计：[cross-project-contracts.md](../../../design/cross-project-contracts.md)（跨项目口径）、[api-contracts.md](../../../architecture/api-contracts.md) §⑥ 学习域（`POST /learn/courses/sync` 的 `books` 元数据段）、[REQ-117 壳](2026-10-15-learn-course-study-redesign.md)（需求方轮，W8 书架清单 v2 的 C10 裁决）、[REQ-119 壳](2026-10-16-shared-tables-tracker-request.md)（同一目标项目的并函对象，2026-10-23 按 `Partial` 收口归档）、QED-Tracker `docs/architecture/database-design.md` §5.2「qt_books 详细设计」（`qt_books` 结构唯一事实源，**只读**；本壳原写 `docs/design/database-schema.md` 系错路径，已更正，见 [BUGFIX-038](../../../plans/design-bugfix-log.md)）
 关联 Tracker：docs/trackers/completed.md（REQ-121 于 2026-10-23 以 `Achieved` 收口迁入；登记期间在 docs/trackers/todo.md，学习设计轮）
 归档判定：Retain（跨项目请求原文、现网取证与回执口径属不可替代过程证据）

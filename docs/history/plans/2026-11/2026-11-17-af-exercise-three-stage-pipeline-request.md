@@ -7,8 +7,8 @@ S5 的 b07 半边达成（895 题全带 verify 读数：done 877／failed 2／�
 「b11 不用重跑」不作为本行关闭前置，b11 梳理归后续独立发令）
 任务类型：B
 最后更新：2026-11-22
-关联 ADR：[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（根侧只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（根侧只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
 关联设计：[api-contracts.md](../../../architecture/api-contracts.md)（8900 只透传）、
 [frontend/kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（屏面消费口径）、

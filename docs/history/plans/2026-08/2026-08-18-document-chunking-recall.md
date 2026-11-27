@@ -7,7 +7,7 @@
 关联 ADR：[ADR 0008](../../adr/v0.1/0008-frontend-react-refactor.md)（九大界面：知识探索/知识点检索调试）、[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计留 plans/——本壳承载依据）
 关联设计：[学习功能现状](../2026-10/2026-09-10-learning-center-current-state.md)（知识问答多 Agent 方向）、
 chunking-notes / rag-notes 笔记（切分策略与召回链路；learning/ 类目已于 2026-09-22 退役
-[ADR 0015](../../../adr/0015-learning-category-retirement.md)，旧笔记靠 Git 历史找回）、
+[ADR 0015](../../adr/v1.1/0015-learning-category-retirement.md)，旧笔记靠 Git 历史找回）、
 [Axiom-Flow 交互全链路](../2026-09/2026-09-14-parsing-management-axiom-flow-chain.md)（解析产物与书目基座）
 关联 Tracker：docs/trackers/todo.md（REQ-082 镜像行，第四轮主线 ARCH-021 承载）
 归档判定：Retain（设计定稿评审通过后按 ADR 0011 以稳定名称迁 docs/design/，本壳含草案与

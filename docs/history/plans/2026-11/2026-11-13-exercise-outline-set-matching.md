@@ -7,11 +7,11 @@
 S2 的「逐章分派」经用户 2026-11-22 链路裁决收敛为「整本匹配＋章名复用」，不另设逐章多目标读面）
 任务类型：B
 最后更新：2026-11-22
-关联 ADR：[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
 关联设计：[kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（梳理屏习题面形态正本）、
 [api-contracts.md](../../../architecture/api-contracts.md)（8900 端点形状总纲）、
 Axiom-Flow `docs/design/knowledge-analysis.md`（`KA-*` 判据正本，本壳只消费其读面形状）

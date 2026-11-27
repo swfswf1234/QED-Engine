@@ -6,7 +6,7 @@
 确认状态：已确认
 关联代码：`web-ui/src/pages/Console.tsx`、`web-ui/src/pages/LlmCalls.tsx`、`web-ui/src/components/GpuOverview.tsx`、`web-ui/src/components/StatusBadge.tsx`、`web-ui/src/components/AdminLayout.tsx`、`web-ui/src/stores/runtime.ts`、`web-ui/src/stores/llmCalls.ts`、`web-ui/src/api/services.ts`、`web-ui/src/api/llm.ts`（后端控制域路由与资源探测见 [api-contracts](../../architecture/api-contracts.md)，不重复登记）
 关联测试：`web-ui/src/pages/Console.test.tsx`、`web-ui/src/pages/LlmCalls.test.tsx`、`web-ui/src/stores/llmCalls.test.ts`、`web-ui/src/components/GpuOverview.test.tsx`、`web-ui/src/stores/runtime.test.ts`、`tests/test_monitor.py`、`tests/test_llm_endpoints.py`
-关联 ADR：[ADR 0002](../../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0008](../../history/adr/v0.1/0008-frontend-react-refactor.md)、[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
+关联 ADR：[ADR 0002](../../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0008](../../history/adr/v0.1/0008-frontend-react-refactor.md)、[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
 关联设计：[service-hosting.md](../service-hosting.md)（服务托管）、[local-model-management.md](../local-model-management.md)（本地模型生命周期）、[llm-gateway.md](../llm-gateway.md)（模型网关/调用记录）、[api-contracts](../../architecture/api-contracts.md)（固定 API）
 关联计划：[PLAN-046](../../history/plans/2026-09/2026-09-16-llm-registry-unification.md)（槽位卡定档来源）；
 界面演进经 git 历史与 `history/plans/` 各计划壳追溯
@@ -27,7 +27,7 @@
 
 ## 2. 范围与非目标
 
-本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../adr/0017-design-doc-structure-contract.md) 事实源唯一铁律）：
+本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md) 事实源唯一铁律）：
 
 | 内容 | 唯一事实源 |
 | --- | --- |
@@ -158,8 +158,9 @@ tooltip 追加在跑身份名。刷新：60 秒自动刷新，操作期间暂停
 
 ## 4. 模型调用记录页（`#/admin/llm-calls`）
 
-`qed_llm_calls` 表（三项目可写，见 [llm-gateway.md](../llm-gateway.md)）
-的检索与审核界面；后端契约 `GET /llm/calls` + `PATCH /llm/calls/{id}/review`。
+`qed_llm_calls` 表（生产账由 8900 统一写，8901 local 可直写；调用语义见
+[llm-gateway.md](../llm-gateway.md)）的检索与审核界面；后端契约 `GET /llm/calls` +
+`PATCH /llm/calls/{id}/review`。
 
 ### 4.1 筛选栏
 

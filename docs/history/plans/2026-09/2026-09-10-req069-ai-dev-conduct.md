@@ -4,7 +4,7 @@
 关闭结果：Achieved（2026-09-10 关闭：成功标准 1-6 全达成，契约 52 passed + 全量 401 passed + ruff clean）
 最后更新：2026-09-10
 任务类型：A
-关联 ADR：`../../../adr/0012-ai-development-conduct.md`
+关联 ADR：`../../adr/v1.1/0012-ai-development-conduct.md`
 关联设计：`../../../standards/doc-governance.md`、`../../../standards/task-lifecycle.md`、根 `AGENTS.md`、`../../../guides/development.md`
 关联 Tracker：docs/trackers/todo.md（REQ-069，已移入 completed.md；挂靠 REQ-062 体系优化阶段④）
 归档判定：Retain（守则建立轮为治理里程碑证据）——已归档至本目录（history/plans/2026-09/）
@@ -34,7 +34,7 @@ AGENTS.md 承载指引与边界，开发手册承载细则与具体流程。项�
 
 **范围**：根 `AGENTS.md`、`docs/guides/development.md`、`docs/standards/doc-governance.md`、
 `docs/standards/task-lifecycle.md`、`docs/plans/design-bugfix-log.md`（新建）、
-`docs/adr/0012-ai-development-conduct.md`（新建）、`tests/contract/` 两处豁免清单、
+`docs/history/adr/v1.1/0012-ai-development-conduct.md`（新建）、`tests/contract/` 两处豁免清单、
 遗留治理补登记（PLAN-035/036、api-contracts.md、plans/index.md、todo.md）。
 
 **非目标**：不改动 `docs/architecture/` 其余固定文档正文（仅 api-contracts 补登记已实现端点，

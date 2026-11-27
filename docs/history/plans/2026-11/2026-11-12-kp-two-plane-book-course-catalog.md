@@ -4,14 +4,14 @@
 任务类型：B
 最后更新：2026-11-14
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0021](../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（轮次上限与行内文档锚）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0021](../../adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（轮次上限与行内文档锚）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（总纲承载建表语句与逐字对齐）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（表族冻结、不新增表）、
 [ADR 0027](../../../adr/0027-kp-human-confirm-column.md)（确认位只升不降、机器不写 rejected）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）、
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）、
 [ADR 0030](../../../adr/0030-kp-book-and-course-planes.md)（本行裁决：双平面与 `plane` 列）
 关联设计：[database-design.md](../../../architecture/database-design.md) §五 `qed_knowledge_point`（双平面承载）、
 §6.1（只读列通知口径）、§7.8 T13／T15（`book_ref` 改判与 `plane` 补列窗口）、

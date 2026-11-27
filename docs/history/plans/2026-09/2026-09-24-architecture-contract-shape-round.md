@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：B
 最后更新：2026-09-24
-关联 ADR：`../../../adr/0017-design-doc-structure-contract.md`（事实源唯一铁律延伸到 architecture/）、`../../../history/adr/v0.1/0010-documentation-versioning.md`
+关联 ADR：`../../adr/v1.1/0017-design-doc-structure-contract.md`（事实源唯一铁律延伸到 architecture/）、`../../../history/adr/v0.1/0010-documentation-versioning.md`
 关联设计：`docs/design/cross-project-contracts.md`（§4 schema 变更顺序、§10 契约演进）、`docs/plans/2026-09-10-learning-center-current-state.md`（不涉及）
 关联 Tracker：docs/trackers/todo.md ARCH-031 行；关联长期线 REQ-046（API 接口文档）、REQ-047（数据库设计）的形态收口
 归档判定：Retain（结构与守护变更，含 history 迁移与新增守护测试）

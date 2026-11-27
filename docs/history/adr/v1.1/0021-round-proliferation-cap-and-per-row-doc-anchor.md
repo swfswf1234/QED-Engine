@@ -1,11 +1,11 @@
 # ADR 0021：轮次不增设与 todo 行文档锚（关闭轮不留节，一行一锚）
 
-状态：Accepted
+状态：Superseded
 日期：2026-09-30
 领域：工程治理
 决策阶段：v0.1
 取代：—
-被取代：—
+被取代：[ADR 0038](../../../adr/0038-integrated-task-governance.md)
 
 ## 背景
 
@@ -40,7 +40,7 @@
    的 `plans/` 壳、其他事实源文档（`standards/`、`design/`、`architecture/`、`guides/`）或台账文档。
    无链接即红；链接目标不存在亦红。守护：
    `test_tracker_governance.py::test_todo_task_rows_carry_a_document_anchor`（G5）。
-   （勘误：2026-10-01 本条「任务」列已随 [ADR 0023](0023-todo-row-carries-scope-and-criteria.md)
+   （勘误：2026-10-01 本条「任务」列已随 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)
    更名为「任务描述」列，锚义务与 G5 守护语义不变。）
 4. **锚与镜像的分工**（不破坏既有不变量）：一个壳仍只由一行镜像（整格＝plans 链接）；其余条目行用
    **行内链接**取锚，行内链接不参与镜像校验。因此「多条目共一承载壳」的合法形态＝承载壳的镜像行
@@ -48,7 +48,7 @@
 5. **归并不删壳**：某轮被判定归入普通任务轮、而其壳仍需继续承载执行与取证时，**保留该壳文件与其镜像
    行**，把该行的 `类别` 由 `主线` 降为 `支线` 并移入 `普通任务轮` 节；承载壳内只登记一条「承载关系」
    条目并指向该壳，不复制其工作项正文。删除活跃轮的唯一合法路径仍是关闭 + 归档判定（Retain/Delete）。
-6. **同步义务与首批判例整改**（2026-09-30 用户三裁决）：修订 [task-lifecycle.md](../standards/task-lifecycle.md)
+6. **同步义务与首批判例整改**（2026-09-30 用户三裁决）：修订 [task-lifecycle.md](../../../standards/task-lifecycle.md)
    「收口节拍、薄登记上限与承载归属」表与守则；台账整改＝ARCH-032 节撤销、REQ-091/092/096 并入普通任务轮并补锚，
    ARCH-036 按第 5 条降级并入（其壳保留执行面），OPS-001 / REQ-031 入普通任务轮待开始条目，REQ-050 补
    文档治理锚，DEFECT-007 改行内锚；REQ-006 按 ADR 0020 达成即收关闭（管理后台已落地＝达成项，
@@ -65,7 +65,7 @@
 - G6 的判据是「分节标题出现的任务 ID 必须是台账活跃行」，因此节名可以写轮名（可读性优先），代价是
   轮关闭时必须同批改节名，不能只删行。
 - 不取代 0016 与 0020：一任务一行一壳、薄登记、收口节拍全部保留；本 ADR 只补「承载归属」与
-  「文档锚」两维，属 [ADR 治理](../standards/adr-governance.md) 意义上的**部分补充**（正文关联，
+  「文档锚」两维，属 [ADR 治理](../../../standards/adr-governance.md) 意义上的**部分补充**（正文关联，
   0016 / 0020 状态与决定不变）。
 
 ## 关联
@@ -74,16 +74,16 @@
   [ADR 0020](0020-task-closure-cadence-and-thin-registration.md)（正文关联，不改变其状态与决定）
 - 被后续部分补充：[ADR 0022](0022-task-chain-clarifications.md)（第 5 条「归并不删壳」等改判他轮归属
   的动作补「须用户裁决」准入，不改变本 ADR 的决定与状态）
-- 被后续结构改判：[ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（第 3 条文档锚与第 4 条锚/镜像
+- 被后续结构改判：[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（第 3 条文档锚与第 4 条锚/镜像
   分工的口径不变，锚所在列随台账结构改判由「任务」列更名为「任务描述」列；G5/G6 守护不动，
   不改变本 ADR 的决定与状态）
-- 标准：[任务生命周期](../standards/task-lifecycle.md)（「收口节拍、薄登记上限与承载归属」表补 G5/G6
+- 标准：[任务生命周期](../../../standards/task-lifecycle.md)（「收口节拍、薄登记上限与承载归属」表补 G5/G6
   两行与「轮非必要不增设」「一行一文档锚」「归并不删壳」守则，台账结构节补文档锚与分节标题规则）、
-  [ADR 治理](../standards/adr-governance.md)
+  [ADR 治理](../../../standards/adr-governance.md)
 - 测试：`tests/contract/test_tracker_governance.py`（G5 文档锚 + G6 节归属）
 - 任务：ARCH-032（已关闭轮，其残留节与三行随本批改正）、ARCH-035（承载轮）、ARCH-036（降级并入，
   壳保留）、REQ-006（关闭移交 ARCH-027-M1）、REQ-091 / REQ-092 / REQ-096 / OPS-001 / REQ-031 /
   REQ-050 / DEFECT-007（补锚）
-- 壳：[普通任务轮滚动记录](../plans/2026-09-29-ordinary-tasks-round.md)、
-  [运行时产物与备份面规范化](../history/plans/2026-09/2026-09-29-runtime-artifact-placement-round.md)、
-  归档壳 [存储链路规范化轮](../history/plans/2026-09/2026-09-24-storage-chain-governance-round.md)
+- 壳：[普通任务轮滚动记录](../../../plans/2026-09-29-ordinary-tasks-round.md)、
+  [运行时产物与备份面规范化](../../plans/2026-09/2026-09-29-runtime-artifact-placement-round.md)、
+  归档壳 [存储链路规范化轮](../../plans/2026-09/2026-09-24-storage-chain-governance-round.md)

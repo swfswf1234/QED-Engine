@@ -1,6 +1,6 @@
 # ADR 0002：前端统一到 QED-Engine 与全局端口规划
 
-状态：Superseded
+状态：Accepted
 日期：2026-08-04
 领域：工程治理
 决策阶段：v0.1

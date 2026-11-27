@@ -50,12 +50,12 @@
 
 ## 关联
 
-- 标准：[代码规范](../standards/code-standards.md)、[临时目录与数据存储规范](../standards/storage-conventions.md)
-  （新增）；[文档治理规范](../standards/doc-governance.md)（事实边界与转正）、
-  [测试架构与门禁](../standards/testing.md)（隔离铁律）、
-  [任务生命周期](../standards/task-lifecycle.md)（任务类型与计划准入）、
-  [文档与代码双向追溯规范](../standards/code-document-traceability.md)（DesignRef）
-- 设计：[dataset 目录约定](../design/dataset-conventions.md)（目录结构承接）、
-  [数据库总纲](../architecture/database-design.md)（元数据入 DB）
-- 守则：根 [AGENTS.md](../../AGENTS.md)（变更分级）、[开发指南](../guides/development.md)
+- 标准：[代码规范](../../../standards/code-standards.md)、[临时目录与数据存储规范](../../../standards/storage-conventions.md)
+  （新增）；[文档治理规范](../../../standards/doc-governance.md)（事实边界与转正）、
+  [测试架构与门禁](../../../standards/testing.md)（隔离铁律）、
+  [任务生命周期](../../../standards/task-lifecycle.md)（任务类型与计划准入）、
+  [文档与代码双向追溯规范](../../../standards/code-standards.md)（DesignRef）
+- 设计：[dataset 目录约定](../../../design/dataset-conventions.md)（目录结构承接）、
+  [数据库总纲](../../../architecture/database-design.md)（元数据入 DB）
+- 守则：根 [AGENTS.md](../../../../AGENTS.md)（变更分级）、[开发指南](../../../guides/development.md)
 - 任务：REQ-071（todo 镜像）、DEFECT-002（基线契约门禁修复）

@@ -1,6 +1,6 @@
 """
 模块职责：守护 8900 端点清单——api-contracts.md（正文与端点总表）与 api/ 路由文件双向一致。
-设计关联（DesignRef）：docs/standards/code-document-traceability.md
+设计关联（DesignRef）：docs/standards/code-standards.md
 实现状态：Current
 被测代码：docs/architecture/api-contracts.md、backend/qed_engine/api
 守护面：架构与设计追溯

@@ -1,17 +1,17 @@
 # 习题集梳理缺口回流文档下载管理（exercise-gap-feedback-to-downloads）
 
-状态：Accepted
+状态：Completed（2026-11-25 用户裁决按 Not Applicable 收口，见「过程与证据」末条）
 任务类型：B
-最后更新：2026-11-14
-关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
-[ADR 0026](../adr/0026-v1-root-table-family-freeze.md)（根表族冻结，零新表）
-关联设计：[downloads-ui.md](../design/frontend/downloads-ui.md)（文档下载管理形态正本）、
-[kp-review-ui.md](../design/frontend/kp-review-ui.md) §8（梳理屏习题面与缺口挂红）、
-[api-contracts.md](../architecture/api-contracts.md)（8900 端点形状总纲）、
-[cross-project-contracts.md](../design/cross-project-contracts.md)（8901 检索能力面）
+最后更新：2026-11-25
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（根表族冻结，零新表）
+关联设计：[downloads-ui.md](../../../design/frontend/downloads-ui.md)（文档下载管理形态正本）、
+[kp-review-ui.md](../../../design/frontend/kp-review-ui.md) §8（梳理屏习题面与缺口挂红）、
+[api-contracts.md](../../../architecture/api-contracts.md)（8900 端点形状总纲）、
+[cross-project-contracts.md](../../../design/cross-project-contracts.md)（8901 检索能力面）
 关联 Tracker：docs/trackers/todo.md（REQ-173 行登记在练习与探索段细则）
 归档判定：Retain（四类缺口判据与「缺口唯一消费入口」的落点裁定是下载链路与梳理链路的接缝正本）
 
@@ -25,7 +25,7 @@
 
 **本轮边界（2026-11-14 用户裁决）**：「缺口回流下载管理**另立 todo 行先不做，只挂红**」——
 本行**已立项但不开工**；当前缺口的唯一落地形态是**梳理屏挂红披露**（归
-[REQ-171 壳](../history/plans/2026-11/2026-11-13-exercise-content-curation-gate.md) 草案五），本壳只承载判据与后续拆解。
+[REQ-171 壳](2026-11-13-exercise-content-curation-gate.md) 草案五），本壳只承载判据与后续拆解。
 
 ## 范围与非目标
 
@@ -68,7 +68,7 @@
 - 2026-11-14｜**立项依据＝用户令原文**：「本身在文档下载管理部分就是为了下载对应的习题集，
   因此这种情况下**可反馈到文档下载管理部分，然后在文档下载管理部分解决没有习题和解答的问题**」。
   同日**裁决②＝「缺口回流下载管理另立 todo 行先不做，只挂红」**——故本行与
-  [REQ-171 壳](../history/plans/2026-11/2026-11-13-exercise-content-curation-gate.md) 草案五**分工明确**：
+  [REQ-171 壳](2026-11-13-exercise-content-curation-gate.md) 草案五**分工明确**：
   REQ-171 只做梳理屏挂红披露，本行承接回流下载管理，**当前不开工**。
   按 ADR 0022 决定 4「成功标准冻结与不扩载」，跨模块新范围另登行而不扩 REQ-171 的 S 列。
 - 2026-11-14｜**四类缺口判据（承接 REQ-171 草案五，不新造）**：
@@ -85,7 +85,7 @@
   → **缺章覆盖**：教材第 9（多元函数）／10（微分形式的积分）／11（LEBESGUE 理论）章无题源。
   b07／b11 是吉米多维奇 8 章、与 b05 范围不一致 → 按 C 门本书章独立收录，**不算缺口**
   （范围不一致不等于缺题，取证见
-  [REQ-170 壳](../history/plans/2026-11/2026-11-13-af-exercise-outline-set-matching-request.md) 同日条）。
+  [REQ-170 壳](2026-11-13-af-exercise-outline-set-matching-request.md) 同日条）。
 - 2026-11-14｜**编号核对**：全 `docs/` grep `REQ-1[6-9][0-9]` 最大为 REQ-172，故本行取 **REQ-173**；
   一任务一行一壳（ADR 0016），不设镜像行。
 
@@ -111,3 +111,16 @@
 - 收尾按 `qed-closeout`：门禁全绿 → 逐条对照 S1~S5 → 台账行移入 `completed.md` → 壳按 Retain
   归档到 `docs/history/plans/2026-11/`。
 - 设计内容经用户确认后按 `docs/standards/doc-governance.md` 迁入 `docs/design/frontend/downloads-ui.md`。
+
+- **2026-11-25｜收口（Not Applicable，用户裁决「REQ-173 按 Not Applicable 关」）**：本行自 2026-11-14
+  立项即为「先不做、只挂红」（用户两次裁决原文见本壳 2026-11-14 条与 todo 节注），前置条件「用户明确发令
+  开工」始终未满足，W1~W5 全部未开工。**逐 S 对照**：S1 四类缺口判据成文（`kp-review-ui.md` §8、
+  本壳 2026-11-14 表）且梳理屏挂红部分可见（`KpReview.tsx` 未配对/未配到解答 tag），但无独立四类缺口
+  读面；S2 未达——实测 `web-ui/src/pages/Downloads.tsx` 对 `缺口|gap|检索` 零命中、后端零 gap 派生端点；
+  S3 未达（`api/learn.py` 的 `_exercise_sync_counts` 属另一概念的同步计数，非四类缺口收敛）；S4 约束性
+  判据因未开工而空置；S5 demo 门未跑。取 Not Applicable 而非 Achieved 的依据＝底层「没有习题和解答」
+  需求已由 REQ-168／177／178 习题链实质覆盖（b07 521 题入库、`gap 521→0`、审核读数与练习面回显在
+  completed.md:16/17/21），而本行所述「缺口回流下载页」具体机制从未实施且未被替换，按「需求已被取代
+  或无实际执行」判 NA（同 REQ-171/172 判例）。代价＝下载管理页无缺口分区与一键检索、四类缺口自动收敛
+  能力不存在；重启条件＝用户发令开工并按本壳 W1~W5 执行。收口门禁＝全量 pytest **993 passed**／
+  ruff **All checks passed**／契约 **94 passed**（本行零代码改动）。壳 Retain 归档 `history/plans/2026-11/`。

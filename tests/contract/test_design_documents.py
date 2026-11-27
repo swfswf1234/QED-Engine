@@ -1,6 +1,6 @@
 """
 模块职责：守护设计文档的元数据与索引边界保持一致。
-设计关联（DesignRef）：docs/standards/code-document-traceability.md
+设计关联（DesignRef）：docs/standards/code-standards.md
 实现状态：Current
 被测代码：docs/design
 守护面：架构与设计追溯

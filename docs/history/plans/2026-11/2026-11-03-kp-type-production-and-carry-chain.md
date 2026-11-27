@@ -3,10 +3,10 @@
 状态：Completed
 任务类型：B
 最后更新：2026-11-14
-关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项 demo 门）、
+关联 ADR：[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项 demo 门）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在台账行、过程落本壳）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（表族冻结：本行零新列零 DDL 的约束来源）、
-[ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行＝知识点梳理模块的细则行，
+[ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行＝知识点梳理模块的细则行，
 登记在默认承载轮并回指模块总任务行 REQ-151）
 关联设计：[database-design.md](../../../architecture/database-design.md) §五 `qed_knowledge_point.type`、
 [api-contracts.md](../../../architecture/api-contracts.md) §④ 透传面与 §⑥ 学习面、
@@ -91,7 +91,7 @@ S4→W5、S5→W1（demo 门）＋门禁。
 ## 过程与证据
 
 - 2026-11-03｜立项（用户令「F1-2 允许修改」）：审计取证四条落本壳「现网取证」表；判据正本在台账
-  REQ-152 行的成功标准列，本壳只承接拆解。归属随 [ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)
+  REQ-152 行的成功标准列，本壳只承接拆解。归属随 [ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md)
   L2 落默认承载轮（普通任务轮节），并回指模块总任务行 REQ-151。
 - 2026-11-03｜（待执行）W2／W3 两侧改法的逐文件清单、先红输出与门禁数字在此追加。
 

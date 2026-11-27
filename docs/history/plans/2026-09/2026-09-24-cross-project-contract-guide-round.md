@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：B
 最后更新：2026-09-24
-关联 ADR：无新增（登记方式沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；文档骨架与事实源唯一铁律沿用 [ADR 0017](../../../adr/0017-design-doc-structure-contract.md)）
+关联 ADR：无新增（登记方式沿用 [ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；文档骨架与事实源唯一铁律沿用 [ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)）
 关联设计：[cross-project-contracts.md](../../../design/cross-project-contracts.md)（W1~W4 主改造对象）、
 [四服务架构与边界](../../../architecture/four-service-architecture.md)（W5~W6 承接位）、
 [api-contracts.md](../../../architecture/api-contracts.md)（错误码表指针）、

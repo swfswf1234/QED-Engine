@@ -1,6 +1,6 @@
 # ADR 0011：待评审设计的目录流转（Draft 设计先入 plans/，确定后落 design/）
 
-状态：Superseded
+状态：Accepted
 日期：2026-08-23
 领域：工程治理
 决策阶段：v0.1

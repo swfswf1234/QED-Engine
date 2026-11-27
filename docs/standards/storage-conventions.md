@@ -1,12 +1,13 @@
 # 临时目录与数据存储规范
 
 状态：Current
-最后更新：2026-09-29
+最后更新：2026-11-25
 确认状态：已确认
 治理对象：统一数据根、顶层白名单、raw/tmp/parsed 三区规则、元数据 JSON 岛禁止、临时目录生命周期、原子落盘、测试隔离与 Agent 工作临时目录、仓库根运行时产物落点与备份面
-依据 ADR：`docs/adr/0013-dev-standards-system.md`、
-`docs/adr/0018-data-root-whitelist-and-meta-json-ban.md`、
-`docs/adr/0019-runtime-artifact-placement-and-no-long-term-backups.md`
+依据 ADR：`docs/history/adr/v1.1/0013-dev-standards-system.md`、
+`docs/history/adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md`、
+`docs/history/adr/v1.1/0019-runtime-artifact-placement-and-no-long-term-backups.md`、
+`docs/history/adr/v1.1/0031-dsh-agent-tooling-and-approval-conventions.md`
 关联测试：`tests/contract/test_storage_conventions_governance.py`
 
 ## 目的与边界
@@ -81,6 +82,11 @@
   台账（completed.md 与计划壳收口记录）承载，不靠物理 dump。
 - **`scripts/` 只留必要面**：仅存放被 docs / tests / code-map 引用的必要脚本；一次性诊断脚本
   与其输出落 `tmp/` 用后即清；构建缓存（`__pycache__/`）不属项目资产，随时可清。
+- **任务产物随任务清 + `tmp/tool/` 例外**：任务验收通过后，该任务的备份、一次性
+  日志与 `tmp/` 中间产物即清除（备份仍按上条只在回滚窗口存在）；交付前在承载壳「过程与证据」
+  登记清理结果。可复用/常用的通用工具脚本是**整目录可清区内的显式例外**，唯一保留位＝
+  `<仓库根>/tmp/tool/`（由 `.gitignore` 例外条款纳入版本控制）：只收通用诊断/校验脚本，不收
+  一次性脚本与其输出，任务壳关闭前须逐项登记留下/清理判定。
 
 ### raw 与元数据
 
@@ -97,7 +103,7 @@
 ### Agent 工作临时目录
 
 - agent 跨任务临时文件统一放 `C:\Users\86182\AppData\Local\Temp\opencode`（机器绑定事实，
-  见[本地开发环境](local-dev.md)）。
+  见[本地开发环境](../guides/local-dev.md)）。
 - 不把临时文件写入仓库工作区或数据根。
 
 ## 执行与门禁
@@ -119,4 +125,5 @@
 可直接修改。
 
 改变仓库根运行时产物落点、长期日志清单、8900 日志读取口径、备份面（是否保留备份、快照
-落点）或 `scripts/` 必要面判据时，同样先新增 ADR（ADR 0019 为其现行决定）。
+落点）或 `scripts/` 必要面判据时，同样先新增 ADR（ADR 0019 为其现行决定）；改变任务产物收尾
+义务或 `tmp/tool/` 例外范围时同样先新增 ADR，例外范围以本节为唯一正文。

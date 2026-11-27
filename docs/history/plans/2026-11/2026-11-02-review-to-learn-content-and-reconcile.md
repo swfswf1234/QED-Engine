@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：B
 最后更新：2026-11-14
-关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项
+关联 ADR：[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死＋B 类壳首工作项
 demo 门）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在台账行、过程落壳）
 关联设计：[learning-course-ui.md](../../../design/frontend/learning-course-ui.md)（学习面右栏总结／导读与
 中栏页窗正本）、[api-contracts.md](../../../architecture/api-contracts.md) §⑥（提升腿报数键）、

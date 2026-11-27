@@ -15,7 +15,7 @@ DownloadsTree.papers.test.tsx / PaperColumn.test.tsx / PaperExploreModal.test.ts
 PaperOriginSection.test.tsx / paperDirections.test.ts / paperShortlist.test.ts /
 stores/paperExplore.test.ts）、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
-关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（唯一入口 8900）、[ADR 0008](../../history/adr/v0.1/0008-frontend-react-refactor.md)（React 选型）、[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
+关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（唯一入口 8900）、[ADR 0008](../../history/adr/v0.1/0008-frontend-react-refactor.md)（React 选型）、[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
 关联设计：[downloads-flow.md](../downloads-flow.md)（探索状态机与后端链路——本文件只管 UI，
 状态机/写点/降级链路以其为准）
 
@@ -37,7 +37,7 @@ stores/paperExplore.test.ts）、
 **非目标**：不涉及后端 8900/8901 改动；不请求 QED-Tracker 接口变更（教程命名由其数据侧
 执行，前端 name 空值兜底见 §7）；不拆分 en 套为独立教程行（排序规则已置组尾）。
 
-本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../adr/0017-design-doc-structure-contract.md) 事实源唯一铁律）：
+本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md) 事实源唯一铁律）：
 
 | 内容 | 唯一事实源 |
 | --- | --- |

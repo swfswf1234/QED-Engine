@@ -22,16 +22,16 @@
 `web-ui/src/exerciseParse.test.ts`、`web-ui/src/stores/practice.test.ts`、
 `web-ui/src/components/practice`（四组件用例）、`web-ui/src/components/StarMapGraph.test.ts`、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
-关联 ADR：[ADR 0017](../../../adr/0017-design-doc-structure-contract.md（本文档结构契约与事实源唯一铁律）、
-[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md（前端唯一入口 8900）
+关联 ADR：[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、
+[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）
 关联设计：[learning-star-map.md](learning-star-map.md)（星图与课程知识点页＝本工作台的上游入口）、
-[parsing-ui.md](../../design/parsing-ui.md（§9 双栏对照与 §9.1 版式重排版＝中栏渲染组件的复用源）、
-[api-contracts.md](../../../architecture/api-contracts.md（学习域端点契约事实源）、
-[database-design.md](../../../architecture/database-design.md（知识点两表与 `node_kind` 层级结构事实源）、
-[frontend-architecture.md](../../../architecture/frontend-architecture.md（8903 信息架构与「只连 8900」）
+[parsing-ui.md](../../../design/frontend/parsing-ui.md)（§9 双栏对照与 §9.1 版式重排版＝中栏渲染组件的复用源）、
+[api-contracts.md](../../../architecture/api-contracts.md)（学习域端点契约事实源）、
+[database-design.md](../../../architecture/database-design.md)（知识点两表与 `node_kind` 层级结构事实源）、
+[frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 信息架构与「只连 8900」）
 关联计划：立项与实施取证由
-[M6 书籍目录知识点树与三栏学习工作台壳（已归档）](2026-10-01-toc-knowledge-tree-and-learn-workbench.md（三栏与信息面、目录解析、批注闭环）与
-[M2 练习与复习壳](2026-09-23-practice-review.md（§8/§9 的题源、抽取、判分回显与复习入口口径）承载，
+[M6 书籍目录知识点树与三栏学习工作台壳（已归档）](2026-10-01-toc-knowledge-tree-and-learn-workbench.md)（三栏与信息面、目录解析、批注闭环）与
+[M2 练习与复习壳](2026-09-23-practice-review.md)（§8/§9 的题源、抽取、判分回显与复习入口口径）承载，
 关闭后归档 `history/plans/`；本档只写设计态。
 
 ## 1. 定位与目标

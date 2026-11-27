@@ -131,7 +131,8 @@ def test_adr_files_use_stable_global_ids_and_complete_metadata():
 
 def test_adr_index_registers_current_version_files_only():
     """ADR index 只登记当前版本（docs/adr/）的 ADR，不包含历史版本。"""
-    current = _current_records()
+    records = _records()
+    current = {k: v for k, v in records.items() if v["source"] == "current"}
     content = ADR_INDEX.read_text(encoding="utf-8")
     entries = [(match.group("id"), match.group("path")) for match in INDEX_ENTRY.finditer(content)]
 
@@ -167,12 +168,14 @@ def test_adr_index_registers_current_version_files_only():
                 expected_relation = f"被 {', '.join(superseded_by)} 取代"
             assert cells[5] == expected_relation
 
-        next_id = f"{max(map(int, current)) + 1:04d}"
+        all_ids = map(int, records)
+        next_id = f"{max(all_ids) + 1:04d}"
         assert f"下一个可用编号：{next_id}" in content
     else:
-        # 当前版本无 ADR（新版本起始），index 应声明下一个可用编号 0001
-        assert "下一个可用编号：0001" in content, \
-            "当前版本无 ADR 时，index 应声明下一个可用编号为 0001"
+        all_ids = map(int, records)
+        next_id = f"{max(all_ids, default=0) + 1:04d}"
+        assert f"下一个可用编号：{next_id}" in content, \
+            "当前版本无 ADR 时，index 仍应声明全局下一个可用编号"
 
 
 def test_complete_supersession_is_bidirectional():
@@ -192,8 +195,8 @@ def test_complete_supersession_is_bidirectional():
                 f"ADR {old_id} 缺少对 {adr_id} 的反向被取代登记"
 
         if record["status"] == "Superseded":
-            # Superseded ADR 应有被取代登记，但版本归档清理（全部同时变为 Superseded）除外
-            pass
+            assert superseded_by, \
+                f"ADR {adr_id} 状态为 Superseded 但无 Accepted 后继"
         else:
             assert not superseded_by, \
                 f"ADR {adr_id} 状态为 {record['status']} 但有被取代登记"
@@ -211,6 +214,32 @@ def test_all_adrs_have_required_sections_in_order():
         positions = [content.index(section) for section in REQUIRED_SECTIONS]
         assert positions == sorted(positions), \
             f"ADR {adr_id} 的章节顺序不正确"
+
+
+def test_history_version_indexes_register_all_archived_adrs():
+    records = _records()
+    for version_dir in sorted(path for path in ADR_HISTORY_DIR.iterdir() if path.is_dir()):
+        index = version_dir / "index.md"
+        assert index.is_file(), f"{version_dir.name} 缺少归档索引"
+        expected = {
+            adr_id: record for adr_id, record in records.items()
+            if record["source"] == "history" and record["version"] == version_dir.name
+        }
+        content = index.read_text(encoding="utf-8")
+        entries = [(match.group("id"), match.group("path")) for match in INDEX_ENTRY.finditer(content)]
+        assert Counter(adr_id for adr_id, _ in entries) == Counter(expected.keys()), version_dir.name
+        assert [adr_id for adr_id, _ in entries] == sorted(expected), version_dir.name
+        for line in content.splitlines():
+            match = INDEX_ENTRY.match(line)
+            if not match:
+                continue
+            adr_id = match.group("id")
+            record = expected[adr_id]
+            assert (index.parent / match.group("path")).resolve() == Path(record["path"]).resolve()
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            assert len(cells) == 6
+            title = str(record["content"]).splitlines()[0].split("：", 1)[1]
+            assert cells[1:5] == [title, record["domain"], record["stage"], record["status"]]
 
 
 def test_adr_index_contains_no_rule_body():

@@ -7,8 +7,8 @@
 取代：—
 被取代：—
 
-本决定**收紧** [ADR 0017](0017-design-doc-structure-contract.md) 决定 2（根 `architecture/` 是根侧
-surface 事实源）在数据库域的适用范围，并**延续** [ADR 0020](0020-task-closure-cadence-and-thin-registration.md)
+本决定**收紧** [ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md) 决定 2（根 `architecture/` 是根侧
+surface 事实源）在数据库域的适用范围，并**延续** [ADR 0020](../history/adr/v1.1/0020-task-closure-cadence-and-thin-registration.md)
 「过程叙述归壳」到固定文档正文；不取代任何既有 ADR。零建表语句口径由 ARCH-031 计划轮
 （2026-09-24）与长期行 REQ-047 设立，非 ADR 决定，故本处以新决定改判。
 

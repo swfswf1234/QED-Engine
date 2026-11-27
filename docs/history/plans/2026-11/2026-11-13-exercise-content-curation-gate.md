@@ -8,12 +8,12 @@
 承接；S3 一键梳理／内容确认／重梳理的功能等价物全部在册（重新生成目录弹窗＋审核成功＋重梳理两枚））
 任务类型：B
 最后更新：2026-11-22
-关联 ADR：[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（正文不落库、题包存数据根）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
 关联设计：[kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（梳理屏习题面形态正本・待评审草案见本壳）、
 [learning-practice-ui.md](../../../design/frontend/learning-practice-ui.md)（练习面消费已梳习题）、
 [api-contracts.md](../../../architecture/api-contracts.md)（8900 端点形状总纲）、
@@ -185,7 +185,7 @@ b07 自带详解故不需 b11 补；有价值方向是**反向**——b07 给 b1
 用户令（2026-11-14）：「本身在文档下载管理部分就是为了下载对应的习题集，因此这种情况下**可反馈到
 文档下载管理部分，然后在文档下载管理部分解决没有习题和解答的问题**」。
 **同日裁决②＝「缺口回流下载管理另立 todo 行先不做，只挂红」**——故本节**不在本壳实施**，
-只留缺口类型的判据供 [REQ-173 壳](../../../plans/2026-11-14-exercise-gap-feedback-to-downloads.md) 承接。
+只留缺口类型的判据供 [REQ-173 壳](2026-11-14-exercise-gap-feedback-to-downloads.md) 承接。
 
 本轮（REQ-171）的落地边界＝**屏上挂红披露缺口，不发起任何下载检索、不改下载管理页**：
 

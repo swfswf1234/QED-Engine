@@ -5,9 +5,9 @@
 最后更新：2026-11-14
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900，生成动作与详解读写一律经根侧）、
 [ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析与分析能力归 Axiom-Flow，模型生命周期归 8900 网关）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：长文与 `af_kp` 归对方，本仓只经 HTTP 消费）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（共享主表只存已确认知识点 ⇒ 章与点的结构态不在 `qed_*` 侧另存第二份）
 关联设计：Axiom-Flow [knowledge-analysis.md](../../../../Axiom-Flow/docs/design/knowledge-analysis.md)（`KA-5`／`KA-6` 两阶段与 `KA-11`／`KA-14`／`KA-17` 的写域与确认语义＝生成腿条文正本，本壳不复制）、

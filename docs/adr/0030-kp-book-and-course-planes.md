@@ -92,7 +92,7 @@
 - 前序决策：[ADR 0025](0025-database-design-master-doc-and-ddl-ownership.md)（总纲承载建表语句、
   逐字对齐）、[ADR 0026](0026-v1-root-table-family-freeze.md)（16 张表冻结、D5 四分类／D6 负面清单，
   D5／D6 本 ADR 不动）、[ADR 0027](0027-kp-human-confirm-column.md)（`confirm_state` 与「机器不写
-  rejected」，本 ADR 的 upsert 口径受其约束）、[ADR 0028](0028-exercise-out-of-kp-sequence.md)
+  rejected」，本 ADR 的 upsert 口径受其约束）、[ADR 0028](../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md)
   （习题不入序列，习题行不进任何平面）；
 - 用户令与取证：2026-11-12 三点令（见「背景」）、`tmp/_probe_plane_now.py` 只读读数、
   `tmp/course_standard_answer.json`（12 单元／102 点／21 条关系的校验草稿）；

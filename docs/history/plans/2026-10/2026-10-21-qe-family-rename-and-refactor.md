@@ -3,7 +3,7 @@
 状态：Closed（Achieved，2026-10-23 收口：S1~S5 逐条全达成，其中 S2／S5 的达成经**上游改判**（ADR 0026 D1~D3 三张定档＋生产库零表）成立，取代关系已在「过程与证据」2026-10-23 条写明；判 Retain 归档）
 任务类型：B
 最后更新：2026-10-23
-关联 ADR：[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权、根侧九表建表语句进总纲并逐字对齐守护）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与 1.0 前 schema 分档）、[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（共享 `qed_*` 表族边界）
+关联 ADR：[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权、根侧九表建表语句进总纲并逐字对齐守护）、[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与 1.0 前 schema 分档）、[ADR 0009](../../adr/v0.1/0009-shared-qed-tables.md)（共享 `qed_*` 表族边界）
 关联设计：[database-design.md](../../../architecture/database-design.md)（表名与建表语句正本、R1 前缀规则）、[cross-project-contracts.md](../../../design/cross-project-contracts.md)（schema 变更顺序）、[frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 学习三面读面）
 关联 Tracker：docs/trackers/todo.md（REQ-132 登记，普通任务轮 ARCH-035 节；**2026-10-23 该行已原子移出 todo、关闭结果 `Achieved` 写入 [completed.md](../../../trackers/completed.md)**）；前序＝[REQ-120 壳](2026-10-16-root-private-prefix-and-four-part-design.md)（其 W3 一次改名与 W4 目标名按本壳改判；该壳同日同批收口）
 归档判定：Retain（目标名定档表、撞名处置理由与逐表判定表属不可替代口径）

@@ -80,12 +80,12 @@ INTEGER 0/1 会造出第二种语言；且 `confirmed` 作列名与 `kp_confirme
   [frontend-overview.md](../design/frontend/frontend-overview.md)；
 - 前序决策：[ADR 0025](0025-database-design-master-doc-and-ddl-ownership.md)（总纲承载建表语句、
   逐字对齐）、[ADR 0026](0026-v1-root-table-family-freeze.md)（D5 三列／D6 负面清单／D10 产面平移，
-  本 ADR 对其「存在性＝确认态」取向作部分改判）、[ADR 0024](0024-preschema-rebuild-tiers-and-demo-gate.md)
+  本 ADR 对其「存在性＝确认态」取向作部分改判）、[ADR 0024](../history/adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)
   （重建档位与 demo 门）；
 - 裁定与取证来源：[REQ-147 壳](../history/plans/2026-11/2026-11-01-kp-explore-coverage-and-read-truth.md)
   「用户令」与「待裁点」Q1、`tmp/kp_confirm_probe.py` 与其 JSON 读数；
 - 执行承载：[REQ-148 壳](../history/plans/2026-11/2026-11-02-kp-human-confirm-column.md)；
-- 相邻决定：[ADR 0028](0028-exercise-out-of-kp-sequence.md)（同批用户令的另一半＝习题不入序列）；
+- 相邻决定：[ADR 0028](../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md)（同批用户令的另一半＝习题不入序列）；
 - 治理判据正文：[任务生命周期](../standards/task-lifecycle.md)（一任务一行一壳、demo 门）、
   [文档治理规范](../standards/doc-governance.md)；
 - 守护：`tests/test_learn_knowledge.py`（列数、白名单、确认态读写）、

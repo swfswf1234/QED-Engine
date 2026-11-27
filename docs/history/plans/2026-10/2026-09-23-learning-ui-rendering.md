@@ -3,11 +3,11 @@
 状态：Closed（Achieved，2026-10-09 用户裁决收口并 Retain 归档）
 任务类型：B
 最后更新：2026-10-09
-关联 ADR：无新增（重划登记沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳）
+关联 ADR：无新增（重划登记沿用 [ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳）
 关联设计：[parsing-ui.md](../../../design/frontend/parsing-ui.md)（对照工作台渲染消费面先例）、
 [frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 服务架构）
 关联 Tracker：docs/trackers/todo.md（ARCH-027-M1 任务行已于 2026-10-09 移除，收口行见
-completed.md；主链与其余模块见 [学习设计轮主链壳](../../../plans/2026-09-22-learning-design-mainline.md)）
+completed.md；主链与其余模块见 [学习设计轮主链壳](../2026-11/2026-09-22-learning-design-mainline.md)）
 归档判定：Retain（收口时按用户裁决整壳归档 history/plans/2026-10/）
 
 > 本壳是学习设计轮 **M1 模块**（8903 学习面 UI + 渲染基线）的唯一固定滚动记录，承载主链壳

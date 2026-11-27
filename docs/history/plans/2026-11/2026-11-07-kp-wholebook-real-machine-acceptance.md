@@ -3,9 +3,9 @@
 状态：Completed
 任务类型：B
 最后更新：2026-11-14
-关联 ADR：[ADR 0020](../../../adr/0020-task-closure-cadence-and-thin-registration.md)（达成即收与长期线豁免）、
+关联 ADR：[ADR 0020](../../adr/v1.1/0020-task-closure-cadence-and-thin-registration.md)（达成即收与长期线豁免）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项演示门）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项演示门）
 关联设计：[REQ-151 壳](2026-11-03-kp-curation-module-master-task.md)（六段链路与各段唯一承载行）、
 [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（④ 人工确认屏）、
 [REQ-145 壳](2026-11-01-kp-course-level-merge-and-explore-source.md)（⑤ 课程级归并）、

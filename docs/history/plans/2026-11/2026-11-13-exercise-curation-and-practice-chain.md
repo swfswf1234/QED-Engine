@@ -6,12 +6,12 @@
 b07 521 题全入库、四数读数与幂等验证通过，AF confirm 后自动回调同步已落地）
 任务类型：B
 最后更新：2026-11-22
-关联 ADR：[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（正文不落库、`narrative_ref` 存数据根相对路径）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）
 关联设计：[learning-practice-ui.md](../../../design/frontend/learning-practice-ui.md)（练习面形态正本）、
 [database-design.md](../../../architecture/database-design.md)（`qe_question`／`qe_attempt` 字段与不变量）、
 [api-contracts.md](../../../architecture/api-contracts.md)（学习域端点）、

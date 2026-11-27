@@ -1,7 +1,7 @@
 # 设计类小修与 bug 修复台账（design-bugfix-log）
 
 状态：Current（长期滚动台账）
-最后更新：2026-11-18
+最后更新：2026-11-27
 关联任务：REQ-069（见 [todo.md](../trackers/todo.md)）
 
 > **定位声明**：本文档是**长期滚动台账**，不是一次性计划——**不随任务完成归档**
@@ -556,6 +556,18 @@
   `tests/contract/test_markdown_links.py` + `test_plan_governance.py` 8 passed。
   **2026-10-17 收尾随步扩两处同因失真**：[project-configuration.md](../design/project-configuration.md) 变量表现状段补「本机联调落点」一条（三库同钉 `qed_test` + 托管不注入 `QED_DB_*` 的缺口指向 DEFECT-015）；[database-design.md](../architecture/database-design.md) 共享表行与「REQ-118 定档结论」两处的「库内落地待放行／生产 `qed` 随发布批次」改为两库已落地零差。
 - **状态**：已修复（2026-10-17）
+
+### BUGFIX-032：共享知识点主表「8900 唯一写者」旧口径与 AF 课程级窄写例外并存
+
+- **发现日期**：2026-11-27（REQ-050 W38 文档治理复核）
+- **设计文档**：`../design/cross-project-contracts.md` §4
+- **问题与根因**：§4 开头已按现行边界写明「AF 仅按显式 `chapter_kp_id` 窄写课程级 outline」，
+  但随后两段历史加列说明仍写「8900 是唯一写者」「8901／8902 对它只读」，与 2026-11-27
+  AF 已接受的窄写例外直接冲突；结构所有权、通用写权与受控窄写例外没有在同一段统一表达。
+- **修复与验证**：将两段历史叙述收敛为当前设计态——根侧持结构所有权与通用读写权，Tracker 只读，
+  AF 仅可更新既有课程级 outline 行的四个字段；追加式且消费方无需改码时通知即可，需对方改码或
+  删改语义时仍走跨项目请求流程。修复后运行设计文档与链接契约测试。
+- **状态**：待修复
 
 ### BUGFIX-032：parsing-flow §9「8902 离线 → 数据域端点返回 503」对 `GET /parsing/tree` 不成立，且掩盖两种同形空态
 

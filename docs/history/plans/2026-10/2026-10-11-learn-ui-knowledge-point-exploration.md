@@ -4,7 +4,7 @@
 关闭结果：Achieved（行 S1~S5 逐条达成并留证；设计本体 2026-10-15 晋升 design/knowledge-point-exploration-ui.md，人工验收批通过）
 任务类型：B
 最后更新：2026-10-15
-关联 ADR：`../../../history/adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后整篇迁 `design/`）、`../../../adr/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../../../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收）
+关联 ADR：`../../../history/adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后整篇迁 `design/`）、`../../adr/v1.1/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../../../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收）
 关联设计：`../../../architecture/frontend-architecture.md`（8903 信息架构与视觉 token）、`../../../architecture/api-contracts.md`（学习域端点契约事实源）、`../../../architecture/database-design.md`（知识点两表结构事实源）、`../../../standards/doc-governance.md`（design/ 三态与晋升规则）
 关联 Tracker：docs/trackers/todo.md（REQ-104 登记，收口后移入 completed.md）；本稿设计本体已于 2026-10-15 晋升 `../../../design/knowledge-point-exploration-ui.md`——REQ-110 单页化、REQ-111 课程层关系星图、REQ-113 大小知识点虚框、REQ-114 outline 摘要通道多轮改判口径的设计事实源由此移交该档，本壳只留过程与对账
 归档判定：Retain（评审晋升后本壳归档 history/plans/，设计本体迁 design/）

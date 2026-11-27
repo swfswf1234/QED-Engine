@@ -1,13 +1,13 @@
 # 学习设计轮·主链路（课程注册·链路编译·判分推进）（learning-design-mainline）
 
-状态：In Progress
+状态：Completed（2026-11-25 用户裁决按 Partial 收口，见「过程与证据」末条）
 任务类型：B
-最后更新：2026-11-05
-关联 ADR：[ADR 0026](../adr/0026-v1-root-table-family-freeze.md)（2026-10-21 改判：本链第二环「链路编译」
-整链退役，见「目标」节注记）、[ADR 0016](../adr/0016-todo-registration-one-task-one-plan.md)
+最后更新：2026-11-25
+关联 ADR：[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（2026-10-21 改判：本链第二环「链路编译」
+整链退役，见「目标」节注记）、[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)
 （一任务一行一壳；重划分本身为台账裁决，无新增决策）
-关联设计：[api-contracts.md](../architecture/api-contracts.md)（学习域契约承接位）、
-[frontend-architecture.md](../architecture/frontend-architecture.md)（消费面指针；界面实施原归 M1 壳，M1 已收口归档后
+关联设计：[api-contracts.md](../../../architecture/api-contracts.md)（学习域契约承接位）、
+[frontend-architecture.md](../../../architecture/frontend-architecture.md)（消费面指针；界面实施原归 M1 壳，M1 已收口归档后
 的管理台梳理屏面归 REQ-141、版式面归 REQ-140）
 关联 Tracker：docs/trackers/todo.md（ARCH-027 任务行＝主链路主任务；模块支线行 ARCH-027-M1~M6 各配固定壳，
 M1／M2／M5／M6 已收口归档；2026-10-24 起本轮收口顺序的四段承载行＝**① REQ-141 知识点梳理屏 → ② 本行
@@ -30,7 +30,7 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 主链路＝一门课从进到完的闭环驱动：**课程注册（引用式）→ 链路编译（两级确认→块序列）→
 块学习推进 → 判分与掌握门 → 派生进度与结课**。本壳承载该状态机与 8900 学习域数据契约本身。
 
-> **2026-10-21 主链第二环改判（[ADR 0026](../adr/0026-v1-root-table-family-freeze.md) D2／[REQ-137](../history/plans/2026-10/2026-10-21-v1-root-table-family-freeze.md)）**：
+> **2026-10-21 主链第二环改判（[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md) D2／[REQ-137](../2026-10/2026-10-21-v1-root-table-family-freeze.md)）**：
 > 「链路编译（两级确认→块序列）」**整环退役**，其承载表 `qe_unit` 与编译／单元两端点族一并退出；
 > 「块学习推进」随之改称「**知识点推进**」。学习序列的正本＝共享主表知识点树（`node_kind`／
 > `parent_kp_id`／`depth`）＋课程行 `qe_learning.config.kp_path` 的 `kp_id` 有序数组。
@@ -40,7 +40,7 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 > 出题与复习面不受影响。**本轮只落判定，代码与 DDL 未动**——M-1/M-2/M-3 三子壳在 REQ-137
 > W1 之前不为退役表新增写入。
 
-**成功标准正本在台账行**（ADR 0023）：验收判据逐条见[任务台账](../trackers/todo.md)
+**成功标准正本在台账行**（ADR 0023）：验收判据逐条见[任务台账](../../../trackers/todo.md)
 `ARCH-027` 行的「成功标准」列（行内 S1~S5；S5 于 2026-10-24 按用户裁定改为**四段收口顺序**，
 逐项承载行见下节，本壳不复制判据条目）；各判据的验收手段见「验证与验收」节，执行进展与证据见「过程与证据」节。
 本壳其余章节（含「关闭与归档」）出现的 S 编号即指行内同号判据。
@@ -53,17 +53,17 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 
 | 序 | 段 | 收口判据（做什么算完成） | 承载行 / 壳 | 与主链 S 判据的关系 |
 | --- | --- | --- | --- | --- |
-| ① | **知识点梳理** | 8903 管理台新屏 `#/admin/kp-review` 三栏形态可用＋8900 七条 `af_kp` 透传一比一镜像＋demo 门黄金路径走通（含空态与拒绝态可见）；梳理四步（判章并互验 → 定知识点目录并剔前置后置 → 生成总结与导读 → 章下确认）在界面上各有唯一落点与唯一写入端点 | 实施＝[REQ-141 壳](../history/plans/2026-11/2026-10-24-kp-review-screen-and-kp-passthrough.md)；核查正本与判据来源＝[REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md)；对方面（N1 文本适配器／N2 在网生效／N3 创建端点／C7 批量取页）＝[REQ-139 壳](../history/plans/2026-11/2026-10-23-kp-review-af-request.md)；版式前置＝[REQ-140 壳](../history/plans/2026-11/2026-10-24-parsing-layout-geometry-replica.md)（2026-10-25 T2 裁甲后升为**硬前置**＝本段先落地枚） | 兑现 S2 的「知识点树」生产侧——知识点树由梳理段产出并确认后写共享主表，主链只消费不再自建编译链路（S2 的编译退役半项已按 ADR 0026 D2 判退）。**承载行的登记面（2026-10-25 定形，2026-11-06 随梳理段独立改挂）**＝本段小任务行一律登记在普通任务轮（ARCH-035）节，REQ-141／139／116 归知识点梳理段（模块总任务行 REQ-151）、REQ-138／140 归 ARCH-025-L3（REQ-138 的梳理四步核查半面归知识点梳理段）、REQ-099 归 ARCH-025-L1；ARCH-025 轮侧只留总线行（本轮结束条件）与两枚分线行。同一事项按责任侧分行＝根侧屏与 8900 透传归根侧行（REQ-141），对方生成通路与端点形状归对方承接行（REQ-139） |
+| ① | **知识点梳理** | 8903 管理台新屏 `#/admin/kp-review` 三栏形态可用＋8900 七条 `af_kp` 透传一比一镜像＋demo 门黄金路径走通（含空态与拒绝态可见）；梳理四步（判章并互验 → 定知识点目录并剔前置后置 → 生成总结与导读 → 章下确认）在界面上各有唯一落点与唯一写入端点 | 实施＝[REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)；核查正本与判据来源＝[REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md)；对方面（N1 文本适配器／N2 在网生效／N3 创建端点／C7 批量取页）＝[REQ-139 壳](2026-10-23-kp-review-af-request.md)；版式前置＝[REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md)（2026-10-25 T2 裁甲后升为**硬前置**＝本段先落地枚） | 兑现 S2 的「知识点树」生产侧——知识点树由梳理段产出并确认后写共享主表，主链只消费不再自建编译链路（S2 的编译退役半项已按 ADR 0026 D2 判退）。**承载行的登记面（2026-10-25 定形，2026-11-06 随梳理段独立改挂）**＝本段小任务行一律登记在普通任务轮（ARCH-035）节，REQ-141／139／116 归知识点梳理段（模块总任务行 REQ-151）、REQ-138／140 归 ARCH-025-L3（REQ-138 的梳理四步核查半面归知识点梳理段）、REQ-099 归 ARCH-025-L1；ARCH-025 轮侧只留总线行（本轮结束条件）与两枚分线行。同一事项按责任侧分行＝根侧屏与 8900 透传归根侧行（REQ-141），对方生成通路与端点形状归对方承接行（REQ-139） |
 | ② | **课程学习** | 一门课在 8903 走通「注册（引用式）→ 读已确认知识点树 → 逐知识点推进 → 判分与掌握门 → 派生进度与结课」，且进度与门态由服务端算出而非手改游标；M-3 剩余腿收口＝W5 真机端到端＋门态展示 | 本壳 M-1／M-3 两流（`/learn/*` 自有面）＋归档的 M1／M6 界面面（消费其已交付组件） | S1／S3 的落地复核位＋S4 的学习半段；M-3b LLM 判读两腿前置＝本地模型下单次真机冒烟（原 ARCH-027-M3 行 S4，随其 2026-11-07 关闭转入 REQ-159） |
-| ③ | **课后练习** | 练习面按「领域 → 已学知识点实际进度」组织，题量与到期队列由②的实际学习进度算出；三面风格与页头三件套同口径 | [REQ-130 壳](../history/plans/2026-11/2026-10-18-practice-by-domain-and-progress.md)（2026-11-22 按 Partial 关闭归档；其 S1~S5 正本在 completed.md 行） | S4 的练习半段——**依赖①②的产出**：知识点未确认则无题源关联，进度未落地则队列算不出 |
-| ④ | **知识探索链路复核** | 复核而非新建：`#/knowledge` 知识体系浏览面在①②③改道后仍可用、无回归，8903 全指 8900；链路断点若有则登记缺陷另批处置 | [ARCH-027-M4 壳](../history/plans/2026-11/2026-09-23-knowledge-exploration.md)（其 S1 轻形态维持判据） | 其 S2（澄清访谈入主链提案）与 S3（对话式 RAG 问答）仍按原口径后置，不作本轮结束前置 |
+| ③ | **课后练习** | 练习面按「领域 → 已学知识点实际进度」组织，题量与到期队列由②的实际学习进度算出；三面风格与页头三件套同口径 | [REQ-130 壳](2026-10-18-practice-by-domain-and-progress.md)（2026-11-22 按 Partial 关闭归档；其 S1~S5 正本在 completed.md 行） | S4 的练习半段——**依赖①②的产出**：知识点未确认则无题源关联，进度未落地则队列算不出 |
+| ④ | **知识探索链路复核** | 复核而非新建：`#/knowledge` 知识体系浏览面在①②③改道后仍可用、无回归，8903 全指 8900；链路断点若有则登记缺陷另批处置 | [ARCH-027-M4 壳](2026-09-23-knowledge-exploration.md)（其 S1 轻形态维持判据） | 其 S2（澄清访谈入主链提案）与 S3（对话式 RAG 问答）仍按原口径后置，不作本轮结束前置 |
 
 - **「梳理模块完成」的边界（用户 2026-10-24 已裁的硬取向的直接推论）**＝① 段的收口**不以对方 N1／N2 到位为前置**：
   屏与透传在「空态＋拒绝态可见」下即可交付并过 demo 门，生成腿到位后只换数据不改屏。对方缺口在 REQ-139 行跟踪，
   不阻塞本轮顺序推进；若 demo 门需「有数据」腿，按 REQ-141 壳前置条件 3 用人工直登记那条腿自造一行并如实标注来源。
 - **段间依赖只有一条硬边**＝③ 读②的进度、② 读①的已确认知识点树；④ 是回归复核，与①②③的改动同批复核。
 - **① 段内部先后已裁（2026-10-25）＝REQ-141 的 T2 采甲**（用户裁语原文＝「REQ-141 的 T2要同一渲染」）：梳理屏中栏与
-  [REQ-140 壳](../history/plans/2026-11/2026-10-24-parsing-layout-geometry-replica.md) 的版式改判**共用同一渲染腿** ⇒ 排期定形＝**REQ-140 先落地、REQ-141 的 demo 门（中栏段）排其后**；
+  [REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md) 的版式改判**共用同一渲染腿** ⇒ 排期定形＝**REQ-140 先落地、REQ-141 的 demo 门（中栏段）排其后**；
   乙案（REQ-141 先以朴素段落流交付、REQ-140 落地后只做一次并腿）作废，两壳原建议不留。两壳的互斥边界不变＝REQ-141 不改
   `typography.ts`／`BlockList.tsx` 的版式判定、REQ-140 不改梳理屏装配。
 - **① 段内部的开工批次（2026-10-25 用户再改序）**＝REQ-141 拆为**批次 F（前端展示与流程）→ 门 F（人工确认）→ 批次 B（后端链路＝8900 七条透传）→ 门 B＝demo 门**，
@@ -126,23 +126,23 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 
 | 模块 | 台账行 | 固定壳 | 承载原工作项 |
 | --- | --- | --- | --- |
-| M1 学习面 UI 与渲染基线 | ARCH-027-M1 | [2026-09-23-learning-ui-rendering.md](../history/plans/2026-10/2026-09-23-learning-ui-rendering.md) | 原 W1（渲染基线，承接 PLAN-051）+ 原 W6（课程面 UI） |
-| M2 练习与复习 | ARCH-027-M2 | [2026-09-23-practice-review.md](../history/plans/2026-10/2026-09-23-practice-review.md) | 原 W4 拆出：出题管线（L6）+ 间隔复习/错题本（L3） |
-| M3 本地模型适配层 | ARCH-027-M3 | [2026-09-23-local-model-adaptation.md](../history/plans/2026-11/2026-09-23-local-model-adaptation.md) | 原 W5（L7 全量） |
-| M4 知识探索 | ARCH-027-M4 | [2026-09-23-knowledge-exploration.md](../history/plans/2026-11/2026-09-23-knowledge-exploration.md) | 问答/召回消费面（后置；L9 澄清访谈 + ARCH-025 检索线对接预留） |
-| M5 知识点体系与知识梳理星图 | ARCH-027-M5 | [2026-09-30-knowledge-point-star-map.md](../history/plans/2026-10/2026-09-30-knowledge-point-star-map.md) | 2026-09-30 用户发令新增模块：第三层知识点两表（共享主数据 + 根私有候选明细）+ 学习中心星图导航层；DeepTutor 第三切片（KP 建模与图可视化）判定表 K1~K6/R2~R5 在该壳。**2026-10-01 收口 Achieved**（用户发令「再整行关闭、不留尾」，D1~D6 全按推荐口径批复；S4 按裁决 ⑦ 改判核销）：星图 UI 面曾晋升 design/ 并确认，**2026-10-11 随三界面拆分轮回收**为待晋升归档稿 [learning-star-map.md](../history/plans/2026-10/learning-star-map.md)（设计本体拆分三份待晋升稿，见 REQ-070-LEARN 承载壳与 REQ-104/105/106），两表与端点契约正式冻结；残余「知识点内容写入候选池」按非目标口径移交本壳 M-2 编译线与 M2 出题线，不留待做项 |
-| M6 书籍目录知识点树与三栏学习工作台 | ARCH-027-M6 | [2026-10-01-toc-knowledge-tree-and-learn-workbench.md](../history/plans/2026-10/2026-10-01-toc-knowledge-tree-and-learn-workbench.md) | 2026-10-01 用户发令新增模块（学习面板三栏形态）：知识点两表层级化重设计（**改判 M5 冻结的两表结构**，按「可删除重建」授权，无数据搬迁、不做 ALTER）+ 目录页文本纯函数解析与 outline 端点 + 8903 三栏工作台与批注登记闭环；M1 判据不改写，渲染组件与其 UI-1 共用 |
+| M1 学习面 UI 与渲染基线 | ARCH-027-M1 | [2026-09-23-learning-ui-rendering.md](../2026-10/2026-09-23-learning-ui-rendering.md) | 原 W1（渲染基线，承接 PLAN-051）+ 原 W6（课程面 UI） |
+| M2 练习与复习 | ARCH-027-M2 | [2026-09-23-practice-review.md](../2026-10/2026-09-23-practice-review.md) | 原 W4 拆出：出题管线（L6）+ 间隔复习/错题本（L3） |
+| M3 本地模型适配层 | ARCH-027-M3 | [2026-09-23-local-model-adaptation.md](2026-09-23-local-model-adaptation.md) | 原 W5（L7 全量） |
+| M4 知识探索 | ARCH-027-M4 | [2026-09-23-knowledge-exploration.md](2026-09-23-knowledge-exploration.md) | 问答/召回消费面（后置；L9 澄清访谈 + ARCH-025 检索线对接预留） |
+| M5 知识点体系与知识梳理星图 | ARCH-027-M5 | [2026-09-30-knowledge-point-star-map.md](../2026-10/2026-09-30-knowledge-point-star-map.md) | 2026-09-30 用户发令新增模块：第三层知识点两表（共享主数据 + 根私有候选明细）+ 学习中心星图导航层；DeepTutor 第三切片（KP 建模与图可视化）判定表 K1~K6/R2~R5 在该壳。**2026-10-01 收口 Achieved**（用户发令「再整行关闭、不留尾」，D1~D6 全按推荐口径批复；S4 按裁决 ⑦ 改判核销）：星图 UI 面曾晋升 design/ 并确认，**2026-10-11 随三界面拆分轮回收**为待晋升归档稿 [learning-star-map.md](../2026-10/learning-star-map.md)（设计本体拆分三份待晋升稿，见 REQ-070-LEARN 承载壳与 REQ-104/105/106），两表与端点契约正式冻结；残余「知识点内容写入候选池」按非目标口径移交本壳 M-2 编译线与 M2 出题线，不留待做项 |
+| M6 书籍目录知识点树与三栏学习工作台 | ARCH-027-M6 | [2026-10-01-toc-knowledge-tree-and-learn-workbench.md](../2026-10/2026-10-01-toc-knowledge-tree-and-learn-workbench.md) | 2026-10-01 用户发令新增模块（学习面板三栏形态）：知识点两表层级化重设计（**改判 M5 冻结的两表结构**，按「可删除重建」授权，无数据搬迁、不做 ALTER）+ 目录页文本纯函数解析与 outline 端点 + 8903 三栏工作台与批注登记闭环；M1 判据不改写，渲染组件与其 UI-1 共用 |
 
 > **模块轴之外的一行说明（2026-10-24）**：M5／M6 收口后，「知识点生产与确认」这件事不再由 M 轴模块壳承载，
 > 而由 REQ-138／139／140／141 四行按「核查正本 / 对方面请求 / 版式前置 / 屏与透传」分工承载，
-> 即上节顺序的 ① 段；四行的归属与互斥边界见 [REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md)
+> 即上节顺序的 ① 段；四行的归属与互斥边界见 [REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md)
 > 的「与相邻行的交叠划清」表，本壳不双写。
 
 ## 范围与非目标
 
 **范围（主链）**：8900 新增学习域端点与表（`qe_*` 族，根私有三张）——课程引用式注册表、
 知识点树推进／掌握门／确定性判分／进度派生，以及贯穿其中的契约先行与状态机。
-（原列「链路编译器」一环已按 [ADR 0026](../adr/0026-v1-root-table-family-freeze.md) D2 整环退役，见「目标」节注记。）
+（原列「链路编译器」一环已按 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md) D2 整环退役，见「目标」节注记。）
 
 **非目标**：知识点生产与确认面（归 REQ-138／139／140／141 四行，即「轮次收口顺序」节的 ① 段，四行登记在普通任务轮（ARCH-035）节，梳理半面归知识点梳理段、渲染半面归 ARCH-025-L3；
 根侧只消费其确认后写入共享主表的知识点树）、界面与渲染（M1、M6，两壳已收口归档）、出题/复习/错题本（M2，已收口归档）、
@@ -167,7 +167,7 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 | 流 | 内容 | 归属 | 收口段 | 状态 |
 | --- | --- | --- | --- | --- |
 | M-1 | 学习域数据契约（L5 移植）：课程＝引用式注册表（资源 kind 闭集指向 qt_*/af_* 既有书目/版本，只存 ref + label 快照）、syllabus 勾选权归人、instructions/agent_notes 双通道限长、进度派生重算；8900 REST 契约 + 404/422 约定 + 契约测试先行；8903 只连 8900（ADR 0007） | 根 8900+8903 | ② 课程学习 | **M-1 骨架已实施（2026-09-28）**：契约测试先行 tests/test_learn.py 14 绿 + 8900 /learn/* 14 端点（api/learn.py + services/learn/，骨架编译=静态兜底，生产 MySQL 存储随 M-2 接入、当前 503）；当轮门禁＝全量 594 + 契约 68 + ruff 全绿；api-contracts.md 新增 §⑥；`database-design.md`「QED-Engine 学习表族」节 + 表清单总览 + 读写矩阵已登记（2026-09-29 收口动作，见上节裁决 6）；剩余＝生产 MySQL 存储接入（随 REQ-137 W1 已于 2026-10-22 落地）+ 进度面 covered/结课门语义（M-3，② 段） |
-| M-2 | 链路编译器（L4 移植）：提案→章节树两级人工确认→块序列生成（静态模板兜底、块级落盘断点续编、失败熔断）→源指纹 drift 标记；输入＝现有 blocks + 人工页窗，**不依赖检索** | 根 8900 | 不占段（已退役） | **整环退役（[ADR 0026](../adr/0026-v1-root-table-family-freeze.md) D2，2026-10-21 改判；执行批＝已归档的 [REQ-137 壳](../history/plans/2026-10/2026-10-21-v1-root-table-family-freeze.md)）**：承载表 `qe_unit` 与编译／单元两端点族随 REQ-137 W1 一并退出，本行原列的编译／块序列／drift 三件事不再有根侧落点。知识点树的生产与确认改由「轮次收口顺序」① 段的 REQ-138／139／140／141 四行承载（知识生产归 Axiom-Flow，根侧持屏与透传）；下表本行的历史读数（0928 契约冻结、0929 调用面定型）只作裁决追溯，**不再是待做项** |
+| M-2 | 链路编译器（L4 移植）：提案→章节树两级人工确认→块序列生成（静态模板兜底、块级落盘断点续编、失败熔断）→源指纹 drift 标记；输入＝现有 blocks + 人工页窗，**不依赖检索** | 根 8900 | 不占段（已退役） | **整环退役（[ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md) D2，2026-10-21 改判；执行批＝已归档的 [REQ-137 壳](../2026-10/2026-10-21-v1-root-table-family-freeze.md)）**：承载表 `qe_unit` 与编译／单元两端点族随 REQ-137 W1 一并退出，本行原列的编译／块序列／drift 三件事不再有根侧落点。知识点树的生产与确认改由「轮次收口顺序」① 段的 REQ-138／139／140／141 四行承载（知识生产归 Axiom-Flow，根侧持屏与透传）；下表本行的历史读数（0928 契约冻结、0929 调用面定型）只作裁决追溯，**不再是待做项** |
 | M-3 | 门与判分（L1/L2 移植）：四分类知识点、双门槛（量化 0.9 近因加权 / 质性 Feynman+`mastery_assess`）、确定性判分（choice 全等 / SequenceMatcher≥0.85 / 关键词≥0.6）、服务端 expected_answer、防蒙对权重上限、「出题即结束回合、下回合先判分再裁决」回合语义、推进由门算出（进度游标禁止手改）；主观题单次 LLM 批改（判题不喂 RAG，判例 L2） | 根 8900 | ② 课程学习 | **W1~W4 已落地（2026-10-18，证据见「过程与证据」节；契约稿与 D-M3-1~5 批复正文见「M-3 门与判分契约设计稿」节）**：规则层 `services/learn/mastery.py`（近因加权＋置信钳制＋四分类门分流＋provenance 双通路＋门即游标，纯函数、无 LLM 无 DB 无网络）+ 进度表幂等补列四枚 + 两形同构门读入面（`attempts_by_kp`、`due_counts_by_kp`）+ 端点两枚与 `progress` 门游标扩字段 + api-contracts／code-map／database-design 随步（端点 34→36）。判分与 expected_answer 两项已随 M2 壳缝 1/2 实现（`services/learn/grading.py`）。**剩余＝W5 真机端到端、M-3b LLM 判读两腿（质性讲读＋主观题批改，前置＝ARCH-027-M3 行 S4 真机冒烟）、门态展示（D-M3-5 另批）、生产 `qed` 库 ALTER（D 类转人工）** |
 
 ## M-1/M-2 契约设计稿（**冻结版**，2026-09-28 用户审理通过并裁决执行）
@@ -175,9 +175,9 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 > 范围＝M-1 全部 + M-2 编译契约（用户裁决 2026-09-28：一并起草）；M-3 表与回合语义另稿。
 > 本节的**实施判据＝契约测试先行**（S1）：先落 `tests/contract` 端点/错误码清单，后落码。
 > **登记现状（2026-09-29 分两处落，整节暂不晋升）**：表清单与所有权/读写矩阵已入
-> [database-design.md](../architecture/database-design.md)（「QED-Engine 学习表族」节 +
+> [database-design.md](../../../architecture/database-design.md)（「QED-Engine 学习表族」节 +
 > 表清单总览 + 读写矩阵，作为 **M-1 收口动作**直接改，用户裁决 2026-09-29，不另开 todo 行）；
-> 端点契约已入 [api-contracts.md](../architecture/api-contracts.md) §⑥（端点总表随步）；
+> 端点契约已入 [api-contracts.md](../../../architecture/api-contracts.md) §⑥（端点总表随步）；
 > **整节另立 `design/learning-flow.md` 的晋升暂不做**（用户裁决 2026-09-29）——本壳继续作为
 > 契约设计稿与裁决过程的事实源，api-contracts §⑥ 为消费面双写，晋升时机＝M-1 存储接入 +
 > M-2 落地实现收口时再议。
@@ -208,10 +208,10 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
    经用户明确裁决作为 M-1 收口的一部分直接执行、**不另开 todo 行**；已落四处（表清单总览三行、
    命名空间说明、读写矩阵一行、`qed_learn_*` 要点节 + 「QED-Engine 学习表族」节替代原
    「规划，暂缓」节）。
-7. **todo 五行瘦身**：ARCH-027 与 ARCH-027-M1~M4 行按 [task-lifecycle](../standards/task-lifecycle.md)
+7. **todo 五行瘦身**：ARCH-027 与 ARCH-027-M1~M4 行按 [task-lifecycle](../../../standards/task-lifecycle.md)
    登记契约收敛为「做什么 + 目标/效果 + 下一条件指针」，进度、契约细节与裁决记录一律由本壳与
    各模块壳承载。
-8. **M3 边界裁决联动**（正文见 [M3 壳](../history/plans/2026-11/2026-09-23-local-model-adaptation.md) 过程与证据 0929）：
+8. **M3 边界裁决联动**（正文见 [M3 壳](2026-09-23-local-model-adaptation.md) 过程与证据 0929）：
    `/llm/text` 暂不对外暴露 `response_format`、A-2 文本工具协议整块后置 → **主链 M-2 的 LLM
    调用面据此定型**＝纯结构化 JSON 调用（`gateway.call_text(..., response_format="json")` →
    `local_adapt.parse_json_reply` 三件套 + 一次 repair），不经工具回环。
@@ -222,7 +222,7 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
    （新增第四张共享知识点表 + 根私有知识点 detail 表）并按银河/星光星图设计学习中心首页。原非目标
    行「知识图谱（暂不做）」按 R1 本意**窄化为 GraphRAG 式自动图挖掘**，数据导航类星图界面不受该项
    限制；四项批复（表归属、两表按确认态分工、渲染方案、本轮只出设计）见
-   [M5 壳](../history/plans/2026-10/2026-09-30-knowledge-point-star-map.md) 裁决登记 ①~④（窄化项为其中 ⑤）。主链三表与 M-3
+   [M5 壳](../2026-10/2026-09-30-knowledge-point-star-map.md) 裁决登记 ①~④（窄化项为其中 ⑤）。主链三表与 M-3
    「进度行扩列、无需第四张 learn 表」裁决**不变**——新增的第四张表在 `qed_*` 共享族
    （知识点主数据），不是 learn 族的掌握表。
 
@@ -262,7 +262,7 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 
 - **实现形态指针**：本表是契约起草口径（九行归并写法）；**实际落地 14 端点**（补 `GET /learn/units/{unit_id}`
   回显、`POST …/progress` 学习事件，syllabus 整树写入＝`PUT`）——逐端点语义与错误码以
-  [api-contracts.md §⑥](../architecture/api-contracts.md) 为消费面唯一事实源。
+  [api-contracts.md §⑥](../../../architecture/api-contracts.md) 为消费面唯一事实源。
 - **错误码约定（S1 契约测试清单主体）**：404=实体不存在（`learn_course_id`/`unit_id`/`resource_id` 未命中）；
   422=闭集越界（kind/type/level）、限长超限、结构非法（三级嵌套/空标题/缺页窗）；409=状态机
   非法转移（未确认即编译、在跑禁删）；202=异步作业（仅 compile/start）。响应不含密钥；全端点走
@@ -320,7 +320,7 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
   `over_gate = mastery ≥ gate_threshold(kp_type)`。
 - 知识点行（`level=point`，`source_ref.kp_id`）↔ 知识点是一对一，故扩列挂在进度行即等于挂在知识点上；
   `kp_id` 为 NULL 的旧节/块行不参与门（阅读单位口径见已归档
-  [REQ-117 壳](../history/plans/2026-10/2026-10-15-learn-course-study-redesign.md) §V2.3）。
+  [REQ-117 壳](../2026-10/2026-10-15-learn-course-study-redesign.md) §V2.3）。
 - DDL 走根侧幂等补列（判例 `qed_llm_calls` / `call_log.py`）；**生产 `qed` 库不 ALTER＝D 类转人工随发布批次**。
 
 ### REST 契约草案（`/api/v1/learn/*`，落码前先进 `tests/contract` 清单）
@@ -365,8 +365,8 @@ REQ-138（核查正本与判据来源）／REQ-139（对方面请求）／REQ-14
 - **2026-09-23 重划**：一模块一壳一星，M1~M5 分壳，本壳只承载主链。
 - **2026-09-28**：M-1 契约冻结稿经用户评审通过后开始实施（表侧）。
 - **2026-09-29**：M-1 表侧与端点侧登记收口；同日 M3 边界裁决联动（正文见
-  [M3 壳](../history/plans/2026-11/2026-09-23-local-model-adaptation.md) 过程与证据 0929）。
-- **2026-09-30 台账结构改判（[ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)）**：
+  [M3 壳](2026-09-23-local-model-adaptation.md) 过程与证据 0929）。
+- **2026-09-30 台账结构改判（[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)）**：
   S1~S4 判据正本移入 todo 行「成功标准」列（行另加 S5 关闭前置），本壳保留目标陈述、蓝图与
   登记表；原行内「当前/下一条件」叙述迁入本节。
 - **2026-09-30 现状与下一条件**：M-2 LLM 生成管线待启动，前置＝M3 剩余两流（A-5/A-6）开关全绿。
@@ -472,3 +472,17 @@ todo 移除 ARCH-027 任务行。
 M1／M2／M5／M6 四壳已先行收口归档，M3 挂在 ARCH-028 轮节、其 S4 真机冒烟是 ② 段 M-3b 两腿的前置而非本轮结束判据；
 原第五轮「学完一个教程」口径由 S1~S4 + 各承载行标准承接。
 M-2 编译承接面按 ADR 0026 D2 判退，不占四段之一，也不作关闭前置。
+
+- **2026-11-25｜收口（Partial，用户裁决「ARCH-027 按 Partial 关闭」）**：四段全部终态——① 知识点梳理
+  REQ-151 Achieved（completed.md:43）；② 课程学习 REQ-144 Achieved（completed.md:45）、M3 本地模型腿
+  转 REQ-159 后 Not Applicable；③ 课后练习 REQ-130 Partial（用户令直接关闭，completed.md:22）；④ 知识探索
+  REQ-147 Achieved（completed.md:56），台账「REQ-148/145 在途」为滞后表述，二者分别 11-06／11-14 Achieved，
+  ARCH-027-M4 11-14 Not Applicable。**S5 达成**（四段收口）；S1 契约与存储达成（`/learn/*` 14 端点、
+  `MySQLLearnStore`、`api-contracts.md` §⑥）；S2 按 ADR 0026 D2 判退＋① 段兑现（知识点树与确认位在册）；
+  S3 后端达成（`services/learn/mastery.py`／`grading.py` 近因加权 0.9 阈＋确定性判分＋服务端 expected_answer），
+  生产 `type` 恒 NULL（REQ-152 NA）使质性门不可用；S4 部分达成＝REQ-144 真机 19 章/163 条全 200、
+  REQ-168 b07 521 题入库，但**M3 本地模型出题＋判分＋一键回退真机冒烟未跑**（REQ-159 NA）。取 Partial 而非
+  Achieved 即因 S4 该硬判据未兑现；不 keep open 因剩余项已由各 NA/Partial 行显式承接并写明重启条件。
+  收口门禁＝全量 pytest **993 passed**／ruff **All checks passed**／契约 **94 passed**／`tsc --noEmit` exit 0；
+  vitest 受沙箱 `spawn EPERM` 限制未能启动（环境边界，非本行引入，本轮零代码改动）。壳 Retain 归档
+  `history/plans/2026-11/`；待提交 hash 由收尾会话补登。

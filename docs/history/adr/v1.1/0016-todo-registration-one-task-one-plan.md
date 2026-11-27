@@ -1,11 +1,11 @@
 # ADR 0016：todo 登记方式修订（一任务一行一壳，细节由计划承载）
 
-状态：Accepted
+状态：Superseded
 日期：2026-09-22
 领域：工程治理
 决策阶段：v0.1
 取代：—
-被取代：—
+被取代：[ADR 0038](../../../adr/0038-integrated-task-governance.md)
 
 ## 背景
 
@@ -27,7 +27,7 @@ PLAN-050）。该形态暴露两类问题：① todo 行成为计划壳内容的
 2. **todo 薄登记**：todo 行只写任务定义与目标/效果、关闭条件或下一条件指针；范围边界、
    工作项细节、进度与状态更新一律由计划壳承载（壳内工作项/登记表回填）。计划正文仍是
    状态事实源，todo 行状态镜像壳状态（不变）。
-   （勘误：2026-10-01 [ADR 0023](0023-todo-row-carries-scope-and-criteria.md) 将台账改判为 6 列
+   （勘误：2026-10-01 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md) 将台账改判为 6 列
    契约——第 1、2 条的「任务」列更名为「任务描述」列；本条「关闭条件或下一条件指针」的
    行内口径退役，行改承载「成功标准」列（S 编号条目化），过程与证据落计划壳
    「## 过程与证据」节。本 ADR「一任务一行一壳」与薄登记语义不变。）
@@ -35,9 +35,9 @@ PLAN-050）。该形态暴露两类问题：① todo 行成为计划壳内容的
    （在对应轮次壳开条目或在 todo 挂支线行），不随意另立新轮次。
 4. **ID 纪律**：一个任务只占一个 ID，不再为一个任务发两个号；`PLAN` 前缀不再新发用于
    任务行（存量 PLAN 行保留至自身关闭，不改号不重编）。
-5. **同步义务**：修订 [task-lifecycle.md](../standards/task-lifecycle.md)（任务层级·主线轮次、
+5. **同步义务**：修订 [task-lifecycle.md](../../../standards/task-lifecycle.md)（任务层级·主线轮次、
    任务台账结构·任务列、状态导航·事实源、todo 规则节）与
-   [doc-governance.md](../standards/doc-governance.md)（任务与文档绑定、镜像行措辞两处）；
+   [doc-governance.md](../../../standards/doc-governance.md)（任务与文档绑定、镜像行措辞两处）；
    契约测试 `tests/contract/test_tracker_governance.py` 允许任务列「链接 + 一句话描述」；
    项目技能 `qed-intake` / `qed-plan` / `qed-closeout` 同步。
 
@@ -52,7 +52,7 @@ PLAN-050）。该形态暴露两类问题：① todo 行成为计划壳内容的
 
 ## 关联
 
-- 标准：[task-lifecycle.md](../standards/task-lifecycle.md)、[doc-governance.md](../standards/doc-governance.md)
+- 标准：[task-lifecycle.md](../../../standards/task-lifecycle.md)、[doc-governance.md](../../../standards/doc-governance.md)
 - 测试：`tests/contract/test_tracker_governance.py`（任务列镜像规则）
 - 后续部分补充：[ADR 0020](0020-task-closure-cadence-and-thin-registration.md)（为本决策的薄登记与
   收口义务补机械防线 G1/G2/G3 与长期线形态，不改变本 ADR 的决定与状态）
@@ -60,9 +60,9 @@ PLAN-050）。该形态暴露两类问题：① todo 行成为计划壳内容的
   与 todo 行文档锚义务 G5/G6，含「锚与镜像分工」口径，不改变本 ADR 的决定与状态）
 - 后续部分补充：[ADR 0022](0022-task-chain-clarifications.md)（澄清缺陷登记是 B 类计划准入的已裁决
   例外、缺陷与设计小修两通道判据、成功标准冻结与归并他轮须用户裁决，不改变本 ADR 的决定与状态）
-- 后续结构改判：[ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（本决策「一任务一行一壳」与
+- 后续结构改判：[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（本决策「一任务一行一壳」与
   文档锚口径不变，行的承载内容由「任务 + 证据/下一条件」改判为「任务描述 + 成功标准」，过程与证据
   改落计划壳，不改变本 ADR 的决定与状态）
-- 任务：ARCH-024、ARCH-025（改造后单行，见 [任务台账](../trackers/todo.md)）
-- 壳：[QED-Tracker V1.0 持续优化滚动记录](../plans/2026-09-22-tracker-v1-continuous-optimization.md)、
-  [Axiom-Flow（V1.0）解析与知识库优化滚动记录](../plans/2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md)
+- 任务：ARCH-024、ARCH-025（改造后单行，见 [任务台账](../../../trackers/todo.md)）
+- 壳：[QED-Tracker 持续优化滚动记录](../../plans/2026-11/2026-09-22-tracker-v1-continuous-optimization.md)（2026-11-25 去 V1.0 改名）、
+  [Axiom-Flow（V1.0）解析与知识库优化滚动记录](../../../plans/2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md)

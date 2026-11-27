@@ -1,11 +1,11 @@
 # ADR 0029：台账分层与轮节瘦身（备注下移、总任务上轮、行只写范围）
 
-状态：Accepted
+状态：Superseded
 日期：2026-11-03
 领域：工程治理
 决策阶段：v0.1
 取代：—
-被取代：—
+被取代：[ADR 0038](../../../adr/0038-integrated-task-governance.md)
 
 ## 背景
 
@@ -14,7 +14,7 @@
 plans/文档，要清理一下任务重叠的要合并……可以破坏性重组避免过多任务导致的混乱」），并点名
 「是不是细节都写任务中了」。
 
-对 [docs/trackers/todo.md](../trackers/todo.md) 改前的机械量测坐实了这三条不是观感问题：
+对 [docs/trackers/todo.md](../../../trackers/todo.md) 改前的机械量测坐实了这三条不是观感问题：
 
 | 症状 | 改前读数 |
 | --- | --- |
@@ -53,16 +53,16 @@ ADR 0023 把「证据/下一条件」列退役、把过程赶到壳里，但**�
 - 不取代任何现行 ADR：本决定是对 [ADR 0016](0016-todo-registration-one-task-one-plan.md)（行的薄登记
   形态补「行只写范围」一侧）、[ADR 0020](0020-task-closure-cadence-and-thin-registration.md) 与
   [ADR 0021](0021-round-proliferation-cap-and-per-row-doc-anchor.md)（节与承载的层级结构）、
-  [ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（过程叙述的残余落点）的**结构收紧**。
+  [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（过程叙述的残余落点）的**结构收紧**。
 
 ## 关联
 
 - 部分补充：[ADR 0016](0016-todo-registration-one-task-one-plan.md)（一任务一行一壳→总任务行的壳义务）、
   [ADR 0021](0021-round-proliferation-cap-and-per-row-doc-anchor.md)（节与承载归属→分层形态与行数预算）、
-  [ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（过程叙述落壳→任务描述列同步收紧）
-- 标准：[任务生命周期](../standards/task-lifecycle.md)（「任务台账结构」「任务层级」「收口节拍、薄登记
+  [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（过程叙述落壳→任务描述列同步收紧）
+- 标准：[任务生命周期](../../../standards/task-lifecycle.md)（「任务台账结构」「任务层级」「收口节拍、薄登记
   上限与承载归属」三处落文，G 表增补 G8）
 - 守护：`tests/contract/test_tracker_governance.py`（新增 G8 四断言与 `_todo_sections()` 节解析）
 - 入口：根 `AGENTS.md`「变更分级与边界」指针不变
-- 壳：[普通任务轮滚动记录](../plans/2026-09-29-ordinary-tasks-round.md)（本轮承载条目）、
-  [知识点梳理模块总任务](../history/plans/2026-11/2026-11-03-kp-curation-module-master-task.md)（L2 形态的新登总任务壳）
+- 壳：[普通任务轮滚动记录](../../../plans/2026-09-29-ordinary-tasks-round.md)（本轮承载条目）、
+  [知识点梳理模块总任务](../../plans/2026-11/2026-11-03-kp-curation-module-master-task.md)（L2 形态的新登总任务壳）

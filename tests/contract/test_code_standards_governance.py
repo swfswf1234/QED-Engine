@@ -57,12 +57,14 @@ def test_standard_states_boundaries_and_single_source_links():
     for keyword in BOUNDARY_KEYWORDS:
         assert keyword in content, keyword
     for reference in (
-        "code-document-traceability.md",
         "testing.md",
         "storage-conventions.md",
         "../guides/development.md",
     ):
         assert reference in content, reference
+    assert "code-map" in content
+    assert "设计关联（DesignRef）" in content
+    assert "code-document-traceability.md" not in content
 
 
 def test_agents_forced_constraints_cover_standard_boundaries():

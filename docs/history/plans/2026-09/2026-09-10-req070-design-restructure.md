@@ -4,7 +4,7 @@
 关闭结果：Achieved（2026-09-10 关闭：成功标准 1-6 全达成，契约 52 passed + 全量 401 passed + ruff clean）
 最后更新：2026-09-10
 任务类型：A
-关联 ADR：`../../../adr/0012-ai-development-conduct.md`（变更分级：design/ 大变更须 todo + plans）
+关联 ADR：`../../adr/v1.1/0012-ai-development-conduct.md`（变更分级：design/ 大变更须 todo + plans）
 关联设计：`../../../design/index.md`（重组对象）、`../../../standards/doc-governance.md`（三态梳理与
 DesignRef 同步规则，L38/L219/L228）
 关联 Tracker：docs/trackers/todo.md（REQ-070，已移入 completed.md；REQ-070-PARS / REQ-070-LEARN

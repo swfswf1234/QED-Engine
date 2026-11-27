@@ -32,16 +32,18 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 状态、三中心定位与当前主线一览（30 秒了解项目到哪）。未关闭任务与未来方向分别见
 [任务台账](docs/trackers/todo.md) 与[能力路线图](docs/trackers/roadmap.md)。
 
-**文档优先级**：agent 与项目开发优先读取**已确认文档**（当前：`standards/` 全部 9 份标准已确认；
-`architecture/`、`design/` 按各自声明的确认状态——`four-service-architecture.md`、
-`code-map.md`、`api-contracts.md`、`database-design.md` 已确认，其余**暂定**，可读可执行但待评审）。文档链路规则见[文档治理规范](docs/standards/doc-governance.md)。
+**文档优先级**：agent 与项目开发优先读取**已确认文档**（当前过渡态：`standards/` 共 8 份，其中 7 份已确认，
+`goals-document-contract.md` 暂定；ADR 0034 正式转正后迁入 `design/`，最终形成 7 份＋index。
+`architecture/`、`design/` 按各自声明的确认状态——`four-service-architecture.md`、`code-map.md`、
+`api-contracts.md`、`database-design.md` 已确认，其余**暂定**，可读可执行但待评审）。文档链路规则见
+[文档治理规范](docs/standards/doc-governance.md)。
 
 ## 四个服务与独立性
 
 | 服务 | 位置 | 端口 | 实现状态 | 职责 |
 | --- | --- | --- | --- | --- |
 | QED-Engine 前端 | 本仓库 `web-ui/`（构建产物 dist/ 由 serve_web.py 托管） | 8903 | 已运行 | 学习中心（建设中）+ 管理后台：控制台 / 仪表盘 / 文档下载管理 / 文档解析管理（含解析进度、原始文档对照两个子视图）；**只连 8900**（ADR 0007） |
-| QED-Engine 后端 | 本仓库 `backend/qed_engine/` | 8900 | 已运行 | 三域组织（ARCH-012）：控制域（配置五端点 + /services 启停托管 + /logs、/monitor/gpu、qwen、mineru、/self-restart 监控诊断）+ 数据域·QED-Tracker（目录/三表/任务适配 8901）+ 数据域·Axiom-Flow（预留）；密钥不下发 |
+| QED-Engine 后端 | 本仓库 `backend/qed_engine/` | 8900 | 已运行 | 三域组织：控制域（配置五端点 + /services 启停托管 + /logs、/monitor/gpu、qwen、mineru、/self-restart 监控诊断）+ 数据域·QED-Tracker（目录/三表/任务适配 8901）+ 数据域·Axiom-Flow（解析与梳理适配）；密钥不下发 |
 | Axiom-Flow | 子仓库 | 8902（已迁移，8000 兼容保留） | 已实现 | 下载后文档的解析、OCR、图表/公式还原、质量审阅 |
 | QED-Tracker | 子仓库 | 8901 | 已服务化 | 教材/习题集/论文的发现、下载、校验、登记 |
 
@@ -65,14 +67,14 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 | --- | --- |
 | 项目状态快照 | [docs/trackers/project-status.md](docs/trackers/project-status.md) |
 | 文档治理 | [docs/standards/doc-governance.md](docs/standards/doc-governance.md) |
+| goals 文档结构 | [docs/standards/goals-document-contract.md](docs/standards/goals-document-contract.md) |
 | ADR 治理 | [docs/standards/adr-governance.md](docs/standards/adr-governance.md) |
 | 任务生命周期 | [docs/standards/task-lifecycle.md](docs/standards/task-lifecycle.md) |
 | 测试门禁 | [docs/standards/testing.md](docs/standards/testing.md) |
 | 跨项目协作 | [docs/standards/cross-project-collaboration.md](docs/standards/cross-project-collaboration.md) |
-| 代码-文档追溯 | [docs/standards/code-document-traceability.md](docs/standards/code-document-traceability.md) |
-| 代码规范 | [docs/standards/code-standards.md](docs/standards/code-standards.md) |
+| 代码规范与文档追溯 | [docs/standards/code-standards.md](docs/standards/code-standards.md) |
 | 临时目录与数据存储 | [docs/standards/storage-conventions.md](docs/standards/storage-conventions.md) |
-| 本地环境 | [docs/standards/local-dev.md](docs/standards/local-dev.md) |
+| 本地环境 | [docs/guides/local-dev.md](docs/guides/local-dev.md) |
 | 模块映射 | [docs/architecture/code-map.md](docs/architecture/code-map.md) |
 | 系统结构与服务边界 | [docs/architecture/index.md](docs/architecture/index.md) |
 | 服务契约与相对确定设计 | [docs/design/index.md](docs/design/index.md) |
@@ -91,9 +93,13 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 | 数据域·领域探索 | `api/domain_explore.py`、`api/explore.py`、`services/explore_sessions.py`、`shared_tables.py` | [docs/design/downloads-flow.md](docs/design/downloads-flow.md) | `tests/test_domain_explore.py`、`tests/test_explore_sessions.py` |
 | 数据域·Axiom-Flow 适配（8902） | `api/axiom.py`、`clients/axiom_client.py` | [api-contracts.md](docs/architecture/api-contracts.md) | `tests/test_api.py` |
 | LLM 网关与本地模型 | `services/llm/` | [llm-gateway.md](docs/design/llm-gateway.md)、[local-model-management.md](docs/design/local-model-management.md) | `tests/test_llm_gateway.py`、`tests/test_llm_clients.py`、`tests/test_llm_call_log.py`、`tests/test_llm_endpoints.py` |
-| 前端（8903） | `web-ui/src/` | [frontend-architecture.md](docs/architecture/frontend-architecture.md)、[downloads-ui.md](docs/design/downloads-ui.md) | `web-ui/src/**/*.test.tsx`（vitest）、`tests/test_web.py` |
+| 课程学习与掌握度 | `api/learn.py`、`services/learn/knowledge.py`、`services/learn/mastery.py`、`web-ui/src/pages/LearnWorkbench.tsx` | [learning-course-ui.md](docs/design/frontend/learning-course-ui.md) | `tests/test_learn.py`、`tests/test_learn_knowledge.py`、`tests/test_learn_mastery.py` |
+| 课后练习与判分 | `api/learn.py`、`services/learn/practice.py`、`services/learn/exercise.py`、`services/learn/grading.py`、`web-ui/src/pages/Practice.tsx` | [learning-practice-ui.md](docs/design/frontend/learning-practice-ui.md) | `tests/test_learn_practice.py`、`tests/test_learn_practice_plan.py`、`tests/test_learn_exercise_sync.py` |
+| 知识点探索、梳理与合并 | `api/learn.py`、`services/learn/knowledge.py`、`services/learn/merge.py`、`web-ui/src/pages/Knowledge.tsx`、`web-ui/src/pages/KpReview.tsx` | [knowledge-point-exploration-ui.md](docs/design/frontend/knowledge-point-exploration-ui.md)、[kp-review-ui.md](docs/design/frontend/kp-review-ui.md) | `tests/test_learn_knowledge.py`、`tests/test_learn_merge.py` |
+| 前端（8903） | `web-ui/src/` | [frontend-architecture.md](docs/architecture/frontend-architecture.md)、[downloads-ui.md](docs/design/frontend/downloads-ui.md) | `web-ui/src/**/*.test.tsx`（vitest）、`tests/test_web.py` |
 | 代码-设计-测试映射、模块定位 | 全受管模块（映射唯一事实源） | [code-map.md](docs/architecture/code-map.md) | `tests/contract/test_code_document_mapping.py` |
 | 项目状态与主线 | —（状态快照） | [docs/trackers/project-status.md](docs/trackers/project-status.md) | — |
+| 服务目标与 goals | `docs/goals/` | [docs/standards/goals-document-contract.md](docs/standards/goals-document-contract.md) | `tests/contract/test_goals_document_contract.py` |
 | 文档治理与契约 | `docs/`、`tests/contract/` | [docs/standards/doc-governance.md](docs/standards/doc-governance.md) | `tests/contract/` |
 
 ## 强制约束
@@ -103,28 +109,30 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 - 默认测试不访问公网、不要求 API key、不调用外部模型、不写运行数据库；TLS 校验默认开启，仅用户显式配置可关闭。
 - 密钥（`API_KEY` 等）只存 `.env`，不下发、不进入日志 / 异常 / 响应。
 - 前端唯一入口为 8900（ADR 0007），不直连 8901 / 8902。
-- 本仓库不包含子项目代码；在 Axiom-Flow / QED-Tracker 工作区只读 + 写文档，不产生代码改动、不执行其 git 操作。
+- 本仓库不包含子项目代码；在 Axiom-Flow / QED-Tracker 工作区只读 + 写文档，不产生代码改动；根仓库 agent 与 subagent 不得执行子项目的任何 git 命令，包括只读 `status`/`log`/`diff`，且不得以逐个授权豁免。
 - 细则见 [代码规范](docs/standards/code-standards.md) 与 [临时目录与数据存储规范](docs/standards/storage-conventions.md)。
 
 ## 协作流程（六步 + 技能）
 
 每项目独立走六步：**进场读必读 → 定级 → 立项 → 实现（TDD）→ 验证 → 收尾**；流程正文见[开发指南·开发流程（六步）](docs/guides/development.md)。
 
-- 技能清单（三层模型，每层唯一正本落点；2026-10-20 起只服务 Qoder 单端，opencode 工具层已取消）：
-  - **L1 通用行为层**（正本在全局 `~/.qoder/skills/`，机器级、随用户走、项目零拷贝）：
+- 技能清单（三层模型，每层唯一正本落点；Qoder 与 DSH 双端保留，本轮只整理 Qoder 端）：
+  - **L1 通用行为层（Qoder）**（正本在全局 `~/.qoder/skills/`，机器级、随用户走、项目零拷贝）：
     `test-driven-development`、`systematic-debugging`、`verification-before-completion`、
     `requesting-code-review`、`receiving-code-review`、`cjk-safe-edit-and-verify`、
-    `dispatching-parallel-agents`（2026-10-20 自原工具层遗留目录提升入正本）。该目录由 Qoder
-    自动发现，无需任何技能清单配置。
-  - **L2 治理模板层**（正本在各仓库 `.qoder/skills/`）：`qed-intake`（进场/定级/立项）、
+    `dispatching-parallel-agents`。该目录由 Qoder 自动发现，无需任何技能清单配置。
+  - **L2 治理模板层（Qoder）**（正本在各仓库 `.qoder/skills/`）：`qed-intake`（进场/定级/立项）、
     `qed-plan`（计划契约）、`qed-implement`（code-map + TDD）、`qed-closeout`（收尾/台账/文档同步）。
     四件套只引用「概念」（标准映射表、变更分级表、承载壳、门禁指南），判据正文在各仓库 docs；
     移植到新项目 = 复制四个目录 + 新项目补齐「最小文档契约」：① AGENTS.md 有「标准映射」表与
     「变更分级与边界」表；② `docs/standards/` 有任务生命周期与文档治理两份判据正文；
     ③ 一份门禁指南（命令矩阵）；④ 一份模块映射（code-map）。
-  - **L3 项目事实层**（正本在所属仓库 `.qoder/skills/`，薄触发+指路，事实指向该仓库 docs）：
+  - **L3 项目事实层（Qoder）**（正本在所属仓库 `.qoder/skills/`，薄触发+指路，事实指向该仓库 docs）：
     根仓库 `qed-frontend-check`（8903 前端浏览器实测）；QED-Tracker `qed-db-alter-redline-window`
     （私有表加列 ALTER 窗口，2026-10-14 自根仓库迁正）。
+  - **DSH 端**：技能正本独立位于各仓库 `.dsh/skills/`，不由 `.qoder/skills/` 镜像；扫描优先级、
+    权限与浏览器事实见[本地开发环境](docs/guides/local-dev.md)「Agent 工具层（DSH 端）」。本轮不删除、
+    不改写 DSH 技能事实。
   - 已停用：`brainstorming`、`writing-plans`、`executing-plans`、`subagent-driven-development`、`using-superpowers`、`using-git-worktrees`、`writing-skills`、`finishing-a-development-branch`（不再挂载；备查位＝机器级备份目录 `~/.config/opencode.disabled-2026-10-20/skills-disabled/`）。
 - **`.qoder/` 版本控制与工具层（2026-10-20 三仓统一）**：三仓 `.gitignore` 一律写
   `.qoder/*` ＋ `!.qoder/skills/` ＋ `!.qoder/settings.json`——**技能正本与权限边界入库**，
@@ -134,16 +142,16 @@ QED-Engine/            # 本仓库（git：QED-Engine）
   `.opencode/skills` 联接与根 `opencode.json`，机器级配置目录改名停用为
   `~/.config/opencode.disabled-2026-10-20`（可逆备份，非硬删）。技能只做薄触发与指路，
   正文以各仓库 docs 为准。
-- **技能正本（ADR 0022 决定 6，2026-10-14 起按三层模型执行；2026-10-20 修订为单端）**：各仓库
-  `.qoder/skills/` 是该仓库 L2/L3 技能的**唯一正本**，agent 端直读正本、不持有副本，副本差异不计
-  为缺陷。子仓库（QED-Tracker / Axiom-Flow）治理四件套各自持正、口径独立演化；口径正文以各仓库
+- **技能正本（Qoder）**：各仓库 `.qoder/skills/` 是该仓库 Qoder 端 L2/L3 技能的**唯一正本**，
+  agent 端直读正本、不持有副本，副本差异不计为缺陷。DSH 端以 `.dsh/skills/` 为独立正本，双端
+  不互镜像。子仓库（QED-Tracker / Axiom-Flow）治理四件套各自持正、口径独立演化；口径正文以各仓库
   `docs/` 为准。**端无关防线**（每次技能改动均适用）：技能正文与 `description` 不得直接引用单一
   agent 端的专有工具名，应使用概念名。
 - **GitHub 探索**：不依赖专用 MCP/CLI，以联网检索、网页读取与浏览器能力为可用品。
 - 决策机制：关键决策由用户拍板（多选问答），agent 不擅自决定方向；方向取舍以核心价值为准绳（第一性原理，非强制）。
 - **跨项目协作**：规则见[跨项目协作规范](docs/standards/cross-project-collaboration.md)。
-  核心要点：① 根仓库 agent 在子项目工作区只读+写文档，不得产生代码改动；② 子项目 git
-  提交/推送不归根仓库 agent 执行；③ 误产生的代码改动须登记移交。
+  核心要点：① 根仓库 agent 在子项目工作区只读+写文档，不得产生代码改动；② 根仓库 agent 与
+  subagent 不得执行子项目任何 git 命令（含只读），不得以逐个授权豁免；③ 误产生的代码改动须登记移交。
 - 中文交流；文档默认中文，标识符/API 字段保持英文。
 
 ## 变更分级与边界（AI 开发守则）
@@ -162,13 +170,12 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 | 一般小改（措辞、链接、错别字、无行为修正） | 豁免 | 差异 + 验证记录承接，不入 todo |
 
 - **未定级不实施**：无法判定属于哪级时询问用户，不擅自降级或跳过前置动作。
-- **本节只保留边界判据，不重述登记与收口细则**：缺陷与小修的分通道、移交型关闭取值、成功标准
-  冻结、改判他轮/他行归属须用户裁决、薄登记上限与文档锚等执行细则的唯一正文在
-  [任务生命周期](docs/standards/task-lifecycle.md)（决策记录见
-  [ADR 0020](docs/adr/0020-task-closure-cadence-and-thin-registration.md) /
-  [0021](docs/adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md) /
-  [0022](docs/adr/0022-task-chain-clarifications.md) /
-  [0023](docs/adr/0023-todo-row-carries-scope-and-criteria.md) 与其索引）。
+- **本节只保留边界判据，不重述登记与收口细则**：五类任务实体、唯一父任务、长期单表、缺陷与小修
+  分通道、移交型关闭取值、成功标准冻结、改判父任务/归属须用户裁决、普通任务轮内普通／修复／跨项目
+  支持合计五执行槽、跨项目支持本地收口与文档锚等细则的唯一正文在[任务生命周期](docs/standards/task-lifecycle.md)（当前决策见
+  [ADR 0038](docs/adr/0038-integrated-task-governance.md) /
+  [0023](docs/adr/0023-todo-row-carries-scope-and-criteria.md) /
+  [0036](docs/adr/0036-five-task-categories-and-local-cross-project-closeout.md) 与其索引）。
 - 任务分类器（[任务生命周期](docs/standards/task-lifecycle.md)）的 A/B/C/D 分类与
   准入规则可随守则演进重构，调整走 `plans/` 计划（ADR 0012）。
 
@@ -176,11 +183,17 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 
 ### 本地环境识别
 
-当 agent 检测到当前机器 UUID 为 `2C6ECD2C-BBEE-11ED-8A95-F0D4154ABBA8` 时，必须遵循 [本地开发环境](docs/standards/local-dev.md) 中的配置约定，其他环境需复制该文档并修改 UUID 和主机名。
+当 agent 检测到当前机器 UUID 为 `2C6ECD2C-BBEE-11ED-8A95-F0D4154ABBA8` 时，必须遵循 [本地开发环境](docs/guides/local-dev.md) 中的配置约定，其他环境需复制该文档并修改 UUID 和主机名。
 
 ### 文档治理遵守
 
 修改文档或执行 todo 任务时，必须遵守 [文档治理规范](docs/standards/doc-governance.md) 中的规定，包括文档生命周期、确认状态和归档规则。
+
+### 工具调用与审核边界
+
+- 非修改性的读取、检索与已批准测试按当前权限执行，不重复申请同一动作的授权；命令说明写清动作、范围与预期影响。
+- 稳定文档写入、工作区外写入、文件移动或删除以及 git 写操作逐次接受人工审核；一次批准不构成永久授权。
+- 机器与工具版本事实归[本地开发环境](docs/guides/local-dev.md)；通用审核姿态留在本节，不另立长期 ADR。
 
 ## 分支与完成门禁
 
@@ -197,4 +210,4 @@ QED-Engine/            # 本仓库（git：QED-Engine）
    已登记移交由对方审阅）。
 3. 涉及子项目的改动在其仓库内完成并遵守其门禁。
 4. 声称完成前已运行验证命令并展示输出。
-5. 未获得明确要求不提交 git。
+5. 未获得明确要求不得提交 git。

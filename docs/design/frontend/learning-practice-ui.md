@@ -19,9 +19,9 @@
 `tests/test_learn_practice.py`（练习域既有契约）、`web-ui/src/exerciseParse.test.ts`（§8 规格夹具）、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、
-[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、
+[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、
 [ADR 0026](../../adr/0026-v1-root-table-family-freeze.md)（v1 根表族冻结：本面零新表零 ALTER）、
-[ADR 0028](../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列：做练习不写进度）
+[ADR 0028](../../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列：做练习不写进度）
 关联设计：[learning-course-ui.md](learning-course-ui.md)（进度唯一事实源的写入面——练习面是它的消费者）、
 [kp-review-ui.md](kp-review-ui.md) §8（题包生产与同步腿）、
 [frontend-overview.md](frontend-overview.md) §2/§4（页头三件套与文案语气）、
@@ -69,7 +69,7 @@
 的消费面（§7）、抽取纯函数规格的唯一正本（§8）、后置能力留锚（§9）、空态与降级矩阵（§10）、
 本面维护规则（§11）。
 
-本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../adr/0017-design-doc-structure-contract.md) 事实源唯一铁律）：
+本档**不**维护以下内容，逐条给出唯一事实源指针（[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md) 事实源唯一铁律）：
 
 | 内容 | 唯一事实源 |
 | --- | --- |
@@ -79,7 +79,7 @@
 | 判分阈值与复习间隔序列**取值** | 服务端 `services/learn/grading.py`、`services/learn/practice.py`；UI 只消费结论字段 |
 | 题面公式渲染基线与 KaTeX 双定界符防御 | [parsing-ui.md](parsing-ui.md) §9.1（同一套渲染基线，判例 BUGFIX-011） |
 | 题包生产（切分、配解、落数据根）与同步触发 | [kp-review-ui.md](kp-review-ui.md) §8；本面**不触发同步** |
-| 学习进度的写入与推进动作 | [learning-course-ui.md](learning-course-ui.md)（练习面永远是进度事实源的消费者，[ADR 0028](../../adr/0028-exercise-out-of-kp-sequence.md)） |
+| 学习进度的写入与推进动作 | [learning-course-ui.md](learning-course-ui.md)（练习面永远是进度事实源的消费者，[ADR 0028](../../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md)） |
 | 8903 路由总表与视觉 token 规范 | [frontend-architecture.md](../../architecture/frontend-architecture.md) |
 
 **非目标（本轮零实现，形态见 §9）**：无作答输入框、无判分回显、无自评文案；不出错题本分区；
@@ -146,7 +146,7 @@
   `请求 GET /learn/questions/{id}/solution 返回 503 Service Unavailable`），
   不吞错、不改写成「暂无解答」这类会被误读成内容缺失的话术。异常**不影响题卡位次**，
   题面照常可读；用户可收起解答框或换题，需要再取时走页头 `刷新`（本面无独立重试入口）。
-- 本节就是 [ADR 0017](../../adr/0017-design-doc-structure-contract.md) 事实源唯一铁律之外的
+- 本节就是 [ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md) 事实源唯一铁律之外的
   **显式例外**：判分三列（`expected_answer`/`keywords`/`explanation`）平时绝不出现在读面里，
   唯一放行点＝经学习者**显式点击单题**触发的按需解答读取（壳 §B4／R7）。
 
@@ -171,7 +171,7 @@
 - **一趟取满请求上限**：`max_items` 按端点封顶值 500 一次请求取满（服务端默认 50）。现网池规模
   远小于该值；若 `total` 大于出列数，核心屏**没有续取分页**——这是已知边界，全量推进属 §9 后置。
 - **只读**：核心屏零 `POST`/`PATCH`——不写作答、不入库、不改人工位、不打卡。进度只由
-  「课程学习」面写入（[ADR 0028](../../adr/0028-exercise-out-of-kp-sequence.md)），做练习不推进进度。
+  「课程学习」面写入（[ADR 0028](../../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md)），做练习不推进进度。
 - **两类系统不可达**：课程目录不可达与练习数据不可达都按§10直报异常，不做「可重试」的友好降级。
 
 ## 7. 题源供给＝梳理屏同步腿（本轮唯一供给）

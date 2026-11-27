@@ -4,7 +4,7 @@
 关闭结果：Achieved（行 S1~S5 逐条达成并留证；S3 阅读单位口径按 C15／W11 改判核销；门禁＝契约 88＋全量 813 passed（1 枚红＝并行共享表轮的 QED-Tracker 死链，非本轮）＋ruff 净＋`tsc -b`＋vitest 串行 66 files/843 tests＋build；LLM 生成／点赞两腿真机取证与知识点生产腿按用户 2026-10-18 裁决**不阻塞达成**，分别留挂主链 M-2/M-3 与 REQ-116，见「遗留与移交」）
 任务类型：B
 最后更新：2026-10-18
-关联 ADR：[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计先入 plans/，定稿后晋升 design/）、[ADR 0017](../../../adr/0017-design-doc-structure-contract.md)（晋升稿骨架与事实源唯一铁律）、[ADR 0022](../../../adr/0022-task-chain-clarifications.md)（成功标准冻结与不扩载）、[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门 + 范围锁死）
+关联 ADR：[ADR 0011](../../adr/v0.1/0011-pending-design-location.md)（待评审设计先入 plans/，定稿后晋升 design/）、[ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)（晋升稿骨架与事实源唯一铁律）、[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md)（成功标准冻结与不扩载）、[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门 + 范围锁死）
 关联设计：[前端总设计](../../../design/frontend/frontend-overview.md) §3/§4/§5/§6（学习中心零过程性与全流程 ③→④ 分工）、[文档分析处理设计稿](../2026-11/2026-10-15-doc-analysis-processing.md)（REQ-116，三职责归属方）、[知识点探索界面](../../../design/frontend/knowledge-point-exploration-ui.md)（REQ-104/110/113/114 合一份，其 §边界声明把知识点写操作归工作台）、[课后练习界面](../../../design/frontend/learning-practice-ui.md)（REQ-106，面间零跳转）、[课程学习 v1 稿](2026-10-11-learn-ui-course-study.md)（REQ-105 现形态，本轮改判对象）、[parsing-ui.md](../../../design/frontend/parsing-ui.md) §9/§9.1（中栏渲染复用源）
 关联 Tracker：docs/trackers/completed.md（REQ-117 行，2026-10-18 Achieved 关闭并移出 todo；同批关闭其 W10 承载的 DEFECT-016 与上游 REQ-070-LEARN）
 归档判定：Retain（边界改判与迁移表属不可替代过程证据）
@@ -228,7 +228,7 @@
   - **C16 推进单位复用单元表承载**：`level` 闭集加 `point` ＋ `kp_id` 引用列，进度表 `UNIQUE(unit_id)` 与写路径不动，
     读时投影、首次落笔才物化；不新建第三张进度表，也不往知识点主表打进度列。
   - **C17 块切分改进落在排版层**：跨页段合并、标题归位去重、页眉页脚剔除、层级左对齐映射本轮在前端做；
-    块结构本身（解析侧粒度）并入既有 [REQ-099 请求线](../../../plans/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md) R2/R5，不另出请求稿。
+    块结构本身（解析侧粒度）并入既有 [REQ-099 请求线](../2026-11/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md) R2/R5，不另出请求稿。
   - **页头按钮＝三枚**（用户问「看下需要几个按钮」的答复，非独立裁决）：使用手册／刷新／返回书架 ＋ `headerButtonStyle`，
     与知识探索面、书架清单同款；返回落点仍 `#/learn`（REQ-105 行 S4 判据不变）。练习面缺「刷新」另登记为待裁项（§V2.10）。
 
@@ -582,7 +582,7 @@ REQ-116 壳、REQ-121 壳、`design-bugfix-log.md`、`trackers/project-status.md
 6. **续取不显按钮**：滚到已取块末尾自动续取下一批（批次粒度沿用 `PAGE_BATCH`），界面不出现「继续加载 N 页」；
    到本条取材尽头显「这一条读完了：点「下一条」接着学。」
 - **块切分本身（解析侧产物粒度）不在本轮范围**：并入既有请求线
-  [REQ-099 解析区域驱动重解析与块结构编辑](../../../plans/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)
+  [REQ-099 解析区域驱动重解析与块结构编辑](../2026-11/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)
   的 R2／R5 口径，本轮只做排版层止血（C17）。
 
 ### V2.5 注解呈现规格（S2 判据）与来源依赖

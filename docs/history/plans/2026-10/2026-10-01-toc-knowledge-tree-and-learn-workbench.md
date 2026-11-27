@@ -4,13 +4,13 @@
 任务类型：B
 最后更新：2026-10-05
 关联 ADR：无新增（两表结构改判沿用 M5 判例 D6＝不新立 ADR，以 `database-design.md` 登记成文为准；
-立项与一任务一行一壳沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)）
+立项与一任务一行一壳沿用 [ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)）
 关联设计：[learning-star-map.md](learning-star-map.md)（星图徽标与课程节点下钻的受影响消费面）、
 [parsing-ui.md](../../../design/frontend/parsing-ui.md)（§9 双栏对照与 §9.1 版式重排＝中栏渲染组件复用源）、
 [learning-workbench-ui.md](learning-workbench-ui.md)（本壳 W6 晋升＝工作台设计态事实源）、
 [frontend-architecture.md](../../../architecture/frontend-architecture.md)（8903 只连 8900）
 关联 Tracker：docs/trackers/todo.md（ARCH-027-M6 任务行；主链与 M1~M5 见
-[学习设计轮主链壳](../../../plans/2026-09-22-learning-design-mainline.md)）
+[学习设计轮主链壳](../2026-11/2026-09-22-learning-design-mainline.md)）
 归档判定：Retain（滚动记录，模块收口时按当时里程碑归档 history/plans/）
 
 > 本壳是学习设计轮 **M6 模块**的唯一固定记录：把「书籍目录 → 章节（大知识点）→ 细知识点」做成

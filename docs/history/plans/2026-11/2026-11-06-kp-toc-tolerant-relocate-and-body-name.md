@@ -3,10 +3,10 @@
 状态：In Progress
 任务类型：B
 最后更新：2026-11-06
-关联 ADR：[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项 demo 门）、
+关联 ADR：[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项 demo 门）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在台账行、过程落本壳）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（零新列零 DDL 的约束来源）、
-[ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行＝知识点梳理模块细则行，
+[ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md)（本行＝知识点梳理模块细则行，
 回指模块总任务行 REQ-151）
 关联设计：[knowledge-analysis.md](../../../../Axiom-Flow/docs/design/knowledge-analysis.md) `KA-33`／`KA-38`／
 `KA-41`（被延长的三条既有判据）与本轮新增 `KA-49`／`KA-50`、

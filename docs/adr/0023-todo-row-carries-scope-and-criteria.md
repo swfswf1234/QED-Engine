@@ -55,16 +55,16 @@
   旧列名不作追溯。
 - 行判据与壳工作项表存在职责重叠的风险：工作项表是**怎么做**（拆解与顺序），S 条目是**怎么算完成**
   （判据），二者不得互抄；由收尾自查（`qed-closeout`）与 G3/G2 两侧分别守护。
-- 不取代任何现行 ADR：本决定是对 [ADR 0016](0016-todo-registration-one-task-one-plan.md)（登记形态）、
-  [ADR 0020](0020-task-closure-cadence-and-thin-registration.md)（薄登记上限的判据对象）、
-  [ADR 0022](0022-task-chain-clarifications.md)（决定 4 的冻结对象、决定 7 的落点）的**结构改判**，
+- 不取代任何现行 ADR：本决定是对 [ADR 0016](../history/adr/v1.1/0016-todo-registration-one-task-one-plan.md)（登记形态）、
+  [ADR 0020](../history/adr/v1.1/0020-task-closure-cadence-and-thin-registration.md)（薄登记上限的判据对象）、
+  [ADR 0022](../history/adr/v1.1/0022-task-chain-clarifications.md)（决定 4 的冻结对象、决定 7 的落点）的**结构改判**，
   三者状态与决定内容均不变。
 
 ## 关联
 
-- 部分改判：[ADR 0016](0016-todo-registration-one-task-one-plan.md)（行的承载内容）、
-  [ADR 0020](0020-task-closure-cadence-and-thin-registration.md)（G2 判据对象换列）、
-  [ADR 0022](0022-task-chain-clarifications.md)（决定 4 冻结对象移到行、决定 7 占位落点移到壳）
+- 部分改判：[ADR 0016](../history/adr/v1.1/0016-todo-registration-one-task-one-plan.md)（行的承载内容）、
+  [ADR 0020](../history/adr/v1.1/0020-task-closure-cadence-and-thin-registration.md)（G2 判据对象换列）、
+  [ADR 0022](../history/adr/v1.1/0022-task-chain-clarifications.md)（决定 4 冻结对象移到行、决定 7 占位落点移到壳）
 - 标准：[任务生命周期](../standards/task-lifecycle.md)（「任务台账结构」「计划契约与状态」「状态导航」
   「收口节拍、薄登记上限与承载归属」四处落文）、[文档治理规范](../standards/doc-governance.md)
   （任务与文档绑定节随之指针化）

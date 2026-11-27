@@ -65,7 +65,7 @@
 - 前置计划：[PLAN-025](../2026-08/2026-08-29-req067-downloads-optimization.md)（REQ-067 主文档，§A 已完成/§B 待开发分层）
 - 架构约束：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900，8901 离线时降级链路经 8900 共享表）
 - 数据库前置：`qed_course` 表 `UNIQUE(domain_id, name)` 约索引存在（降级 import_domain_manual 按课程名幂等 upsert 的基础）
-- 开发环境：见 [本地开发环境](../../../standards/local-dev.md)
+- 开发环境：见 [本地开发环境](../../../guides/local-dev.md)
 
 ---
 

@@ -7,9 +7,9 @@
 S1 的结构腿成果已作为既有能力被新链继承并在册）
 任务类型：B
 最后更新：2026-11-22
-关联 ADR：[ADR 0007](../../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0021](../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（薄登记与行级文档锚）、
+关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0021](../../adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（薄登记与行级文档锚）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行、进展只落本壳）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：`af_kp` 归对方，本仓只经 HTTP 消费）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（D10 主表唯一产面与 `from_detail_id` 提升锚）
@@ -118,7 +118,7 @@ T5~T8 为准**＝v1 的组织坐标是**课程＋章节**（不是知识点）�
 | 根侧抽题腿已具备 | `exerciseParse.ts` 三条答案通路全在册；`stores/practice.ts` 的页区间与答案书状态齐全；`confirmImport` 恒写 `kp_id: null`（课级归属，裁决 R2） | 三形态**同一条流程**，差的只有两样：页区间从哪来、`source_kind`／`answer_source` 取什么值 |
 | 归属缺的是一枚只读键 | `backend/qed_engine/api/learn.py` 的 `_course_tree()` 不发 `from_detail_id`，而主表该列自 REQ-144 的同步腿起已有值 | 屏侧拿不到 Axiom-Flow 的 `node_id` → 主表 `kp_id` 的映射；补读键即可，零 DDL、零新表 |
 | 列域已够 | `qe_question.source_kind` 五值（`exercise_book`／`textbook_chapter`／`solutions_book`／`manual`／`generated`）、`answer_source` 六值（`same_page`／`solution_section`／`sibling_book`／`manual`／`llm`／`none`） | 教材习题／自带答案的习题集／独立答案本三形态零 DDL、零新列 |
-| 习题行与知识点序列的边界已由 [ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md) 定档（2026-11-02 随步） | 用户令「两个关口」落该 ADR G1~G5：关口①＝本行 S1 产的 `node_type=exercise` 派生键被根侧提升腿**升格为提升判据的输入**（零对方改码）；关口②＝根侧写共享表前的第三道行级过滤，落码承载＝[REQ-149 壳](2026-11-02-exercise-out-of-kp-sequence.md) W2，**排在本行 S1 编码之前**（G4 的排他性动机） | 本行 S1 照做（习题行只成在 8902 结构面）、S4 挂点只匹配主表的**章行与点行**且永不匹配或新建习题行，主表无对应行时 `kp_id=null` 记未归档 ⇒ 与本令不冲突，**S 判据不改**；现网 b05 的 23 枚 exercise 行零污染属**巧合**（恰全落在被现有过滤排除的档位），落闸后才成为防线 |
+| 习题行与知识点序列的边界已由 [ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md) 定档（2026-11-02 随步） | 用户令「两个关口」落该 ADR G1~G5：关口①＝本行 S1 产的 `node_type=exercise` 派生键被根侧提升腿**升格为提升判据的输入**（零对方改码）；关口②＝根侧写共享表前的第三道行级过滤，落码承载＝[REQ-149 壳](2026-11-02-exercise-out-of-kp-sequence.md) W2，**排在本行 S1 编码之前**（G4 的排他性动机） | 本行 S1 照做（习题行只成在 8902 结构面）、S4 挂点只匹配主表的**章行与点行**且永不匹配或新建习题行，主表无对应行时 `kp_id=null` 记未归档 ⇒ 与本令不冲突，**S 判据不改**；现网 b05 的 23 枚 exercise 行零污染属**巧合**（恰全落在被现有过滤排除的档位），落闸后才成为防线 |
 
 ## 现网取证（2026-11-06 只读，零改码零写库）
 

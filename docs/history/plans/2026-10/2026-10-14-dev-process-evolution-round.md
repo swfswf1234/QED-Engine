@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：B
 最后更新：2026-10-18
-关联 ADR：`../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md`（本轮三项裁决的决策记录）、`../../../adr/0019-runtime-artifact-placement-and-no-long-term-backups.md`（备份临时制、验收即清）、`../../../adr/0023-todo-row-carries-scope-and-criteria.md`（判据正本在行、过程落壳）、`../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md`（demo 门不新设轮次）
+关联 ADR：`../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md`（本轮三项裁决的决策记录）、`../../adr/v1.1/0019-runtime-artifact-placement-and-no-long-term-backups.md`（备份临时制、验收即清）、`../../../adr/0023-todo-row-carries-scope-and-criteria.md`（判据正本在行、过程落壳）、`../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md`（demo 门不新设轮次）
 关联设计：`../../../architecture/database-design.md`（「迁移」节＝重建档位唯一事实源，W2 待落笔）、`../../../standards/task-lifecycle.md`（「计划准入与分拆」节＝demo 门正文，W3 待落笔）、`../../../standards/code-standards.md`（「允许与禁止清单」＝范围锁死禁止项，W4 待落笔）、`../../../guides/development.md`（六步表第 4 步人类决策点，W3 待落笔）
 关联 Tracker：docs/trackers/todo.md（REQ-112 登记，普通任务轮节；ARCH-035 壳登记表 W21 条目指向本壳）
 归档判定：Retain（承载三项流程裁决的执行记录与移交单，收口后归档 history/plans/）
@@ -63,7 +63,7 @@ Tracker 窗口改其技能与私有表文档（只出移交单）；demo 门不�
   （提案 1 判据由版本号改数据可再生性分档；提案 3 不独立成条、熔进 demo 门），用户同日
   拍板三项裁决（原文见「前置条件」1），并追加两处修正：备份临时制（用后确认即全清不留
   残留）、测试库与 LLM 调用账免备份。
-- 2026-10-14：W1 执行完毕——ADR 0024 立档（`docs/adr/0024-preschema-rebuild-tiers-and-demo-gate.md`，
+- 2026-10-14：W1 执行完毕——ADR 0024 立档（`docs/history/adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md`，
   含三项决定、两条排除方案、档位误判缓解）；adr/index.md 登记 0024 行、下一个可用编号改
   0025、最后更新改 2026-10-14（Python 字面替换三处锚点各 1 命中，CRLF 保持）；本壳建立；
   todo.md REQ-112 行与普通任务轮节登记、ARCH-035 壳登记表 W21 条目同批（见该壳）。
@@ -75,7 +75,7 @@ Tracker 窗口改其技能与私有表文档（只出移交单）；demo 门不�
 - 2026-10-15：本轮收口后用户追加两处小订正（保持现状，不新增 MCP/SKILL）——① `qed-intake`「2. 定级」节补 prior-art 指针（用户说不清形态时用 WebSearch / WebFetch / browser-use 挖 GitHub 成熟项目作借鉴，产出＝设计提案交用户裁决、不直接落码，遵 ADR 0024 范围锁死）；② `AGENTS.md`「Qoder 侧工具层」行订正原「GitHub MCP 配在 user 全局」的过期断言为本会话实测事实（GitHub MCP 未接入、`gh` CLI 未安装、全局配置不可读未核实，故不作可用品依赖，探索以 WebSearch / WebFetch / browser-use 为可用品）。`tmp/req112_ptr_and_agents.py` 两处字面替换各 1 命中（AGENTS CRLF、SKILL LF 保持）；契约门禁复跑 `pytest tests/contract` **82 passed**（此前 2 枚并行壳红已复绿）。
 
 - 2026-10-18：**人工验收通过并收口（用户当令「验收通过，收尾并归档壳」）**——逐条对照 todo `REQ-112`
-  行 S1~S6 复验：S1=`docs/adr/0024-preschema-rebuild-tiers-and-demo-gate.md` 实存且
+  行 S1~S6 复验：S1=`docs/history/adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md` 实存且
   `adr/index.md` 第 29 行登记 Accepted；S2=`database-design.md` §7.3 四档表齐备（自由重建档／
   有外部写方例外档／备份确认档／生产红线）＋备份临时制＋误判缓解，本轮 REQ-092 的 §7.9 直接挂在
   其下成文，等于该档位在实操中被复用一次；S3=`task-lifecycle.md`:125 demo 门条、

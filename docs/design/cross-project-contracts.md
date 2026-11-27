@@ -2,11 +2,11 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-03
+最后更新：2026-11-27
 确认状态：已确认
 关联代码：子项目各自仓库（`Axiom-Flow/`、`QED-Tracker/`）、`backend/qed_engine/clients/tracker_client.py`（8901 客户端实现）
 关联测试：`tests/test_api.py`、`tests/test_config.py`、`tests/test_tracker_client.py`、`tests/test_web.py`；子项目各自契约测试
-关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0003](../history/adr/v0.1/0003-shared-qed-database-independence.md)、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0009](../history/adr/v0.1/0009-shared-qed-tables.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)、[ADR 0017](../adr/0017-design-doc-structure-contract.md)
+关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0003](../history/adr/v0.1/0003-shared-qed-database-independence.md)、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0009](../history/adr/v0.1/0009-shared-qed-tables.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)、[ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md)
 
 ## 1. 定位与目标
 
@@ -19,7 +19,7 @@
 **分工铁律**（用户裁决 2026-09-24）：根仓库管总指引与全链路（本文件 +
 [四服务架构与边界](../architecture/four-service-architecture.md)），子仓库管细节
 （API 端点形状、表结构、内部设计）。本文件对 8901/8902 只登记**能力面与消费语义**，
-不维护端点表（§5/§6，按 [ADR 0017](../adr/0017-design-doc-structure-contract.md)
+不维护端点表（§5/§6，按 [ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md)
 事实源唯一铁律执行）。
 
 **成功标准**：按 §9 矩阵，每个服务可独立启动跑通自身职责（单项目态），四个服务合并后
@@ -58,41 +58,37 @@
 | QED-Engine 统一 CLI → 子项目 | 已落地：`qed tracker` 直连 8901（运维工具，保持直连） | HTTP 调用 8901/8902；地址默认 localhost 端口，可配置 |
 | 8903 前端 → 子项目 | **已重构（ADR 0007）**：前端只连 8900，数据域/服务域由 8900 适配 8901/8902 | 冻结（前端唯一入口 8900） |
 | QED-Engine 配置中心 → 子项目 | 子项目直读根 `.env`（`load-env.ps1` 映射层已于 2026-08-17 退役） | 冻结（子项目直读 `QED_*` 变量） |
-| 三个项目 → MySQL | 三服务同钉测试库 `qed_test`（用户裁决 2026-10-17：并库后单一工作库；业务库 `qed` 同期完成结构对齐与关键数据回灌，随时可承接，窗口证据见 [REQ-118 壳](../history/plans/2026-10/2026-10-15-shared-tables-field-freeze.md)） | 冻结：统一 MySQL 8 `qed` 库，QED-Tracker `qt_*`、Axiom-Flow `af_*`、共享元数据 `qed_*`（只读），`QED_DB_*` 唯一事实源；测试库 `qed_test` 隔离真实数据（遗留库已收敛清零） |
+| 三个项目 → MySQL | 三服务同钉测试库 `qed_test`（用户裁决 2026-10-17：并库后单一工作库；业务库 `qed` 同期完成结构对齐与关键数据回灌，随时可承接，窗口证据见 [REQ-118 壳](../history/plans/2026-10/2026-10-15-shared-tables-field-freeze.md)） | 冻结：统一 MySQL 8 `qed` 库，Tracker `qt_*`、AF `af_*` 与共享 `qed_*` 按数据库总设计的分表写权访问，`QED_DB_*` 唯一事实源；测试库 `qed_test` 隔离真实数据（遗留库已收敛清零） |
 | QED-Tracker → 资源登记 | 单资源 JSON `meta/resources/` + MySQL 知识层次五表登记（`qed_domain`/`qed_course` 共享 + `qt_knowledge`/`qt_books`/`qt_sources` 私有，QED-031；表结构见 QED-Tracker `docs/architecture/database-private-tables.md` 与 `database-shared-tables.md`） | **元数据默认存数据库**（meta/ JSON 退役，DB 为唯一事实源）；dataset/ 只管理数据资料文件 |
 
 ## 4. 统一数据库（MySQL 8，qed 库）
 
 三个项目共用同一 MySQL 8 `qed` 库实例（[ADR 0003](../history/adr/v0.1/0003-shared-qed-database-independence.md)，
-表命名空间隔离，属独立性铁律的明确例外）。`qed_*` 共享前缀表族（`qed_domain`/`qed_course`
-课程体系元数据，[ADR 0009](../history/adr/v0.1/0009-shared-qed-tables.md)）所有权
-QED-Tracker（建表维护），其他项目**只读不写**；共享表不复制 JSON。
-表命名空间、表清单、关键字段、迁移与敏感字段规则见[数据库设计](../architecture/database-design.md)；
+表命名空间隔离，属独立性铁律的明确例外）。结构所有权与业务写权分开判定：`qed_domain`／
+`qed_course` 归 QED-Engine，Tracker 受托建表，8900 在线优先经 8901、明确白名单可离线直写；
+`qed_knowledge_point` 由 8900 直接读写，AF 仅按显式 `chapter_kp_id` 窄写课程级 outline；
+`qed_llm_calls` 生产账归 8900，8901 local 可直写，AF 本地写器仅隔离测试与历史兼容。
+共享表不复制 JSON。表命名空间、表清单、关键字段、迁移与敏感字段规则见[数据库设计](../architecture/database-design.md)；
 凭据与库名唯一事实源为根 `.env` 的 `QED_DB_*`（见
 [project-configuration.md](project-configuration.md)），密码绝不下发到任何接口响应。
 
-`qed_*` 共享表 **schema 变更顺序**：所有权方（QED-Tracker）迁移先行发布，同时按 §10 破坏性
-变更流程经请求流通知消费方（Axiom-Flow / 8900 只读侧），消费方代码回归在同窗收口前完成；
-消费方不得先于所有权方依赖未发布的列。
+`qed_*` 共享表 **schema 变更顺序**：先改根侧数据库总设计与接口契约，再由该表所有权方执行
+迁移并通知业务写方与消费方。两表课程主数据由 Tracker 受托落地；知识点主表与调用账由根侧
+落地。消费方不得先于所有权方依赖未发布的列，跨项目影响按 §10 流程登记。
 
-**根所属共享表的加列口径（2026-10-21 v1.0 定档；三列已于 2026-10-22 在工作库 `qed_test` 落地，生产 `qed` 属人工窗口）**：`qed_knowledge_point` 的所有权方是
-根侧（结构由根定义、8900 是唯一写者），故加 `aliases`／`narrative_ref`／`angles` 三列按 R3 走
-「先改根总纲与接口契约 → **通知**两项目消费方」即可，**不发跨项目请求函**——三列对 8901/8902 是
-追加式变更且两者对本表只读、不消费这三列，零破坏。仅当对方 ORM 做全列映射而需随步时，才在通知里
-附一个转告窗口。逐列形状与「为什么是列不是 `meta`」的论证正本在
+**根所属共享表的加列与写权口径**：`qed_knowledge_point` 的结构所有权与通用读写权归根侧，
+QED-Tracker 只读；AF 不获得通用写权，唯一例外是按显式 `chapter_kp_id` 更新既有课程级 outline 行的
+`summary`／`narrative_ref`／`meta`／`updated_at`（依据 AF
+[ADR 0020](../../Axiom-Flow/docs/adr/0020-shared-table-write-and-llm-accounting-boundary.md)）。
+书目层与课程层行均由根侧内部流程写入或更新，该例外不改变 8900 拉取提升、8902 不回写提升结果与
+`af_*` 表族边界。
+
+根侧新增列且对消费方为追加式、无需对方改码时，按 R3 走「先改根总纲与接口契约 → 通知消费方」，
+**不发跨项目请求函**；需要对方改码、删改字段或改变语义时，按 §10 走请求流程与双方同窗发布。
+逐列形状与「为什么是列而不是 `meta`」的论证正本在
 [database-design.md](../architecture/database-design.md) 五章该表小节，规则级判据在
-`docs/adr/0026-v1-root-table-family-freeze.md`。**与 §6 提升腿的衔接**：`narrative_ref` 存的是
-数据根相对路径全串（非单段文件名），正是为了 8902 离线时 8900 仍能自行解析——若改存单段名，
-根侧就得向对方问路径前缀，即破独立性铁律。
-
-**共享主表双平面加列通知（2026-11-12，REQ-165／ADR 0030）**：`qed_knowledge_point` 追加
-`plane VARCHAR(16) NOT NULL DEFAULT 'course'`（闭集 `book`／`course`）与索引
-`idx_kp_plane (course_id, plane, book_ref, node_kind)`，并把 `book_ref` 的注释改判为「书目层行身份键」。
-`qed_knowledge_point` 的所有权方仍是根侧、8900 是唯一写者，本变更对 8901／8902 是**追加式且二者对它
-只读**：两项目不读、不筛、不写这三处，零代码改动、零破坏，故按上述 R3 口径**通知即可、不发请求函**。
-已在工作库 `qed_test` 落地（27 列；存量 333 行按列默认全落 `course`），生产 `qed` 同一 DDL 属人工红线窗。
-书目层（`book`）由 8900 提升腿逐本写入、课程层（`course`）由合并梳理／标准答案写入，两平面均为
-根侧内部读面，不改变 8902「不直写共享表、不回写提升结果」的边界。
+[ADR 0026](../adr/0026-v1-root-table-family-freeze.md)。`narrative_ref` 使用数据根相对路径全串而非单段文件名，
+使 8902 离线时 8900 仍可自行解析，不依赖对方提供路径前缀。
 
 **跨项目请求登记**（本节只登记编号与去处，判据正本在台账行与其承载壳）：`REQ-119` →
 QED-Tracker，`qed_domain`／`qed_course` 两表形状定档承接（R1~R6）于 **2026-10-23 以 `Partial` 收口**，
@@ -110,8 +106,8 @@ R5 其文档自陈 Alembic 位置与生产库实存不符请更正），承载�
 R3 逐列形状与净新增两枚知识点表准入（并入原 `REQ-133` R2／R3／R5／R6、`REQ-135` R3／R4）、R4 书级三列自洽与两库分叉归一
 （原 `REQ-123` R1／R2）、R5 `af_parse_jobs` 保留窗与生效指针不可裁剪不变量（原 `REQ-129`）；承载壳见
 [2026-10-21-af-family-rebuild-consolidated-request.md](../history/plans/2026-10/2026-10-21-af-family-rebuild-consolidated-request.md)
-（**登记口径 2026-10-21 复核**：对方台账已自成承接——其 `docs/trackers/todo.md` 的 PLAN-024 行自陈「**请求接收（QED-Engine 根仓库 REQ-136，并入 REQ-123／REQ-129）**」，其 `todo.md:33` 的 `REQ-123` 与 `todo.md:45` 的 `REQ-129` 两枚入站行已改指 `REQ-136`，故本段原「待发函、对方台账尚无承接行」与下句「待发函窗改指」两处口径**已被对方台账现状超越**；本会话只登记这一观察，`REQ-136` 的关闭判据仍以其逐条回执为准，其 R1~R5 状态列一字未改，改判归该行会话；**2026-10-24 该枚综合请求以 `Achieved` 收口**＝对方 2026-10-23 自关其 PLAN-024（采**档 B 整族重建并已执行**，2026-10-22 落库，`af_*` 定档四张、head `20261022_0001`、旧三表两库零存活），R3 净新增形状**经对方改判**为 `af_operations`＋`af_kp`（非本案原提的两枚窄表）、R4 的「ingest 复位归零」经其裁决⑳ **裁撤不跟踪**，根侧六处总纲随步＋两库只读探针复算，S1「六项对接信息」经用户裁为**等价达成**，逐条对照见归档壳「关闭与归档」节与 [completed.md](../trackers/completed.md) 的 REQ-136 行），**逐列形状正本已移交对方** [AF PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md)（`af_*` 四张：`af_books` 零改列／`af_operations` 事件明细／`af_pages` 结果索引／`af_kp` 知识点单表 23 列（**原记 21 列＝事实错**，2026-10-24 两库只读探针复算更正，归 [REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md) 第 7 条在案观察），其上游设计稿 [REQ-134](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md) 于 **2026-10-21 退为指针**（R-1~R-7 七枚裁决点全部有答案，根侧承接面＝只读导出端点 + 共享主表提升腿）；
-`REQ-123`／`REQ-133`／`REQ-135` 三枚原请求稿壳按 ADR 0021 第 5 条**归并不删壳**移
+（**登记口径 2026-10-21 复核**：对方台账已自成承接——其 `docs/trackers/todo.md` 的 PLAN-024 行自陈「**请求接收（QED-Engine 根仓库 REQ-136，并入 REQ-123／REQ-129）**」，其 `todo.md:33` 的 `REQ-123` 与 `todo.md:45` 的 `REQ-129` 两枚入站行已改指 `REQ-136`，故本段原「待发函、对方台账尚无承接行」与下句「待发函窗改指」两处口径**已被对方台账现状超越**；本会话只登记这一观察，`REQ-136` 的关闭判据仍以其逐条回执为准，其 R1~R5 状态列一字未改，改判归该行会话；**2026-10-24 该枚综合请求以 `Achieved` 收口**＝对方 2026-10-23 自关其 PLAN-024（采**档 B 整族重建并已执行**，2026-10-22 落库，`af_*` 定档四张、head `20261022_0001`、旧三表两库零存活），R3 净新增形状**经对方改判**为 `af_operations`＋`af_kp`（非本案原提的两枚窄表）、R4 的「ingest 复位归零」经其裁决⑳ **裁撤不跟踪**，根侧六处总纲随步＋两库只读探针复算，S1「六项对接信息」经用户裁为**等价达成**，逐条对照见归档壳「关闭与归档」节与 [completed.md](../trackers/completed.md) 的 REQ-136 行），**逐列形状正本现归根侧数据库总设计** [database-design.md](../architecture/database-design.md)；[AF PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md) 仅留迁移与历史实现证据（`af_*` 四张：`af_books` 零改列／`af_operations` 事件明细／`af_pages` 结果索引／`af_kp` 知识点单表 23 列（**原记 21 列＝事实错**，2026-10-24 两库只读探针复算更正，归 [REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md) 第 7 条在案观察），其上游设计稿 [REQ-134](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md) 于 **2026-10-21 退为指针**（R-1~R-7 七枚裁决点全部有答案，根侧承接面＝只读导出端点 + 共享主表提升腿）；
+`REQ-123`／`REQ-133`／`REQ-135` 三枚原请求稿壳按 ADR 0038 的**归并不删壳**规则移
 [`history/plans/2026-10/`](../history/plans/2026-10/2026-10-17-af-books-parse-status-request.md) 并置 `状态：Superseded`
 （`REQ-129` 原无独立壳，承载在 [普通任务轮壳 W5](../plans/2026-09-29-ordinary-tasks-round.md)），逐条映射写在
 [completed.md](../trackers/completed.md) 四行；对方台账的两枚入站承接行（其 `todo.md:33` 的 `REQ-123`、其 `todo.md:45` 的
@@ -121,7 +117,7 @@ R3 逐列形状与净新增两枚知识点表准入（并入原 `REQ-133` R2／R
 以全表 `payload.downloads` 派生论文去重集，按行裁剪即误删去重记忆）；同批的 `REQ-129`（`af_parse_jobs` 保留期）**不随取消**，
 已并入上条 `REQ-136` R5；落点见 [普通任务轮壳 W5](../plans/2026-09-29-ordinary-tasks-round.md)；
 `REQ-139` → Axiom-Flow 的**知识点梳理模块三面承接请求**（甲・条文面 A1~A6／乙・写者与通路面 B1~B4＝其 PLAN-024 的 W10
-实现批、**2026-10-23 起由对方自立的 PLAN-025〔其 [2026-10-23-kp-curation-implementation.md](../../Axiom-Flow/docs/plans/2026-10-23-kp-curation-implementation.md)〕承接其 W10**／丙・端点面 C1~C8 含批量取页）于 **2026-10-23 发函**，承载壳见
+实现批、**2026-10-23 起由对方自立的 PLAN-025〔其 [2026-10-23-kp-curation-implementation.md](../../Axiom-Flow/docs/history/plans/2026-11/2026-10-23-kp-curation-implementation.md)〕承接其 W10**／丙・端点面 C1~C8 含批量取页）于 **2026-10-23 发函**，承载壳见
 [2026-10-23-kp-review-af-request.md](../history/plans/2026-11/2026-10-23-kp-review-af-request.md)，判据正本＝其上游核查轮
 [REQ-138 壳](../history/plans/2026-11/2026-10-23-admin-render-and-kp-review-workspace.md) 的梳理稿三段与本函工作项表；三面**全部零 ALTER、
 零新迁移**——发函时曾按条件项 X1 登记「章→页区间加列」，根侧 Q4 已裁为**甲案**（由该节全部 point 行
@@ -251,7 +247,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
   | 入库与解析 | ingest＝渲染页图（元数据落 af_books，不调模型），**分钟级同步长请求**（超时分层见 §11）；解析任务 202 提交 + 轮询（`queued/running/completed/failed`，progress `{parsed,total,error}`）——解析本身已是后台任务范式 | Axiom-Flow `api.md`；`api-contracts.md` §④；parsing-flow.md §4 |
   | 产物与对照 | 页级 blocks/markdown/原页图读取；manifest 产物清单（路径/大小/哈希）；源 PDF 由 8900 本地端点从数据根取（不经 8902） | `api-contracts.md` §④；parsing-flow.md §5/§7 |
   | 人工编辑落库 | 块级编辑记录（EditRecord）与判定写入；8900 `/review` 门面为过渡兼容，新消费面一律走 edit 契约 | `api-contracts.md` §④ |
-  | 知识点梳理工作区（**2026-10-21 定档，尚未落地**） | 梳理段正本整体归 8902：工作区与候选池＝单表 `af_kp`（层级 `parent_id`、关系 `links` JSON、机器位 `gen_status`／人工位 `confirmed` 分列、批次 `gen_batch`、长文只留 `narrative_ref` 指针）。根侧消费面**只有两件事**＝经 8900 透传读其**只读导出端点**（命名与形状归对方）＋把**在册**行单向提升进共享 `qed_knowledge_point`（幂等锚＝主表标量列 `from_detail_id` 存 `node_id`）；提升**范围判据**＝`gen_status != 'rejected'` ∧ `toc_role != 'reference'` ∧ 非习题行（REQ-144 裁乙，[ADR 0028](../adr/0028-exercise-out-of-kp-sequence.md) G3 加第三道行级闸）——**「只提升 `confirmed=1`」是本文旧表述，2026-11-02 起作废**：人工位 `af_kp.confirmed` 不作为提升的准入条件，而是**随提升镜像进主表新列 `confirm_state`**（1→`confirmed`、0→`unconfirmed`，只升不降；[ADR 0027](../adr/0027-kp-human-confirm-column.md) D2③／D8）；**提升时的列映射（2026-10-21 v1.0 定档）**＝对方别名列表 → 主表 `aliases`、对方多角度叙述 → 主表 `angles`（`angle` 闭集复用根侧既有六词 `summary`／`explanation`／`definition`／`theorem`／`proof`／`example`，对方若给闭集外词即拒收并记偏差，不静默改写）、对方长文指针 → 主表 `narrative_ref`；**两侧指针形态刻意不同**＝对方存 `<book_dir>/kp/<node_id>.md` 的**单段文件名**（其 KA-20），根侧存**数据根相对路径全串**，提升腿负责补前缀，理由是 8900 须在 8902 离线时自行解析该指针（独立性铁律）；8902 **不直写共享表**、**不回写提升结果**，根侧**不直写 `af_*`**；AF 离线时学习与练习三链照常（独立性铁律，只梳理屏不可用） | Axiom-Flow [PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md)（逐列与提升通路正本）；根侧承接面 [REQ-134](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md)（已退指针）与 [REQ-132 壳 W5](../history/plans/2026-10/2026-10-21-qe-family-rename-and-refactor.md) |
+  | 知识点梳理工作区（**2026-10-21 定档，尚未落地**） | 梳理段正本整体归 8902：工作区与候选池＝单表 `af_kp`（层级 `parent_id`、关系 `links` JSON、机器位 `gen_status`／人工位 `confirmed` 分列、批次 `gen_batch`、长文只留 `narrative_ref` 指针）。根侧消费面包括经 8900 透传读其**只读导出端点**（命名与形状归对方）＋把**在册**行单向提升进共享 `qed_knowledge_point`（幂等锚＝主表标量列 `from_detail_id` 存 `node_id`）；提升**范围判据**＝`gen_status != 'rejected'` ∧ `toc_role != 'reference'` ∧ 非习题行（REQ-144 裁乙，[ADR 0028](../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md) G3 加第三道行级闸）——**「只提升 `confirmed=1`」是本文旧表述，2026-11-02 起作废**：人工位 `af_kp.confirmed` 不作为提升的准入条件，而是**随提升镜像进主表新列 `confirm_state`**（1→`confirmed`、0→`unconfirmed`，只升不降；[ADR 0027](../adr/0027-kp-human-confirm-column.md) D2③／D8）；**提升时的列映射（2026-10-21 v1.0 定档）**＝对方别名列表 → 主表 `aliases`、对方多角度叙述 → 主表 `angles`（`angle` 闭集复用根侧既有六词 `summary`／`explanation`／`definition`／`theorem`／`proof`／`example`，对方若给闭集外词即拒收并记偏差，不静默改写）、对方长文指针 → 主表 `narrative_ref`；**两侧指针形态刻意不同**＝对方存 `<book_dir>/kp/<node_id>.md` 的**单段文件名**（其 KA-20），根侧存**数据根相对路径全串**，提升腿负责补前缀，理由是 8900 须在 8902 离线时自行解析该指针（独立性铁律）；8902 **不回写提升结果**；除按显式 `chapter_kp_id` 的课程级 outline 窄写外，**不直写共享表**；根侧**不直写 `af_*`**；AF 离线时学习与练习三链照常（独立性铁律，只梳理屏不可用） | Axiom-Flow [PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md)（逐列与提升通路正本）；根侧承接面 [REQ-134](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md)（已退指针）与 [REQ-132 壳 W5](../history/plans/2026-10/2026-10-21-qe-family-rename-and-refactor.md) |
   | 预留面 | 版本列表/回滚、chunks（RAG 切片预留）、书目 PATCH/DELETE——8902 侧已实现，8900 透传与前端消费未排期 | `api-contracts.md` §④「规划契约」 |
 
 - **梳理批次的 `stage` 三值与读面派生区间（2026-10-29，8902 已实现、8900 零改码转发）**：`stage∈{full, outline, content}`
@@ -269,14 +265,16 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
   5-310 一类巨区间，均属该推法的缺陷；③ `stage='content'` 的产出形状按基本版本收窄＝只写节级 `summary`、**不再建
   `node_kind='point'` 行**（存量点行已由需求方签认删除 213 条，备份留根仓 `tmp/kp-run/`），章级总结改为「章基本介绍＋
   其下各节总结」一次调用并同时产出章导读，写腿仍走既有 `summary` 列与 `narrative` 写腿。两侧零新端点、零 DDL。
-- **习题的两级闸（2026-11-02，[ADR 0028](../adr/0028-exercise-out-of-kp-sequence.md)）**：「知识点序列」＝共享
+- **习题的两级闸（2026-11-02，[ADR 0028](../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md)）**：「知识点序列」＝共享
   `qed_knowledge_point` 的 outline／point 行及由它们渲染的一切读面，**其中永不含习题行**。关口①＝上条 ① 的
   `node_type=exercise` 派生键自该日起被根侧提升腿消费（不再只作梳理屏的标签语言），**对方侧零改码、根侧零新增请求**；
   关口②＝根侧写共享表前的第三道行级过滤 `node_type != 'exercise'`（该键缺席时回落 `toc_kind != 'exercise'`），
   排除数进提升响应 `excluded.exercise`。整本习题集另由共享 `qt_books.roles` 判据在同步腿入口挡下（REQ-144 T5）——
   **整本闸与行级闸缺一不可**，同一判据在两种粒度上各自成立。根侧对本键的依赖是**语义稳定**：改名或挪列即静默失效，
-  两侧守护须各自钉住主判据与回落判据两条路径。习题的承载位＝`af_kp` 结构面（`node_type=exercise`）＋练习面的
-  页区间与答案配对（REQ-146），与知识点序列在库内不同表、不同语义。
+  两侧守护须各自钉住主判据与回落判据两条路径。习题的梳理承载位＝`af_kp` 结构面（`node_type=exercise`）
+  ＋练习面的页区间与答案配对（REQ-146）。REQ-168 起，AF 确认习题后回调 8900
+  `POST /learn/courses/{course_id}/exercises/sync`，把完整题包按 `source_ref.node_id` 幂等同步进根私有
+  `qe_question`；练习域以该表为承载，与知识点序列不同表、不同语义。
 
 
 - **课程级章总结与导读生成腿（2026-11-10 定档，尚未落地；请求行 REQ-163，AF 承接 PLAN-034）**：合并梳理后的

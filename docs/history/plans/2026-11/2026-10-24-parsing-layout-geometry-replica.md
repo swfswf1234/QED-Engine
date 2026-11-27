@@ -4,9 +4,9 @@
 任务类型：B
 最后更新：2026-11-14
 关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归 Axiom-Flow、渲染归根侧）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）
 关联设计：[parsing-ui.md](../../../design/frontend/parsing-ui.md)（§9／§9.1 现正本＝「版式＝重排版、不是原页复刻」，本壳为其**改判稿**，评审通过后迁入正本）、
 [frontend-overview.md](../../../design/frontend/frontend-overview.md)、
 [REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md)（W8／DEFECT-023 为本壳的缺陷来源与取证正文，本壳不重复现象判据）、
@@ -18,7 +18,7 @@
 归档判定：Retain（本壳承载「已确认契约的反向改判」全过程——现契约条文、改判理由、几何判据阈值的现场标定证据与四个待裁点；
 实施结论晋升正本后仍需以本壳对账「忽略解析误判」这一范围锁死与波及面处置）
 
-> **轮次归属（2026-10-24 用户裁定的四段收口顺序，正文见 [主链壳](../../../plans/2026-09-22-learning-design-mainline.md)「轮次收口顺序」节）**＝
+> **轮次归属（2026-10-24 用户裁定的四段收口顺序，正文见 [主链壳](2026-09-22-learning-design-mainline.md)「轮次收口顺序」节）**＝
 > 本行是 **① 知识点梳理段的版式前置腿**：与 [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md) 的先后取决于该壳 **T2**，
 > **T2 已于 2026-10-25 用户裁甲** ⇒ 本壳先落地、其 demo 门的中栏段排其后。本壳自身的 Q1~Q4 四枚待裁点**仍未裁、保持待定**。
 > **前置位随 2026-10-25 放行批改判（用户＝「先做一版前端，需要后端配合但后端没做的先置灰」）**＝梳理屏中栏**直接消费 `BlockList.tsx` 的版式分支**，
@@ -58,7 +58,7 @@
 1. 真书取证面已具备＝b07《数学分析习题集》全本 439/439 生效版在位（REQ-138 壳 2026-10-24 行）、b05《数学分析原理》317/317 在位，两本可作阈值交叉标定。
 2. 产物字段可用性已探明＝盘上 `.blocks.json` 仅 `type／bbox／index／order／text／level／latex／display／confidence／html／path／caption／items` 十三字段，几何信息齐、字号与行结构缺（REQ-138 壳 W8 取证）。
 3. 本轮只动前端与设计正本，不触数据根、不触子仓库工作区。
-4. 8903 为已构建产物托管，浏览器实测前须 `npm run build`（见 [local-dev.md](../../../standards/local-dev.md)）。
+4. 8903 为已构建产物托管，浏览器实测前须 `npm run build`（见 [local-dev.md](../../../guides/local-dev.md)）。
 
 ## 改判设计稿（待评审，评审通过后迁入 `design/frontend/parsing-ui.md`）
 

@@ -83,7 +83,10 @@ def test_root_test_files_are_the_config_center_suite():
 
 def test_pytest_uses_strict_markers_and_importlib():
     content = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'addopts = "--strict-markers --import-mode=importlib"' in content
+    match = re.search(r'^addopts\s*=\s*"([^"]+)"', content, re.MULTILINE)
+    assert match, "pyproject.toml 缺少 addopts"
+    flags = set(match.group(1).split())
+    assert {"--strict-markers", "--import-mode=importlib"} <= flags
 
 
 def test_contract_tests_reference_a_governing_standard():

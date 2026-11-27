@@ -18,8 +18,8 @@ STANDARD = ROOT / "docs" / "standards" / "storage-conventions.md"
 DATASET_DESIGN = ROOT / "docs" / "design" / "dataset-conventions.md"
 DOC_GOVERNANCE = ROOT / "docs" / "standards" / "doc-governance.md"
 GITIGNORE = ROOT / ".gitignore"
-ADR_0018 = ROOT / "docs" / "adr" / "0018-data-root-whitelist-and-meta-json-ban.md"
-ADR_0019 = ROOT / "docs" / "adr" / "0019-runtime-artifact-placement-and-no-long-term-backups.md"
+ADR_0018 = ROOT / "docs" / "history" / "adr" / "v1.1" / "0018-data-root-whitelist-and-meta-json-ban.md"
+ADR_0019 = ROOT / "docs" / "history" / "adr" / "v1.1" / "0019-runtime-artifact-placement-and-no-long-term-backups.md"
 
 CORE_RULES = (
     "QED_DATA_ROOT",

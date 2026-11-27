@@ -46,9 +46,9 @@ guides/development.md 只有环境与门禁没有工作流程；2026-09-09 会�
 
 ## 关联
 
-- 标准：[文档治理规范](../standards/doc-governance.md)（变更分级节、分类表 AGENTS/guides/plans 行）、
-  [任务生命周期](../standards/task-lifecycle.md)（缺陷处理节）
-- 指南：[开发指南·AI 开发工作流程](../guides/development.md)
-- 台账：[设计类小修与 bug 修复台账](../plans/design-bugfix-log.md)
+- 标准：[文档治理规范](../../../standards/doc-governance.md)（变更分级节、分类表 AGENTS/guides/plans 行）、
+  [任务生命周期](../../../standards/task-lifecycle.md)（缺陷处理节）
+- 指南：[开发指南·AI 开发工作流程](../../../guides/development.md)
+- 台账：[设计类小修与 bug 修复台账](../../../plans/design-bugfix-log.md)
 - 任务：REQ-069（todo 镜像）、REQ-062 体系优化阶段④
 - 判例：`docs/superpowers/` 违规目录（2026-09-09 创建，2026-09-10 经用户确认删除）

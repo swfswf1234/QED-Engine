@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：Implemented
-最后更新：2026-11-03
+最后更新：2026-11-27
 确认状态：已确认
 维护位置：`docs/architecture/code-map.md`
 关联代码：受管模块清单
@@ -27,6 +27,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `backend/qed_engine/api/main.py` | 后端 API 入口（三域组装） | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 组装控制域与数据域路由，CORS 8900-8903，state 注入；配置五端点已拆至 control.py。 |
 | `backend/qed_engine/api/control.py` | 控制域路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py`、`tests/test_log_viewer.py`、`tests/test_monitor.py`、`tests/test_self_restart.py`、`tests/test_llm_endpoints.py` | /services 端点族 + 配置五端点 + 监控诊断路由 + /models 槽位端点族（PLAN-046 v3：GET 五字段卡数据源 + select 写 source/runtime/active + 按槽位来源 409）+ /llm 网关端点。 |
+| `backend/qed_engine/api/retrieval.py` | 共享定义检索路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_retrieval.py` | `/api/v1/retrieval/definitions` 独立路由；请求校验与响应模型由检索服务提供，不导入生产 main 即可测试。 |
 | `backend/qed_engine/api/schemas.py` | API 请求与响应模型 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 健康、模型路由、密钥布尔状态、数据库状态与 LLM 可达性；SlotStatus（v3 五字段卡：source/channel/description/availability + 三下拉）、ModelSelectRequest（source/runtime/model）。 |
 | `backend/qed_engine/api/tracker.py` | 数据域·QED-Tracker 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | catalogs/tasks/三表/论文面契约归 8900，内部经 tracker_client.py 适配 8901。 |
 | `backend/qed_engine/api/explore.py` | 数据域·探索会话路由 | Current | `docs/design/downloads-flow.md` | `tests/test_explore_sessions.py` | /explore-sessions 五端点，取代旧 explore-runs 透传。 |
@@ -42,6 +43,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `backend/qed_engine/services/service_manager.py` | 服务控制能力层 | Current | `docs/design/service-hosting.md` | `tests/test_api.py`、`tests/test_self_restart.py`、`tests/test_log_viewer.py` | 注册表/HTTP 探测/Popen 启动/优雅停止/自身重启；`unit_log_path` 解析单元日志实际写入点（脚本托管＝`<workdir>/logs/qed-<name>-serve.log`，ADR 0019）。 |
 | `backend/qed_engine/services/log_viewer.py` | 服务日志查看能力 | Current | `docs/architecture/api-contracts.md` | `tests/test_log_viewer.py` | 白名单 tail/keyword；未知服务 LogError→404；路径经 `service_manager.unit_log_path`（不按命名猜测），文件缺失返回空行。 |
+| `backend/qed_engine/services/retrieval.py` | 共享可信术语定义检索 | Current | `docs/architecture/api-contracts.md` | `tests/test_retrieval.py` | 固定 Wikipedia/Stanford 来源、有界可取消 HTTPS、证据聚合、正负缓存与摘录预算；不调用模型、不写数据库。 |
 | `backend/qed_engine/services/monitor.py` | 组件监控探测 | Current | `docs/architecture/api-contracts.md` | `tests/test_monitor.py` | GPU + 槽位泛化探测（probe_slot：text 探 `QED_MODEL_URL` / vision 探 `QED_OCR_MODEL_URL`（5002）；qwen/mineru 旧函数保留别名）；尽力报告不抛 5xx。 |
 
 ### 服务层·数据域
@@ -52,7 +54,7 @@
 | `backend/qed_engine/services/shared_tables.py` | 共享表 exploration_stage 直读写层 | Current | `docs/design/downloads-flow.md` | `tests/test_explore_sessions.py` | 领域/课程 stage 状态流转（8901 在线优先、不可达时降级直写）；`_require_stage` 按表分档校验取值（领域 6 态／课程 5 态，越界抛 `ValueError`）；QED_DB_PASSWORD 未配置时静默跳过。 |
 | `backend/qed_engine/services/learn/base.py` | 学习域存储基座（`qe_learning` 单表 DDL+异常+源指纹+MySQL 存储） | Current | `docs/architecture/database-design.md` | `tests/test_learn.py` | `qe_learning` 幂等建表 SQL（v1.0 三张化：单表继承，course 行承载选课与 `config.kp_path` 学习路径、kp 行承载终态与质性门；唯一键 `uq_learning_target (owner, target_kind, target_id)`）与 NotFound/Conflict 异常映射；`MySQLLearnStore`＝MySQL 实现，接口与内存实现同形（公开方法签名由 parity 测试守护），由首个 /learn 课程请求懒挂载（`LEARN_MOUNT_RETRY_SECONDS` 短窗重试，判例 DEFECT-009）。主链 M-3：质性判定四列随 `ensure_tables` 按 information_schema 幂等补列；`progress_rows`（门读入面）与 `assess_qualitative`（判定落笔）与 `set_progress` 各写各列互不覆盖。百分比、结课态、掌握分一律不落列（读时重算）；`qe_course_state`／`qe_unit`／`qe_unit_progress` 三表随 ADR 0026 D1/D2 退出。 |
 | `backend/qed_engine/services/learn/memory.py` | 学习域存储内存实现 | Current | `docs/architecture/database-design.md` | `tests/test_learn.py` | InMemoryLearnStore：`qe_learning` 单表接口的进程内实现（契约测试注入 + 生产存储未接入期降级），线程锁保护后台读写。同形承载 M-3 判定面（`progress_rows`/`assess_qualitative`）：勾选只并写终态位，不抹质性判定列。 |
-| `backend/qed_engine/services/learn/knowledge.py` | 学习域知识点主表存储（M5/M6 v2 层级化 + v1.0 三列） | Current | `docs/architecture/database-design.md` | `tests/test_learn_knowledge.py` | qed_knowledge_point（第四张共享表=在册知识点主数据，M6 v2 加 `node_kind`/`parent_kp_id`/`depth`/`book_ref`/`source_ref`，v1.0 加 `aliases`/`narrative_ref`/`angles`（ADR 0026 D5），REQ-148 加 `confirm_state`（ADR 0027 D1 三值闭集，`ensure_columns()` 幂等补列），唯一键 `(course_id, book_ref, norm_key)`）幂等建表、norm_key 规范化去重、星图计数只数 point 且按确认态分桶出 `total`／`confirmed` 两键（`counts_by_course`，ADR 0027 D4）、学习面读腿 `exclude_rejected`（D3：排除驳回、其余照画；同步腿保持 raw 才能镜像只升不降）、`flatten_outline` 前序展开（两级、PDF 页序溯源）、`replace_outline` 同名复用 kp_id、`patch_point` 归属移动与 `confirm_state` 人工置位（MySQLKnowledgeStore）。候选池 `qe_kp_detail` 与其五枚端点已随 D1/D10 退出，point 行产面平移为 `POST /learn/knowledge-points` 直登记；条级注解落 `angles` 数组追加。REQ-162 W0 加 `merge_key`／`merge_anchors`／`merge_sources` 纯函数与课程级 `upsert_outline`（章层命中即合、`book_ref` 停写停筛），`patch_point` 白名单扩 `type`（合并腿 modify 用）。 |
+| `backend/qed_engine/services/learn/knowledge.py` | 学习域知识点主表存储（outline/point 两级 + 书目/课程双平面，27 列） | Current | `docs/architecture/database-design.md` | `tests/test_learn_knowledge.py` | qed_knowledge_point（第四张共享表=在册知识点主数据，M6 v2 加 `node_kind`/`parent_kp_id`/`depth`/`book_ref`/`source_ref`，v1.0 加 `aliases`/`narrative_ref`/`angles`（ADR 0026 D5），REQ-148 加 `confirm_state`（ADR 0027 D1 三值闭集，`ensure_columns()` 幂等补列），REQ-165 加 `plane`，闭集 `book`/`course`；书目层以 `book_ref`＋`from_detail_id` 构成行身份，课程层 `book_ref` 写 NULL；普通索引为 `idx_kp_course_kind_norm`／`idx_kp_parent`／`idx_kp_course_kind`／`idx_kp_domain`／`idx_kp_plane`，无旧 `(course_id, book_ref, norm_key)` 唯一键）幂等建表、norm_key 规范化去重、星图计数只数 point 且按确认态分桶出 `total`／`confirmed` 两键（`counts_by_course`，ADR 0027 D4）、学习面读腿 `exclude_rejected`（D3：排除驳回、其余照画；同步腿保持 raw 才能镜像只升不降）、`flatten_outline` 前序展开（两级、PDF 页序溯源）、`replace_outline` 同名复用 kp_id、`patch_point` 归属移动与 `confirm_state` 人工置位（MySQLKnowledgeStore）。候选池 `qe_kp_detail` 与其五枚端点已随 D1/D10 退出，point 行产面平移为 `POST /learn/knowledge-points` 直登记；条级注解落 `angles` 数组追加。REQ-162 W0 加 `merge_key`／`merge_anchors`／`merge_sources` 纯函数与课程级 `upsert_outline`（章层命中即合、课程层 `book_ref` 停写停筛，书目层仍作身份键），`patch_point` 白名单扩 `type`（合并腿 modify 用）。 |
 | `backend/qed_engine/services/learn/knowledge_memory.py` | 知识点主表存储内存实现 | Current | `docs/architecture/database-design.md` | `tests/test_learn_knowledge.py` | InMemoryKnowledgeStore：与 MySQL 存储层**同形接口**（含 M6 v2 outline/point 层级、`node_kind` 过滤与 v1.0 `aliases`/`narrative_ref`/`angles` 三列），供契约测试注入（隔离铁律不写运行库）。候选池方法与未归档池读面随 D1 退出。REQ-162 同形补课程级 `upsert_outline` 与 `patch_point` 的 `type` 校验（闭集外 409）。 |
 | `backend/qed_engine/services/learn/merge.py` | 知识点合并梳理编排纯函数面（提案／校验／落笔） | Current | `docs/architecture/api-contracts.md` | `tests/test_learn_merge.py` | REQ-162 W3／W4：`parse_ops`（容忍 Markdown 围栏与前后噪声，闭集外行丢弃不计错）、`validate_ops`（未知 op/scope、缺 target、scope/type 不符、已确认目标、删除进自己或异类、父章不在册、空名/空改列均拒收并给中文理由；被驳回目标回 `noop`）、`propose`（经网关 `call_text(service=learn_kp_merge, task=merge, step=proposal)`，失败抛 `LearnConflict`）、`apply_ops`（章先点后逐条落笔：add 建行且机器新增落 `unconfirmed`，同提案新增章下的点按 `parent_name` 挂父；modify 白名单改列并把旧值并入 `meta.merge.prev`；delete 只并入目标（`aliases`／`anchors`／`sources` 转移，源行置 `rejected` 并留 `merged_into`／`prev_state`）或置 `rejected`，不物删；逐条隔离，一条失败只在回执记 `ok:false`）。不建表、不直连数据库；唯一外呼是 `propose` 经网关。 |
 | `backend/qed_engine/services/learn/annotations.py` | 学习面注解按需生成腿（取材 prompt＋成品清洗＋章级节流） | Current | `docs/design/llm-gateway.md` | `tests/test_learn.py` | REQ-117 W9／C18 的编排纯函数面：`PART_TARGETS` 用途×目标层闭集（章＝总结／学习要点，条＝总结／注解＝REQ-143 W5 放开点级总结）的 prompt 拼装与限长定档（取材按目标层定档＝章 6000 字／12 页、条 3000 字／6 页，`max_tokens` 随 `part`；三段背景＝课程介绍／教材介绍／该条既有介绍，缺位则整段不出现），`compose` 清洗（去 Markdown 围栏与行首编号、要点 6 条×160 字、总结 1000 字），`generate` 只经 `gateway.call_text(service=learn_annotation)` 一条通道且失败不抛异常（返回 ok/model_ref/reason 供端点转 502），`monotonic` 假钟接缝＋60s 章级节流键位（条级不去重）。不碰数据库、不发网络。 |
@@ -95,6 +97,7 @@
 | `tests/test_api.py` | 配置中心 API 契约测试 | Current | `docs/architecture/api-contracts.md` | — | 密钥值不泄露。 |
 | `tests/test_web.py` | 8903 前端契约测试 | Current | `docs/architecture/frontend-architecture.md` | — | serve_web.py + web-ui/src 源码契约。 |
 | `tests/test_log_viewer.py` | 日志查看契约测试 | Current | `docs/architecture/api-contracts.md` | — | 白名单/tail/keyword/越权/编码容错。 |
+| `tests/test_retrieval.py` | 共享定义检索契约测试 | Current | `docs/architecture/api-contracts.md` | — | 请求边界、来源证据、缺词聚合、缓存、预算、可取消超时与安全 HTTPS 传输。 |
 | `tests/test_monitor.py` | 组件监控契约测试 | Current | `docs/architecture/api-contracts.md` | — | GPU / 文字模型（QED_MODEL_URL）/ MinerU（5002）各分支。 |
 | `tests/test_self_restart.py` | 自身重启契约测试 | Current | `docs/architecture/api-contracts.md` | — | 延迟 spawn/失败语义。 |
 | `tests/test_explore_sessions.py` | 探索会话契约测试 | Current | `docs/design/downloads-flow.md` | — | 五端点/状态机/apply 双链路/TTL。 |
@@ -118,16 +121,18 @@
 | 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `tests/contract/test_standard_governance.py` | 标准治理测试 | Current | `docs/standards/doc-governance.md` | — | 守护标准目录、元数据、索引与 AGENTS 路由。 |
+| `tests/contract/test_qoder_skills_governance.py` | Qoder 技能治理测试 | Current | `docs/standards/doc-governance.md` | — | 守护 QED 技能端无关、指针可达且不复用规范正文。 |
+| `tests/contract/test_goals_document_contract.py` | 服务目标文档契约测试 | Current | `docs/standards/goals-document-contract.md` | — | 守护 goals 五层结构、基线双子层、完成导向基线三列表、待开发指引两列表与任务事实边界。 |
 | `tests/contract/test_adr_governance.py` | ADR 治理测试 | Current | `docs/standards/adr-governance.md` | — | 守护编号、登记表、元数据与取代关系。 |
 | `tests/contract/test_plan_governance.py` | 计划治理测试 | Current | `docs/standards/task-lifecycle.md` | — | 守护计划命名、元数据与索引边界。 |
 | `tests/contract/test_tracker_governance.py` | 台账治理测试 | Current | `docs/standards/task-lifecycle.md` | — | 守护任务 ID、计划镜像与路线图。 |
 | `tests/contract/test_doc_test_id_alignment.py` | 文档-测试正则对齐测试 | Current | `docs/standards/task-lifecycle.md` | — | 守护 task-lifecycle.md 中 TASK_ID 正则与契约测试中的正则一致，防止 doc/test 漂移。 |
 | `tests/contract/test_document_structure.py` | 文档结构测试 | Current | `docs/standards/doc-governance.md` | — | 守护目录入口与 Agent 协议。 |
 | `tests/contract/test_markdown_links.py` | Markdown 链接测试 | Current | `docs/standards/doc-governance.md` | — | 本地相对链接可解析。 |
-| `tests/contract/test_api_endpoint_inventory.py` | 端点清单一致性测试 | Current | `docs/standards/code-document-traceability.md` | — | 守护 api-contracts 端点清单与 api/ 路由文件双向一致（占位符归一、并集展开）。 |
-| `tests/contract/test_architecture_documents.py` | 架构文档语义测试 | Current | `docs/standards/code-document-traceability.md` | — | 守护架构元数据与 Mermaid 视图。 |
-| `tests/contract/test_design_documents.py` | 设计文档语义测试 | Current | `docs/standards/code-document-traceability.md` | — | 守护设计元数据与索引。 |
-| `tests/contract/test_code_document_mapping.py` | 映射一致性测试 | Current | `docs/standards/code-document-traceability.md` | — | 守护本表和文件头。 |
+| `tests/contract/test_api_endpoint_inventory.py` | 端点清单一致性测试 | Current | `docs/standards/code-standards.md` | — | 守护 api-contracts 端点清单与 api/ 路由文件双向一致（占位符归一、并集展开）。 |
+| `tests/contract/test_architecture_documents.py` | 架构与数据库文档语义测试 | Current | `docs/standards/code-standards.md` | — | 守护五份架构骨架、元数据与 Mermaid 视图；全库 16 表逐列定义、展示 DDL、子项目实现镜像与表族所有权边界。 |
+| `tests/contract/test_design_documents.py` | 设计文档语义测试 | Current | `docs/standards/code-standards.md` | — | 守护设计元数据与索引。 |
+| `tests/contract/test_code_document_mapping.py` | 映射一致性测试 | Current | `docs/standards/code-standards.md` | — | 守护本表和文件头。 |
 | `tests/contract/test_test_suite_governance.py` | 测试套件治理测试 | Current | `docs/standards/testing.md` | — | 守护测试目录边界与分层。 |
 | `tests/contract/test_cross_project_collaboration.py` | 跨项目协作治理测试 | Current | `docs/standards/cross-project-collaboration.md` | — | 守护根台账与子项目请求登记。 |
 | `tests/contract/test_code_standards_governance.py` | 代码规范治理测试 | Current | `docs/standards/code-standards.md` | — | 守护代码规范与 ruff / tsconfig / AGENTS 强制约束一致。 |

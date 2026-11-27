@@ -1,6 +1,6 @@
 """
 模块职责：守护架构正文、Mermaid 视图和已知实现偏差保持同步。
-设计关联（DesignRef）：docs/standards/code-document-traceability.md
+设计关联（DesignRef）：docs/standards/code-standards.md
 实现状态：Current
 被测代码：docs/architecture
 守护面：架构与设计追溯
@@ -107,6 +107,40 @@ def test_code_map_declares_metadata_and_mapped_modules():
     assert "| 代码路径 |" in content
 
 
+TOTAL_ARCHITECTURE_SECTIONS = (
+    "定位与开发模型",
+    "系统结构",
+    "服务职责与资源所有权",
+    "数据流与共享资源",
+    "独立性与失败降级",
+    "改动归属与跨仓交付",
+    "验证与维护",
+)
+SERVICE_ARCHITECTURE_SECTIONS = (
+    "定位与边界",
+    "运行时结构",
+    "程序设计架构",
+    "数据与资源边界",
+    "验证与维护",
+)
+SERVICE_ARCHITECTURE_FILES = {
+    "backend-architecture.md": ROOT / "docs" / "architecture" / "backend-architecture.md",
+    "frontend-architecture.md": ROOT / "docs" / "architecture" / "frontend-architecture.md",
+    "QED-Tracker": ROOT / "QED-Tracker" / "docs" / "architecture" / "system-overview.md",
+    "Axiom-Flow": ROOT / "Axiom-Flow" / "docs" / "architecture" / "overview.md",
+}
+
+
+def test_architecture_documents_follow_the_confirmed_pure_architecture_skeleton():
+    content = (ARCHITECTURE / "four-service-architecture.md").read_text(encoding="utf-8")
+    headings = tuple(re.findall(r"^## (.+)$", content, re.MULTILINE))
+    assert headings == TOTAL_ARCHITECTURE_SECTIONS
+    for name, path in SERVICE_ARCHITECTURE_FILES.items():
+        content = path.read_text(encoding="utf-8")
+        headings = tuple(re.findall(r"^## (.+)$", content, re.MULTILINE))
+        assert headings == SERVICE_ARCHITECTURE_SECTIONS, name
+
+
 ROOT_PRIVATE_TABLES = (
     "qe_learning",
     "qe_question",
@@ -135,6 +169,7 @@ def test_root_private_table_prefix_and_collation_match_database_design():
 DDL_BLOCK = re.compile(r"CREATE TABLE IF NOT EXISTS (?P<name>\w+) \((?P<body>.*?)\n\) ENGINE", re.DOTALL)
 DDL_NON_COLUMN = {"KEY", "UNIQUE", "PRIMARY", "CONSTRAINT", "INDEX", "FOREIGN", "FULLTEXT"}
 TRACKER_MODELS = ROOT / "QED-Tracker" / "src" / "qed_tracker" / "db" / "models.py"
+AF_MODELS = ROOT / "Axiom-Flow" / "src" / "axiom_flow" / "db" / "models.py"
 MAPPED_COLUMN = re.compile(r"^    (?P<name>\w+): Mapped\[.*?] = mapped_column\(", re.MULTILINE)
 # 逐列定义小节的固定写法：`### <表名>（<中文表义>）`，其下第一列为列名的 Markdown 表格。
 DOC_TABLE_SECTION = "### {table}（"
@@ -169,44 +204,71 @@ def _doc_table_section(content: str, table: str) -> str:
     return content[content.index(heading):].split("\n## ", 1)[0].split("\n### ", 1)[0]
 
 
+def _orm_block(models_path: Path, class_name: str) -> str:
+    if not models_path.is_file():
+        return ""
+    text = models_path.read_text(encoding="utf-8")
+    block = re.search(rf"^class {class_name}\(Base\):\n(?P<body>.*?)(?=^class |\Z)", text, re.MULTILINE | re.DOTALL)
+    assert block, f"{models_path} 里找不到 {class_name}"
+    return block.group("body")
+
+
 def _tracker_columns(class_name: str) -> list[str] | None:
     """共享两表由 QED-Tracker ORM 建表：同级仓库在位即比对，缺仓则跳过（不假红）。"""
     if not TRACKER_MODELS.is_file():
         return None
-    text = TRACKER_MODELS.read_text(encoding="utf-8")
-    block = re.search(rf"^class {class_name}\(Base\):\n(?P<body>.*?)(?=^class |\Z)", text, re.MULTILINE | re.DOTALL)
-    assert block, f"QED-Tracker ORM 里找不到 {class_name}"
-    return MAPPED_COLUMN.findall(block.group("body"))
+    return MAPPED_COLUMN.findall(_orm_block(TRACKER_MODELS, class_name))
 
 
-def test_database_design_carries_column_definitions_for_tables_it_owns():
-    """REQ-122：本文正本的 7 张表逐列定义齐备且与实现事实源同列同序。"""
+ORM_TABLES = (
+    ("qed_domain", TRACKER_MODELS, "QedDomain"),
+    ("qed_course", TRACKER_MODELS, "QedCourse"),
+    ("af_books", AF_MODELS, "AfBook"),
+    ("af_operations", AF_MODELS, "AfOperation"),
+    ("af_pages", AF_MODELS, "AfPage"),
+    ("af_kp", AF_MODELS, "AfKp"),
+    ("qt_knowledge", TRACKER_MODELS, "QtKnowledge"),
+    ("qt_books", TRACKER_MODELS, "QtBook"),
+    ("qt_sources", TRACKER_MODELS, "QtSource"),
+    ("qt_tasks", TRACKER_MODELS, "QtTask"),
+    ("qt_selections", TRACKER_MODELS, "QtSelection"),
+)
+
+
+def test_database_design_carries_column_definitions_for_all_sixteen_tables():
+    """ADR 0035：全库 16 表逐列定义齐备，并与各建表面同列同序。"""
     content = (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8")
-    code = _code_columns()
-    assert set(code) == {"qed_knowledge_point", "qed_llm_calls", *ROOT_PRIVATE_TABLES}, sorted(code)
-
-    drifted = []
-    for table, columns in code.items():
-        if _doc_columns(content, table) != columns:
-            drifted.append(table)
+    expected = _code_columns()
+    assert set(expected) == {"qed_knowledge_point", "qed_llm_calls", *ROOT_PRIVATE_TABLES}, sorted(expected)
+    for table, models_path, class_name in ORM_TABLES:
+        if models_path.is_file():
+            expected[table] = MAPPED_COLUMN.findall(_orm_block(models_path, class_name))
+    assert set(expected) == set(MASTER_TABLES) | {
+        "af_books", "af_operations", "af_pages", "af_kp",
+        "qt_knowledge", "qt_books", "qt_sources", "qt_tasks", "qt_selections",
+    }
+    drifted = [table for table, columns in expected.items() if _doc_columns(content, table) != columns]
     assert not drifted, (
-        f"逐列定义与代码 DDL 不一致的表 {drifted}——文档是设计正本，两侧列名与列序必须逐一对应"
+        f"逐列定义与实现事实源不一致的表 {drifted}——全库设计正本须保持列名与列序同步"
     )
 
-    for table, class_name in (("qed_domain", "QedDomain"), ("qed_course", "QedCourse")):
-        columns = _tracker_columns(class_name)
-        if columns is None:
-            continue
-        assert _doc_columns(content, table) == columns, (
-            f"{table} 的逐列定义与 QED-Tracker ORM 不一致（对方 QED-076 承接后须同批随步）"
-        )
 
-
-def test_database_design_does_not_define_other_projects_private_tables():
-    """REQ-122 边界：`qt_*`/`af_*` 在本文只登记与路由，不得出现逐列定义小节。"""
+def test_database_design_includes_private_table_sections_as_master_design():
     content = (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8")
-    offenders = re.findall(r"^### ((?:qt|af)_\w+)（", content, re.MULTILINE)
-    assert not offenders, f"他项目私有表在总纲落了逐列定义：{offenders}（结构正本在其各自仓库）"
+    private = re.findall(r"^### ((?:qt|af)_\w+)（", content, re.MULTILINE)
+    assert set(private) == {
+        "af_books", "af_operations", "af_pages", "af_kp",
+        "qt_knowledge", "qt_books", "qt_sources", "qt_tasks", "qt_selections",
+    }
+
+
+def test_subproject_database_documents_delegate_column_design_to_root():
+    for project in ("QED-Tracker", "Axiom-Flow"):
+        path = ROOT / project / "docs" / "architecture" / "database-design.md"
+        content = path.read_text(encoding="utf-8")
+        assert "../../../docs/architecture/database-design.md" in content, project
+        assert "列级唯一正本" not in content, project
+        assert "实现镜像" in content, project
 
 
 # --- ADR 0025 决定 5：建表语句进文档后的三枚随步守护 -------------------------------
@@ -219,7 +281,7 @@ COMMENT_CONST = re.compile(
 ESCAPED_BRACE = re.compile(r"\{\{(\w+)\}\}")
 SQL_FENCE = re.compile(r"```sql\n(?P<body>.*?)```", re.DOTALL)
 DDL_COLUMN_LINE = re.compile(
-    r"^  (?P<name>\w+) (?P<type>[A-Z]+(?:\(\d+\))?)\s(?P<rest>[^\n]*)$", re.MULTILINE
+    r"^  (?P<name>\w+) (?P<type>[A-Z]+(?:\(\d+\))?)(?=[\s,])(?P<rest>[^\n]*)$", re.MULTILINE
 )
 ORM_COLUMN_HEAD = re.compile(
     r"^    (?P<name>\w+): Mapped\[.*?\] = mapped_column\(", re.MULTILINE
@@ -230,12 +292,26 @@ ORM_TYPE_MAP = {
     "Text": "TEXT",
     "JSON": "JSON",
     "Integer": "INT",
-    "BigInt": "BIGINT",
+    "BigInteger": "BIGINT",
     "DateTime": "DATETIME",
+    "Boolean": "TINYINT",
 }
-# 本文正本的 7 张表（共享四 + 根私有三）；`qed_domain`/`qed_course` 为受托建表、等价展示。
-MASTER_TABLES = ("qed_domain", "qed_course", "qed_knowledge_point", "qed_llm_calls", *ROOT_PRIVATE_TABLES)
-DISPLAY_DDL_TABLES = (("qed_domain", "QedDomain"), ("qed_course", "QedCourse"))
+MASTER_TABLES = (
+    "qed_domain",
+    "qed_course",
+    "qed_knowledge_point",
+    "qed_llm_calls",
+    *ROOT_PRIVATE_TABLES,
+    "af_books",
+    "af_operations",
+    "af_pages",
+    "af_kp",
+    "qt_knowledge",
+    "qt_books",
+    "qt_sources",
+    "qt_tasks",
+    "qt_selections",
+)
 FOUR_PARTS = ("**用途**", "**涉及模块**", "**字段明细**", "**建表语句**")
 TABLE_NAME_RE = re.compile(r"^(?:qed|qe_|af_|qt_)\w+$")
 
@@ -310,18 +386,14 @@ def _balanced_args(text: str, open_index: int) -> str:
     raise AssertionError("mapped_column( 括号未闭合")
 
 
-def _orm_mapped_columns(class_name: str) -> list[tuple[str, str, bool]] | None:
-    """对方 ORM 声明 → 有序 `(列名, 类型, 可空)`；同级仓库不在位则返回 None（不假红）。"""
-    if not TRACKER_MODELS.is_file():
+def _orm_mapped_columns(models_path: Path, class_name: str) -> list[tuple[str, str, bool]] | None:
+    """ORM 声明 → 有序 `(列名, 类型, 可空)`；同级仓库不在位则返回 None（不假红）。"""
+    if not models_path.is_file():
         return None
-    text = TRACKER_MODELS.read_text(encoding="utf-8")
-    block = re.search(
-        rf"^class {class_name}\(Base\):\n(?P<body>.*?)(?=^class |\Z)", text, re.MULTILINE | re.DOTALL
-    )
-    assert block, f"QED-Tracker ORM 里找不到 {class_name}"
+    body = _orm_block(models_path, class_name)
     columns = []
-    for match in ORM_COLUMN_HEAD.finditer(block.group("body")):
-        args = _balanced_args(block.group("body"), match.end() - 1)
+    for match in ORM_COLUMN_HEAD.finditer(body):
+        args = _balanced_args(body, match.end() - 1)
         type_match = ORM_TYPE.match(args)
         py_type = type_match.group("py")
         assert py_type in ORM_TYPE_MAP, f"ORM 出现未登记的类型映射：{py_type}（{class_name}.{match.group('name')}）"
@@ -342,30 +414,28 @@ def test_database_design_ddl_matches_code_verbatim():
     statements = _code_ddl_statements()
     assert set(statements) == {"qed_knowledge_point", "qed_llm_calls", *ROOT_PRIVATE_TABLES}
     fences = _doc_sql_fences(content)
-    assert set(fences) == {*statements, *(table for table, _ in DISPLAY_DDL_TABLES)}, (
-        "文档 sql 围栏的表集合与正本 7 表不符"
-    )
+    assert set(fences) == set(MASTER_TABLES), "文档 sql 围栏必须覆盖全库 16 张表"
     drifted = sorted(table for table in statements if fences[table] != statements[table])
     assert not drifted, (
         f"文档建表语句与代码不一致的表 {drifted}——本文是可执行 DDL 的设计正本，须逐字相等"
     )
 
 
-def test_database_design_display_ddl_matches_tracker_orm():
-    """受托两表的等价展示 DDL ↔ 对方 ORM 的列名·列序·类型·可空性。"""
+def test_database_design_display_ddl_matches_all_orm_tables():
+    """共享、Tracker 与 AF 十一表的展示 DDL ↔ ORM 列名·列序·类型·可空性。"""
     content = (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8")
     fences = _doc_sql_fences(content)
-    for table, class_name in DISPLAY_DDL_TABLES:
-        columns = _orm_mapped_columns(class_name)
+    for table, models_path, class_name in ORM_TABLES:
+        columns = _orm_mapped_columns(models_path, class_name)
         if columns is None:
             continue
         assert _ddl_columns(fences[table]) == columns, (
-            f"{table} 的展示 DDL 与 QED-Tracker {class_name} 不一致（对方 schema 变更后须同批随步）"
+            f"{table} 的展示 DDL 与 {class_name} 不一致（schema 变更后须同批随步）"
         )
 
 
 def test_database_design_table_sections_carry_four_parts():
-    """正本 7 表每节四件套齐备：用途、涉及模块、字段明细、建表语句。"""
+    """全库 16 表每节四件套齐备：用途、涉及模块、字段明细、建表语句。"""
     content = (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8")
     for table in MASTER_TABLES:
         section = _doc_table_section(content, table)
@@ -408,3 +478,41 @@ def test_database_design_inventory_matrix_and_roles_cover_same_tables():
     )
     assert len(inventory) == 16, f"全库总览应为 16 张表（共享 4 + 根私有 3 + af_ 4 + qt_ 5），现状 {len(inventory)}"
     assert {*MASTER_TABLES, "af_books", "qt_books"} <= inventory
+
+
+def test_shared_write_boundaries_match_accepted_cross_project_contracts():
+    content = (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8")
+    knowledge_row = next(
+        line for line in content.splitlines() if line.startswith("| 共享 | `qed_knowledge_point`")
+    )
+    ledger_row = next(
+        line for line in content.splitlines() if line.startswith("| 共享 | `qed_llm_calls`")
+    )
+    assert "课程级 outline" in knowledge_row
+    assert "当前唯一写者" not in knowledge_row
+    assert "生产账由 8900" in ledger_row
+    assert "隔离测试" in ledger_row
+
+    total = (ARCHITECTURE / "four-service-architecture.md").read_text(encoding="utf-8")
+    assert "课程级窄写" in total
+    assert "三项目在各自模型调用链直写" not in total
+
+
+def test_af_operation_kp_batch_semantics_match_current_writer():
+    section = _doc_table_section(
+        (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8"),
+        "af_operations",
+    )
+    assert "kp 批次行＝gen_batch" in section
+    assert "kp 相关行＝node_id" not in section
+    assert "index 当前无写者" in section
+
+
+def test_tracker_llm_audit_fallback_is_disclosed_as_noncanonical():
+    section = _doc_section(
+        (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8"),
+        r"^### 7\.4 建表与幂等维护$",
+    )
+    assert "qed_llm_calls" in section
+    assert "兼容兜底" in section
+    assert "不是设计正本" in section

@@ -1,22 +1,22 @@
 # Tracker提示词与检索生成评测（experiment-tracker-prompts-and-retrieval）
 
-状态：In Progress
+状态：Accepted
 任务类型：C
-最后更新：2026-11-17
-关联 ADR：ADR 0022（范围冻结）；模型永久选型 ADR 待结果评审
-关联设计：[第一轮模型参数参考](2026-11-17-local-model-selection-benchmark.md)、[共享检索实现](2026-11-17-implementation-shared-definition-retrieval.md)、[ARCH-028](2026-09-23-local-model-stability-round.md)
-关联 Tracker：docs/trackers/todo.md（REQ-176，归属 ARCH-028，B 实现由 REQ-175 承载）
+最后更新：2026-11-27
+关联 ADR：ADR 0022（范围冻结）、ADR 0036（任务身份）；模型永久选型 ADR 待结果评审
+关联设计：[第一轮模型参数参考](2026-11-17-local-model-selection-benchmark.md)、[共享检索实现](2026-11-17-implementation-shared-definition-retrieval.md)、[REQ-194](2026-09-23-local-model-stability-round.md)
+关联 Tracker：`docs/trackers/todo.md` REQ-176（父任务：REQ-194）
 归档判定：Retain（保留提示词版本、冻结材料、逐项得分与负面结果）
 
 ## 目标与成功标准
 
-以 Tracker 当前真实提示词和调用链比较 GSQ IQ3_S 与 9B Q8：把检索质量、模型事实质量、指令遵循与任务墙钟分别测清，形成可复核的优化建议。成功标准唯一正本见任务台账 REQ-176；不改第一轮 REQ-174 的判据。
+本行为 REQ-194 下的普通任务：以 Tracker 当前真实提示词和调用链比较 GSQ IQ3_S 与 9B Q8，把检索质量、模型事实质量、指令遵循与任务墙钟分别测清，形成可复核的优化建议。成功标准唯一正本见任务台账 REQ-176；不改第一轮 REQ-174 的判据。
 
 ## 范围与非目标
 
 GSQ IQ3_S 优先、9B Q8 对照、UD-Q3_K_XL 仅备选。两者先用已测 24576 上下文/Q8 KV/单驻留/单请求档；GSQ 用有效模板 medium，9B 保留自身模板。TPS、reasoning token 与正文 token 分列，“思考更少、成果更多”只是待检验假设。
 
-本轮只读 Tracker 源码/提示词，不改子仓代码、不调用会写业务库的生产探索入口、不扫描 dataset、不切永久模型默认、不改 600s。根共享检索的 B 类实现由 REQ-175 负责；本壳只承载冻结实验与结论，不假称子仓已接线。
+本轮实验脚本只读 Tracker 源码/提示词，不改模板正本、不调用会写业务库的生产探索入口、不扫描 dataset、不切永久模型默认、不改 600s。根共享检索的 B 类实现由 REQ-175 负责；Tracker 生产接线另由 QED-087 承载，本壳只负责冻结实验与结论，不以接线完成代替效果评测。
 
 ## 前置条件
 
@@ -91,6 +91,8 @@ GSQ IQ3_S 优先、9B Q8 对照、UD-Q3_K_XL 仅备选。两者先用已测 2457
 - 2026-11-17 用户初筛：GSQ优先，9B共同进入第二轮，UD备选；24576接受为下一轮基线，不等于95%容量认证。该裁决已回填第一轮报告。
 - 2026-11-17 只读核实九模板注册表、domain/courses全文、教程池链、repair截断、gateway不传model与空usage、论文API工厂；研究助手仅作取证，主代理复核关键源码。历史prompt台账与现有源码冲突时采用源码。
 - 2026-11-17 网络预检：维基直连12s超时，MIT目录HTTP200/5.274884s；目前仅有连通性，尚无检索质量和生成评分。
+- 2026-11-25 用户授权本会话继续实施 Tracker 检索接线并完成当前部分后再进入双模型评测；QED-087 到 demo 门先停，本壳 W2/W3 不提前执行。
+- 2026-11-27 身份迁移（ADR 0036）：FEAT-003 → REQ-194；REQ-176 当前为普通任务，父任务 REQ-194。2026-11-17 及 2026-11-25 过程证据保留原文与旧编号。
 
 ## 验证与验收
 

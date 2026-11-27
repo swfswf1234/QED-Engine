@@ -19,8 +19,8 @@
 `tests/test_learn.py`（服务端学习域契约）、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、
-[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、
-[ADR 0024](../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死）、
+[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、
+[ADR 0039](../../adr/0039-demo-gate-and-current-schema-rebuild-tiers.md)（范围锁死）、
 [ADR 0026](../../adr/0026-v1-root-table-family-freeze.md)（v1.0 三张化：本面读源改道的规则级正本，D2/D4/D5/D10）
 关联设计：[frontend-overview.md](frontend-overview.md) §3/§4/§6（两侧分工、文案语气与边界铁律）、
 [knowledge-point-exploration-ui.md](knowledge-point-exploration-ui.md)（知识探索面，零跨界跳转的另一侧）、
@@ -64,7 +64,7 @@
   [REQ-143 壳](../../history/plans/2026-11/2026-10-26-kp-generation-leg-and-one-click-summary.md)；三段成品
   （章总结／章导读／知识点总结）的**生成与修改同归梳理屏**，学习面只读，不新建或改挂载任何梳理行；
 - **目录的人工修正腿**（原「修改目录」弹窗与整树覆写入口）＝同上移交，学习面不再提供；
-- **块切分质量**（解析产物粒度）＝[REQ-099 请求稿](../../plans/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)
+- **块切分质量**（解析产物粒度）＝[REQ-099 请求稿](../../history/plans/2026-11/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)
   R2／R5 口径，本轮只在排版层止血；
 - **端点表与 DDL**＝[api-contracts.md](../../architecture/api-contracts.md) §⑥ 与
   [database-design.md](../../architecture/database-design.md)；本档不复述字段级契约；
@@ -308,7 +308,7 @@
 - **学习中心零过程性**：本面不出现下载／解析／分析的状态、进度与技术术语（总设计 §3/§6 铁律）；
   处理进度口径归后台管理面。
 - **面间零跳转**：不放通往知识探索／课后练习的操作按钮，反向亦然；学习进度 ↔ 练习到期的联动只在数据层。
-- **范围锁死**（ADR 0024）：本档未提及的功能不加；缺失功能先回本档补设计再裁决。**本轮零承载**＝
+- **范围锁死**（ADR 0039）：本档未提及的功能不加；缺失功能先回本档补设计再裁决。**本轮零承载**＝
   聊天／问答对话（后续批在右下方加，用户令＝现在完全不做）。
 - **事实源唯一**：端点表、字段级契约与 DDL 一律指针指向 `architecture/`；本档改动不得反向复制契约。
 - **待承接**（不在本面解决）：聊天／问答的功能腿（ARCH-027 主链 M4）；知识点提升确认与目录人工修正

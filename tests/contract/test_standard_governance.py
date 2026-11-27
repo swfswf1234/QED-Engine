@@ -17,24 +17,20 @@ STANDARD_FILES = {
     "task-lifecycle.md",
     "doc-governance.md",
     "adr-governance.md",
-    "code-document-traceability.md",
     "code-standards.md",
     "storage-conventions.md",
     "testing.md",
     "cross-project-collaboration.md",
-    "local-dev.md",
+    "goals-document-contract.md",
 }
-# 治理标准须声明确认状态，须完整元数据与四公共章节（doc-governance.md 是其治理约定）
-# 事实文档（local-dev.md）只要求 状态/最后更新/治理对象/确认状态 + 目的与边界
-GOVERNED_STANDARDS = STANDARD_FILES - {"local-dev.md"}
-FACT_DOCUMENTS = {"local-dev.md"}
+FINAL_STANDARD_FILES = STANDARD_FILES - {"goals-document-contract.md"}
+GOVERNED_STANDARDS = STANDARD_FILES
+FACT_DOCUMENTS = set()
 REQUIRED_FIELDS = ("状态", "最后更新", "治理对象", "依据 ADR", "关联测试", "确认状态")
 FACT_FIELDS = ("状态", "最后更新", "治理对象", "确认状态")
 REQUIRED_SECTIONS = ("## 目的与边界", "## 强制规则", "## 执行与门禁", "## 变更与取代")
 CONFIRMED_STANDARDS = {
     "doc-governance.md",
-    "local-dev.md",
-    "code-document-traceability.md",
     "cross-project-collaboration.md",
     "adr-governance.md",
     "task-lifecycle.md",
@@ -143,7 +139,37 @@ def test_agents_routes_to_all_standard_sources():
     assert "`docs/standards/` 是工程治理规则的唯一事实源" in content
     for filename in STANDARD_FILES:
         assert f"docs/standards/{filename}" in content
+    assert "docs/guides/local-dev.md" in content
+    assert "docs/standards/local-dev.md" not in content
+    assert "docs/standards/code-document-traceability.md" not in content
     assert "数据重建、正式发布和远端推送属于 D 类操作" not in content
+
+
+def test_local_dev_is_a_guide_not_a_standard():
+    assert not (STANDARDS / "local-dev.md").exists()
+    local_dev = ROOT / "docs" / "guides" / "local-dev.md"
+    assert local_dev.is_file()
+    content = local_dev.read_text(encoding="utf-8")
+    assert "Qoder" in content
+    assert "DSH" in content
+    assert "local-dev.md" not in _index_entries()
+
+
+def test_goals_contract_location_follows_adr_0034_confirmation():
+    adr = (ROOT / "docs" / "adr" / "0034-goals-document-structure-contract.md").read_text(encoding="utf-8")
+    if _field(adr, "状态") == "Accepted":
+        assert "goals-document-contract.md" not in STANDARD_FILES
+        assert (ROOT / "docs" / "design" / "goals-document-contract.md").is_file()
+    else:
+        assert "goals-document-contract.md" in STANDARD_FILES
+        assert not (ROOT / "docs" / "design" / "goals-document-contract.md").exists()
+
+
+def test_code_traceability_is_owned_by_code_standards():
+    content = (STANDARDS / "code-standards.md").read_text(encoding="utf-8")
+    assert "code-map" in content
+    assert "DesignRef" in content
+    assert not (STANDARDS / "code-document-traceability.md").exists()
 
 
 def test_standards_index_contains_no_rule_body():

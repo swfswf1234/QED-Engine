@@ -3,8 +3,8 @@
 状态：Completed
 任务类型：B
 最后更新：2026-09-24
-关联 ADR：无新增（登记方式沿用 [ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；
-设计文档结构遵循 [ADR 0017](../../../adr/0017-design-doc-structure-contract.md)）
+关联 ADR：无新增（登记方式沿用 [ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md) 一任务一行一壳；
+设计文档结构遵循 [ADR 0017](../../adr/v1.1/0017-design-doc-structure-contract.md)）
 关联设计：[admin-dashboard.md](../../../design/frontend/admin-dashboard.md)（本壳 W1 重写为三块制）、
 [admin-console.md](../../../design/frontend/admin-console.md)（资源监控标注口径小修，另见 design-bugfix-log BUGFIX-017）、
 [api-contracts.md](../../../architecture/api-contracts.md)（`/monitor/gpu`、`/parse-jobs` 消费面，无新端点）、

@@ -11,7 +11,7 @@
 关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、
 [ADR 0003](../history/adr/v0.1/0003-shared-qed-database-independence.md)（元数据入 DB 与表命名空间）、
 [ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析管线归 Axiom-Flow）、
-[ADR 0018](../adr/0018-data-root-whitelist-and-meta-json-ban.md)（顶层白名单登记制与元数据 JSON 岛禁止）
+[ADR 0018](../history/adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md)（顶层白名单登记制与元数据 JSON 岛禁止）
 关联计划：[arch019-data-foundation](../history/plans/2026-08/2026-08-arch019-data-foundation.md)（来源计划）；
 目录约定演进经 git 历史与 `history/plans/` 各计划壳追溯
 

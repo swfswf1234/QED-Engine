@@ -4,15 +4,15 @@
 任务类型：B
 最后更新：2026-11-07
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列·两级闸；本行不放宽）
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列·两级闸；本行不放宽）
 关联设计：[kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（本屏正本：§3 入选项、§4 三态、§5 完成判据、
 §7 写面随本行加一节）、[api-contracts.md](../../../architecture/api-contracts.md)（8900 梳理透传面 ⑥）、
 Axiom-Flow [knowledge-analysis.md](../../../../Axiom-Flow/docs/design/knowledge-analysis.md)（`KA-51`／`KA-52`／`KA-53`
 正本，本行只消费其读面形状）、Axiom-Flow
-[知识梳理轮壳](../../../../Axiom-Flow/docs/plans/2026-11-06-knowledge-curation-round.md)（对方承载体：C12~C16 四裁与
+[知识梳理轮壳](../../../../Axiom-Flow/docs/history/plans/2026-11/2026-11-06-knowledge-curation-round.md)（对方承载体：C12~C16 四裁与
 W9／W10／W16／W17 是本书面全部数据面的前置）
 关联 Tracker：docs/trackers/todo.md（REQ-158 任务行原登记于普通任务轮 ARCH-035 节·跨种类：习题集梳理面；
 2026-11-07 Achieved 关闭后移入[已完成台账](../../../trackers/completed.md)）

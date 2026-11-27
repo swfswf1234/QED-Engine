@@ -6,7 +6,7 @@
 确认状态：已确认
 关联代码：8902 侧 `Axiom-Flow/src/axiom_flow/orchestrator/pipeline.py`、`Axiom-Flow/src/axiom_flow/engines/mineru.py`、`Axiom-Flow/src/axiom_flow/normalize/blocks.py`、`Axiom-Flow/src/axiom_flow/ingest/artifacts.py`；8900 侧适配层（api/axiom.py、clients/axiom_client.py）的模块映射与 DesignRef 登记在 [code-map.md](../architecture/code-map.md)，面向前端的端点契约事实源为 [api-contracts.md](../architecture/api-contracts.md) §④
 关联测试：`tests/test_api.py`、`tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
-关联 ADR：[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0017](../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、[ADR 0018](../adr/0018-data-root-whitelist-and-meta-json-ban.md)（数据根顶层白名单与元数据 JSON 岛禁止）
+关联 ADR：[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属与模型边界）、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）、[ADR 0018](../history/adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md)（数据根顶层白名单与元数据 JSON 岛禁止）
 关联设计：[parsing-ui.md](frontend/parsing-ui.md)（界面消费）、[dataset-conventions.md](dataset-conventions.md)（数据根三区与产物版本划分约定正文）、
 [local-model-management.md](local-model-management.md)（模型生命周期与槽位）、[llm-gateway.md](llm-gateway.md)（网关与调用记录）、
 [cross-project-contracts.md](cross-project-contracts.md)（三项目对接点总表）
@@ -29,12 +29,12 @@
 
 ## 2. 范围与非目标
 
-本档**不**维护以下内容，逐条给出唯一事实源指针（按 [ADR 0017](../adr/0017-design-doc-structure-contract.md) 事实源唯一铁律，design 文档不复制端点表/DDL/字段级契约）：
+本档**不**维护以下内容，逐条给出唯一事实源指针（按 [ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md) 事实源唯一铁律，design 文档不复制端点表/DDL/字段级契约）：
 
 | 内容 | 唯一事实源 |
 | --- | --- |
 | 8900 面向前端的端点表（路径与请求/响应形状） | [api-contracts.md](../architecture/api-contracts.md) §④（含 8900 自有端点与错误映射） |
-| `af_*` 四表结构（DDL/列/索引） | Axiom-Flow `docs/architecture/database-design.md` 与其 Alembic 迁移；根侧登记清单见 [database-design.md](../architecture/database-design.md) |
+| `af_*` 四表结构（DDL/列/索引） | 根侧 [database-design.md](../architecture/database-design.md) 为唯一列级正本；Axiom-Flow 数据库文档与 Alembic 迁移只承载建表面、迁移机制与实现镜像 |
 | 8902 原生 API 契约（全量端点与形状） | Axiom-Flow `docs/architecture/api.md` 与其契约测试 |
 | `parsed/` 目录布局与产物版本划分约定正文 | [dataset-conventions.md](dataset-conventions.md) |
 | 模型启停/探针/槽位/水位与运维约束 | [local-model-management.md](local-model-management.md) |
@@ -189,8 +189,8 @@ sequenceDiagram
   按窗口分块串行推进（§4）→ 逐页结果；
 - 引擎名无回落默认：写入路径必须显式携带解析后的引擎名，缺名报错；
 - 模型服务地址可配置（默认直连本地服务；部署形态需要时可指向 8900 代理地址，契约不变）；
-- 直连成功路径由 Axiom-Flow 自写 `qed_llm_calls`（`service=axiom_flow`、`provider=<engine>`、
-  `endpoint=vision`）。
+- 生产调用账由 8900 统一写入 `qed_llm_calls`（`service=axiom_flow`、`provider=<engine>`、
+  `endpoint=vision`）；AF 生产编排关闭本地记账，本地写器仅用于显式隔离测试与历史兼容验证。
 
 ## 9. 状态与降级矩阵
 
@@ -204,8 +204,8 @@ sequenceDiagram
 
 ## 10. 已知约束与维护规则
 
-- 本档只承载链路设计口径：新增/变更端点形状、`af_*` 列级结构一律先落各自事实源
-  （Axiom-Flow 文档与 Alembic；根侧指针见 §2），再回本档核对边界陈述是否仍成立；
+- 本档只承载链路设计口径：新增/变更端点形状先落 Axiom-Flow API 契约，`af_*` 列级结构先改
+  根侧数据库总设计，再由 Axiom-Flow 同步 Alembic 与实现镜像（正本见 §2），最后回本档核对边界陈述；
 - 解析产物对「大模型易消费 JSON」的优化方向由
   [ARCH-025 滚动壳](../plans/2026-09-22-axiom-flow-v1-parsing-knowledge-optimization.md) 跟踪，
   不改变本档职责边界。

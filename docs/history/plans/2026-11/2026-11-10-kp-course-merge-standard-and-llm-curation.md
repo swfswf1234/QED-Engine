@@ -4,15 +4,15 @@
 任务类型：B
 最后更新：2026-11-14
 关联 ADR：[ADR 0007](../../adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0018](../../../adr/0018-data-root-whitelist-and-meta-json-ban.md)（数据根白名单；长文只落 `parsed/**`）、
-[ADR 0021](../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（轮次上限与行内文档锚）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0018](../../adr/v1.1/0018-data-root-whitelist-and-meta-json-ban.md)（数据根白名单；长文只落 `parsed/**`）、
+[ADR 0021](../../adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（轮次上限与行内文档锚）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（B 类壳首工作项＝demo 门）、
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（D5 长文不落库、D10 主表唯一产面）、
 [ADR 0027](../../../adr/0027-kp-human-confirm-column.md)（确认位只升不降）、
-[ADR 0028](../../../adr/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）、
-[ADR 0029](../../../adr/0029-tracker-round-hierarchy-and-row-scope-cap.md)（轮节分层与行范围）
+[ADR 0028](../../adr/v1.1/0028-exercise-out-of-kp-sequence.md)（习题不入知识点序列）、
+[ADR 0029](../../adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md)（轮节分层与行范围）
 关联设计：[knowledge-point-exploration-ui.md](../../../design/frontend/knowledge-point-exploration-ui.md) §9／§10／§11（探索面一套骨架与书透明）、
 [learning-course-ui.md](../../../design/frontend/learning-course-ui.md) §5.1／§10（学习面消费）、
 [database-design.md](../../../architecture/database-design.md) §五 `qed_knowledge_point`（列域、归并键与承载语义）、

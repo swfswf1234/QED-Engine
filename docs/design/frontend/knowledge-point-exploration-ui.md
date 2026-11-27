@@ -17,7 +17,7 @@
 `tests/test_learn_knowledge.py`（服务端学习域契约）、
 `tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、
-[ADR 0017](../../adr/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
+[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
 关联设计：[learning-practice-ui.md](learning-practice-ui.md)（课后练习独立面）、
 [frontend-architecture.md](../../architecture/frontend-architecture.md)（8903 信息架构与视觉 token）、
 [api-contracts.md](../../architecture/api-contracts.md)（学习域端点契约事实源）、
@@ -310,7 +310,7 @@
   一小块、平移后超出部分不可见」视为回归。
 - **学习面不出现「未归档」概念**：无父／悬空 `parent_kp_id` 的 point 行不进课程层图，图元与提示
   都不得出现「未归档」字样；该概念的承接面＝后台管理·文档分析处理（REQ-116）。
-- **知识点序列里没有习题**（[ADR 0028](../../adr/0028-exercise-out-of-kp-sequence.md) G1／G5）：本面画的是
+- **知识点序列里没有习题**（[ADR 0028](../../history/adr/v1.1/0028-exercise-out-of-kp-sequence.md) G1／G5）：本面画的是
   「知识点序列」＝共享 `qed_knowledge_point` 的 outline／point 行及由它们渲染的读面，**习题行永不在其中**
   （关口①＝梳理侧 `node_type=exercise`、关口②＝根侧写共享表前的行级闸，判序与落点见
   [cross-project-contracts.md](../cross-project-contracts.md) §6）。本面对此**零可见**＝不新增「习题计数」

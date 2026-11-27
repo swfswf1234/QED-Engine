@@ -2,7 +2,7 @@
 模块职责：验证仓库 Markdown 文档中的本地相对链接不会失效。
 设计关联（DesignRef）：docs/standards/doc-governance.md
 实现状态：Current
-被测代码：README.md、docs
+被测代码：README.md、AGENTS.md、docs、.qoder/skills
 守护面：文档结构与导航
 失效后果：文档链接失效，跨文档导航断裂
 """
@@ -16,8 +16,9 @@ LINK = re.compile(r"(?<!!)\[[^]]*]\((<[^>]+>|[^)\s]+)(?:\s+['\"][^)]*['\"])?\)")
 
 
 def _markdown_files() -> list[Path]:
-    files = [ROOT / "README.md"]
+    files = [ROOT / "README.md", ROOT / "AGENTS.md"]
     files.extend((ROOT / "docs").rglob("*.md"))
+    files.extend((ROOT / ".qoder" / "skills").rglob("SKILL.md"))
     return [path for path in files if path.is_file()]
 
 

@@ -1,15 +1,15 @@
 # ADR 0024：1.0 前 schema 重建档位与 demo 门（范围锁死）
 
-状态：Accepted
+状态：Superseded
 日期：2026-10-14
 领域：工程治理
 决策阶段：v0.1
 取代：—
-被取代：—
+被取代：[ADR 0039](../../../adr/0039-demo-gate-and-current-schema-rebuild-tiers.md)
 
 本决定**补充** [ADR 0019](0019-runtime-artifact-placement-and-no-long-term-backups.md) 决定 4
 （备份只为回滚窗口存在、验收即清）在 schema 演进场景的档位划分，不取代其任何决定；
-与 [ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（判据正本在行）配合使用。
+与 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在行）配合使用。
 
 ## 背景
 
@@ -41,7 +41,7 @@ demo 交人类验证再扩展，且实现不得超出 docs/ 设计文档；③ �
      completed.md 与壳的「过程与证据」节。
    - **生产库红线不豁免**：生产 `qed` 库任何档位都不适用本条（REQ-093 既有裁决、
      db-alter 技能第 7 步口径不变）。
-   - 档位归属判据写进 [database-design.md](../architecture/database-design.md)「迁移」节
+   - 档位归属判据写进 [database-design.md](../../../architecture/database-design.md)「迁移」节
      （唯一事实源）；各仓库技能与私有表文档只放指针，不复制档位表。
 2. **demo 门（一壳一门）**：大任务（多工作项 B 类壳）的第一个工作项必须是「核心场景端到端
    最小可跑」demo——一条黄金路径、真数据、真环境（前端即真浏览器验证），以**核心价值最短
@@ -50,7 +50,7 @@ demo 交人类验证再扩展，且实现不得超出 docs/ 设计文档；③ �
    （带日期戳）。不新设轮次（ADR 0021 轮次上限不变）。
 3. **范围锁死**：实现不得超出 `docs/design/` 文档与已批计划壳的范围；发现缺失功能 → 先回
    文档面补设计 → 用户裁决 → 再实现。「文档未提及的功能不加」由惯例升格为
-   [code-standards.md](../standards/code-standards.md)「允许与禁止清单」的禁止项。
+   [code-standards.md](../../../standards/code-standards.md)「允许与禁止清单」的禁止项。
 
 考虑过的替代方案与排除原因：
 
@@ -76,16 +76,16 @@ demo 交人类验证再扩展，且实现不得超出 docs/ 设计文档；③ �
 
 ## 关联
 
-- 规则正文落点：[database-design.md](../architecture/database-design.md)「迁移」节（重建档位）、
-  [task-lifecycle.md](../standards/task-lifecycle.md)「计划准入与分拆」节（demo 门）、
-  [code-standards.md](../standards/code-standards.md)「允许与禁止清单」（范围锁死）、
-  [development.md](../guides/development.md) 六步表第 4 步（人类决策点补 demo 验收）、
-  根 [AGENTS.md](../../AGENTS.md) 决策机制行（第一性原理半句）。
+- 规则正文落点：[database-design.md](../../../architecture/database-design.md)「迁移」节（重建档位）、
+  [task-lifecycle.md](../../../standards/task-lifecycle.md)「计划准入与分拆」节（demo 门）、
+  [code-standards.md](../../../standards/code-standards.md)「允许与禁止清单」（范围锁死）、
+  [development.md](../../../guides/development.md) 六步表第 4 步（人类决策点补 demo 验收）、
+  根 [AGENTS.md](../../../../AGENTS.md) 决策机制行（第一性原理半句）。
 - 技能指针同步：`qed-intake` / `qed-plan` / `qed-implement`（根仓库 L2 正本）；
   QED-Tracker `qed-db-alter-redline-window` 头部档位指针（移交单随执行载体壳登记）。
 - 前序裁决：ADR 0019（备份不留长期）、ADR 0021（轮次上限）、ADR 0023（判据在行、过程落壳）、
   REQ-093（生产库 ALTER 红线）。
 - 执行载体：任务壳
-  [开发流程演进轮](../history/plans/2026-10/2026-10-14-dev-process-evolution-round.md)（REQ-112，壳已 2026-10-18 收口归档）。
+  [开发流程演进轮](../../plans/2026-10/2026-10-14-dev-process-evolution-round.md)（REQ-112，壳已 2026-10-18 收口归档）。
 - 守护：本 ADR 不新增守护；既有 G1~G7、storage-conventions 守护（备份不留长期条款）与
   markdown 链接门禁适用。

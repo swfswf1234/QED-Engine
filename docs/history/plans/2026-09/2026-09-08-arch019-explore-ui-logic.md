@@ -51,7 +51,7 @@
 - 后端端点就绪依赖 PLAN-034 交付（`explore-knowledge` / `confirm-domain` / `confirm-knowledge` /
   `explore-status` 实装 + 契约登记）；前端信任 8901 API，缺口移交。
 - PLAN-025 §A 基座已实现并验证：Fixed 布局、右边栏 5 场景、书籍 4 组排序、课程头样式。
-- 开发环境见 [本地开发环境](../../../standards/local-dev.md)（前端改动后必须 `npm run build` + `npm test`）。
+- 开发环境见 [本地开发环境](../../../guides/local-dev.md)（前端改动后必须 `npm run build` + `npm test`）。
 
 ## 工作项
 

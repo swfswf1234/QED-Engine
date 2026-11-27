@@ -4,7 +4,7 @@
 关闭结果：Achieved（S1＝其 todo `QED-081` 承接行与其承载节六项声明在位；S2＝R1／R2／R3 逐条取值均为「落地」并附其门禁输出 668 passed／1 skipped ＋ ruff 全绿（回执与承接稿由根侧会话经用户当令在其仓库内代笔，非对方自写，见「关闭与归档」节）；S3＝R1 其 `.gitignore` 白名单落地并已于 2026-10-20 随其 `067d5b9` 入库——`git ls-files .qoder/skills` 实测由 0 转 **5**，R2 值长 393→188 与 212→190 且主触发词保留，R3 四件套逐枚对齐＋三类允许差异声明表见其回执节，且根侧对本请求零改动。关闭判定原按「残余仅提交动作」记 Achieved，该动作同日已执行）
 任务类型：A
 最后更新：2026-10-20
-关联 ADR：[ADR 0022](../../../adr/0022-task-chain-clarifications.md)（技能三层模型与 L2/L3 正本落点·决定 6）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
+关联 ADR：[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md)（技能三层模型与 L2/L3 正本落点·决定 6）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
 关联设计：无（本请求不涉端口、协议、`.env`、数据布局与设计契约，只涉其 `.qoder/skills/` 的版本控制状态与技能文案）
 关联 Tracker：docs/trackers/todo.md（REQ-124 登记，普通任务轮 ARCH-035 节）
 归档判定：Retain（请求原文、取证锚点与回执口径属不可替代过程证据）
@@ -22,7 +22,7 @@
 
 ## 目标与成功标准
 
-**目标**：把根仓库工具层接线轮（[ADR 0022](../../../adr/0022-task-chain-clarifications.md) 决定 6 的落地）中查出的、
+**目标**：把根仓库工具层接线轮（[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md) 决定 6 的落地）中查出的、
 属于 QED-Tracker 的三项技能治理事项交给技能正本所有者执行；目标效果＝其 L2/L3 技能**有版本控制兜底**、
 技能清单注入成本可控，且与本仓库同名技能保持「骨架相同、差异受控」。
 
@@ -169,7 +169,7 @@ todo.md `REQ-124` 行「成功标准」列，本壳不复制判据。
    ② ~~opencode 取消需另行定级立项~~——**已按用户 2026-10-20 显式授权执行且明确不立 ADR**：三仓
    `.opencode/skills` 联接与根 `opencode.json` 已删除，机器级 `~/.config/opencode` 改名停用为
    `~/.config/opencode.disabled-2026-10-20`（可逆备份、备查 8 件），相关描述同步取消（根 `AGENTS.md`、
-   两仓 `docs/guides/development.md`、[ADR 0022](../../../adr/0022-task-chain-clarifications.md) 决定 6 与背景／
+   两仓 `docs/guides/development.md`、[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md) 决定 6 与背景／
    后果节修订注记、本壳前置条件、REQ-125 壳「两端工具映射」口径），剩余动作只在**三仓提交**；
    ③ 根仓库侧「技能最小契约」（frontmatter 格式、行数与 `description` 上限、必须含指针小节、工具名用概念名）
    + 骨架一致性校验若获立项，本壳 R3 与 [REQ-125 壳](2026-10-17-subproject-skills-canon-af-request.md) R3

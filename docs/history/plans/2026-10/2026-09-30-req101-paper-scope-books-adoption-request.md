@@ -3,8 +3,8 @@
 状态：Closed（**Achieved**，2026-10-24 收口：S1~S6 全达成；R4 由对方 2026-10-15 的 D 步裁决按「声明只读、不回填」分支给出答卷，原判据的「可转只读口径后单独关闭」与整行收口同时兑现，详见「关闭与归档」节；判 Retain 归档）
 任务类型：A
 最后更新：2026-10-24
-关联 ADR：[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
-[ADR 0022](../../../adr/0022-task-chain-clarifications.md)（移交型关闭取值与回执口径）
+关联 ADR：[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md)（移交型关闭取值与回执口径）
 关联设计：[downloads-flow.md](../../../design/downloads-flow.md)（探索状态机与课程收集五阶段）、
 [downloads-ui.md](../../../design/frontend/downloads-ui.md)（四层展示规范——领域论文栏的挂载面）、
 [dataset-conventions.md](../../../design/dataset-conventions.md)（论文落盘与内容身份口径）、

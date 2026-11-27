@@ -3,10 +3,10 @@
 状态：Accepted
 任务类型：A
 最后更新：2026-10-20
-关联 ADR：[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳，本壳是三行的整合评审件、不取代各行）、
-[ADR 0021](../../../adr/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（轮次非必要不增设、承载关系条目）、
+关联 ADR：[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳，本壳是三行的整合评审件、不取代各行）、
+[ADR 0021](../../adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md)（轮次非必要不增设、承载关系条目）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（判据正本在台账行，本壳不改写任何行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死 + 1.0 前 schema 重建档位）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（范围锁死 + 1.0 前 schema 重建档位）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（数据库总正本与 DDL 所有权、前缀即所有权）
 关联设计：[前端总设计 §4/§5](../../../design/frontend/frontend-overview.md)（全流程 ③ 定位）、
 [文档解析管理](../../../design/frontend/parsing-ui.md)、[课后练习面](../../../design/frontend/learning-practice-ui.md)、

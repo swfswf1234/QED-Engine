@@ -4,7 +4,7 @@
 关闭结果：Partial（S1 达成＝其 todo `REQ-125` 入站承接行在位（由本会话经用户当令代登，六项口径由本壳「对接信息」表承载）；S2 形式达成＝R1／R2／R3 逐条均有取值与其门禁输出 640 passed／10 skipped ＋ ruff 全绿，但 R1／R2 的「落地」是根侧代执行的自我声明、R3 的「推后」是根侧判定，均**非对方回执**；S3 部分达成＝R1 白名单落地并已于 2026-10-20 随其 `570f0b2` 入库（`git ls-files .qoder/skills` 实测由 0 转 **4**）、R2 端专有名命中 0 且值长 212→190，R3 的骨架对齐与自查声明未做。按 task-lifecycle「关闭判定逐条对照 S 条目·有未做的核心项记 Partial，不看工作量大小」取 `Partial`，尾巴见「遗留与移交」第 3 条）
 任务类型：A
 最后更新：2026-10-20
-关联 ADR：[ADR 0022](../../../adr/0022-task-chain-clarifications.md)（技能三层模型与 L2/L3 正本落点·决定 6）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
+关联 ADR：[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md)（技能三层模型与 L2/L3 正本落点·决定 6）、[ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）
 关联设计：无（本请求不涉端口、协议、`.env`、数据布局与设计契约，只涉其 `.qoder/skills/` 的版本控制状态与技能文案）
 关联 Tracker：docs/trackers/todo.md（REQ-125 登记，普通任务轮 ARCH-035 节）
 归档判定：Retain（请求原文、取证锚点与回执口径属不可替代过程证据）
@@ -22,7 +22,7 @@
 
 ## 目标与成功标准
 
-**目标**：把根仓库工具层接线轮（[ADR 0022](../../../adr/0022-task-chain-clarifications.md) 决定 6 的落地）中查出的、
+**目标**：把根仓库工具层接线轮（[ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md) 决定 6 的落地）中查出的、
 属于 Axiom-Flow 的三项技能治理事项交给技能正本所有者执行；目标效果＝其 L2 治理四件套**有版本控制兜底**、
 技能在 Qoder 单端**可直接执行**（2026-10-20 改判：opencode 工具层经用户授权取消，原「两端均可执行」口径作废，
 见「过程与证据」2026-10-20 条），且与本仓库同名技能保持「骨架相同、差异受控」。
@@ -39,7 +39,7 @@ todo.md `REQ-125` 行「成功标准」列，本壳不复制判据。
 - **不改对方代码**：其 `src/`、`tests/`、`.gitignore` 与技能文件的改动一律归对方会话执行，根侧只出请求稿与只读证据。
 - **不改对方 todo 与 docs**：其承接行、其文档链路由对方按其文档治理规范登记。
 - **不要求技能内容与本仓库逐字一致**：三层模型允许各仓库各自持正（ADR 0022 决定 6）；R2/R3 只要求工具名口径与骨架一致。
-- 不涉 8902 解析管线行为与 `af_*` 知识库（另见 [REQ-099 请求稿](../../../plans/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)）。
+- 不涉 8902 解析管线行为与 `af_*` 知识库（另见 [REQ-099 请求稿](../2026-11/2026-09-26-req098-parsing-region-edit-typography-axiom-flow-request.md)）。
 
 ## 请求项
 
@@ -125,7 +125,7 @@ todo.md `REQ-125` 行「成功标准」列，本壳不复制判据。
     「技能最小契约」尚未定档，判据未固定就对齐等于把未定形态钉死；本轮实测其四枚行数 intake／plan／implement／
     closeout 仍为 **47/30/27/44**（与本壳 R3 锚点逐枚一致，即该文件本轮零改动）。尾巴移交「遗留与移交」第 3 条。
   - 根侧同批随步（非本请求范围，属 W29 自处置）：根 `AGENTS.md`「协作流程」重写、
-    [ADR 0022](../../../adr/0022-task-chain-clarifications.md) 背景／决定 6／后果三处修订注记、本壳「目标／R2／
+    [ADR 0022](../../adr/v1.1/0022-task-chain-clarifications.md) 背景／决定 6／后果三处修订注记、本壳「目标／R2／
     端无关自查依据／前置条件」改单端、根 `qed-intake` 与 `qed-frontend-check` 去端专有名、机器级
     `~/.config/opencode` 改名停用为 `~/.config/opencode.disabled-2026-10-20`（可逆备份）、
     `dispatching-parallel-agents` 提升入 `~/.qoder/skills/`（L1 由 6 枚增至 7 枚，Qoder 自动发现实证）。

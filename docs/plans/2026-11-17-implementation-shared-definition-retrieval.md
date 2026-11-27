@@ -1,29 +1,29 @@
 # 共享可信术语检索（implementation-shared-definition-retrieval）
 
-状态：In Progress
+状态：Accepted
 任务类型：B
-最后更新：2026-11-17
-关联 ADR：ADR 0007（前端单入口）、ADR 0024（demo 门）；不改变已有服务边界
-关联设计：[ARCH-028 W19](2026-09-23-local-model-stability-round.md)、[API 契约](../architecture/api-contracts.md)
-关联 Tracker：docs/trackers/todo.md（REQ-175，归属 ARCH-028 的共享检索支线）
+最后更新：2026-11-27
+关联 ADR：ADR 0007（前端单入口）、ADR 0039（demo 门）、ADR 0036（任务身份）；不改变已有服务边界
+关联设计：[REQ-194 W19](2026-09-23-local-model-stability-round.md)、[API 契约](../architecture/api-contracts.md)
+关联 Tracker：`docs/trackers/todo.md` REQ-175（父任务：REQ-194）
 归档判定：Retain（保留接口、安全边界与实测依据）
 
 ## 目标与成功标准
 
-把可信原页的术语定义与描述转成可追溯证据，作为 8900 的确定性共享能力供两个子项目调用；检索本身零模型，不产生伪造定义。成功标准唯一正本见任务台账 REQ-175 行。本行不扩大 ARCH-028、REQ-100 或 REQ-174 的冻结判据。
+本行为 REQ-194 下的普通任务：把可信原页的术语定义与描述转成可追溯证据，作为 8900 的确定性共享能力供两个子项目调用；检索本身零模型，不产生伪造定义。成功标准唯一正本见任务台账 REQ-175 行。本行不扩大父任务 REQ-194、长期任务 REQ-100 或 REQ-174 的冻结判据。
 
 ## 范围与非目标
 
 首版为 8900 进程内服务与 `POST /api/v1/retrieval/definitions`，先确定性取证再进入既有生成。HTTP 是交付接口，function calling 是可选调用策略，MCP 是未来外部消费者的协议适配；首版均不引入，不改 `supports_tools=False`。
 
-只改根仓库，不自动接线子仓生产、不写运行数据库、不读写 dataset、不更改模型默认及 600s、不起第五服务。教材候选核验仍归 Tracker，不以定义检索取代 OpenLibrary/InternetArchive 的书目事实核验。
+根服务代码只改根仓库；Tracker 最小生产接线由本会话在独立 QED-087 计划内执行，到 demo 门后暂停人工验收，不由根壳代为宣布子仓任务完成。不写运行数据库、不读写 dataset、不更改模型默认及 600s、不起第五服务。教材候选核验仍归 Tracker，不以定义检索取代 OpenLibrary/InternetArchive 的书目事实核验。
 
 ## 前置条件
 
 - 2026-11-17 用户明确要求「事项1：做之前说的检索工具」，沿已讨论的 W19 HTTP 首版实施；下列限额是可验证的初版实现选择，不声称旧轮全部待裁项已获批准。
 - 先登记本壳与台账，再同步端点文档/模块映射和测试、实现；保留工作区其他会话改动。
 - 默认测试必须用模拟传输，无公网、密钥、模型、业务库；真实联网另作受控验收。
-- 多工作项 B 壳只推进到 W1 demo 门，人工验收前不扩源、不接线子仓。
+- 多工作项 B 壳与 Tracker QED-087 的 W1 组成同一个最小 demo；人工验收前不扩源、不进入双模型评测。
 
 ## 接口与证据契约
 
@@ -50,15 +50,21 @@ HTTPS、443、精确主机/路径白名单，拒绝 URL 用户信息、非公网
 
 | 工作项 | 内容 | 状态 |
 | --- | --- | --- |
-| W1 demo 门 | 一条真实定义请求从 HTTP 到原页摘录；安全/降级/缓存离线测试，真实环境记录请求回执；到门暂停人工验收 | 待实现 |
+| W1 demo 门 | 一条真实定义请求从 HTTP 到原页摘录；安全/降级/缓存离线测试，真实环境记录请求回执；Tracker 假 LLM 端到端接线；到门暂停人工验收 | 已实现，待人工验收 |
 | W2 覆盖扩展 | demo 验收后再补 Wikipedia 搜索与消歧、高校/专业术语索引；不以主机可信替代正文相关性 | 待 demo 验收 |
-| W3 消费与收口 | 根侧契约/模块映射同步，向子项目提供调用与降级说明；子仓代码由各自会话承接，根侧完整门禁与独立审查 | 待 demo 验收 |
+| W3 消费与收口 | 根侧契约/模块映射同步，向子项目提供调用与降级说明；Tracker 接线在 QED-087 独立验收，根侧完整门禁与独立审查 | 待 demo 验收 |
 
 ## 过程与证据
 
 - 2026-11-17 定级：新增共享接口涉及 architecture，按大修改立 B 壳，与 prompt/模型实验 C 壳 REQ-176 分开关闭；不新立主线。
 - 2026-11-17 来源盘点：Tracker orchestration/fetchers 有维基/MIT/清华材料抓取，但主要是课程体系取材，生产 DomainPipeline 未自动注入；书目核验另有真实生产网络链，不能说生产全无检索。
 - 2026-11-17 本机直连探针：维基 summary 请求 12.011894s 超时、HTTP000；MIT 数学课程目录 HTTP200、5.274884s。仅是可达性，不是正文质量评分。网页读取工具取得 Stanford 图灵机定义，但不代表本机 Python 传输已验证。
+- 2026-11-25 用户明确授权本会话操作和修改 QED-Tracker 代码；按跨项目规则的本次例外执行，Tracker 侧以 QED-087 独立承载，不修改长期协作标准、不改 QED-086 冻结判据。
+- 2026-11-25 传输修复：真实探测发现 `httpcore.AsyncConnectionPool.request()` 会预消费并关闭响应流，导致再次读流报错；先以假连接池回归测试复现，再改用 `handle_async_request(httpcore.Request(...))` 保留未消费流， Streaming 读取、限额与取消语义由本服务控制。
+- 2026-11-25 W1 真实 HTTP demo：临时 127.0.0.1 检索应用（非运行中的 8900）对「图灵机」返回 Stanford 原页证据，`status=partial`、首次 `elapsed_ms=4453`、第二次缓存 `elapsed_ms=0/cache_hit=true`；来源 `stanford-turing-machine`、URL `https://plato.stanford.edu/entries/turing-machine/`、定位 `#article`、SHA256 `a43c593b710ba01e08900ee7adb5170fc6b3bec065061c8ececd049b4718ab63`。Tracker dry-run 用假 LLM 完成 domain/courses 两步，同一证据 hash 进入四次生成请求。
+- 2026-11-25 网络限制：Wikipedia 的中英文 DNS 均混入私网地址，按“全部解析地址必须公网”的策略拒绝；IPv4-only 与可信 DoH 直连探测亦未打通。未关闭 TLS、未启用代理、未用网页工具代抓冒充本机服务成功。
+- 2026-11-25 W1 验证：根 retrieval `25 passed`、Tracker 定向 `83 passed`；根新文件 ruff format 与 lint 通过。运行中的 8900 尚未重启；检索连接池公开关闭与应用 shutdown 清理、Tracker 后台跨任务交接仍留待验收后处理。
+- 2026-11-27 身份迁移（ADR 0036）：FEAT-003 → REQ-194；REQ-175 当前为普通任务，父任务 REQ-194。2026-11-17 及 2026-11-25 过程证据保留原文与旧编号。
 
 ## 验证与验收
 

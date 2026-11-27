@@ -3,7 +3,7 @@
 状态：Completed
 任务类型：B
 最后更新：2026-10-14
-关联 ADR：`../../adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后整篇迁 `design/`）、`../../../adr/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../../../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收）
+关联 ADR：`../../adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后整篇迁 `design/`）、`../../adr/v1.1/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../../../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收）
 关联设计：`../../../design/learning-practice-ui.md`（本壳「设计本体」晋升后的唯一正本，确认状态＝暂定）、`../../../design/parsing-ui.md`（§9.1 版式＝题面渲染复用基线）、`../../../architecture/frontend-architecture.md`、`../../../architecture/api-contracts.md`（练习域 8 端点契约事实源）、`../../../architecture/database-design.md`（练习三表结构事实源）、`../../../standards/doc-governance.md`
 关联 Tracker：docs/trackers/todo.md（REQ-106 登记）
 归档判定：Retain（评审晋升后本壳归档 history/plans/，设计本体迁 design/）

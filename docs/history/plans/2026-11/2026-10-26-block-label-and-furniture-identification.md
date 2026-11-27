@@ -4,9 +4,9 @@
 任务类型：B
 最后更新：2026-10-26
 关联 ADR：[ADR 0014](../../../adr/0014-parsing-ownership-and-model-boundary.md)（解析与产物归 Axiom-Flow、渲染与门面无，故页域判定归对方、消费归本仓）、
-[ADR 0016](../../../adr/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
+[ADR 0016](../../adr/v1.1/0016-todo-registration-one-task-one-plan.md)（一任务一行一壳）、
 [ADR 0023](../../../adr/0023-todo-row-carries-scope-and-criteria.md)（成功标准正本在台账行）、
-[ADR 0024](../../../adr/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）、
+[ADR 0024](../../adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md)（demo 门与范围锁死）、
 [ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)（前缀即所有权：`af_operations` 归对方，本仓只经 HTTP 消费）
 关联设计：[REQ-140 壳](2026-10-24-parsing-layout-geometry-replica.md)（R3 页眉页脚三条件合取判据的正本，本壳供其对的类型、不改其判据一字）、
 [REQ-141 壳](2026-10-24-kp-review-screen-and-kp-passthrough.md)（梳理屏中栏与本壳渲染腿同源＝其 T2 已裁甲；批次 B 透传七条归其 W2）、

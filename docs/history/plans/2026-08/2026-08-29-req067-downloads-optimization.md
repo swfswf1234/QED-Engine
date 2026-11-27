@@ -65,7 +65,7 @@
 - 前置计划：文档下载管理用户操作流程（[PLAN-023](2026-08-27-download-ux-flow.md)）——本计划承接其界面优化续
 - 探索链路新架构已落地（PLAN-022 B1~B5 + F1~F5，2026-08-28 全量执行）
 - 导入领域知识 API 契约待 QED-Tracker 回执（REQ-067-A / PLAN-026），§B3 依赖该回执
-- 开发环境：见 [本地开发环境](../../../standards/local-dev.md)（机器 wenfu / UUID 2C6ECD2C-BBEE-11ED-8A95-F0D4154ABBA8）
+- 开发环境：见 [本地开发环境](../../../guides/local-dev.md)（机器 wenfu / UUID 2C6ECD2C-BBEE-11ED-8A95-F0D4154ABBA8）
 
 ---
 

@@ -1,17 +1,16 @@
 # 本地开发环境
 
 状态：Current
-最后更新：2026-11-22
-确认状态：已确认
-治理对象：本地机器标识、环境依赖、构建命令与开发约定
+最后更新：2026-11-27
 
 ## 目的与边界
 
 本文档标注 QED-Engine 项目本地开发环境的机器标识、依赖版本和构建约定，供开发者快速确认环境一致性。
 本文档仅在 UUID 为 `2C6ECD2C-BBEE-11ED-8A95-F0D4154ABBA8` 的机器上生效；其他环境需复制并修改。
 
-本文档是**环境事实的唯一维护位置**（机器标识、版本、路径、端口）；可复制命令的唯一维护位置是
-[开发指南](../guides/development.md)「环境速查与命令矩阵」，本节不复制命令正文。
+本文档是**环境事实的唯一维护位置**（机器标识、版本、路径、端口与端侧工具约束）；通用构建、
+门禁和启动命令的唯一维护位置是[开发指南](development.md)「环境速查与命令矩阵」。端侧实测所需的
+少量诊断命令随对应事实保留在本节。
 
 ## 机器标识
 
@@ -36,7 +35,7 @@
 | 环境路径 | `D:\software\anaconda3\envs\QED_env` |
 | Python 版本 | `3.12.0`（`pyproject.toml requires-python = ">=3.12"`） |
 
-激活：`conda activate QED_env`（命令矩阵见[开发指南](../guides/development.md)）。
+激活：`conda activate QED_env`（命令矩阵见[开发指南](development.md)）。
 
 ## 前端环境
 
@@ -50,15 +49,15 @@
 **每次前端代码改动后必须重建 `dist/`，否则 8903 提供的仍是旧产物、浏览器看不到变化；每次
 后端代码改动后必须跑全量测试。** 8903 服务从 `web-ui/dist/` 静态文件提供前端，不是 Vite dev
 server——跳过构建 = 改动不生效。前端改动也可经生命周期脚本一步完成（构建 + 后台启动），完整
-流程见[操作指南](../guides/operations.md)冷启动标准流程。
+流程见[操作指南](operations.md)冷启动标准流程。
 
-具体命令见[开发指南](../guides/development.md)「环境速查与命令矩阵」。
+具体命令见[开发指南](development.md)「环境速查与命令矩阵」。
 
 ## 构建与验收
 
 前端验收 = 构建（tsc + vite）成功 + 测试（vitest）全绿；后端验收 = `pytest tests` + `ruff`
-全绿。命令见[开发指南](../guides/development.md)「环境速查与命令矩阵」，分层与门禁规则见
-[测试架构与门禁](testing.md)。
+全绿。命令见[开发指南](development.md)「环境速查与命令矩阵」，分层与门禁规则见
+[测试架构与门禁](../standards/testing.md)。
 
 ### 服务端口速查
 
@@ -74,12 +73,9 @@ server——跳过构建 = 改动不生效。前端改动也可经生命周期�
 以下为本机环境类陷阱（原 `guides/development.md`「已知坑清单」分流而来）：
 
 1. **`conda run` 不支持多行 `python -c`**（报 `AssertionError: newlines not implemented`）：
-   需要多行脚本时先写入临时文件再执行：
-   ```powershell
-   conda run -n QED_env python C:\Users\86182\AppData\Local\Temp\opencode\check_names.py
-   ```
+   需要多行脚本时先写入当前端可写的临时文件，再用固定解释器执行；临时路径不写入本规范。
 2. **`ModuleNotFoundError: fastapi/uvicorn`**：忘加 `conda run -n QED_env` 前缀或未激活环境；
-   排查表见[操作指南](../guides/operations.md)故障排查节。
+   排查表见[操作指南](operations.md)故障排查节。
 3. **PowerShell 无 Unix 工具**（`tail`/`grep`/`head` 不存在）：管道截断用 PowerShell 原生方式
    或直接依赖工具自身输出控制。
 4. **`conda run`（23.3.1）输出缓冲 + 崩溃报错**（2026-09-04 实测）：子进程全部 stdout/stderr
@@ -88,10 +84,18 @@ server——跳过构建 = 改动不生效。前端改动也可经生命周期�
    需要实时输出时改用 `conda run --no-capture-output` 或直接调用解释器全路径
    `D:\software\anaconda3\envs\QED_env\python.exe`。
 
+## Agent 工具层（Qoder 端）
+
+| 项目 | 事实 |
+| --- | --- |
+| 技能正本 | `.qoder/skills/` 是本仓库 Qoder 端治理技能的唯一样本来源；端专有工具名不得进入技能正文 |
+| 浏览器验证 | 8903 真实浏览器步骤统一见[开发指南](development.md)「Qoder 浏览器验证」；技能只保留触发与判据指针 |
+| 权限边界 | 文档写入、文件移动/删除与 git 写操作按根 `AGENTS.md` 的审核边界逐次确认 |
+
 ## Agent 工具层（DSH 端）
 
 本机同时使用 Qoder 与 DeepSeek Harness（DSH）。两端的技能正本不同，工具层约束也不同，
-2026-11-21 实测记录如下。
+2026-11-21 实测记录如下；DSH 事实独立保留，不因 Qoder 端整理而删除。
 
 ### shell 写入权限的真实边界
 

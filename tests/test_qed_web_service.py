@@ -117,6 +117,17 @@ def test_web_service_script_build_gate_contract():
     assert "index.html" in src, "dist 缺失兜底判据应为 dist/index.html 存在性"
 
 
+def test_missing_npm_hint_uses_current_local_dev_guide(monkeypatch, capsys):
+    """npm 缺失提示应指向迁移后的本地开发指南，不得保留旧标准路径。"""
+    mod = _load_script_module()
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+
+    assert mod._find_npm() is None
+    output = capsys.readouterr().out
+    assert "docs/guides/local-dev.md" in output
+    assert "docs/standards/local-dev.md" not in output
+
+
 def test_cmd_start_build_then_spawn(monkeypatch, tmp_path):
     """start --build：npm run build 成功后 spawn（仅构建，不执行测试）。"""
     mod = _load_script_module()

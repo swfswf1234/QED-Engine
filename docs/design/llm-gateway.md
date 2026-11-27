@@ -2,11 +2,11 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-09-28
+最后更新：2026-11-27
 确认状态：已确认
 关联代码：`backend/qed_engine/services/llm/gateway.py`、`backend/qed_engine/services/llm/registry.py`、`backend/qed_engine/services/llm/clients.py`、`backend/qed_engine/services/llm/call_log.py`、`backend/qed_engine/services/llm/local_adapt.py`、`scripts/qed_engine_service.py`、`scripts/text-model/`、`scripts/image-model/`、根 `.env.example`（`config.py`/`monitor.py`/`control.py` 的改动另归其主设计文档，`model_manager.py` 与本地模型生命周期操作归 [local-model-management.md](local-model-management.md)，本设计只在正文引用）
 关联测试：`tests/test_llm_gateway.py`、`tests/test_llm_local_adapt.py`、`tests/test_llm_registry.py`、`tests/test_llm_clients.py`、`tests/test_llm_model_manager.py`、`tests/test_llm_call_log.py`、`tests/test_llm_endpoints.py`、`tests/test_qed_engine_service.py`、`tests/test_qed_qwen_service.py`、`tests/test_qed_mineru_service.py`
-关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)
+关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)、[ADR 0033](../adr/0033-management-components-model-spend-and-rag-boundary.md)、[ADR 0035](../adr/0035-unified-sixteen-table-database-design.md)
 关联计划：[PLAN-046](../history/plans/2026-09/2026-09-16-llm-registry-unification.md)（定档来源）
 
 ## 背景与目的
@@ -24,10 +24,12 @@
   经「向上查找父目录 `.env`」由根兜底、不重复持有；统一 `QED_API_SELECT` + `API_KEY` +
   `QED_API_PROVIDER` 三个核心变量，QED-Tracker 与 Axiom-Flow 参照执行。
 - 硬件约束：本机 4080（16GB 显存），文字模型与图像模型不能同时进 GPU，由此产生单活互斥设计。
-- QED-Engine 模式（`QED_API_SELECT=qed-engine`）下三项目统一经网关调用；local 模式下子项目用
-  自身 `API_KEY` 直连供应商，不依赖 8900 在线（独立性铁律）。
-- 调用记录（prompt 模板/提问/回答/耗时/调用时间/成败）落 qed 库单表 `qed_llm_calls`，三项目均可
-  写入（local 直连也记录，用于 prompt 与工具调用调优），8900 提供检索端点。
+- 调用方式按能力分路：QED-Tracker 文字能力支持 direct/gateway；Axiom-Flow 梳理文字固定经 8900
+  网关，解析图像经自身引擎适配器直连模型服务。子项目 direct 能力不依赖 8900 在线。
+- 生产调用账由 8900 统一写入 `qed_llm_calls`。8901 direct 模式是已确认的外部写方例外；AF 不
+  重复自写生产账，本地写器只用于隔离测试与历史兼容验证。8900 提供账目检索端点。
+- 模型供给限本地模型、当前可用免费模型或工具，以及经用户明确确认支出的模型或工具；登记模型
+  身份不等于授权付费调用，付费供给不得自动启用（[ADR 0033](../adr/0033-management-components-model-spend-and-rag-boundary.md)）。
 - 前端控制台布局：服务管理四卡 + 基础设施（MySQL）+ 资源监控（GPU 总览 + 文字/图像/向量
   三槽位卡）+ 调用记录检索页（见下文与 [admin-console.md](frontend/admin-console.md)）。
 
@@ -65,13 +67,13 @@ flowchart LR
     GW -- api 模式 --> APII
     GW -- local 模式 --> LMS
     GW -- local 模式（测试） --> MRU
-    TR -- local 直连 --> APIT
+    TR -- direct 模式 --> APIT
+    AX -- 梳理文字 --> GW
     AX -- 解析直连（ADR 0014） --> MRU
-    AX -- api 档位 --> APII
+    AX -- 解析 api 档位 --> APII
     TR -- qed-engine 模式 --> GW
     GW --> CL
-    TR -- local 模式 --> CL
-    AX -- 自写调用记录 --> CL
+    TR -- direct 模式：外部写方 --> CL
     CON --> GW
     CON --> CL
 ```
@@ -84,15 +86,17 @@ flowchart LR
   `docker`（MinerU / 未来 llama.cpp 打包服务复用），同为槽位级运行态（`manifest.runtime`），
   全局 `QED_LOCAL_RUNTIME` 仅为默认值。runtime 同化语义见
   [local-model-management.md](local-model-management.md)。三项目经网关的调用透明性由注册表解析保证。
-- **QED-Engine 模式（子项目视角）**：QED-Tracker / Axiom-Flow 的 `QED_API_SELECT=qed-engine` 时，
-  LLM 调用一律 HTTP 走 8900 网关，不接触密钥；网关按 QED-Engine 自身模式（api/local）路由。
-- **local 模式（子项目视角）**：子项目用自身 `.env` 的 `API_KEY` 直连供应商；此时**不依赖 8900 在线**。
+- **QED-Tracker 模式**：`QED_API_SELECT=qed-engine` 时文字调用 HTTP 走 8900 网关；direct 模式用
+  自身 `API_KEY` 直连供应商，不依赖 8900 在线，并按外部写方例外记录调用账。
+- **Axiom-Flow 分路**：梳理文本由 `kp_engine=qed-gateway` 固定走 8900 `POST /api/v1/llm/text`；
+  解析图像由引擎适配器直连模型服务。AF 已删除 `QED_API_SELECT`／`QED_LLM_GATEWAY_URL`，
+  网关地址由 `QED_ENGINE_GATEWAY_URL` 提供。
 - **Axiom-Flow 与 MinerU**：MinerU 编排与模型文件归 QED-Engine 管理；文档解析不经本网关——
   Axiom-Flow 解析管线经引擎适配器直连本地模型服务（MinerU 5002 等），模型选择在 Axiom-Flow
   配置（`AXIOM_OCR_ENGINE`），换模型不改调用链
   （[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)）。
-- 子项目各自维护一个**兼容 LLM 客户端文件**（`llm_client.py`）：对外提供统一调用接口，内部按
-  模式切换 `direct`（local 直连）/ `gateway`（HTTP 调 8900），业务调用方代码不变。
+- 子项目按各自能力维护适配层：Tracker 用 `llm_client.py` 切换 direct/gateway；AF 梳理用
+  `KpGatewayEngine`，解析用引擎适配器。适配差异不改变业务调用方的输入输出契约。
 
 ## .env 变量与网关约定（唯一事实源见 project-configuration.md）
 
@@ -216,18 +220,18 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 
 ### QED-Tracker 侧适配（请求方：QED-Tracker 仓库）
 
-- 自身 `.env`：`QED_API_SELECT=local`（默认）、`API_KEY`、`QED_LLM_GATEWAY_URL`、`QED_MODEL`、`QED_DB_*`、`QED_TRACKER_PORT` 等。
+- 自身 `.env`：`QED_API_SELECT`、`API_KEY`、`QED_LLM_GATEWAY_URL`、`QED_MODEL`、`QED_DB_*`、`QED_TRACKER_PORT` 等。
 - `scripts/qed_tracker_service.py` 的 `--mode local|qed-engine`：start/restart 可传，持久化（logs/ 状态文件），默认读自身 `.env` 的 `QED_API_SELECT`；重启可更改模式。
-- `src/qed_tracker/llm_client.py` 兼容层：`direct`（用自身 `API_KEY` 直连 dashscope 文字模型）/ `gateway`（HTTP 调 8900 `/llm/text`）。
-- `config.py` 读自身 `.env`（直读根 `.env` 的 `QED_*` 逻辑保留为兜底）；local 模式调用记录写 `qed_llm_calls` 表（`service=qed_tracker`）。
+- `src/qed_tracker/llm_client.py` 兼容层：`direct`（用自身 `API_KEY` 直连供应商文字模型）/ `gateway`（HTTP 调 8900 `/llm/text`）。
+- `config.py` 读自身 `.env`（直读根 `.env` 的 `QED_*` 逻辑保留为兜底）；direct 模式调用记录写 `qed_llm_calls` 表（`service=qed_tracker`），gateway 模式由 8900 统一记账。
 
 ### Axiom-Flow 侧适配（请求方：Axiom-Flow 仓库）
 
-- 自身 `.env`：`QED_API_SELECT=local`（默认）、`API_KEY`（`AXIOM_API_KEY` 降为别名）、`QED_LLM_GATEWAY_URL`、`QED_DB_*`（调用记录落库）、保留 `AXIOM_VISION_MODEL` 等私有变量。
-- `scripts/axiom_flow_service.py` 的 `--mode local|qed-engine`，语义同 QED-Tracker。
-- `src/axiom_flow/llm_client.py` 兼容层：`direct`（自身 `API_KEY` 直连 qwen-vl-ocr）/ `gateway`（HTTP 调 8900 `/llm/vision`；MinerU 仅经网关可达）。
-- **MinerU 编排不归 Axiom-Flow**（`compose.yaml`、`infra-*.ps1`、`docker/Dockerfile` 由 QED-Engine 根仓库承载，Axiom-Flow 删除本地 mineru 直连调用）。
-- local 模式调用记录写 `qed_llm_calls` 表（`service=axiom_flow`）。
+- 自身 `.env`：`API_KEY`、`QED_ENGINE_GATEWAY_URL`、`QED_DB_*` 及 `AXIOM_OCR_ENGINE` 等私有变量；`AXIOM_API_KEY`、`QED_API_SELECT`、`QED_LLM_GATEWAY_URL` 已删除且无别名回退。
+- `src/axiom_flow/engines/kp_gateway.py::KpGatewayEngine`：梳理文字固定 HTTP 调 8900 `/llm/text`，生产账由网关统一写，适配器声明 `accounts_externally=True`。
+- 解析图像由 `engines/` 适配器直连模型服务，不经 `/llm/vision`；该端点只服务控制台测试与通用视觉用途。
+- **MinerU 编排不归 Axiom-Flow**（`compose.yaml`、`infra-*.ps1`、`docker/Dockerfile` 由 QED-Engine 根仓库承载）。
+- `db/llm_ledger.py` 只保留给显式隔离测试与历史兼容验证，不是生产记账授权；图像直连也不恢复 AF 自写生产账。
 
 ## 后端能力（8900，根仓库实现）
 
@@ -277,7 +281,10 @@ AF `AXIOM_KP_TIMEOUT`、8900 `_KP_SYNC_TIMEOUT`、前端三枚常量均 600s，�
 - 服务注册表（`/services`）四单元不变；本地模型属依赖组件，经 `/monitor/*` + 测试端点呈现，
   不占启停单元。
 
-### 调用记录表 `qed_llm_calls`（qed 库，QED-Engine 拥有，三项目可写）
+### 调用记录表 `qed_llm_calls`（qed 库，8900 统一生产记账）
+
+以下字段清单只供网关消费；列级设计正本统一见
+[database-design.md](../architecture/database-design.md) 第五章。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -303,11 +310,11 @@ AF `AXIOM_KP_TIMEOUT`、8900 `_KP_SYNC_TIMEOUT`、前端三枚常量均 600s，�
 - 二级索引三枚（REQ-118 定档，`ensure_indexes()` 幂等补齐）：`idx_llm_created(created_at)`／
   `idx_llm_service_created(service, created_at)`／`idx_llm_task_step(task, step)`。
 - 表结构由根仓库 `services/llm/call_log.py` **幂等建表 + 追加式补列/补索引/补注释**落地（根不引入
-  Alembic）；三项目各自持有 `QED_DB_*` 写权限。
-- **本表有外部写方（8901/8902 local 直写），绝不 DROP 重建**——是 [database-design.md](../architecture/database-design.md)
+  Alembic）；Tracker 的 `qed_llm_calls` 兼容兜底建表不是设计正本，其形状漂移由数据库总设计 §7.8 登记。
+- **本表有外部写方（8901 local 直写），绝不 DROP 重建**——是 [database-design.md](../architecture/database-design.md)
   「1.0 前 schema 重建档位」自由重建档的明确例外；schema 变更只做加列/加索引/改注释。
-- 写入方约定：网关统一写（QED-Engine 模式天然覆盖三项目）；子项目 local 直连时由各自
-  `llm_client.py` 自写（`service` 标识自身）。
+- 写入方约定：生产调用账由 8900 网关统一写；8901 local 直连时可由其客户端自写；AF 生产编排
+  关闭本地记账，本地写器只保留给显式隔离测试与历史兼容验证（`service` 标识调用方）。
 - **prompt/response 调优用途**：记录完整提问与回答（响应体过大的可截断，策略实现时定），
   支撑后续 prompt 模板与工具调用调优。
 
