@@ -2,9 +2,9 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-27
+最后更新：2026-11-29
 确认状态：已确认
-关联代码：`backend/qed_engine/services/llm/gateway.py`、`backend/qed_engine/services/llm/registry.py`、`backend/qed_engine/services/llm/clients.py`、`backend/qed_engine/services/llm/call_log.py`、`backend/qed_engine/services/llm/local_adapt.py`、`scripts/qed_engine_service.py`、`scripts/text-model/`、`scripts/image-model/`、根 `.env.example`（`config.py`/`monitor.py`/`control.py` 的改动另归其主设计文档，`model_manager.py` 与本地模型生命周期操作归 [local-model-management.md](local-model-management.md)，本设计只在正文引用）
+关联代码：`backend/qed_engine/services/llm/gateway.py`、`backend/qed_engine/services/llm/registry.py`、`backend/qed_engine/services/llm/clients.py`、`backend/qed_engine/services/llm/call_log.py`、`backend/qed_engine/services/llm/local_adapt.py`、`backend/qed_engine/services/learn/annotations.py`（学习面注解按需生成腿，经本网关 `call_text` 出行）、`scripts/qed_engine_service.py`、根 `.env.example`（`config.py`/`monitor.py`/`control.py` 的改动另归其主设计文档，`model_manager.py` 与本地模型生命周期操作归 [local-model-management.md](local-model-management.md)，本设计只在正文引用）
 关联测试：`tests/test_llm_gateway.py`、`tests/test_llm_local_adapt.py`、`tests/test_llm_registry.py`、`tests/test_llm_clients.py`、`tests/test_llm_model_manager.py`、`tests/test_llm_call_log.py`、`tests/test_llm_endpoints.py`、`tests/test_qed_engine_service.py`、`tests/test_qed_qwen_service.py`、`tests/test_qed_mineru_service.py`
 关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)、[ADR 0033](../adr/0033-management-components-model-spend-and-rag-boundary.md)、[ADR 0035](../adr/0035-unified-sixteen-table-database-design.md)
 关联计划：[PLAN-046](../history/plans/2026-09/2026-09-16-llm-registry-unification.md)（定档来源）
@@ -30,8 +30,8 @@
   重复自写生产账，本地写器只用于隔离测试与历史兼容验证。8900 提供账目检索端点。
 - 模型供给限本地模型、当前可用免费模型或工具，以及经用户明确确认支出的模型或工具；登记模型
   身份不等于授权付费调用，付费供给不得自动启用（[ADR 0033](../adr/0033-management-components-model-spend-and-rag-boundary.md)）。
-- 前端控制台布局：服务管理四卡 + 基础设施（MySQL）+ 资源监控（GPU 总览 + 文字/图像/向量
-  三槽位卡）+ 调用记录检索页（见下文与 [admin-console.md](frontend/admin-console.md)）。
+- 前端控制台布局：服务管理四卡 + 基础设施（MySQL）+ 资源监控（GPU 总览 + 文字/图像两槽位卡，
+  向量不出卡）+ 调用记录检索页（见下文与 [admin-console.md](frontend/admin-console.md)）。
 
 ## 来源、渠道与调用拓扑
 
@@ -187,6 +187,9 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 - **渠道选项**（控制台下拉，按槽位从注册表派生）：某 runtime 在槽位下有至少一个身份引用 =
   `available`（登记可用）；否则 `pending`（待上线）。text：lmstudio 可用 / llamacpp·docker 待上线；
   vision：docker 可用 / lmstudio·llamacpp 待上线；embedding：无本地候选（全待上线）。
+  **口径注记（2026-11-29 用户裁决）**：llamacpp 注册表虽已有身份引用（`registry.py` 中两个 text 身份
+  带 `llamacpp` 引用），但按用户裁决暂标**不可用/待上线**，控制台选项维持置灰，不作为可用渠道呈现；
+  注册表物性（有引用）与设计口径（暂不启用）分离，待用户后续放行再同步放开。
 - **模型选项**（控制台下拉，按「来源 × 渠道」过滤）：`api` → 有 api 引用的身份；`local` →
   有该 runtime 本地引用的身份。
 
@@ -203,8 +206,8 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 4. `description` 供控制台「备注」行展示；`ready`（探针/配置）供「可用」行展示，不阻断解析。
 
 - **插拔约定**：新增本地模型 = 注册表加身份条目（+ 对应 runtime 引用），不改 gateway/clients
-  调用链；新增厂商 = api 引用加条目；未来 AGENT/MCP 统一配置以同一注册表为准（反代面为
-  roadmap 预留）。
+  调用链；新增厂商 = api 引用加条目；未来 AGENT/MCP 统一配置以同一注册表为准，能力方向见
+  [8900 服务目标](../goals/8900-qed-management.md)。
 
 ## 脚本布局
 
@@ -221,7 +224,7 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 ### QED-Tracker 侧适配（请求方：QED-Tracker 仓库）
 
 - 自身 `.env`：`QED_API_SELECT`、`API_KEY`、`QED_LLM_GATEWAY_URL`、`QED_MODEL`、`QED_DB_*`、`QED_TRACKER_PORT` 等。
-- `scripts/qed_tracker_service.py` 的 `--mode local|qed-engine`：start/restart 可传，持久化（logs/ 状态文件），默认读自身 `.env` 的 `QED_API_SELECT`；重启可更改模式。
+- QED-Tracker **自身仓库**的 `QED-Tracker/scripts/qed_tracker_service.py` 的 `--mode local|qed-engine`：start/restart 可传，持久化（logs/ 状态文件），默认读自身 `.env` 的 `QED_API_SELECT`；重启可更改模式。（该脚本在子仓库内，不属根仓库 `scripts/`，根侧不持有副本。）
 - `src/qed_tracker/llm_client.py` 兼容层：`direct`（用自身 `API_KEY` 直连供应商文字模型）/ `gateway`（HTTP 调 8900 `/llm/text`）。
 - `config.py` 读自身 `.env`（直读根 `.env` 的 `QED_*` 逻辑保留为兜底）；direct 模式调用记录写 `qed_llm_calls` 表（`service=qed_tracker`），gateway 模式由 8900 统一记账。
 
@@ -382,9 +385,9 @@ AF `AXIOM_KP_TIMEOUT`、8900 `_KP_SYNC_TIMEOUT`、前端三枚常量均 600s，�
 
 1. **服务管理（四服务卡）**：8900 仅重启。
 2. **基础设施（MySQL）**：测试按钮 → `POST /database/test` 即时连接探测，反馈成功/失败+原因。
-3. **资源监控（GPU 总览 + 三槽位卡）**：GPU 条 `/monitor/gpu` → 显卡型号 / 显存使用（used/total）/
+3. **资源监控（GPU 总览 + 两槽位卡）**：GPU 条 `/monitor/gpu` → 显卡型号 / 显存使用（used/total）/
    利用率 / 模型进程占用（进程名+显存）/ 系统内存使用；不可用降级显示原因。
-   文字/图像/向量三卡（`GET /models/{slot}` 取状态）五字段：**来源**（本地部署 / API 调用，下拉）→ **模型**（按来源 ×
+   文字/图像两卡（`GET /models/{slot}` 取状态；向量槽位不出卡，见 [admin-console.md](frontend/admin-console.md) §3.3）五字段：**来源**（本地部署 / API 调用，下拉）→ **模型**（按来源 ×
      渠道过滤的身份下拉，带一句话备注）→ **渠道**（本地时可选 默认 / LM Studio / Docker，
      llama.cpp 待上线置灰；API 时显示「直连」）→ **可用**（探针判定 + 右侧「验证」按钮走
      `POST /llm/test/{slot}` 真实调用）→ **备注**（当前模型一句话介绍）。

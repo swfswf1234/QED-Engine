@@ -21,9 +21,7 @@ STANDARD_FILES = {
     "storage-conventions.md",
     "testing.md",
     "cross-project-collaboration.md",
-    "goals-document-contract.md",
 }
-FINAL_STANDARD_FILES = STANDARD_FILES - {"goals-document-contract.md"}
 GOVERNED_STANDARDS = STANDARD_FILES
 FACT_DOCUMENTS = set()
 REQUIRED_FIELDS = ("状态", "最后更新", "治理对象", "依据 ADR", "关联测试", "确认状态")
@@ -155,14 +153,12 @@ def test_local_dev_is_a_guide_not_a_standard():
     assert "local-dev.md" not in _index_entries()
 
 
-def test_goals_contract_location_follows_adr_0034_confirmation():
+def test_goals_contract_is_design_owned_after_confirmation():
     adr = (ROOT / "docs" / "adr" / "0034-goals-document-structure-contract.md").read_text(encoding="utf-8")
-    if _field(adr, "状态") == "Accepted":
-        assert "goals-document-contract.md" not in STANDARD_FILES
-        assert (ROOT / "docs" / "design" / "goals-document-contract.md").is_file()
-    else:
-        assert "goals-document-contract.md" in STANDARD_FILES
-        assert not (ROOT / "docs" / "design" / "goals-document-contract.md").exists()
+    assert _field(adr, "状态") == "Accepted"
+    assert "goals-document-contract.md" not in STANDARD_FILES
+    assert not (STANDARDS / "goals-document-contract.md").exists()
+    assert (ROOT / "docs" / "design" / "goals-document-contract.md").is_file()
 
 
 def test_code_traceability_is_owned_by_code_standards():
@@ -170,6 +166,22 @@ def test_code_traceability_is_owned_by_code_standards():
     assert "code-map" in content
     assert "DesignRef" in content
     assert not (STANDARDS / "code-document-traceability.md").exists()
+
+
+def test_architecture_result_contract_has_one_governance_owner():
+    governance = (STANDARDS / "doc-governance.md").read_text(encoding="utf-8")
+    code = (STANDARDS / "code-standards.md").read_text(encoding="utf-8")
+    testing = (STANDARDS / "testing.md").read_text(encoding="utf-8")
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "### architecture 结果文档契约" in governance
+    assert "关联文档" in governance
+    assert "过程性编号" in governance
+    for managed_path in ("backend/qed_engine/", "tests/", "web-ui/src/", "scripts/"):
+        assert managed_path in code, managed_path
+    for guarded_area in ("文件集合", "稳定关联", "过程编号", "端点计数", "code-map 双向覆盖"):
+        assert guarded_area in testing, guarded_area
+    assert "architecture 是结果文档" in agents
+    assert "docs/standards/doc-governance.md" in agents
 
 
 def test_standards_index_contains_no_rule_body():

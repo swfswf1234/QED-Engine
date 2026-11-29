@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：Implemented
-最后更新：2026-09-21
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：`backend/qed_engine/services/service_manager.py`
 关联测试：`tests/test_api.py`、`tests/test_web.py`、`tests/test_qed_web_service.py`
@@ -25,8 +25,8 @@
 | 单元名 | 服务 | 端口 | 探测 URL | 进程构成 | 启动命令（QED_env 环境） |
 | --- | --- | --- | --- | --- | --- |
 | `config` | QED 管理服务（配置中心） | 8900 | `/api/v1/health` | 单进程 | `python -m uvicorn qed_engine.api.main:app --host 127.0.0.1 --port 8900` |
-| `tracker` | QED-Tracker 文档下载服务 | 8901 | `/api/v1/health` | 单进程 | `qed-tracker serve`（等价 `python -m qed_tracker.cli serve`）；**启停经生命周期脚本** `python scripts/qed_tracker_service.py start/stop/restart`（REQ-017①/QED-032，见「进程托管实现要点」） |
-| `axiom` | Axiom-Flow 文档解析服务 | 8902 | `/api/v1/health` | **单进程**（v2 无独立 Worker；API 进程） | **启停经生命周期脚本** `python scripts/axiom_flow_service.py start/stop/restart`（2026-08-17 REQ-039：由 Popen 直管切换为脚本化，对齐 tracker/web 模式；`--wait` 健康等待 + PID 文件 + 优雅停止/强杀兜底） |
+| `tracker` | QED-Tracker 文档下载服务 | 8901 | `/api/v1/health` | 单进程 | `qed-tracker serve`（等价 `python -m qed_tracker.cli serve`）；**启停经其自身仓库的生命周期脚本** `python scripts/qed_tracker_service.py start/stop/restart`（脚本在 `QED-Tracker/scripts/` 内，cwd＝该仓库根；REQ-017①/QED-032，见「进程托管实现要点」） |
+| `axiom` | Axiom-Flow 文档解析服务 | 8902 | `/api/v1/health` | **单进程**（v2 无独立 Worker；API 进程） | **启停经其自身仓库的生命周期脚本** `python scripts/axiom_flow_service.py start/stop/restart`（脚本在 `Axiom-Flow/scripts/` 内，cwd＝该仓库根；2026-08-17 REQ-039：由 Popen 直管切换为脚本化，对齐 tracker/web 模式；`--wait` 健康等待 + PID 文件 + 优雅停止/强杀兜底） |
 | `web` | QED 前端服务 | 8903 | `/api/v1/health`（`scripts/serve_web.py` 内建） | 单进程 | `python scripts/serve_web.py`；**启停经生命周期脚本** `python scripts/qed_web_service.py start/stop/restart`（2026-08-17 新增，仿 qed_tracker_service.py） |
 
 规则：
@@ -164,8 +164,8 @@
    均已走生命周期脚本（tracker/axiom/web）。
 2. **生命周期脚本单元（tracker，REQ-017①/QED-032；axiom、web，2026-08-17）**：启停经子项目
    自含脚本黑盒调用：
-   - tracker：`python scripts/qed_tracker_service.py start|stop|restart`（cwd=QED-Tracker 仓库根）；
-   - axiom：`python scripts/axiom_flow_service.py start|stop|restart`（cwd=Axiom-Flow 仓库根，REQ-039）；
+   - tracker：`python QED-Tracker/scripts/qed_tracker_service.py start|stop|restart`（cwd=QED-Tracker 仓库根）；
+   - axiom：`python Axiom-Flow/scripts/axiom_flow_service.py start|stop|restart`（cwd=Axiom-Flow 仓库根，REQ-039）；
    - web：`python scripts/qed_web_service.py start|stop|restart`（cwd=根仓库）。
    PID 取脚本 stdout 首行 `pid: <n>`（兜底读 `logs/qed-{name}.pid`，tracker/axiom/web 同名
    规则），仅用于前端展示；优雅停止/强杀兜底由脚本自含，8900 不再持有 Popen 句柄；脚本非 0
@@ -201,7 +201,7 @@
 
 ## 实现注记
 
-- 端点族实现于 `backend/qed_engine/api/service_manager.py`，接入 `backend/qed_engine/api/main.py`；
+- 端点族实现于 `backend/qed_engine/services/service_manager.py`（能力层），路由挂 `backend/qed_engine/api/control.py`，接入 `backend/qed_engine/api/main.py`；
   服务注册表自 `Settings`（QED_*_URL）解析端口（config 8900 / tracker 8901 / axiom 8902，均可
   被 `.env` 覆盖），日志读取按实际写入点解析（`service_manager.unit_log_path`，见「运行单元」节）。
 - 状态判定：config 恒 online；其余优先 15s 过渡窗口（starting/stopping；starting 内托管进程已退出
@@ -221,7 +221,7 @@
   `_stop` 以「`_MANAGED` 有记录或端口探测在线」放行 `_stop_via_script`（离线未托管仍 409）；
   ④ **restart**：脚本单元「运行中即停」后 `_start`；⑤ 前端控制台 8900 卡接 `/self-restart`
   （成功 3s 自动刷新）、8903 卡在线重启/离线启动（无停止），后端离线时本地判定兜底 + 去重；
-  ⑥ **axiom 单元脚本化**：经 `scripts/axiom_flow_service.py` 黑盒调用（Axiom-Flow v2 无独立
+  ⑥ **axiom 单元脚本化**：经 `Axiom-Flow/scripts/axiom_flow_service.py` 黑盒调用（Axiom-Flow v2 无独立
   Worker），8900 可经 /services 停止/重启脚本启动的 8902；`serve_web.py` 服务目录为
   `web-ui/dist/`；`scripts/` 只留被 docs/tests/code-map 引用的必要脚本（启停三件
   `qed_engine_service.py`/`qed_web_service.py`/`serve_web.py` + 本地模型服务脚本），一次性诊断
@@ -237,4 +237,4 @@
   serve_web health 端点（`tests/test_web.py`）。
 - 前端：`npx tsc -b` + vitest 全绿。
 - 人工验收：8900 在线时启动/停止/重启 8901（观察 8903 控制台状态流转与日志
-  文件生成），再验证 8902 双进程单元与 8903 前端单元一次。
+  文件生成），再验证 8902 单一 API 进程单元（v2 无独立 Worker）与 8903 前端单元一次。

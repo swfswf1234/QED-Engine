@@ -2,9 +2,9 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-09-23
+最后更新：2026-11-29
 确认状态：已确认
-关联代码：根 `.env.example`、`backend/qed_engine/config.py`、`backend/qed_engine/cli.py`、`scripts/`
+关联代码：根 `.env.example`、`backend/qed_engine/config.py`、`backend/qed_engine/cli.py`
 关联测试：`tests/test_config.py`、`tests/test_api.py`、`tests/test_cli.py`（见[配置中心 API 契约](../architecture/api-contracts.md)）
 关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)
 
@@ -40,7 +40,7 @@
 | `QED_LLM_TIMEOUT` | LLM 上游调用超时秒数 | `600` | 网关向文字/视觉/向量上游透传；按需调大。**全链同档（2026-11-05 用户令「统一为 600」）**：调用方同步腿的上游等待与它同值——AF `AXIOM_KP_TIMEOUT`、8900 kp 透传 `_KP_SYNC_TIMEOUT`、前端三枚生成常量一律 600s／600000ms，不再给各级留余量；调大本值时四处须同批改，否则外层会先判超时 |
 | `QED_LLM_LOCAL_ADAPT` | 本地模型适配层开关 | `true` | ARCH-027-M3：true 时 local 渠道按能力表注入 `response_format`、上游拒绝剥参数单次重试并运行时拉黑，文字槽位无本地引用时走 A-6 继承兜底（model 留空取单活 runtime 已加载模型）；false 全部旁路（回退现行为）。正文见 [llm-gateway.md](llm-gateway.md)「本地模型适配层」节 |
 | `QED_DATA_ROOT` | 三项目统一数据根目录 | `<进程工作目录>/dataset/` | 解析优先级：**真实环境变量 > 自身 `.env` > 向上走查父目录 `.env` > 内置默认**；顶层布局 `raw\|tmp\|parsed/<领域>/<课程>/`（派生路径表见 [dataset-conventions.md](dataset-conventions.md)）；推荐 `D:\coding\QED-Engine\dataset` |
-| `QED_PROXY` | 本地代理 | 空 | 污染/限流的 archive.org、openlibrary.org 走代理（Clash 默认混合端口 `http://127.0.0.1:7890`） |
+| `QED_PROXY` | 本地代理 | 空 | 污染/限流的 archive.org、openlibrary.org 走代理（Clash 默认混合端口 `http://127.0.0.1:7890`）；**由子项目（QED-Tracker / Axiom-Flow）自身 `config.py` 读取**，根 8900 配置不含此字段 |
 
 **服务端口与地址（同属全局，默认值即全局端口规划，可环境变量覆盖）**：
 
@@ -48,8 +48,9 @@
 | --- | --- | --- | --- |
 | `QED_CONFIG_CENTER_URL` | 配置中心地址 | `http://127.0.0.1:8900` | 统一 CLI/前端使用 |
 | `QED_TRACKER_URL` | QED-Tracker 服务地址 | `http://127.0.0.1:8901` | 统一 CLI/前端使用；服务启动端口见 `QED_TRACKER_PORT` |
-| `QED_TRACKER_PORT` | QED-Tracker 服务监听端口 | `8901` | 服务化轮启用 |
+| `QED_TRACKER_PORT` | QED-Tracker 服务监听端口 | `8901` | 服务化轮启用；**由 QED-Tracker 自身 `config.py` 读取**（根 8900 配置不含此字段，8900 侧按 `QED_TRACKER_URL` 取端口） |
 | `QED_AXIOM_URL` | Axiom-Flow 服务地址 | `http://127.0.0.1:8902` | 取代 QED-Tracker 现状的 `axiom_url` 默认 8000 |
+| `QED_WEB_URL` | QED 前端服务地址 | `http://127.0.0.1:8903` | 8900 服务注册表按它取 `web` 单元的端口（`service_manager` 解析）；仅 8900 侧消费，前端自身不读 |
 
 ### 二、API 调用配置
 
@@ -86,6 +87,8 @@ api 来源回退槽位厂商默认模型（告警一次，不阻断）。
 | `QED_OCR_MODEL_URL` | 图像模型地址 | `http://127.0.0.1:5002` | 图像槽位本地端点（MinerU 容器，健康端点 `/health`） |
 | `QED_LMSTUDIO_TOKEN` | LM Studio API 认证 token | 空 | 仅 lmstudio 渠道需鉴权（REST v0 与 OpenAI 调用均需 Bearer）；其余渠道留空。**密钥类，只存 .env，勿入库/日志** |
 | `QED_RESOURCE_GUARD` | 单活仲裁开关 | `true` | 启动任一本地模型前先停其他在跑本地槽位（4080 16GB 显存约束，本地同时最多一个模型进 GPU）；`false` 时跳过 |
+| `QED_MODEL_SUPERVISOR` | 本地模型健康监督开关 | `true` | `services/llm/supervisor.py` 随 app 建守护线程做分级探测与受控恢复；`false`（或测试注入关闭）时不建线程，`/models/{slot}` 的 `health_*` 字段留空。语义与防抖口径见 [local-model-management.md](local-model-management.md)「健康监督」节 |
+| `QED_MODEL_START_GRACE_SECONDS` | 启动宽限窗口（秒） | `180` | 由人工 start/restart 派发后，窗口内的 down/degraded 观测被抑制、恢复 tick 冻结，翻回 ready 或期满解锁；`≤0` 关闭。只影响监督器判定，不改启停语义 |
 
 ### 四、元数据库配置（MySQL 8，qed 库）
 

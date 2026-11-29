@@ -465,10 +465,11 @@ def test_apply_ops_adds_modifies_and_merges_without_physical_delete():
     assert result["points"] == {"added": 1, "modified": 1, "merged": 1,
                                 "rejected": 0, "noop": 0}
     assert result["chapters"]["added"] == 1
-    # 不物删：原行仍在，来源行置驳回并留并入痕迹
+    # 不物删：原行仍在，来源行只置机器隐藏位、不写人工驳回位（ADR 0027），并留并入痕迹
     assert before <= set(store.points)
     merged = store.get_point(upper_id)
-    assert merged["confirm_state"] == "rejected"
+    assert merged["confirm_state"] == "unconfirmed"
+    assert merged["hidden"] == 1
     assert merged["meta"]["merge"]["merged_into"] == lower_id
     assert merged["meta"]["merge"]["prev_state"] == "unconfirmed"
 
@@ -498,6 +499,34 @@ def test_apply_ops_adds_modifies_and_merges_without_physical_delete():
         if row.get("course_id") == COURSE and row.get("confirm_state") != "rejected"
     ]
     assert len(live) == len({(row.get("parent_kp_id"), merge_key(row["name"])) for row in live})
+
+
+def test_merge_delete_uses_hidden_bit_and_human_patch_restores_visibility():
+    """demo 门：机器 delete 只置 hidden，不改 confirm_state；人工 PATCH 清 hidden 恢复可见（REQ-200）。"""
+    store, chapter_id, upper_id = _seeded_store()
+    lower_id = next(
+        kp for kp, row in store.points.items()
+        if row["node_kind"] == "point" and row["name"] == "确界原理"
+    )
+    learn_merge.apply_ops(
+        store,
+        [{"op": "delete", "scope": "point", "target_kp_id": upper_id,
+          "merge_into_kp_id": lower_id}],
+        course_id=COURSE, coords={"course_label": "数学分析"},
+        standard_book_id=STANDARD_BOOK,
+    )
+    merged = store.get_point(upper_id)
+    assert merged["confirm_state"] == "unconfirmed", "机器不得写 rejected（ADR 0027）"
+    assert merged["hidden"] == 1
+    hidden_ids = [row["kp_id"] for row in store.list_points(
+        course_id=COURSE, kind="point", exclude_rejected=True)[0]]
+    assert upper_id not in hidden_ids
+
+    restored = store.patch_point(upper_id, confirm_state="confirmed")
+    assert restored["hidden"] == 0
+    visible_ids = [row["kp_id"] for row in store.list_points(
+        course_id=COURSE, kind="point", exclude_rejected=True)[0]]
+    assert upper_id in visible_ids
 
 
 def test_apply_ops_isolates_single_operator_failure():

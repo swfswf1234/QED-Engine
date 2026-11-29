@@ -144,6 +144,7 @@ class InMemoryKnowledgeStore:
                 "from_detail_id": from_detail_id or None,
                 "meta": dict(meta) if meta else None,
                 "confirm_state": confirm_state,
+                "hidden": 0,
                 "plane": plane,
                 "created_by": WRITER,
                 "updated_by": WRITER,
@@ -199,6 +200,7 @@ class InMemoryKnowledgeStore:
                 dict(row)
                 for row in self.points.values()
                 if (not exclude_rejected or row.get("confirm_state") != CONFIRM_REJECTED)
+                and not row.get("hidden")
                 and (not plane or _plane(row) == plane)
                 and (not book or row.get("book_ref") == book)
                 and (not kind or row["node_kind"] == kind)
@@ -220,6 +222,8 @@ class InMemoryKnowledgeStore:
         with self._lock:
             for point in self.points.values():
                 if point["node_kind"] != "point" or _plane(point) != PLANE_COURSE:
+                    continue
+                if point.get("hidden") or str(point.get("confirm_state") or "") == CONFIRM_REJECTED:
                     continue
                 entry = counts.setdefault(point["course_id"], {"total": 0, "confirmed": 0})
                 state = str(point.get("confirm_state") or CONFIRM_UNCONFIRMED)
@@ -256,6 +260,10 @@ class InMemoryKnowledgeStore:
                 if state not in CONFIRM_STATES:
                     raise LearnConflict(f"confirm_state 必须是 {CONFIRM_STATES} 之一")
                 row["confirm_state"] = state
+                # 人工翻案/背书即恢复可见（REQ-200）；hidden 只由机器删除腿置 1。
+                row["hidden"] = 0
+            if "hidden" in fields:
+                row["hidden"] = 1 if fields["hidden"] else 0
             if "from_detail_id" in fields:
                 row["from_detail_id"] = fields["from_detail_id"] or None
             if "source_ref" in fields:
@@ -284,6 +292,7 @@ class InMemoryKnowledgeStore:
                 if row["node_kind"] == "outline"
                 and row["course_id"] == course_id
                 and (not exclude_rejected or row.get("confirm_state") != CONFIRM_REJECTED)
+                and not row.get("hidden")
                 and (not plane or _plane(row) == plane)
                 and (
                     not book_ref
@@ -302,6 +311,7 @@ class InMemoryKnowledgeStore:
                     if point["node_kind"] == "point"
                     and point["parent_kp_id"] == row["kp_id"]
                     and point.get("confirm_state") != CONFIRM_REJECTED
+                    and not point.get("hidden")
                 )
         return rows
 
@@ -361,6 +371,7 @@ class InMemoryKnowledgeStore:
                         "from_detail_id": None,
                         "meta": None,
                         "confirm_state": CONFIRM_UNCONFIRMED,
+                        "hidden": 0,
                         "plane": PLANE_BOOK,
                         "created_by": WRITER,
                         "updated_by": WRITER,
@@ -480,6 +491,7 @@ class InMemoryKnowledgeStore:
                         "from_detail_id": node_id or None,
                         "meta": {"merge": merge_meta},
                         "confirm_state": CONFIRM_UNCONFIRMED,
+                        "hidden": 0,
                         "plane": PLANE_COURSE,
                         "created_by": WRITER,
                         "updated_by": WRITER,
@@ -595,6 +607,7 @@ class InMemoryKnowledgeStore:
                         "from_detail_id": node_id or None,
                         "meta": dict(node["meta"]) if node.get("meta") else None,
                         "confirm_state": CONFIRM_UNCONFIRMED,
+                        "hidden": 0,
                         "plane": PLANE_BOOK,
                         "created_by": WRITER,
                         "updated_by": WRITER,

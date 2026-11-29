@@ -1,7 +1,7 @@
 # 任务台账
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-28
 
 本文件登记根仓库未关闭任务，是活跃计划的镜像。详细计划见 [计划索引](../plans/index.md)；
 已关闭任务见 [completed.md](completed.md)。
@@ -71,11 +71,11 @@
 | REQ-174 | 普通任务 | 高 | 进行中 | [本地文字模型筛选与参数实测参考（local-model-selection-benchmark）](../plans/2026-11-17-local-model-selection-benchmark.md) —— 逐款实测 9B Q8、27B UD-Q3_K_XL 与 GSQ IQ3_S，形成参数清单和最佳已测配置参考；父任务：REQ-194 | S1 三款逐一受控加载并记录成功或失败与调整证据，单模型串行且恢复原加载态；S2 同一冻结样本有输入哈希、输出审阅、token、TPS、耗时和资源证据，不以估算冒充实测；S3 专门文档列常用有效参数、模型比较、最佳已测配置、600s适配判断与95%证据边界；S4 选型结论与8900后续落点经评审，不静默更改业务默认值，文档契约门禁通过 |
 | REQ-175 | 普通任务 | 高 | 待开始 | [共享可信术语检索（implementation-shared-definition-retrieval）](../plans/2026-11-17-implementation-shared-definition-retrieval.md) —— 在 8900 实现确定性 HTTP 取证，按词返回可信原页短引、来源与版本；父任务：REQ-194 | S1 demo真实请求取得定义原文、来源URL/定位/hash并展示缺证降级，人工验收后再扩源；S2 请求有界、TLS与公网目的地约束覆盖实际连接，默认测试零公网/模型/业务库；S3 每词状态与缓存/预算可复核，零任意URL输入、零新表；S4 端点正文/总表/code-map同步，完整门禁与独立审查有真实记录；S5 子仓调用与降级边界明确，根侧不改子仓代码 |
 | REQ-176 | 普通任务 | 高 | 待开始 | [Tracker提示词与检索生成评测（experiment-tracker-prompts-and-retrieval）](../plans/2026-11-17-experiment-tracker-prompts-and-retrieval.md) —— 以冻结输入比较 GSQ IQ3_S 与 9B Q8，分开评测检索与生成并形成优化建议；父任务：REQ-194 | S1 九项生产模板、实验链与repair边界有源码清单和冻结完整消息/hash；S2 两模型逐项有实测或明确未测原因，耗时/token/准确/遵循/效果分列且失败入分母；S3 真实检索有原页证据、相关性与缺证记录，同料配对验证生成忠实度；S4 独立预算内给出可复核推荐，不改永久默认/600s/子仓代码并恢复加载态；S5 报告与契约门禁、独立复核证据齐备 |
-| REQ-183 | 普通任务 | 中 | 进行中 | [v1.1 指南文档梳理与台账/goals 提案（v11-guide-documentation-survey）](../plans/2026-11-25-v11-guide-documentation-survey.md) —— 形成四服务现状、v1.1 目标差距、历史任务主题与 todo/goals 最小结构基线；父任务：REQ-050 | S1 以运行代码、现行文档与台账证据形成四服务现状盘点，明确已有能力、在途边界与证据时点；S2 逐项对照 v1.1 五项变化，列出现行正本冲突、目标差距与涉及文件，不提前改稳定正文；S3 对 completed.md 作全量统计并按能力主题归类，区分 Achieved、Partial、Rejected、Not Applicable，保留原关闭值与证据；S4 提出 todo 重构与 goals 目录的最小结构、模板、事实边界和实施顺序，不改既有成功标准或任务归属；S5 计划与台账满足现行治理及文档契约门禁，零代码、零 DDL、零稳定文档改判 |
 | REQ-184 | 普通任务 | 高 | 进行中 | [功能任务模型重构与 8900 目标边界对齐](../plans/2026-11-26-functional-task-model-restructure.md) —— 取消 ARCH 轮次实体，按核心任务、普通任务、长期任务、修复任务、跨项目支持任务五类重组根台账，明确长期单表与跨项目本地收口；父任务：REQ-050 | S1 ADR 0032 经用户确认，三类任务、功能分组、父任务归属与长期属性规则成文；S2 8900 目标稿覆盖元数据库/向量组件、本地＋免费＋确认支出、AF 梳理与后续 RAG 两段；S3 现行测试先红后绿，todo 无活跃 ARCH ID 或轮次实体，既有 S 判据逐字保值；S4 活跃任务、计划、roadmap、导航与技能完成旧新映射，链接与镜像门禁全绿；S5 全量 pytest/ruff/contract 通过，零子项目代码、零 DDL、零 git 写操作 |
-| REQ-191 | 普通任务 | 中 | 进行中 | [goals 文档标准与四服务目标稿（goals-document-contract-and-service-goals）](../plans/2026-11-26-goals-document-contract-and-service-goals.md) —— 建立五层 goals 结构并统一四份目标稿，使长期目标与任务台账分工明确；父任务：REQ-050 | S1 ADR 0034 以 Proposed 登记，明确五层结构、全服务语义与任务事实边界；S2 goals 标准、标准/文档白名单、AGENTS 路由与守护面清单同步；S3 四份目标稿及索引按五层落稿，基线含当前现状/目标基线且无任务 ID、计划指针或实现顺序；S4 契约测试先红后绿，标准、ADR、计划、台账与链接门禁通过；S5 用户审核前不转正，零业务代码、零 DDL、零 git 写操作 |
 | REQ-182 | 跨项目支持任务 | 中 | 待开始 | [下载链路评估与中断项清理（tracker-download-chain-evaluation）](../plans/2026-11-25-tracker-download-chain-evaluation.md) —— 逐条判定下载链路在册中断项的完成、阻塞或待裁状态，给出去向与重启条件（请求：QED-Tracker）；父任务：REQ-196 | S1 在册项（QED-069/079、BUG-004/005、REQ-103 尾账、DEFECT-024 后续）逐条有现状结论、去向与重启条件且与对方台账实读一致；S2 需对方动作的项按规范发函并有可跟踪回执，发函经用户授权；S3 demo 门 QED-069 到可判定状态并经人工验收；S4 根侧消费面如需对接则 8900/8903 回归门禁全绿，零改动如实记不适用；S5 全量 pytest/ruff/contract 与前端门禁全绿、逐条对照 S 判据收口 |
 | REQ-046 | 普通任务 | 高 | 待开始 | [API 接口文档对齐与优化（req046-api-documentation-alignment）](../plans/2026-11-26-req046-api-documentation-alignment.md) —— 核对四类接口归类、唯一事实源与跨项目补充回执，使接口文档与真实实现一致；父任务：REQ-050 | S1 四类接口在 api-contracts 有归类且与真实实现一致、无遗漏项；S2 8901/8902 契约唯一事实源在子项目侧文档，根侧只留指针无副本；S3 子项目 API 文档的补充经请求由对方执行并可跟踪回执 |
+| REQ-200 | 普通任务 | 高 | 待开始 | [机器隐藏位：合并梳理不再写 rejected（req200-machine-hidden-bit）](../plans/2026-11-29-req200-machine-hidden-bit.md) —— 为共享知识点主表加机器隐藏位真列，合并 delete 只隐藏不改 `confirm_state`，回归 ADR 0027 机器不写 rejected；父任务：REQ-050 | S1 `apply_ops` delete 置 `hidden=1` 且 `confirm_state` 保持源值、`meta.merge` 留痕，零机器写 `rejected`；S2 `qed_knowledge_point` 加列与架构正本列/DDL/R6/守护数值同批对齐，历史行不回填；S3 全部读路径（列表/大纲/星图/计数/内存 live）过滤 hidden，人工 PATCH `confirm_state` 自动清 hidden；S4 定向与全量门禁绿，demo 门真库一条 delete→隐藏→PATCH 恢复可见经人工验收，生产库零写入 |
+| REQ-201 | 普通任务 | 高 | 待开始 | [学习序列单读源：撤销书目层回落课程层（req201-kp-plane-single-read-source）](../plans/2026-11-29-req201-kp-plane-single-read-source.md) —— 去掉 `_course_tree` 在书目层为空时回落课程层的过渡兜底，学习面只对书目层单读源、回归 ADR 0030 D4；空书目层书由书架既有灰卡不可进承载；父任务：REQ-050 | S1 `_course_tree` 书目层为空时 `sequence.units` 为空、不再投影课程层行，写入书目层后恢复投影；S2 全部 `_course_tree` 调用点（progress/mastery/outline/merge 等）用例全绿、零课程层混入；S3 api-contracts 与 learning-course-ui 去回落口径、改灰卡不可进；S4 定向与全量门禁绿，demo 门真机书目层为空灰卡不可进经人工验收 |
 
 
 ### 长期任务

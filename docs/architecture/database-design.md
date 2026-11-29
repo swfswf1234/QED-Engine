@@ -1,20 +1,12 @@
 # 数据库总设计（三项目共享 `qed` 库）
 
 设计状态：Accepted
-实现状态：In Progress
-最后更新：2026-11-27
-需求方：QED-Engine（根私有 `qe_*` 三表 + `qed_knowledge_point` + `qed_llm_calls`）、QED-Tracker（受托建表的 `qed_domain`/`qed_course`、私有 `qt_*` 五表）、Axiom-Flow（私有 `af_*` 四表）
-确认状态：已确认
-关联代码：`backend/qed_engine/services/learn/base.py`、`backend/qed_engine/services/learn/knowledge.py`、`backend/qed_engine/services/learn/practice.py`（根侧学习表 DDL）、LLM 调用审计建表实现、`QED-Tracker/src/qed_tracker/db/models.py`（两张共享表与五张私有表的建表面）、`QED-Tracker/src/qed_tracker/db/schema.py`（`create_all`/`ensure_schema`）、`Axiom-Flow/src/axiom_flow/db/models.py` 与 `Axiom-Flow/src/axiom_flow/migrations/versions/`（四表建表面）、`.env.example`（`QED_DB_*` 变量模板）；逐文件 DesignRef 见 [code-map.md](code-map.md)
-关联测试：`tests/contract/test_architecture_documents.py`、`tests/test_learn.py`、`tests/test_learn_knowledge.py`、`tests/test_learn_practice.py`、`tests/test_llm_call_log.py`、`QED-Tracker/tests/test_documentation.py`、`Axiom-Flow/tests/test_documentation.py`
-关联 ADR：`docs/history/adr/v0.1/0003-shared-qed-database-independence.md`、`docs/history/adr/v0.1/0009-shared-qed-tables.md`、`docs/history/adr/v0.1/0010-documentation-versioning.md`、`docs/adr/0014-parsing-ownership-and-model-boundary.md`、`docs/history/adr/v1.1/0017-design-doc-structure-contract.md`、`docs/history/adr/v1.1/0024-preschema-rebuild-tiers-and-demo-gate.md`、`docs/adr/0025-database-design-master-doc-and-ddl-ownership.md`、`docs/adr/0026-v1-root-table-family-freeze.md`、`docs/adr/0027-kp-human-confirm-column.md`、`docs/history/adr/v1.1/0028-exercise-out-of-kp-sequence.md`、`docs/adr/0030-kp-book-and-course-planes.md`、`docs/adr/0035-unified-sixteen-table-database-design.md`
+关联文档：[API 契约](api-contracts.md)、[代码映射](code-map.md)、[跨项目契约](../design/cross-project-contracts.md)、[数据目录约定](../design/dataset-conventions.md)、[存储规范](../standards/storage-conventions.md)、[代码规范](../standards/code-standards.md)、[项目配置](../design/project-configuration.md)
 
 > 本文件是三个项目共用的 MySQL 库（业务库 `qed`、工作库 `qed_test`）的**数据库总设计正本**：
 > 全库 16 张表的清单与所有权、命名空间与访问拓扑、跨族数据主线、关系视图、读写矩阵、逐列定义、
 > 索引与约束、展示 DDL，以及表族实施与同步契约。`qt_*`／`af_*` 的列级设计同样以本文为准；子项目
-> 数据库文档只说明建表面、迁移机制与实现镜像。
-> 本文是稳定文档：正文只写已确定的事实与规则，不写裁决过程；一次性事实（库内现状、未完迁移、
-> 跨仓偏差、待定命名）一律落在表格备注列或第七章「待确认与库内现状」，不成段叙述。
+> 数据库文档只说明建表面、迁移机制与实现镜像。库内差异、执行结果与裁决过程不进入本文。
 
 ## 一、前言
 
@@ -59,11 +51,11 @@
 | 编号 | 规则 | 内容 |
 | --- | --- | --- |
 | R1 | 前缀即所有权 | `qed_*` 共享、`qe_*` 根私有、`qt_*` QED-Tracker、`af_*` Axiom-Flow；表族顺序即变更权重顺序 |
-| R2 | 命名空间互不直连 | 8900 对 `qt_*`/`af_*` 一律走 HTTP；8901/8902 不读根私有表；共享 `qed_*` 按已确认契约读写，其中 `qed_knowledge_point` 仅开放 AF 对课程级 outline 的窄写，`qed_llm_calls` 生产账归 8900、8901 local 直写，AF 本地写器仅用于隔离测试与历史兼容验证 |
+| R2 | 命名空间互不直连 | 8900 对 `qt_*`/`af_*` 一律走 HTTP；8901/8902 不读根私有表；共享 `qed_*` 按已确认契约读写，其中 `qed_knowledge_point` 仅开放 AF 对课程级 outline 的窄写，`qed_llm_calls` 生产账归 8900、8901 local 直写，AF 本地写器仅用于显式隔离测试 |
 | R3 | 全表形状变更先经根登记 | 16 表 schema 变更均须先改本文；涉及共享表或接口语义时同批改接口契约并通知消费方，再由所有权方执行 |
 | R4 | 逻辑引用不建跨命名空间外键 | 跨表族引用由应用层维护；同命名空间内允许物理外键 |
 | R5 | 只引用不复制 | 领域／课程／书目／教程／解析版本一律存 `ref_id` + `label` 快照，素材 `kind` 闭集 `book`/`af_version`/`knowledge` |
-| R6 | 人工位机器不写 | `retired`（题目退役）、`bookmarked`（错题收藏）、`resolved`（错题人工处置）、`learner_note` 与 `qualitative_*`（学习者自评位）只由人工置位；知识点的人工确认位＝共享主表 `confirm_state`（三值闭集），人工通道只有直登记与 `PATCH` 置位两条，机器侧唯一允许的写法是把梳理侧 `af_kp.confirmed` 镜像过来且只升不降，`rejected` 永不由机器产生 |
+| R6 | 人工位机器不写 | `retired`（题目退役）、`bookmarked`（错题收藏）、`resolved`（错题人工处置）、`learner_note` 与 `qualitative_*`（学习者自评位）只由人工置位；知识点的人工确认位＝共享主表 `confirm_state`（三值闭集），人工通道只有直登记与 `PATCH` 置位两条，机器侧唯一允许的写法是把梳理侧 `af_kp.confirmed` 镜像过来且只升不降，`rejected` 永不由机器产生；机器若要隐藏行（合并梳理 delete）只置正交的 `hidden` 列，不动 `confirm_state` |
 | R7 | `meta` 扩展槽三红线 | 只读不筛（不进 `WHERE`／不建函数索引／不参与唯一键）、不放密钥与个人信息、不放跨项目契约字段；定档后升实体列并清空对应键 |
 | R8 | 主键不可变 | `domain_id`／`course_id`／`kp_id` 一经写入不得改值——下游四族按 ID 逻辑串接 |
 | R9 | 存储与字符集 | `ENGINE=InnoDB`、`CHARSET=utf8mb4`；根侧 DDL 一律显式声明库默认 `COLLATE=utf8mb4_0900_ai_ci`，不声明与共享族分裂的排序规则 |
@@ -78,22 +70,22 @@
 
 | 表名 | 表类型 | 表功能与负责范围 | 备注 | 结构事实源指针 |
 | --- | --- | --- | --- | --- |
-| `qed_domain` | 共享 | 一个学科领域（当前仅 math，预留扩展）；含学习阶段顺序与领域探索门面态 | 受托建表：所有权与可执行面在 QED-Tracker；生产库 `meta` 居物理末位、`domain_id` 现状 VARCHAR(32) | 本文五章 + `QED-Tracker/src/qed_tracker/db/models.py::QedDomain`（建表面） |
-| `qed_course` | 共享 | 一门课程：阶段、先修 DAG、别名、学习顺序；取代 `courses/math.json` | 受托建表；根侧 `exploration_stage` 在线优先经 8901 写、不可达时降级直写（见 7.8 T6） | 本文五章 + `QED-Tracker/src/qed_tracker/db/models.py::QedCourse`（建表面） |
-| `qed_knowledge_point` | 共享 | 一条知识点或目录节点（outline/point 两级层级主数据）；27 列。**分两条承载面**：书目层（`plane='book'`，每本教材唯一一份目录）与课程层（`plane='course'`，梳理出的课程脉络与关系）——`plane` 判别列已由 §7.8 T15 落库 | 结构由根定义；「人是否核过」由 `confirm_state` 列承载（默认 `unconfirmed`，学习面只排除 `rejected`、其余照画）；`type` 四分类只描述 point 行且 outline 行必须 NULL，平面判别位另立 `plane` 列不占用 `type`；`book_ref` 在书目层为行身份键、在课程层写 NULL；`aliases`（别名，权威名仍在 `name`）／`narrative_ref`（长文正文指针，存**数据根相对路径全串**）／`angles`（多角度叙述索引，`angle` 闭集六词）三列为 v1.0 定档追加 | 本文五章 + 可执行 DDL `backend/qed_engine/services/learn/knowledge.py` |
-| `qed_llm_calls` | 共享 | 一次 LLM 调用记录（完整输入输出、耗时、成败、审核态） | 生产调用账由 8900 统一写；8901 local 直连自写；AF 本地写器仅供隔离测试与历史兼容验证。有外部写方，**绝不 DROP 重建**（ADR 0039 例外档） | 本文五章 + 可执行 DDL `backend/qed_engine/services/llm/call_log.py` |
-| `qe_learning` | 根私有 | 学习记录单表（13 列）：`target_kind='course'` 行＝选课与学习路径顺序，`target_kind='kp'` 行＝知识点终态与质性门 | **课程无独立 ID**——course 行的 `target_id` 直引共享 `qed_course.course_id`；学习路径是 course 行 `config.kp_path` 的 `kp_id` 有序数组；进度百分比、结课态与掌握分一律读时重算不落列；`owner` 为多学习者扩展位（v1.0 恒 `admin`） | 本文五章 + `backend/qed_engine/services/learn/base.py` |
-| `qe_question` | 根私有 | 一道题或一张卡（24 列）：题面 + 服务端判分依据 + 题源溯源 + 产出事实 | 表名已定档（REQ-132 W1 落地）；`expected_answer` 不进题面下发响应；题源只留 `book_ref` + `source_ref`，课程名读时从共享表取；**不加 `owner`**——题库是内容、跨学习者共享，分账由作答表承担；生产 `qed` 库内尚未建表（见 7.8 T3） | `backend/qed_engine/services/learn/practice.py` |
-| `qe_attempt` | 根私有 | 一次作答事实（14 列）：作答原文 + 判分结果 + 错题本工位 | 幂等唯一键 `(owner, question_id, review_date, origin)`；趋势与到期档位都是本表全量流水的确定性重放，读时派生不落列；`resolved` 与 `bookmarked` 为纯人工位（R6） | 同上 |
-| `af_books` | AF 私有 | 一册已验证书：`qt_books` 只读快照 + 哈希/ingest/解析进度 + 生效版本指针 | 当前 24 列；现行迁移 head `20261106_0001`。2026-10-22 整族重建与 2026-10-24 库内读数属历史证据，见 7.8 T11 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
-| `af_operations` | AF 私有 | 一条事件明细：解析、人工编辑、结构意图与审阅判定全量入本表（单表事件流） | 当前 27 列；event 流水与 intent 当前态分列 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
-| `af_pages` | AF 私有 | 一个解析版本一页的解析状态、质量信号与产物指针 | 当前 12 列；`job_id='legacy'` 是根视图存量哨兵，非真实版本行 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
-| `af_kp` | AF 私有 | 一个知识点节点：梳理工作区、去重谱系与长文正文文件指针 | 当前 23 列；根侧经 HTTP 单向拉取**在册行**提升进共享主表，`confirmed` 位由提升腿镜像进主表 `confirm_state`（只升不降） | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
-| `qt_knowledge` | Tracker 私有 | 一套教程（tutorial）或课程延展资料归类（other_material），两态 draft→confirmed | 与共享 `qed_knowledge_point` **语义不同且无引用关系**（命名避让见五章） | 本文五章 + `QED-Tracker/docs/architecture/database-design.md`（实现镜像） |
-| `qt_books` | Tracker 私有 | 一册/一本书：选用态 + 持有态 + 下载生命周期（QED-060） | 根侧经 8901 API 透传消费，不直连 | 同上 |
-| `qt_sources` | Tracker 私有 | 一次下载渠道尝试（挂 `book_id`），ok 标达成败 | `book_id` 宽度与 `qt_books.book_id` 主键宽度不匹配（见 7.8） | 同上 |
-| `qt_tasks` | Tracker 私有 | 一个后台任务记录：queued→running→succeeded/failed | 取代旧 `meta/tasks/` JSON 事实源 | 同上 |
-| `qt_selections` | Tracker 私有 | 一个论文选择报告 | 取代旧 `meta/selections/` JSON 事实源 | 同上 |
+| `qed_domain` | 共享 | 一个学科领域；含学习阶段顺序与领域探索门面态 | 受托建表：所有权与可执行面在 QED-Tracker | 本文五章 + `QED-Tracker/src/qed_tracker/db/models.py::QedDomain`（建表面） |
+| `qed_course` | 共享 | 一门课程：阶段、先修 DAG、别名、学习顺序 | 受托建表；根侧 `exploration_stage` 在线优先经 8901 写、不可达时按白名单降级直写 | 本文五章 + `QED-Tracker/src/qed_tracker/db/models.py::QedCourse`（建表面） |
+| `qed_knowledge_point` | 共享 | 一条知识点或目录节点；outline/point 两级层级，按 `plane` 分书目层与课程层 | 结构由根定义；`confirm_state` 承载人工确认位；`type` 四分类只描述 point 行，outline 行必须 NULL；`book_ref` 在书目层为行身份键、课程层写 NULL；`aliases`／`narrative_ref`／`angles` 同表承载 | 本文五章 + 可执行 DDL `backend/qed_engine/services/learn/knowledge.py` |
+| `qed_llm_calls` | 共享 | 一次 LLM 调用记录：完整输入输出、耗时、成败与审核态 | 生产调用账由 8900 统一写；8901 local 直连自写；AF 本地写器仅供显式隔离测试。存在外部写方，绝不 DROP 重建 | 本文五章 + 可执行 DDL `backend/qed_engine/services/llm/call_log.py` |
+| `qe_learning` | 根私有 | 学习记录单表：course 行承载选课与学习路径，kp 行承载知识点终态与质性门 | 课程无独立 ID，course 行 `target_id` 直引 `qed_course.course_id`；学习路径为 `config.kp_path` 有序数组；进度、结课态与掌握分读时重算 | 本文五章 + `backend/qed_engine/services/learn/base.py` |
+| `qe_question` | 根私有 | 一道题或一张卡：题面、服务端判分依据、题源溯源与产出事实 | `expected_answer` 不进入题面响应；题源只留 `book_ref` + `source_ref`，课程名读时从共享表取；不加 `owner` | `backend/qed_engine/services/learn/practice.py` |
+| `qe_attempt` | 根私有 | 一次作答事实：作答原文、判分结果与错题本工位 | 幂等唯一键 `(owner, question_id, review_date, origin)`；趋势与到期档位由全量流水重放；`resolved` 与 `bookmarked` 为人工位 | 同上 |
+| `af_books` | AF 私有 | 一册已验证书：`qt_books` 只读快照、内容指纹、解析进度与生效版本指针 | 24 列；迁移链以子项目实现镜像为准 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
+| `af_operations` | AF 私有 | 一条事件明细：解析、人工编辑、结构意图与审阅判定全量入本表 | 27 列；event 流水与 intent 当前态分列 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
+| `af_pages` | AF 私有 | 一个解析版本一页的解析状态、质量信号与产物指针 | 12 列；`job_id='legacy'` 是根视图哨兵，不是真实版本行 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
+| `af_kp` | AF 私有 | 一个知识点节点：梳理工作区、去重谱系与长文正文文件指针 | 23 列；根侧经 HTTP 单向拉取在册行提升进共享主表，`confirmed` 镜像为 `confirm_state` 且只升不降 | 本文五章 + `Axiom-Flow/docs/architecture/database-design.md`（实现镜像） |
+| `qt_knowledge` | Tracker 私有 | 一套教程或课程延展资料归类，两态 draft→confirmed | 与共享 `qed_knowledge_point` 语义不同且无引用关系 | 本文五章 + `QED-Tracker/docs/architecture/database-design.md`（实现镜像） |
+| `qt_books` | Tracker 私有 | 一个资源：选用态、持有态与下载生命周期 | 根侧经 8901 API 透传消费，不直连 | 同上 |
+| `qt_sources` | Tracker 私有 | 一次下载渠道尝试，挂 `book_id`，`ok` 标达成败 | `book_id` 与 `qt_books.book_id` 的声明宽度须由所有权方对齐 | 同上 |
+| `qt_tasks` | Tracker 私有 | 一个后台任务：queued→running→succeeded/failed | 任务事实源 | 同上 |
+| `qt_selections` | Tracker 私有 | 一个论文选择报告 | 报告事实源 | 同上 |
 
 ## 四、整体架构
 
@@ -230,8 +222,8 @@ R＝可读，W＝可写，–＝不直连（经对应服务 HTTP API 消费）�
 | --- | --- | --- | --- | --- | --- |
 | 共享 | `qed_domain` | –（经 8900） | R/W（受托建表方，形状事实源） | R | R + 离线降级直写（白名单：`description`/`stages`/`exploration_stage`/`explore_pending`；禁 `level`/`scope`/`classic_tracks`/`path_results`/`meta`） |
 | 共享 | `qed_course` | –（经 8900） | R/W（同上） | R | R + 离线降级直写（白名单：`stage`/`sort_order`/`description`/`aliases`/`exploration_stage`——本列在线优先经 8901 `PATCH /courses` 写、仅降级时直写；`explore_pending` 无直写腿（8900 只可经 8901 `PATCH /courses` 在线写本列，不可达即不落库，见 [downloads-flow.md](../design/downloads-flow.md) §5.4）；禁 `track`/`related_targets`/`meta`；值域按课程 5 态分档校验，见 [downloads-flow.md](../design/downloads-flow.md) §5.2） |
-| 共享 | `qed_knowledge_point` | –（经 8900） | R（结构上开共享表契约，当前无业务写腿） | R＋课程级窄写（仅显式 `chapter_kp_id` 的课程级 outline：`summary`/`narrative_ref`/`meta`/`updated_at`） | R/W（结构定义方 + 知识点登记、提升、检索与审核端点） |
-| 共享 | `qed_llm_calls` | –（经 8900） | R/W（local 直连自写） | R＋隔离测试／历史兼容 local 写（生产账由 8900 统一写） | R/W（生产账统一写 + 建表维护 + 检索与审核端点） |
+| 共享 | `qed_knowledge_point` | –（经 8900） | R（共享表结构契约） | R＋课程级窄写（仅显式 `chapter_kp_id` 的课程级 outline：`summary`/`narrative_ref`/`meta`/`updated_at`） | R/W（结构定义方 + 知识点登记、提升、检索与审核端点） |
+| 共享 | `qed_llm_calls` | –（经 8900） | R/W（local 直连自写） | R＋显式隔离测试 local 写（生产账由 8900 统一写） | R/W（生产账统一写 + 建表维护 + 检索与审核端点） |
 | 根私有 | `qe_learning` | –（经 8900 `/api/v1/learn/*`） | –（不读） | –（不读） | R/W（所有权，根侧幂等建表） |
 | 根私有 | `qe_question` / `qe_attempt` | –（经 8900 `/api/v1/learn/*`） | –（不读） | –（不读） | R/W（同上） |
 | af_* | `af_books` / `af_operations` / `af_pages` / `af_kp` | –（经 8900） | – | R/W（所有权，迁移链维护） | –（经 8902 API 透传，R2；`GET /books/{book_id}/file` 只读 `file_path` 指向的 PDF 本体） |
@@ -272,15 +264,15 @@ R＝可读，W＝可写，–＝不直连（经对应服务 HTTP API 消费）�
 每表四件套＝**用途 → 涉及模块 → 字段明细 → 建表语句**（必要时加注释段）。五张根侧代码持有
 DDL 的表（`qed_knowledge_point`、`qed_llm_calls`、`qe_learning`、`qe_question`、`qe_attempt`），
 其建表语句与代码渲染结果**逐字对齐**（列名、列序、类型、注释、索引、表尾存储子句），
-改动任一侧即契约红。其余 11 表的语句是 ORM 与现行迁移派生的**等价展示 DDL**，守护比对列名·
+改动任一侧即契约红。其余 11 表的语句是 ORM 与完整迁移链派生的**等价展示 DDL**，守护比对列名·
 列序·类型·可空性；默认值、索引、外键与注释仍须按各建表面人工核对。Tracker 应用层 `default=`
-不写成数据库默认值；Axiom-Flow 的 `server_default` 按 base 与当前 head 合并后的形状展示。
+不写成数据库默认值；Axiom-Flow 的 `server_default` 按 base 与完整迁移链合并后的形状展示。
 
 **共享 `qed_*` 四表**
 
 ### qed_domain（领域表）
 
-**用途**：一行＝一个学科领域（当前仅 `math`，预留扩展）。承载课程体系的第一层，同时是领域探索
+**用途**：一行＝一个学科领域；领域标识采用 `math`，同一结构支持扩展。承载课程体系的第一层，同时是领域探索
 门面的读模型载体：`exploration_stage` + `explore_pending` 两列构成「未开始→探索中→待确认→已生成→
 已完成／失败」的对外状态，`stages` 定义该领域的学习阶段四档，被 `qed_course.stage` 的值域引用。
 
@@ -294,17 +286,17 @@ DDL 的表（`qed_knowledge_point`、`qed_llm_calls`、`qe_learning`、`qe_quest
 
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| `domain_id` | VARCHAR(64) | PK | NOT NULL | 领域标识（主键，创建后不可改值） | R8；定档宽度 64，生产库现状 VARCHAR(32)，待受托建表面自愈落地 |
+| `domain_id` | VARCHAR(64) | PK | NOT NULL | 领域标识（主键，创建后不可改值） | R8；设计宽度 64 |
 | `name` | VARCHAR(100) | – | NOT NULL | 领域名称 | 下游 label 快照的来源 |
 | `description` | TEXT | – | NOT NULL | 学科介绍 | 8900 离线降级直写白名单列 |
-| `level` | VARCHAR(50) | – | NOT NULL，默认 `""`（应用层） | 默认学习层级（如 本科；管线 domain@v9 输出） | 列名与注释交叉，定档只统一注释、不改列名 |
-| `scope` | TEXT | – | NOT NULL，默认 `""`（应用层） | 学科知识边界描述（当前管线不输出，恒空） | 同上交叉口径；8900 禁写列 |
+| `level` | VARCHAR(50) | – | NOT NULL，默认 `""`（应用层） | 默认学习层级（如 本科） | 列名与注释共同约束字段契约，列名保持稳定 |
+| `scope` | TEXT | – | NOT NULL，默认 `""`（应用层） | 学科知识边界描述（可为空字符串） | 学科边界契约；8900 禁写列 |
 | `exploration_stage` | VARCHAR(20) | – | NOT NULL，默认 `未开始`（应用层） | 流程状态 | 领域 **6 态**（含领域专用的「已生成」）；枚举与写点见 downloads-flow.md |
 | `classic_tracks` | JSON | – | NOT NULL，默认 `[]`（应用层） | 课程方向 | 8900 禁写列 |
 | `stages` | JSON | – | NOT NULL | 学习阶段顺序 | `qed_course.stage` 的值域来源（四档：基础/主干/分支/前沿） |
-| `path_results` | JSON | – | 可空 | 学习流程 | **活列**（对方写、对方 API 透出、根侧透传）；8900 禁写列。用户 2026-10-18 复裁＝**删列**（连 8901 响应字段与其文档同批），执行归所有权方，本列删除前现状如上（见 7.8 T9） |
+| `path_results` | JSON | – | 可空 | 学习流程 | 8900 禁写列；字段生命周期由所有权方契约确定 |
 | `explore_pending` | JSON | – | 可空 | 探索待确认载荷 | 8900 离线降级直写白名单列 |
-| `meta` | JSON | – | 可空 | 扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键 | R7；写方仅 8901；生产库本列落**物理末位**（追加式 ALTER），与声明序不同 |
+| `meta` | JSON | – | 可空 | 扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键 | R7；写方仅 8901 |
 | `created_by` | VARCHAR(16) | – | NOT NULL，默认 `""`（应用层） | 创建人 | 服务标识口径，非人名 |
 | `updated_by` | VARCHAR(16) | – | NOT NULL，默认 `""`（应用层） | 最后更新人 | 同上 |
 | `created_at` | DATETIME | – | NOT NULL | 创建时间 | UTC |
@@ -317,14 +309,14 @@ CREATE TABLE IF NOT EXISTS qed_domain (
   domain_id VARCHAR(64) NOT NULL COMMENT '领域标识（主键，创建后不可改值）',
   name VARCHAR(100) NOT NULL COMMENT '领域名称',
   description TEXT NOT NULL COMMENT '学科介绍',
-  level VARCHAR(50) NOT NULL COMMENT '默认学习层级（如 本科；管线 domain@v9 输出）',
-  scope TEXT NOT NULL COMMENT '学科知识边界描述（当前管线不输出，恒空）',
+  level VARCHAR(50) NOT NULL COMMENT '默认学习层级（如 本科）',
+  scope TEXT NOT NULL COMMENT '学科知识边界描述（可为空字符串）',
   exploration_stage VARCHAR(20) NOT NULL COMMENT '流程状态',
   classic_tracks JSON NOT NULL COMMENT '课程方向',
   stages JSON NOT NULL COMMENT '学习阶段顺序',
   path_results JSON COMMENT '学习流程',
-  explore_pending JSON COMMENT '探索待确认载荷（REQ-067-B12）',
-  meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076）',
+  explore_pending JSON COMMENT '探索待确认载荷',
+  meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键',
   created_by VARCHAR(16) NOT NULL COMMENT '创建人',
   updated_by VARCHAR(16) NOT NULL COMMENT '最后更新人',
   created_at DATETIME NOT NULL COMMENT '创建时间',
@@ -336,7 +328,7 @@ CREATE TABLE IF NOT EXISTS qed_domain (
 ### qed_course（课程表）
 
 **用途**：一行＝一门课程。承载课程体系第二层：`domain_id` 归属、`sort_order` 学习顺序、
-`prerequisites` 先修数组（DAG）、`stage` 阶段档位、`aliases` 别名；取代旧 `courses/math.json`。
+`prerequisites` 先修数组（DAG）、`stage` 阶段档位、`aliases` 别名。。
 课程探索是**单步单轮**：报告生成即进入待确认，确认后已完成，因此课程 `exploration_stage`
 是 **5 态**（未开始/探索中/待确认/已完成/失败），**没有领域专用的「已生成」**。
 
@@ -350,18 +342,18 @@ CREATE TABLE IF NOT EXISTS qed_domain (
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `course_id` | VARCHAR(64) | PK | NOT NULL | 课程标识（主键，创建后不可改值） | R8；被知识点主表、题目表与 `qe_learning` 的 course 行 `target_id` 直引 |
-| `domain_id` | VARCHAR(64) | IDX | NOT NULL | 所属领域 | 定档宽度 64；生产库现状 VARCHAR(32) |
+| `domain_id` | VARCHAR(64) | IDX | NOT NULL | 所属领域 | 设计宽度 64 |
 | `sort_order` | INT | – | NOT NULL，默认 `0`（应用层） | 学习顺序 | 8900 降级直写白名单列 |
 | `name` | VARCHAR(200) | – | NOT NULL | 课程名称 | label 快照来源 |
 | `aliases` | JSON | – | NOT NULL，默认 `[]`（应用层） | 别名列表 | 8900 白名单列 |
 | `track` | VARCHAR(50) | – | NOT NULL，默认 `""`（应用层） | 课程所属学术方向 | 8900 禁写列 |
 | `stage` | VARCHAR(32) | – | NOT NULL | 所属阶段（基础/主干/分支/前沿） | 值域来自 `qed_domain.stages`，应用层约束、不落外键 |
 | `prerequisites` | JSON | – | NOT NULL，默认 `[]`（应用层） | 先修课程 | DAG 边集，关系视图不展开 |
-| `related_targets` | JSON | – | NOT NULL，默认 `[]`（应用层） | 已验收关联目标 | **空转列**（唯一写点恒写空数组）。用户 2026-10-18 复裁＝**删列**（同上，执行归所有权方，见 7.8 T9） |
+| `related_targets` | JSON | – | NOT NULL，默认 `[]`（应用层） | 已验收关联目标 | 8900 禁写列；字段生命周期由所有权方契约确定 |
 | `description` | VARCHAR(1000) | – | NOT NULL，默认 `""`（应用层） | 课程介绍 | 8900 白名单列 |
-| `exploration_stage` | VARCHAR(20) | – | NOT NULL，默认 `未开始`（应用层） | 流程状态 | 课程 **5 态**（无领域专用的「已生成」，越界值被 8900 写点按表分档拒绝）；写路径＝8901 `PATCH /courses` 在线优先、不可达时降级直写（见 7.8 T6） |
+| `exploration_stage` | VARCHAR(20) | – | NOT NULL，默认 `未开始`（应用层） | 流程状态 | 课程五态：未开始/探索中/待确认/已完成/失败；写路径＝8901 `PATCH /courses` 在线优先、不可达时按白名单降级直写；越界值拒绝 |
 | `explore_pending` | JSON | – | 可空 | 探索待确认载荷 | 同上口径 |
-| `meta` | JSON | – | 可空 | 扩展槽（同 `qed_domain`） | R7；写方仅 8901；生产库本列落物理末位 |
+| `meta` | JSON | – | 可空 | 扩展槽（同 `qed_domain`） | R7；写方仅 8901 |
 | `created_by` | VARCHAR(16) | – | NOT NULL，默认 `""`（应用层） | 创建人 | 服务标识口径 |
 | `updated_by` | VARCHAR(16) | – | NOT NULL，默认 `""`（应用层） | 最后更新人 | 同上 |
 | `created_at` | DATETIME | – | NOT NULL | 创建时间 | UTC |
@@ -382,8 +374,8 @@ CREATE TABLE IF NOT EXISTS qed_course (
   related_targets JSON NOT NULL COMMENT '已验收关联目标',
   description VARCHAR(1000) NOT NULL COMMENT '课程介绍',
   exploration_stage VARCHAR(20) NOT NULL COMMENT '流程状态',
-  explore_pending JSON COMMENT '探索待确认载荷（REQ-067-B12）',
-  meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076）',
+  explore_pending JSON COMMENT '探索待确认载荷',
+  meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升实体列并清对应键',
   created_by VARCHAR(16) NOT NULL COMMENT '创建人',
   updated_by VARCHAR(16) NOT NULL COMMENT '最后更新人',
   created_at DATETIME NOT NULL COMMENT '创建时间',
@@ -397,22 +389,17 @@ CREATE TABLE IF NOT EXISTS qed_course (
 
 **用途**：一行＝一条知识点或目录节点，承载「领域 → 课程 → 章节(outline) →
 知识点(point)」四层体系的第三、四层。`node_kind` 把两类行合在一表：outline＝目录节点（章节，
-可带层级与正文位置），point＝知识点（梳理产出后经提升或人工登记进入本表的产物）；两型都可进
-知识点序列，序列永不含习题行（ADR 0028 G1）。
-**本表按 `plane` 分两条承载面**（判别位＝独立列 `plane VARCHAR(16) NOT NULL DEFAULT 'course'`，
-闭集 `book`／`course`；补列窗口见 §7.8 T15 已落库，与 `type` 正交、不占用它的四分类与 outline 空值不变量）：
+可带层级与正文位置），point＝知识点；两型都可进入知识点序列，序列不含习题行。
+本表按 `plane` 分两条承载面（`plane VARCHAR(16) NOT NULL DEFAULT 'course'`，
+闭集 `book`／`course`，与 `type` 正交）：
 
-- **书目层 `plane='book'`＝每本教材自己唯一一份目录**（章／节／知识点）：行身份＝`book_ref`（书）＋
-  `from_detail_id`（梳理侧目录行）；写侧按 `(course_id, book_ref, from_detail_id)` 幂等 upsert，
-  同一本书重跑零增长；`node_kind`／`depth`／`parent_kp_id` 直接镜像书内层级。本层的存在理由是让
-  8900 在 Axiom-Flow 离线时独立支撑「按书学习」，并使每本书的目录在库内可查、可整批回滚重建。
-- **课程层 `plane='course'`＝梳理出的课程核心脉络（标准答案）**：一行＝该课程的一个「物」（一个章
-  或一个知识点），同一物被多本教材覆盖时合为**一行**——各本称谓进 `aliases`、各本页窗与锚进
-  `anchors`，`book_ref` 在本层一律写 NULL；知识点间的关系落 `meta.relations`（见本节注释）。
-  知识探索／搜索／星图计数**只读本层**。
-- 两层行**不互相折算**：同一知识点在两本书里各有一行书目层行，课程层另有一行统摄之；学习进度
-  按书绑定、不跨书合并。归并只按**字面**命中：写法差（`§ 编号`、标点、编号前缀）可合，称谓差
-  （同一物的不同叫法）不合，留待梳理侧的合并功能处理——该归并口径只约束课程层。
+- **书目层 `plane='book'`**：每本教材一份目录。行身份＝`book_ref`＋`from_detail_id`，
+  按 `(course_id, book_ref, from_detail_id)` 幂等 upsert；`node_kind`／`depth`／`parent_kp_id`
+  镜像书内层级。该层使按书学习不依赖 Axiom-Flow 在线。
+- **课程层 `plane='course'`**：课程核心脉络。同一物被多本教材覆盖时合为一行，异名进 `aliases`、
+  页窗与锚进 `anchors`、关系进 `meta.relations`，`book_ref` 写 NULL；知识探索、搜索与星图只读本层。
+- 两层不互相折算：同一知识点在各书书目层各有行，课程层另有统摄行；学习进度按书绑定。
+  归并按字面命中，写法差可合，称谓差不合并，由梳理侧合并功能处理。
 
 本表是知识点的**唯一整合
 结果**：一个知识点的别名（`aliases`）、长文详解指针（`narrative_ref`）与多角度叙述索引（`angles`）
@@ -427,7 +414,7 @@ CREATE TABLE IF NOT EXISTS qed_course (
 `api/learn.py`（`GET|POST /learn/knowledge-points`、
 `GET /learn/knowledge-points/{kp_id}/narrative`、`GET|PUT /learn/courses/{course_id}/outline`、
 `POST /learn/courses/{course_id}/knowledge-points/sync`、
-`PATCH /learn/knowledge-points/{kp_id}`、`GET /learn/star-map`、`GET /learn/search`）、
+`PATCH /learn/knowledge-points/{kp_id}`、`GET /learn/star-map`、`GET /learn/knowledge-points`）、
 `services/learn/practice.py`（按 `kp_id` 归档题）、
 8903 `web-ui/src/pages/Knowledge.tsx`、`CourseKnowledge.tsx`。端点契约见
 [api-contracts.md](api-contracts.md) §⑥。
@@ -441,10 +428,10 @@ CREATE TABLE IF NOT EXISTS qed_course (
 | `domain_label` | VARCHAR(255) | – | 默认 `''` | 领域名快照 | 读展示用，不作筛选键 |
 | `course_id` | VARCHAR(64) | IDX | NOT NULL | 课程坐标（逻辑引用 `qed_course`） | 所有课程级查询的主键前缀 |
 | `course_label` | VARCHAR(255) | – | 默认 `''` | 课程名快照 | 同上 |
-| `node_kind` | VARCHAR(16) | IDX | NOT NULL，默认 `'point'` | 闭集 `outline`=目录节点(章节) / `point`=知识点（序列永不含习题行，ADR 0028 G1） | **所有「只数知识点」的查询按它过滤**（星图徽标、检索列表） |
+| `node_kind` | VARCHAR(16) | IDX | NOT NULL，默认 `'point'` | 闭集 `outline`=目录节点(章节) / `point`=知识点；知识点序列不含习题行 | **所有「只数知识点」的查询按它过滤**（星图徽标、检索列表） |
 | `parent_kp_id` | VARCHAR(64) | IDX | 可空 | outline：父 outline（章=NULL，节=章）；point：所属 outline | NULL 的 point 行＝未归档池 |
 | `depth` | TINYINT | – | 可空 | outline 层级：1=章 2=节 | point 行恒 NULL |
-| `book_ref` | VARCHAR(64) | – | 可空 | 书身份键：**书目层（`plane='book'`）必填**＝来源书 `qt_books.book_id`，与 `from_detail_id` 一起构成行身份；**课程层（`plane='course'`）写 NULL**，来源书只由 `anchors[].ref_id` 与 `source_ref.ref_id` 承载 | 曾按「全表退役」定档（T13 原文：停写＋停筛＋恒 NULL），2026-11-12 收窄为**课程层退役、书目层复兴**（§7.8 T13 勘误与 T15）；列与注释原文现仍实存，新注释由 T15 窗口与代码同批改；物理 DROP 不再列入计划 |
+| `book_ref` | VARCHAR(64) | – | 可空 | 书身份键：书目层必填，与 `from_detail_id` 一起构成行身份；课程层写 NULL，来源书由 `anchors[].ref_id` 与 `source_ref.ref_id` 承载 | 书目层用于按书定位与幂等 upsert；课程层不参与筛选与归并 |
 | `name` | VARCHAR(500) | – | NOT NULL | 展示名（章名 / 知识点权威名） | 恒为权威名，别名不进本列；归并时权威名由**骨架本**（该课素材声明序第一本教材）的写法确立，后本不改写本列 |
 | `aliases` | JSON | – | 可空 | 同物异名列表 `["…"]`：多教程对同一章节／知识点的不同称谓 | 检索要命中别名⇒必须可 `WHERE`，故是列不是 `meta`（R7）；无权威位；归并命中时后本的异写法**幂等追加**进本列（按字面去重，重跑不增长） |
 | `norm_key` | VARCHAR(200) | IDX | NOT NULL | 去重键（全角转半角 + 空白折叠 + 小写） | 索引是**普通索引**：同父级唯一由服务端校验保证，跨章同名合法；本列口径不因归并而改，跨写法的归并键见本节注释 |
@@ -453,28 +440,27 @@ CREATE TABLE IF NOT EXISTS qed_course (
 | `summary` | VARCHAR(1000) | – | 默认 `''` | 一句话摘要（限长 1000） | outline 与 point 行都可写；学习面悬停只读这一列 |
 | `narrative_ref` | VARCHAR(500) | – | NOT NULL，默认 `''` | 已确认长文正文的**数据根相对路径全串**（如 `parsed/<domain>/<course>/<book_id>/kp/<node_id>.md`），`''`＝无正文 | 正文只读不筛、正本由 8902 生成，故存指针不存正文（R5／R7）；8900 读端点按本列取文件，落点在数据根白名单既有区 `parsed/` |
 | `angles` | JSON | – | 可空 | 正文内已承载的角度索引 `[{angle,note?}]`，`angle` 闭集六词 `summary`/`explanation`/`definition`/`theorem`/`proof`/`example` | 星图与学习面按角度出徽标⇒要可筛；数组序即权威排序；正文本身不复制进库 |
-| `source_ref` | JSON | – | 可空 | 正文位置 `{kind,ref_id,page_start,page_end[,start_block,end_block,job_id]}` | 页序＝**PDF 页序**（印刷页码只存在于解析草稿）；point 行可空；`ref_id` 即来源书稳定 ID，本列只承载**首来源**（骨架本）的页窗，后本页窗不覆写本列、只进 `anchors`。REQ-167 起点行增块序两键与作业指针：`start_block > 0` 时起点页从该块起、`end_block >= 0` 且非末块时止点页截到该块（学习面按块切段，同页多知识点不串段），`job_id` 为本地页读腿的作业指针（缺位扫 `versions/` 取最新完整版）；三键缺省＝整页 |
+| `source_ref` | JSON | – | 可空 | 正文位置 `{kind,ref_id,page_start,page_end[,start_block,end_block,job_id]}` | 页序＝PDF 页序；point 行可空；`ref_id` 为来源书稳定 ID。`start_block > 0` 时从该块起读，`end_block >= 0` 且非末块时止于该块，`job_id` 为本地页读腿的作业指针；缺位时扫 `versions/` 取最新完整版；三键缺省表示整页 |
 | `anchors` | JSON | – | 可空 | 来源锚点 `[{kind,ref_id,page?,snippet?}]`，同物多源时的**唯一多来源承载位** | DeepTutor K1 形状，降级不删；`ref_id` 归一为书 ID（非解析页 id）后写入，按 `(ref_id,page)` 去重⇒同一本重跑不增长 |
 | `from_detail_id` | VARCHAR(64) | – | 可空 | 提升幂等锚＝Axiom-Flow `af_kp.node_id`（梳理侧节点稳定身份） | 标量列可 `WHERE`、可建唯一约束，比 JSON 锚硬；手工登记行无值；归并后一行可对应多本的梳理节点，本列只留**首建**那一本发放的锚，其余节点的对应关系落 `meta.merge.sources` |
 | `meta` | JSON | – | 可空 | 扩展槽（只读不筛） | R7；主体写方 8900，AF 课程级窄写腿只增改 `chapter_text` 完成记录并保留其余键；课程级归并与合并梳理的七键 `merge.{key,sources,source_outline,standard_book_id,prev,merged_into,prev_state}` 落本列（见本节注释）；书目层章行另带 `toc_pages`（本书目录页集合，提升腿自 AF 批次账面落库，书级 stage 据此判未定位；缺席＝保守取「梳理中」） |
-| `confirm_state` | VARCHAR(16) | – | NOT NULL，默认 `'unconfirmed'` | 人工确认位：闭集 `unconfirmed`／`confirmed`／`rejected` | 列名与三值沿用 `af_pages.confirm_state` 的族内判例；outline 与 point 行通用；人工两条通路＝直登记落 `confirmed` 与 `PATCH` 置位（可背书、可驳回、可翻案），提升腿只按上游 `af_kp.confirmed` 镜像且只升不降（R6）；学习面读判据＝排除 `rejected` 其余照画，**不按 `confirmed` 过滤** |
-| `plane` | VARCHAR(16) | IDX | NOT NULL，默认 `'course'` | 承载面：闭集 `book`=每本教材自己唯一一份目录（学习面读，`book_ref` 为身份键）／`course`=课程级梳理脉络（知识探索读，`book_ref` 恒 NULL） | 与 `type` 正交，不占用四分类与 outline 空值不变量；补列窗口 §7.8 T15 已落库（`qed_test` 2026-11-12 补列、存量 333 行全 `course`）；写入方只写本平面的行 |
+| `confirm_state` | VARCHAR(16) | – | NOT NULL，默认 `'unconfirmed'` | 人工确认位：闭集 `unconfirmed`／`confirmed`／`rejected` | 列名与三值沿用 `af_pages.confirm_state` 的族内判例；outline 与 point 行通用；人工两条通路＝直登记落 `confirmed` 与 `PATCH` 置位（可背书、可驳回、可翻案），提升腿只按上游 `af_kp.confirmed` 镜像且只升不降（R6）；学习面读判据＝排除 `rejected` 与机器隐藏行，其余照画，**不按 `confirmed` 过滤** |
+| `hidden` | TINYINT | – | NOT NULL，默认 `0` | 机器隐藏位：0=可见、1=合并梳理机器 delete 隐藏源行 | 与 `confirm_state` 正交：机器删除腿只置本列、不写人工驳回位（R6）；人工 `PATCH confirm_state` 自动清 0 恢复可见；读判据在本列与 `confirm_state != 'rejected'` 上同时过滤；隐藏语义用真列承载不进 `meta`（R7 只读不筛）；历史行不回填 |
+| `plane` | VARCHAR(16) | IDX | NOT NULL，默认 `'course'` | 承载面：闭集 `book`=每本教材一份目录（学习面读，`book_ref` 为身份键）／`course`=课程级梳理脉络（知识探索读，`book_ref` 恒 NULL） | 与 `type` 正交，不占用四分类与 outline 空值不变量；写入方只写本平面的行 |
 | `created_by` | VARCHAR(16) | – | NOT NULL，默认 `''` | 创建写入方标识 | 根侧常量 `qed_engine`，与共享两表同口径、非人名 |
 | `updated_by` | VARCHAR(16) | – | NOT NULL，默认 `''` | 最近写入方标识 | 同上 |
 | `created_at` | DATETIME | – | NOT NULL | UTC 创建时间 | |
 | `updated_at` | DATETIME | – | NOT NULL | UTC 更新时间 | |
 
-**注释**：去重索引形态＝`idx_kp_course_kind_norm (course_id, node_kind, norm_key)`（普通索引），
-旧的 `idx_kp_course_book_norm` 随 `book_ref` 退出键位而作废；生产 `qed` 库的索引变更属人工窗口。
-命名避让：本表与 QED-Tracker 私有 `qt_knowledge` **语义不同且无引用关系**——后者是
-「一套教程或课程延展资料的归类」，本表是知识点主数据；两者分属 `qed_*` 与 `qt_*` 命名空间。
-三列追加的正交判据：`aliases` 参与检索、`narrative_ref` 是读路径的键、`angles` 要出徽标可筛，
-三条各触 R7 红线之一（只读不筛／不放跨项目契约字段），故一律升列不落脚本槽。
+**注释**：去重索引形态＝`idx_kp_course_kind_norm (course_id, node_kind, norm_key)`（普通索引）；
+`idx_kp_plane (course_id, plane, book_ref, node_kind)` 服务双平面查询，同为普通索引。
+命名避让：本表与 QED-Tracker 私有 `qt_knowledge` 语义不同且无引用关系——后者是教程或资料集合，
+本表是知识点主数据；两者分属 `qed_*` 与 `qt_*` 命名空间。
+`aliases` 参与检索、`narrative_ref` 是读路径的键、`angles` 要出徽标可筛，三者均升为实体列。
 **归并键与课程级承载**：`norm_key` 是**同行去重**键（同父唯一由服务端校验），跨写法归并另用一枚
 **归并键**＝在 `norm_key` 之上再剥去编号前缀（`第X章/节/讲/部分` 的中文或阿拉伯数字段、`§ n.` 段、
 点分数字编号）与全部非字母数字字符后的字面串；提升腿按该键在**课程内**建桶，命中即复用行、
-未命中才建行，桶只在应用层内存里存在。归并产生的补充结构落 `meta.merge` 七键
-（REQ-145 W0／REQ-162 W0~W4，2026-11-10 落码；零新列零 DDL）：
+未命中才建行，桶只在应用层内存里存在。归并产生的补充结构落 `meta.merge` 七键：
 
 | 键 | 写入方 | 含义 |
 | --- | --- | --- |
@@ -493,22 +479,16 @@ CREATE TABLE IF NOT EXISTS qed_course (
 长文正文指针的**失效口径**：指针悬空＝可见降级（正文区标「待复核」），不静默改写、不静默删、
 不回落空串假装无正文；存全串而非 AF 侧的单段文件名，是为了让 8900 在 8902 离线时仍能自行解析
 该指针（独立性铁律），路径前缀派生规则不外引也不复制。
-人工确认位的**存量与列序口径**：本列经追加式 `ALTER ADD COLUMN` 落库（`ensure_columns()` 幂等补列，
-绝不隐式 DROP），故**物理列序在 `updated_at` 之后**、声明序在 `meta` 之后，与 §五 逐列不同序而无消费方
-（同 T2 既有形态）；存量行按列默认落 `unconfirmed`，**不做回填**——回填取值必须来自事实（上游人工位
-读数）而非「这些行已经画出来了」的便利。待复核队列的落点＝`confirm_state='unconfirmed'` 且带
-`from_detail_id` 的行（机器提升等人核）。
-**双平面口径（2026-11-12 定档，判别列已由 §7.8 T15 落库）**：`plane` 为闭集 `book`／`course` 的
-VARCHAR(16)，`NOT NULL DEFAULT 'course'`，声明序在 `confirm_state` 之后、物理列序因追加式 ALTER 落
-`updated_at` 之后（同 T14 既有形态）；配套查询索引 `idx_kp_plane (course_id, plane, book_ref, node_kind)`
-为**普通索引**——「每本书唯一一份目录」由写侧 upsert（`(course_id, book_ref, from_detail_id)` 命中即更新、
-不命中才建行）与读服务断言共同保证，不给共享表加唯一索引（存量残值与 NULL 语义须先清理，属数据任务）。
-写入面的恒定约束：书目层只在**写侧**动自己的行（重跑零增长），上游撤下的行保留最后值、不物理删、
-不由机器置 `rejected`（人工处置归 D 类窗口）；课程层行不因书目层增删而改写。读面分流：知识探索／
-`GET /learn/search`／星图计数默认只读课程层；学习面按所选书读书目层（`plane=book` 必带 `book`，
-缺失即 422），换书回书架的可观察行为不变。存量按列默认落 `course`、**零回填**。中间态约束：判别列落库
-前，本节字段明细与建表语句围栏按现行 26 列书写；自 T15 窗口起两侧同批为 **27 列**（`ensure_columns()`
-按 `_ADDABLE_COLUMNS` 幂等补列、按 `_ADDABLE_INDEXES` 幂等补索引，绝不隐式 DROP）。
+人工确认位的**列序与存量口径**：本列可经追加式 `ALTER ADD COLUMN` 落库，
+`ensure_columns()` 幂等补列且绝不隐式 DROP。声明序在 `meta` 之后；物理列序由追加式演进决定，
+消费方不得依赖 `SELECT *` 的列位置。存量行按列默认落 `unconfirmed`，不以展示状态替代事实回填；
+待复核队列取 `confirm_state='unconfirmed'` 且带 `from_detail_id` 的行。
+**双平面口径**：`plane` 为闭集 `book`／`course` 的 VARCHAR(16)，`NOT NULL DEFAULT 'course'`；
+配套 `idx_kp_plane (course_id, plane, book_ref, node_kind)` 为普通索引。「每本书唯一一份目录」由
+写侧 upsert `(course_id, book_ref, from_detail_id)` 与读服务断言保证，不设跨平面唯一索引。
+书目层重跑零增长，上游撤下的行保留最后值、不物理删、不由机器置 `rejected`；课程层行不因书目层
+增删而改写。知识探索、搜索与星图默认只读课程层；学习面按所选书读书目层，缺书引用即拒绝。
+存量行按列默认落 `course`，不自动改为书目层。幂等补列与补索引只追加，不隐式删除既有对象。
 
 **`meta.relations`＝知识点关系的唯一承载位**：形态 `[{target, kind, note?}]`，`target` 取同课程内的
 `norm_key`，`kind` 闭集 `prerequisite`（先修）／`feedback`（回馈）／`parallel`（并列）／`application`
@@ -529,10 +509,10 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   domain_label VARCHAR(255) DEFAULT '' COMMENT '领域名快照',
   course_id VARCHAR(64) NOT NULL COMMENT '课程坐标（逻辑引用 qed_course）',
   course_label VARCHAR(255) DEFAULT '' COMMENT '课程名快照',
-  node_kind VARCHAR(16) NOT NULL DEFAULT 'point' COMMENT '闭集 outline=目录节点(章节) / point=知识点（两型都可进知识点序列；序列永不含习题行，见 ADR 0028 G1）',
+  node_kind VARCHAR(16) NOT NULL DEFAULT 'point' COMMENT '闭集 outline=目录节点(章节) / point=知识点（两型都可进知识点序列；序列永不含习题行）',
   parent_kp_id VARCHAR(64) COMMENT 'outline：父 outline（章=NULL，节=章）；point：所属 outline（NULL=未归档池）',
   depth TINYINT COMMENT 'outline 层级：1=章 2=节；point 行 NULL',
-  book_ref VARCHAR(64) COMMENT 'outline：来源书（qt_books.book_id，版本换代不碎树）；point 行 NULL（空串哨兵随 DEFECT-011 唯一键降级后撤销）',
+  book_ref VARCHAR(64) COMMENT 'outline：来源书（qt_books.book_id，版本换代不碎树）；point 行 NULL（不用空串哨兵表意）',
   name VARCHAR(500) NOT NULL COMMENT '展示名（章名 / 知识点权威名，别名进 aliases）',
   aliases JSON COMMENT '同物异名列表 ["…"]（多教程对同一章节或知识点的不同称谓；name 恒为权威名，本列不表权威）',
   norm_key VARCHAR(200) NOT NULL COMMENT '去重键（全角转半角+空白折叠+小写）',
@@ -546,6 +526,7 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   from_detail_id VARCHAR(64) COMMENT '提升幂等锚=Axiom-Flow af_kp.node_id（梳理侧节点稳定身份，一经发放不可变）',
   meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升为实体列并清空对应键',
   confirm_state VARCHAR(16) NOT NULL DEFAULT 'unconfirmed' COMMENT '人工确认位 闭集 unconfirmed/confirmed/rejected（人背书位；提升腿按上游 af_kp.confirmed 镜像只升不降，机器路径不写 rejected）',
+  hidden TINYINT NOT NULL DEFAULT 0 COMMENT '机器隐藏位（0=可见；1=合并梳理机器 delete 隐藏源行，不改 confirm_state；人工 PATCH confirm_state 自动清位）',
   plane VARCHAR(16) NOT NULL DEFAULT 'course' COMMENT '承载面 闭集 book=每本教材自己唯一一份目录（学习面读，book_ref 为身份键） / course=课程级梳理脉络（知识探索读，book_ref 恒 NULL）；与 type 正交',
   created_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '创建写入方标识（qed_engine）',
   updated_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '最近写入方标识（qed_engine）',
@@ -565,7 +546,7 @@ COMMENT='知识点主数据（领域→课程→章节(outline)→知识点(poin
 **用途**：一行＝一次 LLM 调用（成功或失败），记录完整 prompt 输入、模型原始响应、耗时、错误与
 审核态，用于 prompt 与工具调用调优。三项目共用一张账表，`service` 列区分调用方；生产调用账由
 8900 经网关统一写，8901 在 local 模式下直连自写；AF 生产编排关闭本地记账，其本地写器仅供显式
-隔离测试与历史兼容验证。
+显式隔离测试。
 
 **涉及模块**：`backend/qed_engine/services/llm/call_log.py`（幂等建表 + `ensure_comments()` 注释
 补齐 + `ensure_indexes()` 补索引 + 写入与分页检索）、`services/llm/`（api/local 两渠道调用路径）、
@@ -597,8 +578,8 @@ COMMENT='知识点主数据（领域→课程→章节(outline)→知识点(poin
 | `meta` | JSON | – | 可空 | 扩展槽：未定档字段先入本列（只读不筛，不进 WHERE/索引）；定档后升为实体列并清空对应键 | R7；写方 8900 |
 
 **注释**：二级索引三枚（`idx_llm_created`／`idx_llm_service_created(service, created_at)`／
-`idx_llm_task_step(task, step)`）是定档结论——账表按时间窗、服务、任务步骤检索，零二级索引即全表扫。
-**本表有外部写方（8901 local 直写；AF 本地写器仅隔离测试／历史兼容），绝不 DROP 重建**：
+`idx_llm_task_step(task, step)`）构成检索契约——账表按时间窗、服务、任务步骤检索，零二级索引即全表扫。
+**本表有外部写方（8901 local 直写；AF 本地写器仅用于显式隔离测试），绝不 DROP 重建**：
 schema 变更只做追加式 ALTER，是自由重建档的**明确例外档**（见 7.3）。生产账由 8900 统一写。
 
 **建表语句**：
@@ -618,11 +599,11 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
   status VARCHAR(16) NOT NULL COMMENT '调用结果：success/error',
   error VARCHAR(500) COMMENT '失败原因（截断至 500 字符）',
   created_at DATETIME NOT NULL COMMENT 'UTC 调用时间',
-  task VARCHAR(64) COMMENT '任务标识（REQ-060 扩展，如 paper-plan、domain-explore）',
-  step VARCHAR(32) COMMENT '步骤标识（REQ-060 扩展，如 plan、assess、domain）',
-  review_status VARCHAR(16) DEFAULT 'unreviewed' COMMENT '审核态：unreviewed/passed/rejected（REQ-060 扩展）',
-  review_note VARCHAR(1000) DEFAULT '' COMMENT '审核备注（REQ-060 扩展）',
-  meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛，不进 WHERE/索引）；定档后升为实体列并清空对应键（REQ-118）',
+  task VARCHAR(64) COMMENT '任务标识（如 paper-plan、domain-explore）',
+  step VARCHAR(32) COMMENT '步骤标识（如 plan、assess、domain）',
+  review_status VARCHAR(16) DEFAULT 'unreviewed' COMMENT '审核态：unreviewed/passed/rejected',
+  review_note VARCHAR(1000) DEFAULT '' COMMENT '审核备注',
+  meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛，不进 WHERE/索引）；定档后升为实体列并清空对应键',
   KEY idx_llm_created (created_at),
   KEY idx_llm_service_created (service, created_at),
   KEY idx_llm_task_step (task, step)
@@ -636,7 +617,7 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
 
 **用途**：一行＝**一个学习者对一个目标的状态**，用 `target_kind` 做单表继承：`course` 行＝选课
 与学习路径（素材引用、`kp_path` 顺序），`kp` 行＝一个知识点的**学习事实**（终态位 + 质性门判定）。
-承载「用户（v1.0 恒 `admin`）→ 可学习内容 → 进度 → 备注」这条学习中心主线，一张表覆盖。
+承载「用户（默认 `admin`）→ 可学习内容 → 进度 → 备注」这条学习中心主线，一张表覆盖。
 三条设计取向：**课程无独立 ID**（course 行的 `target_id` 直引共享 `qed_course.course_id`，
 少一层从不由用户选择的间接）；**名称不落库**（`target_id` 直引主键，课程名／知识点名读时按坐标
 从共享表取，R5）；**派生量不落列**（课程百分比、结课态与掌握分一律读时按本表 kp 行 ×
@@ -657,14 +638,14 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | BIGINT | PK | 自增 | 行 ID（自增主键） | |
-| `owner` | VARCHAR(64) | UQ/IDX | NOT NULL，默认 `'admin'` | 学习者标识 | v1.0 恒 `admin`，多用户扩展位；唯一键前缀（不加则第二学习者的行会被幂等键吃掉） |
+| `owner` | VARCHAR(64) | UQ/IDX | NOT NULL，默认 `'admin'` | 学习者标识 | 默认 `admin`，多用户扩展位；唯一键前缀（不加则第二学习者的行会被幂等键吃掉） |
 | `target_kind` | VARCHAR(16) | UQ | NOT NULL | 闭集 `course`=学习课程行 / `kp`=知识点行 | 单表继承位：两类行各取所需列，其余列 NULL |
 | `target_id` | VARCHAR(64) | UQ/IDX | NOT NULL | course 行＝共享 `qed_course.course_id`；kp 行＝共享 `qed_knowledge_point.kp_id` | R5 只引用不复制，不存名称快照；课程坐标即本行身份 |
 | `status` | VARCHAR(16) | – | NOT NULL | course 行 `active`/`paused`/`done`；kp 行 `done`/`skipped`/`pending` | kp 行 `pending`＝只有质性判定或勾选撤销的痕迹，既不计 done 也不计 skipped；未落笔＝无行（读时派生，非累加） |
 | `config` | JSON | – | 可空 | course 行专用 `{resources:[{kind,ref_id,label}],kp_path:[kp_id…]}` | 学习路径＝`kp_path` 的有序数组，数组序即学习序；缺键／`[]`＝按主表 `order_hint` 走；`resources.kind` 闭集 `book`/`af_version`/`knowledge`；整行读出不内部筛选，不触 R7 |
 | `qualitative_passed` | TINYINT(1) | – | 可空 | kp 行专用：质性门结论 `1`/`0`，NULL＝未判 | 仅 `concept`/`design` 知识点行有值；量化门不占列（读时按作答序列派生） |
-| `qualitative_note` | VARCHAR(1000) | – | 默认 `''` | kp 行专用：判读证据一句话 | v1 只存学习者自评理由；不得含密钥 |
-| `assessed_by` | VARCHAR(16) | – | 默认 `''` | kp 行专用：provenance `learner`／`model` | `learner`＝自评位；`model` 为预留，当前端点拒绝 |
+| `qualitative_note` | VARCHAR(1000) | – | 默认 `''` | kp 行专用：判读证据一句话 | 只存学习者自评理由；不得含密钥 |
+| `assessed_by` | VARCHAR(16) | – | 默认 `''` | kp 行专用：provenance `learner`／`model` | `learner`＝自评位；`model` 为预留值，端点不接受该值 |
 | `assessed_at` | DATETIME | – | 可空 | kp 行专用：最近一次质性判定 UTC 时刻 | 与勾选通路（`status`）各写各的列，互不覆盖 |
 | `learner_note` | TEXT | – | 可空 | 学习者备注（course 行与 kp 行通用） | **人工位**，机器永不写（R6） |
 | `created_at` | DATETIME | – | NOT NULL | UTC 创建时间 | |
@@ -672,7 +653,7 @@ CREATE TABLE IF NOT EXISTS qed_llm_calls (
 
 **注释**：唯一键 `uq_learning_target (owner, target_kind, target_id)`＝幂等位，一个学习者对一个
 目标至多一行；`idx_learning_course (owner, target_id, status)` 服务「按课程取全部 kp 行重算进度」
-与结课判定。质性门的四列上限由主链 M-3 兑现：门态清单＝本表判定列 × `qe_attempt` 作答序列 ×
+与结课判定。质性门的四列上限：门态清单＝本表判定列 × `qe_attempt` 作答序列 ×
 知识点投影行，三源在 `api/learn.py` 汇成、规则本体在 `services/learn/mastery.py`，分数与三态不落列。
 `kp` 行的角色是学习者终态事实、`course` 行是主数据，故本表是**单表继承的跨角色例外**，重建档位取
 较严的一档（见 4.5 与 7.3）。
@@ -734,23 +715,22 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
 | `kp_type` | VARCHAR(16) | – | 可空 | 知识点四分类**快照** | 间隔序列依据；主表 `type` 后改不回溯 |
 | `source_kind` | VARCHAR(16) | – | NOT NULL，默认 `'exercise_book'` | 题源闭集 `exercise_book`/`textbook_chapter`/`solutions_book`/`manual`/`generated` | 题源分类依据是 `qt_books.roles` 而非 `kind` |
 | `book_ref` | VARCHAR(64) | IDX | NOT NULL，默认 `''` | 来源书（`qt_books.book_id`） | 书目级稳定，版本换代不碎树 |
-| `source_ref` | JSON | – | 可空 | 溯源 `{page,block_indexes,answer_page?,section?}`；梳理同步腿（REQ-168）另写 `{node_id,label,chapter_id,chapter_name,page_start,page_end,book_ref,source_book_id,source_pages,job_id,gen_batch}` | 页序＝PDF 页序；题面页与答案页分开记。`node_id`＝AF 题行稳定身份，**同时是该腿的同步幂等键**（非空即「已梳题」，人工抽取行没有这一键） |
+| `source_ref` | JSON | – | 可空 | 溯源 `{page,block_indexes,answer_page?,section?}`；梳理同步腿另写 `{node_id,label,chapter_id,chapter_name,page_start,page_end,book_ref,source_book_id,source_pages,job_id,gen_batch}` | 页序＝PDF 页序；题面页与答案页分开记。`node_id` 为 AF 题行稳定身份，同时是该腿的同步幂等键；人工抽取行无此键 |
 | `answer_source` | VARCHAR(16) | – | NOT NULL，默认 `'none'` | 闭集 `same_page`/`solution_section`/`sibling_book`/`manual`/`llm`/`none` | `sibling_book` 依赖 `qt_knowledge.textbook_ref↔exercise_ref` 配对；`none` 强制转 flashcard |
-| `gen_batch` | VARCHAR(64) | IDX | NOT NULL，默认 `''` | 入库批次 | 抽取或生成一次作业一批，整批可核销；v1 取代作业表 |
+| `gen_batch` | VARCHAR(64) | IDX | NOT NULL，默认 `''` | 入库批次 | 抽取或生成一次作业一批，整批可核销 |
 | `model_ref` | VARCHAR(128) | – | NOT NULL，默认 `''` | 产出者标识（`manual`/`extract`/模型名） | 不含密钥；人工面不可改 |
 | `meta` | JSON | – | 可空 | 杂项 `{issues:[…],angle,extraction:{rule,confidence},plan_index}` | 只读不筛的字段一律进本列（R7 同口径） |
 | `retired` | TINYINT(1) | IDX | NOT NULL，默认 0 | 坏题软删位 | 人工写、机器不写 1；作答复历全量保留 |
 | `created_at` | DATETIME | – | NOT NULL | UTC 创建时间 | |
 | `updated_at` | DATETIME | – | NOT NULL | UTC 更新时间 | |
 
-**两条入库腿与各自的幂等键**（REQ-168 W2 增补，零 DDL）：人工抽取腿经 `POST /learn/questions`
+**两条入库腿与各自的幂等键**：人工抽取腿经 `POST /learn/questions`
 按 `(course_id, stem_hash)` 跳重；梳理同步腿经 `POST /learn/courses/{course_id}/exercises/sync`
-按 `source_ref.node_id` **命中改列、未命中插入**——不以 `stem_hash` 作同步键（重梳理改了题面时
-`stem_hash` 就变，按 hash 同步会替同一道题造出重影行）。同步腿的行恒为 `kind=flashcard`：题面进
-`stem`（带「章名 + 题号」前缀）、题解进 `answer_back`，`explanation` 留空、不进判分路径（裁决 ⑨）；
-`source_kind` 按宿主书 `qt_books.roles` 推出，`answer_source` 按题行 `source_book_id` 是否等于宿主书
-取 `sibling_book`／`same_page`。既有 `UNIQUE (course_id, stem_hash)` 与 `idx_question_book` 覆盖该腿
-的写入与按书筛选，故无需新列新索引。
+按 `source_ref.node_id` 命中改列、未命中插入——不以 `stem_hash` 作同步键。同步腿的行恒为
+`kind=flashcard`：题面进 `stem`（带章名与题号前缀）、题解进 `answer_back`，`explanation` 留空、
+不进判分路径；`source_kind` 按宿主书 `qt_books.roles` 推出，`answer_source` 按题行
+`source_book_id` 是否等于宿主书取 `sibling_book`／`same_page`。既有 `UNIQUE (course_id, stem_hash)`
+与 `idx_question_book` 覆盖写入与按书筛选，无需新列新索引。
 
 **建表语句**：
 
@@ -809,7 +789,7 @@ COMMENT='练习题库（根自建；一行=一道题/一张卡，expected_answer
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `attempt_id` | BIGINT | PK | 自增 | 行 ID（时序即事实序） | |
-| `owner` | VARCHAR(64) | UQ/IDX | NOT NULL，默认 `'admin'` | 学习者标识 | v1.0 恒 `admin`，多用户扩展位；**必须是唯一键前缀**，否则第二学习者的作答被幂等键静默吃掉 |
+| `owner` | VARCHAR(64) | UQ/IDX | NOT NULL，默认 `'admin'` | 学习者标识 | 默认 `admin`，多用户扩展位；**必须是唯一键前缀**，否则第二学习者的作答被幂等键静默吃掉 |
 | `question_id` | VARCHAR(64) | UQ/IDX | NOT NULL | 题目 | 逻辑引用 `qe_question` |
 | `course_id` | VARCHAR(64) | IDX | NOT NULL | 冗余课程坐标 | 错题本与统计按课程聚合 |
 | `kp_id` | VARCHAR(64) | IDX | 可空 | 冗余知识点 | 掌握门按 kp 取近因序列、复习错题优先级判定 |
@@ -859,7 +839,7 @@ COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次�
 
 ### af_books（解析书目快照表）
 
-**用途**：一行＝一册已验证书的只读快照与解析治理状态。保存来源坐标、内容指纹、ingest/解析进度、最近任务结局和当前生效解析版本；同步 upsert 只更新 Tracker 侧快照列，不触碰 AF 自己的扩展槽。
+**用途**：一行＝一册已验证书的只读快照与解析治理状态。保存来源坐标、内容指纹、ingest/解析进度、最近任务结局和生效解析版本；同步 upsert 只更新 Tracker 侧快照列，不触碰 AF 自己的扩展槽。
 
 **涉及模块**：`Axiom-Flow/src/axiom_flow/db/models.py::AfBook`、`db/repositories.py`、`ingest/importer.py`、`orchestrator/jobs.py`、`orchestrator/knowledge.py`；根侧经 8902 HTTP API 透传，不直连本表。
 
@@ -894,11 +874,11 @@ COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次�
 
 `active_job_id` 是生效解析版本的唯一指针，取值指向 `af_operations.op_id`；NULL 表示读取根视图 `legacy`，不是“没有解析过”。
 
-`doc_kind` 只取 `textbook`/`exercise`/空串，由同步行 `roles` 派生；`last_curation_result` 只由梳理批次收尾与启动期归一写。两列由当前迁移 head `20261106_0001` 追加，base 迁移单独不能生成本表当前形状。
+`doc_kind` 只取 `textbook`/`exercise`/空串，由同步行 `roles` 派生；`last_curation_result` 只由梳理批次收尾与启动期归一写。两列由迁移链追加，base 迁移单独不能生成本表完整形状。
 
 `parse_status` 只表达 pending/parsing 进度，任务结局看 `last_parse_result`；`pages_done` 是进度读数，不作版本就绪的唯一判据。
 
-**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 当前 head `20261106_0001`）：
+**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 完整迁移链）：
 
 ```sql
 CREATE TABLE IF NOT EXISTS af_books (
@@ -946,7 +926,7 @@ COMMENT='书目表：QED-Tracker 已验证书目快照 + ingest/解析进度 + �
 | `op_id` | VARCHAR(64) | PK | NOT NULL | 事件身份；parse 行的 op_id 就是版本号（产物目录与生效指针按值指它） | 事件身份；parse 行即版本号 |
 | `book_id` | VARCHAR(100) | IDX | NOT NULL |  |  |
 | `job_id` | VARCHAR(64) | IDX | NOT NULL，默认 `''`（建表/应用层） | parse 行等于 op_id；edit/confirm 行＝绑定版本；kp 行＝取证版本；structure/ingest/sync/purge 行＝'' | parse 行等于 `op_id`；其余按操作语义绑定版本或留空 |
-| `op_kind` | VARCHAR(24) | IDX | NOT NULL | 闭集 parse/edit/structure/confirm/ingest/sync/purge/index/kp；kp 批次行＝`gen_batch` 操作，index 当前无写者 | 九值闭集，无默认值 |
+| `op_kind` | VARCHAR(24) | IDX | NOT NULL | 闭集 parse/edit/structure/confirm/ingest/sync/purge/index/kp；kp 批次行＝`gen_batch` 操作，index 无写入口 | 九值闭集，无默认值 |
 | `lifecycle` | VARCHAR(16) | - | NOT NULL，默认 `'event'`（建表/应用层） | event=不可变流水（禁作判据）/ intent=人工当前态（唯一合法判据位） | `event`=不可变流水；`intent`=人工当前态 |
 | `actor` | VARCHAR(16) | - | NOT NULL，默认 `'human'`（建表/应用层） | human/system/model | 闭集 `human`/`system`/`model` |
 | `page_no` | INT | IDX | 可空 | 页坐标；NULL＝不落在具体页 |  |
@@ -958,7 +938,7 @@ COMMENT='书目表：QED-Tracker 已验证书目快照 + ingest/解析进度 + �
 | `page_count` | INT | - | 可空 | 建任务时的全书页数快照 |  |
 | `source_sha256` | VARCHAR(64) | - | NOT NULL，默认 `''`（建表/应用层） | 本版实际源文件指纹 | 本版实际源文件指纹 |
 | `parser_signature` | VARCHAR(64) | IDX | NOT NULL，默认 `''`（建表/应用层） | 解析代际签名；'' = 未知代际（只判需重跑，不判过时） | 空串＝未知代际，只判需重跑不判过时 |
-| `embedding_signature` | VARCHAR(64) | - | NOT NULL，默认 `''`（建表/应用层） | 检索索引代际签名；本轮建列不建写者（守护断言非空计数恒 0） | 当前无写者；非空计数恒 0 |
+| `embedding_signature` | VARCHAR(64) | - | NOT NULL，默认 `''`（建表/应用层） | 检索索引代际签名；建列不创建写入口（守护断言非空计数恒 0） | 无写入口；非空计数恒 0 |
 | `render_profile` | VARCHAR(32) | - | NOT NULL，默认 `''`（建表/应用层） | 版本级格式档案（闭集常量）；同代内不允许逐页异构 |  |
 | `status` | VARCHAR(16) | IDX | NOT NULL，默认 `'queued'`（建表/应用层） | parse 行六态原值；非 parse 行只用 ok/failed |  |
 | `progress` | JSON | - | NOT NULL，默认 `{}`（应用层） | {"parsed":N,"total":M}（被轮询的热列） | 被轮询热列；形状 `{parsed,total}` |
@@ -973,22 +953,22 @@ COMMENT='书目表：QED-Tracker 已验证书目快照 + ingest/解析进度 + �
 
 `op_kind` 闭集为 `parse`/`edit`/`structure`/`confirm`/`ingest`/`sync`/`purge`/`index`/`kp`。
 `create_kp_batch()` 写 `op_kind='kp'` 的批次事件行，`target_id` 取该批 `gen_batch`，`job_id` 留作取证版本；
-`index` 当前无写者，不得把预留枚举值误读为已经实现。
+`index` 为保留枚举，不代表存在写入口。
 
 `event` 行恒不参与当前态判据；`intent_key` 在 event 行恒 NULL，利用 MySQL 多行 NULL 可共存特性，使唯一约束只约束意图行。
 
-`embedding_signature` 当前无写者，非空行数守护恒为 0；`render_profile` 是版本级格式档案，同代内不允许逐页异构。
+`embedding_signature` 无写入口，非空行数守护恒为 0；`render_profile` 是版本级格式档案，同代内不允许逐页异构。
 
-本表按 AF 现行保留口径一律不清理；被生效指针引用的 parse 行、全部 intent 行、在飞行和已确认/被引用的人类资产不可裁剪。
+本表按 AF 保留约束一律不清理；被生效指针引用的 parse 行、全部 intent 行、在飞行和已确认/被引用的人类资产不可裁剪。
 
-**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 当前 head `20261106_0001`）：
+**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 完整迁移链）：
 
 ```sql
 CREATE TABLE IF NOT EXISTS af_operations (
   op_id VARCHAR(64) NOT NULL COMMENT '事件身份；parse 行的 op_id 就是版本号（产物目录与生效指针按值指它）',
   book_id VARCHAR(100) NOT NULL,
   job_id VARCHAR(64) NOT NULL DEFAULT '' COMMENT 'parse 行等于 op_id；edit/confirm 行＝绑定版本；kp 行＝取证版本；structure/ingest/sync/purge 行＝''''',
-  op_kind VARCHAR(24) NOT NULL COMMENT '闭集 parse/edit/structure/confirm/ingest/sync/purge/index/kp；kp 批次行＝gen_batch 操作，index 当前无写者',
+  op_kind VARCHAR(24) NOT NULL COMMENT '闭集 parse/edit/structure/confirm/ingest/sync/purge/index/kp；kp 批次行＝gen_batch 操作，index 无写入口',
   lifecycle VARCHAR(16) NOT NULL DEFAULT 'event' COMMENT 'event=不可变流水（禁作判据）/ intent=人工当前态（唯一合法判据位）',
   actor VARCHAR(16) NOT NULL DEFAULT 'human' COMMENT 'human/system/model',
   page_no INT COMMENT '页坐标；NULL＝不落在具体页',
@@ -1000,7 +980,7 @@ CREATE TABLE IF NOT EXISTS af_operations (
   page_count INT COMMENT '建任务时的全书页数快照',
   source_sha256 VARCHAR(64) NOT NULL DEFAULT '' COMMENT '本版实际源文件指纹',
   parser_signature VARCHAR(64) NOT NULL DEFAULT '' COMMENT '解析代际签名；'''' = 未知代际（只判需重跑，不判过时）',
-  embedding_signature VARCHAR(64) NOT NULL DEFAULT '' COMMENT '检索索引代际签名；本轮建列不建写者（守护断言非空计数恒 0）',
+  embedding_signature VARCHAR(64) NOT NULL DEFAULT '' COMMENT '检索索引代际签名；建列不创建写入口（守护断言非空计数恒 0）',
   render_profile VARCHAR(32) NOT NULL DEFAULT '' COMMENT '版本级格式档案（闭集常量）；同代内不允许逐页异构',
   status VARCHAR(16) NOT NULL DEFAULT 'queued' COMMENT 'parse 行六态原值；非 parse 行只用 ok/failed',
   progress JSON NOT NULL COMMENT '{"parsed":N,"total":M}（被轮询的热列）',
@@ -1050,7 +1030,7 @@ COMMENT='事件明细表：一次操作一行（解析版本 / 块编辑 / 结�
 
 `confirm_state` 是版本内人工确认态，不跨版本继承；`section_kind` 空串表示未判页域。
 
-**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 当前 head `20261106_0001`）：
+**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 完整迁移链）：
 
 ```sql
 CREATE TABLE IF NOT EXISTS af_pages (
@@ -1113,7 +1093,7 @@ COMMENT='结果索引表：一页在一个解析版本内的状态/质量/产物
 
 `narrative_ref` 只存数据根下的单段名，长文正文不落本列；`rev` 是乐观并发序号，成功写入自增。
 
-**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 当前 head `20261106_0001`）：
+**建表语句**（等价展示 DDL；可执行面＝Axiom-Flow Alembic 完整迁移链）：
 
 ```sql
 CREATE TABLE IF NOT EXISTS af_kp (
@@ -1160,7 +1140,7 @@ COMMENT='知识点表：章／节／知识点的当前结论（层级靠 parent_
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `knowledge_id` | VARCHAR(32) | PK | NOT NULL | 教程标识（主键）：kt-{课程缩写}-{set_no}，服务端生成 | `kt-{course}-{set_no}`；主键不可变 |
-| `course_id` | VARCHAR(64) | IDX | NOT NULL | 所属课程标识（对齐 qed_course.course_id 宽度，QED-076） | 逻辑引用 `qed_course.course_id` |
+| `course_id` | VARCHAR(64) | IDX | NOT NULL | 所属课程标识（对齐 `qed_course.course_id` 宽度） | 逻辑引用 `qed_course.course_id` |
 | `kind` | VARCHAR(24) | - | NOT NULL | 教程类型：tutorial=一套教程；other_material=课程延展资料归类 | 无默认值；`tutorial`/`other_material` |
 | `set_no` | VARCHAR(4) | - | NOT NULL，默认 `''`（应用层） | 套标记：1~4=中文套号；en=英文对照；空串=资料行 | 1~4/en/空串 |
 | `name` | VARCHAR(128) | - | NOT NULL，默认 `''`（应用层） | 教程名：格式「教程N：作者《书名》」 |  |
@@ -1172,7 +1152,7 @@ COMMENT='知识点表：章／节／知识点的当前结论（层级靠 parent_
 | `status` | VARCHAR(24) | IDX | NOT NULL，默认 `'draft'`（应用层） | 审阅状态：draft=探索中；confirmed=定稿 | 应用层默认 `draft`；人工定稿转 `confirmed` |
 | `confirmed_at` | DATETIME | - | 可空 | 人工定稿时间 | NULL＝未定稿 |
 | `notes` | TEXT | - | 可空 | 审阅备注或退役说明（人读散文） |  |
-| `meta` | JSON | - | 可空 | 扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076，机读） | R7；只读不筛 |
+| `meta` | JSON | - | 可空 | 扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键 | R7；只读不筛 |
 | `created_at` | DATETIME | - | NOT NULL | 创建时间 | UTC 时间 |
 | `updated_at` | DATETIME | - | NOT NULL | 最后更新时间 | UTC 时间 |
 
@@ -1187,7 +1167,7 @@ COMMENT='知识点表：章／节／知识点的当前结论（层级靠 parent_
 ```sql
 CREATE TABLE IF NOT EXISTS qt_knowledge (
   knowledge_id VARCHAR(32) NOT NULL COMMENT '教程标识（主键）：kt-{课程缩写}-{set_no}，服务端生成',
-  course_id VARCHAR(64) NOT NULL COMMENT '所属课程标识（对齐 qed_course.course_id 宽度，QED-076）',
+  course_id VARCHAR(64) NOT NULL COMMENT '所属课程标识（对齐 `qed_course.course_id` 宽度）',
   kind VARCHAR(24) NOT NULL COMMENT '教程类型：tutorial=一套教程；other_material=课程延展资料归类',
   set_no VARCHAR(4) NOT NULL COMMENT '套标记：1~4=中文套号；en=英文对照；空串=资料行',
   name VARCHAR(128) NOT NULL COMMENT '教程名：格式「教程N：作者《书名》」',
@@ -1199,7 +1179,7 @@ CREATE TABLE IF NOT EXISTS qt_knowledge (
   status VARCHAR(24) NOT NULL COMMENT '审阅状态：draft=探索中；confirmed=定稿',
   confirmed_at DATETIME COMMENT '人工定稿时间',
   notes TEXT COMMENT '审阅备注或退役说明（人读散文）',
-  meta JSON COMMENT '扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076，机读）',
+  meta JSON COMMENT '扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键',
   created_at DATETIME NOT NULL COMMENT '创建时间',
   updated_at DATETIME NOT NULL COMMENT '最后更新时间',
   PRIMARY KEY (knowledge_id),
@@ -1219,7 +1199,7 @@ COMMENT='教程表：登记一套教程或一组课程延展资料，承载套�
 
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| `book_id` | VARCHAR(32) | PK | NOT NULL | 资源标识（主键）：{课程缩写}-b{NN}，服务端生成 | 服务端生成；主键不可变 |
+| `book_id` | VARCHAR(100) | PK | NOT NULL | 资源标识（主键）：{课程缩写}-b{NN}，服务端生成 | 服务端生成；主键不可变 |
 | `title` | VARCHAR(256) | - | NOT NULL | 资源名称（真实名称，支持 zh/en） |  |
 | `original_title` | VARCHAR(256) | - | 可空 | 原题（外文原版书名，支撑原版检索；无则 NULL） | NULL＝无外文原题 |
 | `part` | VARCHAR(8) | - | NOT NULL，默认 `''`（应用层） | 卷标识：空串=单卷本；上册/下册/Vol.1~3 |  |
@@ -1229,24 +1209,24 @@ COMMENT='教程表：登记一套教程或一组课程延展资料，承载套�
 | `year` | INT | - | 可空 | 出版年份（未知填 NULL） |  |
 | `language` | VARCHAR(8) | - | NOT NULL | 主要语言：zh/en |  |
 | `roles` | JSON | - | NOT NULL，默认 `[]`（应用层） | 书籍角色：textbook/exercises/solutions | 书籍角色；与 `kind` 正交 |
-| `kind` | VARCHAR(16) | IDX | NOT NULL，默认 `'book'`（应用层） | 资源类别（开放式）：book=书本；paper=发现论文（QED-068 书本化采纳）；blog=博客；webpage=网页（QED-076） | 开放类别；应用层默认 `book` |
+| `kind` | VARCHAR(16) | IDX | NOT NULL，默认 `'book'`（应用层） | 开放资源类别：book/paper/blog/webpage | 开放类别；应用层默认 `book` |
 | `status` | VARCHAR(24) | IDX | NOT NULL，默认 `'candidate'`（应用层） | 选用状态：candidate=候选；decided=选用；parallel=平行读物；retired=退役 | candidate/decided/parallel/retired |
-| `download_state` | VARCHAR(16) | IDX | NOT NULL，默认 `'none'`（应用层） | 下载生命周期（QED-076 拆列，与 status 正交，仅 status=decided 可操作）：none/downloading/downloaded/verified/failed | none/downloading/downloaded/verified/failed |
+| `download_state` | VARCHAR(16) | IDX | NOT NULL，默认 `'none'`（应用层） | 下载生命周期，与 `status` 正交；仅 `status=decided` 可操作：none/downloading/downloaded/verified/failed | none/downloading/downloaded/verified/failed |
 | `retire_reason` | VARCHAR(500) | - | NOT NULL，默认 `''`（应用层） | 退役原因（retired 时必填） |  |
 | `holding` | VARCHAR(8) | IDX | NOT NULL，默认 `'missing'`（应用层） | 持有状态：owned=已到手；missing=未持有 | owned/missing；与下载状态正交 |
 | `file_path` | VARCHAR(512) | - | 可空 | PDF 文件路径（数据根相对） | 数据根相对路径；NULL＝未落盘 |
-| `sha256` | VARCHAR(64) | IDX | 可空 | 文件内容 SHA-256 小写十六进制（B 轮内容身份，QED-071；同内容多书可重复，D17 普通索引） | 普通索引；同内容多书可重复 |
-| `size_bytes` | BIGINT | - | 可空 | 文件字节数（B 轮内容身份，QED-071） | BIGINT；NULL＝未知 |
-| `page_count` | INT | - | 可空 | PDF 页数（B 轮内容身份；verify 三项比较之一，QED-071） |  |
+| `sha256` | VARCHAR(64) | IDX | 可空 | 文件内容 SHA-256 小写十六进制；同内容多书可重复 | 普通索引；同内容多书可重复 |
+| `size_bytes` | BIGINT | - | 可空 | 文件字节数 | BIGINT；NULL＝未知 |
+| `page_count` | INT | - | 可空 | PDF 页数（下载校验的三项比较之一） |  |
 | `priority` | INT | IDX | 可空 | 补书优先级：0=P0/1=P1/2=P2/NULL | 0=P0/1=P1/2=P2/NULL |
 | `notes` | TEXT | - | 可空 | 备注（人读散文） |  |
-| `meta` | JSON | - | 可空 | 扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076，机读） | R7；只读不筛 |
-| `domain_id` | VARCHAR(64) | IDX | NOT NULL，默认 `''`（应用层） | 所属领域标识（对齐 qed_domain.domain_id 宽度，QED-076） | 逻辑引用 `qed_domain.domain_id` |
-| `course_id` | VARCHAR(64) | IDX | NOT NULL，默认 `''`（应用层） | 落位课程标识：空串=领域级（归属见 domain_id）；论文 pick 逐条落位（QED-068 068-6b） | 空串＝领域级资源 |
+| `meta` | JSON | - | 可空 | 扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键 | R7；只读不筛 |
+| `domain_id` | VARCHAR(64) | IDX | NOT NULL，默认 `''`（应用层） | 所属领域标识（对齐 `qed_domain.domain_id` 宽度） | 逻辑引用 `qed_domain.domain_id` |
+| `course_id` | VARCHAR(64) | IDX | NOT NULL，默认 `''`（应用层） | 落位课程标识：空串=领域级（归属见 domain_id）；论文 pick 逐条落位 | 空串＝领域级资源 |
 | `created_at` | DATETIME | - | NOT NULL | 创建时间 | UTC 时间 |
 | `updated_at` | DATETIME | - | NOT NULL | 最后更新时间 | UTC 时间 |
 
-`kind` 是开放资源类别，当前 `book`/`paper`/`blog`/`webpage`；`roles` 是书籍角色 `textbook`/`exercises`/`solutions`，两者正交。
+`kind` 是开放资源类别，采用 `book`/`paper`/`blog`/`webpage`；`roles` 是书籍角色 `textbook`/`exercises`/`solutions`，两者正交。
 
 `status` 与 `download_state` 正交；只有 `status='decided'` 才进入下载操作，`holding` 只表达 owned/missing。
 
@@ -1258,7 +1238,7 @@ COMMENT='教程表：登记一套教程或一组课程延展资料，承载套�
 
 ```sql
 CREATE TABLE IF NOT EXISTS qt_books (
-  book_id VARCHAR(32) NOT NULL COMMENT '资源标识（主键）：{课程缩写}-b{NN}，服务端生成',
+  book_id VARCHAR(100) NOT NULL COMMENT '资源标识（主键）：{课程缩写}-b{NN}，服务端生成',
   title VARCHAR(256) NOT NULL COMMENT '资源名称（真实名称，支持 zh/en）',
   original_title VARCHAR(256) COMMENT '原题（外文原版书名，支撑原版检索；无则 NULL）',
   part VARCHAR(8) NOT NULL COMMENT '卷标识：空串=单卷本；上册/下册/Vol.1~3',
@@ -1268,20 +1248,20 @@ CREATE TABLE IF NOT EXISTS qt_books (
   year INT COMMENT '出版年份（未知填 NULL）',
   language VARCHAR(8) NOT NULL COMMENT '主要语言：zh/en',
   roles JSON NOT NULL COMMENT '书籍角色：textbook/exercises/solutions',
-  kind VARCHAR(16) NOT NULL COMMENT '资源类别（开放式）：book=书本；paper=发现论文（QED-068 书本化采纳）；blog=博客；webpage=网页（QED-076）',
+  kind VARCHAR(16) NOT NULL COMMENT '开放资源类别：book/paper/blog/webpage',
   status VARCHAR(24) NOT NULL COMMENT '选用状态：candidate=候选；decided=选用；parallel=平行读物；retired=退役',
-  download_state VARCHAR(16) NOT NULL COMMENT '下载生命周期（QED-076 拆列，与 status 正交，仅 status=decided 可操作）：none/downloading/downloaded/verified/failed',
+  download_state VARCHAR(16) NOT NULL COMMENT '下载生命周期（与 status 正交，仅 status=decided 可操作）：none/downloading/downloaded/verified/failed',
   retire_reason VARCHAR(500) NOT NULL COMMENT '退役原因（retired 时必填）',
   holding VARCHAR(8) NOT NULL COMMENT '持有状态：owned=已到手；missing=未持有',
   file_path VARCHAR(512) COMMENT 'PDF 文件路径（数据根相对）',
-  sha256 VARCHAR(64) COMMENT '文件内容 SHA-256 小写十六进制（B 轮内容身份，QED-071；同内容多书可重复，D17 普通索引）',
-  size_bytes BIGINT COMMENT '文件字节数（B 轮内容身份，QED-071）',
-  page_count INT COMMENT 'PDF 页数（B 轮内容身份；verify 三项比较之一，QED-071）',
+  sha256 VARCHAR(64) COMMENT '文件内容 SHA-256 小写十六进制（同内容多书可重复，普通索引）',
+  size_bytes BIGINT COMMENT '文件字节数',
+  page_count INT COMMENT 'PDF 页数（下载校验的三项比较之一）',
   priority INT COMMENT '补书优先级：0=P0/1=P1/2=P2/NULL',
   notes TEXT COMMENT '备注（人读散文）',
-  meta JSON COMMENT '扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键（REQ-118/QED-076，机读）',
-  domain_id VARCHAR(64) NOT NULL COMMENT '所属领域标识（对齐 qed_domain.domain_id 宽度，QED-076）',
-  course_id VARCHAR(64) NOT NULL COMMENT '落位课程标识：空串=领域级（归属见 domain_id）；论文 pick 逐条落位（QED-068 068-6b）',
+  meta JSON COMMENT '扩展槽：未定档调试/优化字段先入本列（只读不筛）；定档后升实体列并清对应键',
+  domain_id VARCHAR(64) NOT NULL COMMENT '所属领域标识（对齐 `qed_domain.domain_id` 宽度）',
+  course_id VARCHAR(64) NOT NULL COMMENT '落位课程标识：空串=领域级（归属见 domain_id）；论文 pick 逐条落位',
   created_at DATETIME NOT NULL COMMENT '创建时间',
   updated_at DATETIME NOT NULL COMMENT '最后更新时间',
   PRIMARY KEY (book_id),
@@ -1308,7 +1288,7 @@ COMMENT='资源库表：域级资源库，登记一个资源（书本/论文/博
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `source_id` | VARCHAR(100) | PK | NOT NULL | 渠道标识（主键） | 一次渠道尝试的身份 |
-| `book_id` | VARCHAR(100) | FK/IDX | NOT NULL | 所属书籍 | 物理外键；宽度偏差见本节说明 |
+| `book_id` | VARCHAR(100) | FK/IDX | NOT NULL | 所属书籍 | 物理外键；与 `qt_books.book_id` 等宽 |
 | `channel` | VARCHAR(24) | - | NOT NULL | 渠道（manual=人工；internet_archive=互联网档案馆；open_library=开放图书馆；google_books=谷歌图书；libgen_li=图书馆链接） | manual/internet_archive/open_library/google_books/libgen_li |
 | `provider_id` | VARCHAR(200) | - | NOT NULL，默认 `''`（应用层） | 提供方标识 |  |
 | `page_url` | VARCHAR(1000) | - | NOT NULL，默认 `''`（应用层） | 页面地址 |  |
@@ -1318,7 +1298,7 @@ COMMENT='资源库表：域级资源库，登记一个资源（书本/论文/博
 | `note` | VARCHAR(1000) | - | NOT NULL，默认 `''`（应用层） | 备注 |  |
 | `attempted_at` | DATETIME | - | NOT NULL | 尝试时间 | 渠道尝试时刻 |
 
-`book_id` 当前声明为 VARCHAR(100)，被引用 `qt_books.book_id` 为 VARCHAR(32)；宽度不匹配是待 QED-Tracker 裁决的实现偏差，MySQL 重建外键有 3780 风险，本文不擅自改 ORM 或库。
+`book_id` 引用 `qt_books.book_id`；引用列与被引用列必须等宽，重建外键前按本文件核对。
 
 `ok` 在 ORM 是 Boolean，MySQL 展示类型为 TINYINT；应用层默认 0，只有确定性下载/校验链路可写 1。
 
@@ -1360,7 +1340,7 @@ COMMENT='下载渠道尝试表：一次渠道尝试一行，记录地址、检�
 | `status` | VARCHAR(24) | IDX | NOT NULL | 状态（queued/running/succeeded/failed） | queued/running/succeeded/failed |
 | `params` | JSON | - | NOT NULL | 任务参数 | 任务参数 JSON；应用层保证形状 |
 | `progress` | INT | - | NOT NULL，默认 `0`（应用层） | 进度（0-100） | 0-100；应用层默认 0 |
-| `message` | TEXT | - | NOT NULL，默认 `''`（应用层） | 当前状态消息 |  |
+| `message` | TEXT | - | NOT NULL，默认 `''`（应用层） | 状态消息 |  |
 | `result` | JSON | - | 可空 | 成功结果 | NULL＝无成功结果 |
 | `error` | TEXT | - | NOT NULL，默认 `''`（应用层） | 失败错误信息 | 应用层默认空串；不得含密钥 |
 | `created_at` | DATETIME | - | NOT NULL | 创建时间 | UTC 时间 |
@@ -1379,7 +1359,7 @@ CREATE TABLE IF NOT EXISTS qt_tasks (
   status VARCHAR(24) NOT NULL COMMENT '状态（queued/running/succeeded/failed）',
   params JSON NOT NULL COMMENT '任务参数',
   progress INT NOT NULL COMMENT '进度（0-100）',
-  message TEXT NOT NULL COMMENT '当前状态消息',
+  message TEXT NOT NULL COMMENT '状态消息',
   result JSON COMMENT '成功结果',
   error TEXT NOT NULL COMMENT '失败错误信息',
   created_at DATETIME NOT NULL COMMENT '创建时间',
@@ -1402,11 +1382,11 @@ COMMENT='后台任务表：一行一个任务，承载参数、状态、进度�
 | 字段 | 类型 | 键 | 空/默认 | 说明 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `selection_id` | VARCHAR(100) | PK | NOT NULL | 选择报告标识（主键） | 选择报告身份 |
-| `schema_version` | INT | - | NOT NULL | Schema 版本号（3=payload 形态，QED-076） | 3=payload 形态 |
+| `schema_version` | INT | - | NOT NULL | Schema 版本号（3=payload 形态） | 3=payload 形态 |
 | `status` | VARCHAR(24) | IDX | NOT NULL | 状态（planning/no_candidates/ranked/no_recommendations/failed） | 五态闭集 |
 | `created_at` | DATETIME | IDX | NOT NULL | 创建时间 | UTC 时间 |
 | `updated_at` | DATETIME | - | NOT NULL | 最后更新时间 | UTC 时间 |
-| `payload` | JSON | - | NOT NULL，默认 `{}`（应用层） | 报告快照：profile/temporary_goal/allowed_categories/search_plan/search_failures/excluded_existing/candidates/assessments/recommendations/model/downloads/error（QED-076 折列） | 报告快照；应用层默认 `{}`；整表保留 |
+| `payload` | JSON | - | NOT NULL，默认 `{}`（应用层） | 报告快照：profile/temporary_goal/allowed_categories/search_plan/search_failures/excluded_existing/candidates/assessments/recommendations/model/downloads/error | 报告快照；应用层默认 `{}`；整表保留 |
 
 `payload` 位于 `updated_at` 之后；`to_dict()` 跳过实体 payload 列后执行 `result.update(self.payload or {})`，保持旧报告顶层字段。
 
@@ -1419,11 +1399,11 @@ COMMENT='后台任务表：一行一个任务，承载参数、状态、进度�
 ```sql
 CREATE TABLE IF NOT EXISTS qt_selections (
   selection_id VARCHAR(100) NOT NULL COMMENT '选择报告标识（主键）',
-  schema_version INT NOT NULL COMMENT 'Schema 版本号（3=payload 形态，QED-076）',
+  schema_version INT NOT NULL COMMENT 'Schema 版本号（3=payload 形态）',
   status VARCHAR(24) NOT NULL COMMENT '状态（planning/no_candidates/ranked/no_recommendations/failed）',
   created_at DATETIME NOT NULL COMMENT '创建时间',
   updated_at DATETIME NOT NULL COMMENT '最后更新时间',
-  payload JSON NOT NULL COMMENT '报告快照：profile/temporary_goal/allowed_categories/search_plan/search_failures/excluded_existing/candidates/assessments/recommendations/model/downloads/error（QED-076 折列）',
+  payload JSON NOT NULL COMMENT '报告快照：profile/temporary_goal/allowed_categories/search_plan/search_failures/excluded_existing/candidates/assessments/recommendations/model/downloads/error',
   PRIMARY KEY (selection_id),
   KEY ix_qt_selections_status (status),
   KEY ix_qt_selections_created_at (created_at)
@@ -1452,13 +1432,13 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 | `af_*` 列级变化 | Axiom-Flow | 本文五章、AF ORM／Alembic、AF 实现镜像与测试 | AF 实施；服务不自动迁移；生产升级属人工窗口 |
 | `qt_*` 列级变化 | QED-Tracker | 本文五章、Tracker ORM／schema、Tracker 实现镜像与测试 | Tracker 实施；已有生产表按人工窗口先备份、先 ALTER、后改模型 |
 | 任一族表级变化（改名／新增／删除） | 所有权方 | 本文总览、关系视图、读写矩阵、角色分类与守护数值 | 所有权方执行，根侧联调验收 |
-| 库内现状偏差（宽度、物理列序、迁移位置） | 任一方发现 | 7.8 一行；设计正文不回写临时读数 | 按所有权与生产人工窗口处置 |
+| 库结构与设计偏差（宽度、物理列序、迁移位置） | 任一方发现 | 在所有权方迁移记录中登记；设计正文不回写临时读数 | 按所有权与生产人工窗口处置 |
 
 ### 6.3 两族实施路由
 
 | 族 | 表数 | 列级设计正本 | 建表面 | 根侧消费方式 |
 | --- | --- | --- | --- | --- |
-| `af_*` | 4 | 本文五章 | Alembic 线性链；现行 head `20261106_0001`；服务不自动迁移 | 经 8902 HTTP API 透传；提升腿语义见 [parsing-flow.md](../design/parsing-flow.md) |
+| `af_*` | 4 | 本文五章 | Alembic 线性链；服务不自动迁移 | 经 8902 HTTP API 透传；提升腿语义见 [parsing-flow.md](../design/parsing-flow.md) |
 | `qt_*` | 5 | 本文五章 | 无迁移链；`models.py` 即 schema，`create_all`/`ensure_schema` 建表 | 经 8901 HTTP API 透传，不直连（R2） |
 
 ### 6.4 同步验收
@@ -1486,45 +1466,40 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 ### 7.2 追加式演进与列序口径
 
 - 存量表只做**追加式** ALTER（加列、加索引、改注释）：不重排既有列、不改列名、不缩宽度。
-- 追加导致库内**物理列序**与本文声明序不同属预期（生产库两张受托表的 `meta` 即落物理末位）；
-  本文以声明序为设计正本，全部 11 张 ORM 表的展示 DDL 均核列名·列序·类型·可空性，生产物理序差异只登记不反改设计。
+- 追加导致的物理列序差异属预期；本文以声明序为设计正本，消费方不得依赖物理列位置。
 - 新列一律可空或带应用层默认值，避免存量行写失败；确需 NOT NULL 的新列分两步（先可空回填、
   再收紧约束）。
 - 改类型、改宽度、删列视为**破坏性变更**：先改本文与消费方，再择人工窗口执行，且必须临时备份。
 
-### 7.3 1.0 前 schema 重建档位
+### 7.3 schema 重建档位
 
-适用窗口＝项目宣布 1.0 之前；判据是**数据可再生性**，不是版本号。档位归属以本文为唯一事实源，
-各仓库技能与私有表文档只放指针；逐表角色归属见 4.5。决策依据见
-[ADR 0039](../adr/0039-demo-gate-and-current-schema-rebuild-tiers.md)。
+判据是**数据可再生性**。档位归属以本文为唯一事实源，各仓库技能与私有表文档只放指针；
+逐表角色归属见 4.5。
 
 | 档位 | 判据 | 表族归属 | schema 变更做法 |
 | --- | --- | --- | --- |
-| 自由重建档 | 数据可自动或低成本再生 | 工作库 `qed_test` 全库、纯日志账目表 | 改模型 → DROP+CREATE 重建或建表面自愈；**免四步窗口、免备份** |
-| **有外部写方例外档** | 本仓库建表但别的项目也在直写，重建即毁他项目历史 | `qed_llm_calls`（8901 local 直写审计行；AF 本地写器仅隔离测试／历史兼容，生产账归 8900） | 只做**追加式 ALTER**（加列／加索引／改注释）；**绝不 DROP 重建** |
-| 备份确认档 | 再生昂贵（重跑需数小时 GPU 或原件不可重得） | 解析产物登记 `af_*`、下载原件与登记（`qt_*` 中指向不可重得文件的行）、库内已跑出的知识点树与练习数据、**学习记录中的人工位**（`qe_learning` 的 kp 行终态与 `learner_note`、`qe_attempt` 的 `resolved`/`bookmarked`） | 免四步仪式，但**临时备份 → 用户确认 → 重建**三步不可免；备份只为本次回滚窗口存在，落点 `dataset/backups/YYYY-MM-DD-<任务标识>`，验收确认后全部清理不留残留 |
-| 生产库红线 | — | 生产 `qed` 库 | 任何档位都不适用本条：生产库 DDL 一律属人工窗口 |
+| 自由重建档 | 数据可自动或低成本再生 | 工作库 `qed_test`、纯日志账目表 | 改模型 → DROP+CREATE 重建或建表面自愈；免四步窗口、免备份 |
+| **有外部写方例外档** | 本仓库建表但别的项目也在直写，重建即毁他项目历史 | `qed_llm_calls` | 只做追加式 ALTER（加列／加索引／改注释）；绝不 DROP 重建 |
+| 备份确认档 | 再生昂贵或原件不可重得 | 解析产物登记 `af_*`、下载原件与登记、知识点树与练习数据、学习记录中的人工位 | 临时备份 → 用户确认 → 重建；备份只为本次回滚窗口存在，验收后清理 |
+| 生产库红线 | — | 生产 `qed` 库 | 任何 schema 变更均属人工窗口 |
 
-- 档位误判缓解：判不清先按备份确认档走，降档须用户裁决。
-- **单表继承表按较严的一档定档**：v1.0 定档的 `qe_learning` 里 course 行可低成本再生（重选课即可）、
-  kp 行含不可再生的人工位（学习者备注与自评理由），故**整表按备份确认档**走，不因半数行可再生而降档。
-- `qed_knowledge_point` 与 `qe_question`／`qe_attempt`／`qe_learning` 有「可删除重建」授权
-  （无数据搬迁义务），但重建前一步的备份确认档不可免；生产 `qed` 库走人工窗口。
+- 判不清先按备份确认档走，降档须用户裁决。
+- `qe_learning` 同时含可再生的 course 行与不可再生的人工位，整表按备份确认档处理。
+- `qed_knowledge_point` 与 `qe_question`／`qe_attempt`／`qe_learning` 可删除重建，但重建前的备份确认
+  与生产人工窗口不可免。
 
 ### 7.4 建表与幂等维护
 
 - **同一张表只有一个列级设计正本，但可执行建表面不止一种形态**：共享 `qed_domain`/`qed_course`
   在 QED-Tracker 的 ORM 建表面，其余共享两表与根私有三表在根侧，`qt_*` 私有表在 QED-Tracker，
-  `af_*` 在其迁移链；现存兼容兜底不得反过来覆盖本文。
-- 根侧：DDL 常量 + `ensure_tables()` 由**首个相关端点请求**懒建，启动路径不触碰 MySQL；
-  **根不引入迁移框架**（R10）。
-- QED-Tracker 另保留 `qed_llm_calls` 的**兼容兜底**建表／补列通路，供其在根侧账表尚未就绪时独立
-  启动；该兜底**不是设计正本**，其 17 列旧形状与本文 18 列正本的漂移见 7.8 T16。
-- 补列／补索引／补注释以各建表面的既有幂等规则执行，绝不隐式 DROP；根侧 `ensure_comments()` 与
-  `ensure_indexes()` 按 `information_schema` 探查，Tracker 自愈只比列名集合，不会自动修正类型、
-  索引或 collation 漂移。
-- 表级注释与列注释是设计的一部分（随 DDL 写入），不是文档附属；Axiom-Flow 使用线性迁移链，
-  服务不自动迁移。
+  `af_*` 在其迁移链；兼容兜底不得反过来覆盖本文。
+- 根侧：DDL 常量 + `ensure_tables()` 由首个相关端点请求懒建，启动路径不触碰 MySQL；
+  根不引入迁移框架（R10）。
+- QED-Tracker 的 `qed_llm_calls` 兼容建表通路只供独立启动；它是兼容兜底，**不是设计正本**，
+  其形状不得替代本文，列、类型、索引与 collation 差异由所有权方对齐。
+- 补列／补索引／补注释以各建表面的既有幂等规则执行，绝不隐式 DROP；按 `information_schema`
+  探查的维护路径不自动修正未声明对象的类型、索引或 collation 漂移。
+- 表级注释与列注释是设计的一部分；Axiom-Flow 使用线性迁移链，服务不自动迁移。
 
 ### 7.5 四步迁移窗口（共享表形状变更）
 
@@ -1541,36 +1516,17 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 - 工作库 `qed_test` 走自由重建档时免第 1 步（DROP+CREATE 即可）。
 - 生产库执行属人工窗口：agent 只出命令原文与核验判据，不自行执行。
 
-### 7.6 命名与库内改名批次
+### 7.6 命名与库内改名规则
 
-- 表族前缀即所有权（R1）；根私有表族的旧前缀 `qed_learn_*` 是命名空间的反向例外，定档为**摘除
-  `learn_` 子域段的 `qe_*`**（2026-10-21 用户裁决，执行归 REQ-132）。改名只动表名，不动列形状与语义。
-- 库内改名形态按**目标名是否已由懒建实存**分流：目标名**未实存**且旧名表有数据 → 直接一条
-  `RENAME TABLE`（练习三表即此形态，REQ-132 W1）；目标名**已实存** → 旧名表有数据则迁移到新名后删旧表、
-  为空表则直接删除后由懒建重建（此时 `RENAME` 必撞「表已存在」）。
-- `RENAME TABLE` **不改存量表的排序规则**：改名后的表沿用建表时的 collation，故新名实存不等于形状已归一，
-  collation 分裂的处置另按 7.8 登记（P3）。
-- 生产 `qed` 库的 DDL 执行（建表、ALTER、索引变更）属人工窗口，随发布批次执行。
-- **表族简化的批次归属**（2026-10-21 用户裁决，同日升级为 v1.0 定档）＝判据正本分两级：**规则级**
-  （为什么是三张、哪些列不加、执行怎么编排）在
-  `docs/adr/0026-v1-root-table-family-freeze.md`；**逐列级与取证锚**（三张的逐列形状、三刀取证读数、
-  黄金样本对拍判据、退役端点清单）在
-  [REQ-137 壳](../history/plans/2026-10/2026-10-21-v1-root-table-family-freeze.md)。原
-  [REQ-132 壳 W5 判定表](../history/plans/2026-10/2026-10-21-qe-family-rename-and-refactor.md)的四枚判定（废表／并层／
-  删列／删粒度）**已被 ADR 0026 吸收**：其中 `qe_kp_detail` 废表与 `qe_unit` 的 section 并层升级为
-  整表退出，`qe_review_task` 的删粒度升级为整表退出，八枚死列退出随 `qe_course_state` 整表退出而
-  自然兑现。本文只在 §三 备注列与 7.8 T10/T12 留指针，不复制清单（R5）。本文 §三 与 §五 已按
-  **三张与目标列面**书写为 v1.0 定档正文（全库 16 张）；库内形状仍落后于本文，其一次性现状与
-  执行窗口见 7.8，本文不叙述。
-- **五张判退表的库内处置按「是否含不可再生的人工位」分流**（与上面的改名分流规则不同形）：
-  ① 无独有信息的 `qe_unit`、已判废池的 `qe_kp_detail` 及其两组旧名表（`qed_learn_*` 与上一批作废名
-  `qe_learn_*`）**不迁不重命名**——迁进一张已判退出的表等于把清错面再造一次，直接「备份 → 整表 DROP」；
-  ② 含人工位存量行的 `qe_course_state`／`qe_unit_progress` 须先**迁进** `qe_learning`
-  （按 `target_kind` 分别落 course 行与 kp 行，`learn_course_id` → `qed_course.course_id` 的映射在
-  迁移时解析、解析不出即停在原地报人工）；③ `qe_review_task` 须先**dump 全量行做黄金样本对拍**
-  再 DROP（逐档比对 `interval_index` 与 `due_at`，判据见 ADR 0026 D3 与 7.8 T12），不一致即回退
-  保留本表并重开「调度态是否落列」裁决。三步「备份 → 用户确认 → 重建」不可免（7.3 备份确认档）。
-- 库内一次性现状见 7.8，本文不在正文叙述。
+- 表族前缀即所有权（R1）；根私有表族使用 `qe_*`，不再使用 `qed_learn_*`／`qe_learn_*`。
+- 表名变更不动列形状与语义。目标名未实存且旧名表有数据时直接 `RENAME TABLE`；目标名已实存时，
+  先迁移旧表数据再删除旧表，空旧表可直接删除后由懒建重建。
+- `RENAME TABLE` 不改存量表排序规则；改名后的形状归一仍按 7.2 与 7.5 核验。
+- 根私有学习族固定为 `qe_learning`／`qe_question`／`qe_attempt` 三张；学习记录按 `target_kind`
+  单表继承，复习调度由 `qe_attempt` 读时重放，不另立节点表、候选池表或调度表。
+- 已退出表名的数据处置按是否含不可再生人工位分流：无独有信息时备份后整表删除；含人工位时先迁入
+  目标表，映射解析不出即停在原地报人工；需要保留取证的行先导出黄金样本再删除。
+- 生产 `qed` 库的建表、ALTER、改名与索引变更均属人工窗口。
 
 ### 7.7 敏感字段与连接配置
 
@@ -1582,70 +1538,26 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 - 连接变量 `QED_DB_HOST`/`QED_DB_PORT`/`QED_DB_NAME`/`QED_DB_USER`/`QED_DB_PASSWORD` 的默认值与
   说明以 [project-configuration.md](../design/project-configuration.md) 变量表为唯一事实源，
   本文不复制。
-- 库实例现状：MySQL 面只有业务库 `qed` 与工作库 `qed_test`（后者隔离真实数据），遗留库已清零。
-
-### 7.8 待确认与库内现状
-
-| 编号 | 事实/待定项 | 归属 |
-| --- | --- | --- |
-| T1 | **表名定档**：根私有族定档为三张＝`qe_learning`／`qe_question`／`qe_attempt`（前缀规则仍是摘除 `learn_` 子域段的 `qe_*`，2026-10-21 用户裁决）；三枚名字已全部随步本文与代码 DDL。历史七名中的练习三表已由 REQ-132 W1 含库内改名实存，余四张（`qe_course_state`／`qe_unit`／`qe_unit_progress`／`qe_kp_detail`）与 `qe_review_task` 整表退出，其名字只作为库内旧名表的清点键存在（处置分流见 7.6） | REQ-120 → REQ-132 W1/W2 → REQ-137 |
-| T2 | `qed_test` 内**三张目标表已实存、形状与代码 DDL 逐字相等**（2026-10-22 REQ-137 W1 窗口零迁移清空重建，12 项出口判据全绿）：`qe_learning` 13 列（course 2 行／kp 0 行）、`qe_question` 24 列（2 行）、`qe_attempt` 14 列（6 行、全带 `owner='admin'`），表级与**列级** collation 全 `utf8mb4_0900_ai_ci`（未归一列数 0）；旧名表 `qed_learn_*` 四张、作废名表 `qe_learn_*` 四张与 `qe_review_task` 已 `DROP`，`qed_learn_%` 与 `qe_learn_%` **双双零存活**；全库 25 → **17 张**（＝v1.0 的 16 张＋`alembic_version`），共享四张行数与基线逐条相等（1／12／96／116）。共享主表 25 列——三列经 `ALTER ADD COLUMN` 追加，故**物理列序落 `updated_at` 之后**，与 §五 声明序「同集合不同序」（`backend/` 零 SQL JOIN、唯一 `SELECT *` 落在未动的 `qed_llm_calls`、按行取值游标皆 `DictCursor` ⇒ 列序差无消费方）；主表 collation 仍 `utf8mb4_unicode_ci`＝用户 2026-10-22 三裁③**明写不纳入本窗口、不计红**，归一另批 | REQ-137 W1（**已执行**）；主表 collation 归一另批 |
-| T3 | 生产 `qed` 库**未建**根私有三表；首次落地属人工窗口，**零迁移**——首次建表即按目标三张建，不存在「先建七张再改三张」的中间态；命令原文随执行批出，agent 不代执行 | REQ-120 → REQ-137 W6 |
-| T4 | `qed_domain`/`qed_course` 在生产库的 `meta` 落物理末位（追加式 ALTER），与 ORM 声明序**同集合不同序**；`domain_id` 宽度现状 VARCHAR(32) | REQ-119 R1/R2 |
-| T5 | `qt_sources.book_id` VARCHAR(100) 与 `qt_books.book_id` 主键 VARCHAR(32) 宽度不匹配，MySQL 重建外键有 3780 风险 | 待 QED-Tracker 裁决 |
-| T6 | 课程 `exploration_stage` 写路径＝8901 `PATCH /courses` 在线优先，仅其不可达或写失败时降级直写（例外与恢复条件、越界历史行检出 SQL 见 [downloads-flow.md](../design/downloads-flow.md) §5.4）；取值按课程 5 态分档校验，`qed` 与 `qed_test` 两库只读核验 5 态外取值 0 行 | DEFECT-014 |
-| T7 | `af_*`／`qt_*` 九表列级内容已晋升本文五章；两份子项目数据库文档已改为实现／迁移说明与实现镜像（ADR 0035） | REQ-184 W9（2026-11-27 文档面） |
-| T8 | Axiom-Flow 文档自陈业务库迁移停在 `20260926_0001`；根侧 2026-10-21 只读探针实测 `qed` 与 `qed_test` 两库 `alembic_version` **均为 `20260928_0001`**，且 `af_page_regions` 表与 `af_parse_jobs.parser_signature` 列在生产库实存——落后的是其文档自陈，不是库内指针。**〔2026-10-24 标注〕本行读数取 2026-10-21 当时口径，已被档 B 整族重建整体取代（新读数见 T11）＝旧链六个迁移文件退役、`af_page_regions` 与 `af_parse_jobs` 在两库零存活、`parser_signature` 迁为 `af_operations` 列；按「历史读数按当时口径保留」治理，原文不回改** | [REQ-136 综合请求 R1](../history/plans/2026-10/2026-10-21-af-family-rebuild-consolidated-request.md)（原 `REQ-135` R1，其请求稿壳 2026-10-21 归并后归档于 [history/plans/2026-10](../history/plans/2026-10/2026-10-21-af-family-rebuild-kp-tables-request.md)；读数可同机复算） |
-| T9 | `qed_course.related_targets`（空转）与 `qed_domain.path_results`（活列）两列**已由用户 2026-10-18 复裁为删除**，2026-10-15 的改判收回；两库实测列仍在（`qed_test` 只读核验 2026-10-18），须连 8901 响应字段与其 `api.md` 同批摘除，执行归所有权方 | REQ-119 R5 |
-| T10 | 根私有表族**简化判定**（2026-10-21 用户四裁）＝`qe_kp_detail` 整表退出（梳理工作区与候选池正本归 Axiom-Flow `af_kp`）、`qe_unit` 的 `level='section'` 层并到知识点层级、`qe_course_state` 八枚死列退出、`qe_review_task` 的 `target_kind='kp'` 粒度删除。**本行同日已被 ADR 0026 吸收并升级**：四枚判定中三枚升为整表退出、八枚死列随整表退出自然兑现，本行原写的「执行后本族六张、全库 20 张」**作废**。W5 的逐枚取证读数仍有效，正本在 [REQ-132 壳 W5 判定表](../history/plans/2026-10/2026-10-21-qe-family-rename-and-refactor.md) | REQ-132 W5 → 已并入 ADR 0026／REQ-137 |
-| T12 | **v1.0 根私有表族定档＝三张**（2026-10-21 用户裁决；2026-10-22 第六批「A 全批同改」授权本文正文、代码 DDL 与守护数值同批落地）：① `qe_course_state`／`qe_unit`／`qe_unit_progress`／`qe_review_task` 四张整表退出，前三张的有效信息合并为 `qe_learning` 单表（13 列，`target_kind` 闭集 course／kp 单表继承），第四张改作答流水读时重放；② `qe_question` 删 `unit_id`／`learn_course_id`／`course_label` 三列（27 → 24）；③ `qe_attempt` 加 `owner`、幂等唯一键改 `(owner, question_id, review_date, origin)`、三枚索引加 `owner` 前缀、`score_trend` 退列、`resolved` 改判纯人工位（14 → 14）；④ 共享主表加 `aliases`／`narrative_ref`／`angles` 三列（22 → 25），长文正文落数据根 `parsed/**`（白名单不新增条目，ADR 0018 不动），读经 `GET /learn/knowledge-points/{kp_id}/narrative`（越根双闸）；⑤ 骨架编译链路与候选池端点族整链退役（12 枚），point 行产面平移为 `POST /learn/knowledge-points`。定档后本族 **3 张**、全库 **16 张**、根侧列数 116 → **51**。**`qed_test` 已于 2026-10-22 落地**（零迁移清空重建，库内实存读数见 T2；黄金样本对拍＝`target_kind='question'` 两行与作答流水重放态**逐值相等**，取证与退役端点清单在归档壳）；**生产 `qed` 仍未建**，属人工窗口、零迁移（T3）；同批守护数值＝`ROOT_PRIVATE_TABLES` 三枚、总览断言 16、当时正本 7（现行 16）、COLLATE 计数 5 | ADR 0026 → REQ-137 W1~W7（**2026-10-22 Achieved 收口**，壳归档于 [history/plans/2026-10](../history/plans/2026-10/2026-10-21-v1-root-table-family-freeze.md)） |
-| T11 | Axiom-Flow 已定档 `af_*` 由五张收为**四张**（`af_books` 零改列 22 列／`af_operations` 事件明细 27 列／`af_pages` 结果索引 12 列（**本行原记 11 列＝事实错**，2026-10-24 按真库 `SHOW COLUMNS` 复算更正；表级登记不写逐列形状，此处只更正计数）／`af_kp` 知识点单表 23 列，档位＝档 B 整族重建，迁移链 head `20261022_0001` 已在对方仓库落地）；本文 §三／§4.4／§6.3 **已按四张登记**（表级登记只写表名与路由，不写其逐列形状，不领先库内），**库内升级窗口已执行**（根侧 2026-10-24 只读探针复算＝两库 `alembic_version` 均 `20261022_0001`、`af_*` 恰四张 22／27／12／23 列、旧三表 `af_parse_jobs`／`af_block_edits`／`af_page_regions` 在两库**零存活**），R2「根侧不直连、经 8902 透传」恒定不变。**消费可见后果**＝业务库 `qed` 的新形状**四表全空**（`af_books` 0 行；本机 `.env` 的 `QED_DB_NAME` 指 `qed_test`，对方 C-7 的 `books/sync` 回灌只落测试库）⇒ 8900／8903 走业务库透传看到的是**空态「暂无书目」而非故障**；在用演示数据在 `qed_test`（`af_books` 17／`af_pages` 2614／`af_operations` 8／`af_kp` 0 行）。业务面恢复＝对方按其 runbook 以 `QED_DB_NAME=qed` 起服回灌＋逐本重新 ingest 与解析，页行与版本**不回填**（其档 B 四件必答②）；就绪判定仍以 DB 为唯一事实源不变。列级设计正本已晋升本文五章；现行迁移 head `20261106_0001`，当前列数为 `af_books` 24／`af_operations` 27／`af_pages` 12／`af_kp` 23。历史 PLAN-024 与 REQ-134 壳只保留当时实现取证，不作为当前列级正本 | REQ-134 W7 → 对方执行批**已完成**（其 PLAN-024 于 2026-10-23 以 Achieved 自关）→ 根侧随步落 REQ-136 收口批（2026-10-24） |
-| T13 | 共享主表 `qed_knowledge_point.book_ref` 定档为**语义退役**（停写＋停筛＋不作归本位判据，来源书改由 `anchors[].ref_id`／`source_ref.ref_id` 承载），但**列与其 DDL 注释原文在两库仍实存**、现网存量 outline 行仍带值（`qed_test` 只读核验＝11 行全带同一书值、82 枚 point 行全 NULL）；存量行的该列取值不清洗，读取侧一律按「键可能为空或为旧值」处理。物理 `DROP COLUMN` 属破坏性变更（7.2 末条）且落生产 `qed` 库 ALTER 红线窗，**另批人工执行**；届时本文 §五 字段明细、代码 DDL 与逐字对齐守护须同批改。**〔2026-11-12 部分改判〕本行的「语义退役」收窄为课程层**：书目层（`plane='book'`，见 T15）以本列作行身份键（与 `from_detail_id` 同用、必填），课程层仍停写停筛（写 NULL）；「全表恒 NULL」的守护口径作废，物理 `DROP COLUMN` 不再列入计划，列注释待 T15 同批改写。改判正文＝§五「双平面口径」 | REQ-145 W4（物理退役归人工红线窗批次）；2026-11-12 改判承载＝REQ-165 |
-| T14 | 共享主表 **`confirm_state` 补列窗口**：本文逐列、DDL 围栏、代码 DDL 与 `_POINT_COLUMNS` 已同批改为 **26 列**（追加式 ALTER，声明序在 `meta` 之后、物理列序在 `updated_at` 之后）；`qed_test` 由 `ensure_columns()` 幂等补列（执行前单表 dump，补列后以 `information_schema.COLUMNS` 核名称·类型·可空性·默认值），存量 93 行按列默认落 `unconfirmed`，与上游 `af_kp.confirmed` 现网全 0 对拍一致＝**零回填脚本**；**生产 `qed` 库的同一 ALTER 属人工红线窗，agent 只交付命令原文与核验判据、不代执行**。中间态恒定约束＝代码已具备而生产库未具列期间，读写面必须靠幂等补列兜底，不得以 `SELECT` 不存在列的形式报错；**生产侧该中间态须以「先停 8900 → dump → ALTER → 起服」消除**，新代码首请求的自愈补列不得成为无备份路径 | REQ-148 W2（列形同批定档；`qed_test` 已于 2026-11-03 单表 dump→`ensure_columns()` 幂等补列→`information_schema` 与 93 行分布读数核毕）／W6（生产归人工） |
-| T15 | 共享主表 **`plane` 判别列补列窗口**（双平面承载面）：列形＝`plane VARCHAR(16) NOT NULL DEFAULT 'course'`，闭集 `book`／`course`；声明序在 `confirm_state` 之后、物理列序因追加式 ALTER 落 `updated_at` 之后；配套 `idx_kp_plane (course_id, plane, book_ref, node_kind)` 普通索引与 `book_ref` 新注释同窗。**存量零回填**：`DEFAULT 'course'` 让现网 333 行（outline 71／point 262，含 3 行 `rejected` 与 4 行 `book_ref` 残值）全落课程层，残值不改不洗、在探针里点名留档；书目层由提升腿逐本新写，不靠改写课程层行「就地拆」。本文逐列、DDL 围栏、代码 `CREATE TABLE`／`ensure_columns()`／`_POINT_COLUMNS` 与列数守护 **26 → 27 同批**；`qed_test` 先单表 dump 再幂等补列，补列后以 `information_schema` 核名称·类型·可空性·默认值·索引；**生产 `qed` 库同一 ALTER 属人工红线窗，agent 只交付命令原文与核验判据、不代执行**；代码已具列而库未具列的中间态靠 `ensure_columns()` 自愈，不得以查询不存在列报错 | REQ-165 W2（2026-11-12 列形落码；`qed_test` 单表 dump→`ensure_columns()` 幂等补列→`information_schema` 核 27 列与 `idx_kp_plane`，存量 333 行全 `course`）／W3~W4（书目层回填与学习面切读） |
-| T16 | Tracker `qed_llm_calls` 兼容兜底建表仍是 17 列旧形状：缺 `meta`，`prompt`/`response` 为 `TEXT`，且未建根侧 `MEDIUMTEXT`、三枚二级索引与 `utf8mb4_0900_ai_ci`；`ensure_schema()` 的补列清单也不含 `meta`。该兜底只为独立启动保留，**不是设计正本**；不得据它反改本文 18 列形状，校正由 Tracker 在其仓库另行裁决实施 | 移交 QED-Tracker；根侧只登记漂移，不改子项目源码 |
 
 ### 7.9 账本与作业表的保留期口径
 
-治理对象＝四张只增不删的流水表：`qed_llm_calls`（调用账）、`qt_tasks`／`qt_selections`（下载与选书
-作业）、`af_operations`（解析与编辑事件流，承自原 `af_parse_jobs`，随 AF 四表定档改名，见 7.8 T11）。
-三处口径的分工：本节回答**什么时候裁剪**，7.3 回答**能不能重建**，
-[storage-conventions.md](../standards/storage-conventions.md) 回答**盘上** `dataset/`·`logs/`·`tmp/`
-的清理与备份；三条口径各自成文，互不覆盖、互不引用对方数值。
+治理对象＝`qed_llm_calls`（调用账）、`qt_tasks`（后台作业）、`qt_selections`（论文选择报告）与
+`af_operations`（解析与编辑事件流）。本节回答**什么时候裁剪**，7.3 回答**能不能重建**，
+[storage-conventions.md](../standards/storage-conventions.md) 回答盘上文件与备份的清理。
 
-- **不设固定天数，只设触发条件**（用户裁决 2026-10-18）。立论依据＝现网无容量压力：`qed_test` 内
-  `qed_llm_calls` 116 行／1.5 MB、`qt_tasks` 31 行、`qt_selections` 0 行、`af_operations`（现名
-  `af_parse_jobs`）7 行（现名已随四表定档定为 `af_operations`；**2026-10-24 只读探针复算＝`qed_test` 8 行／`qed` 0 行**，本行保留当时读数以证「无容量压力」的立论未变）；
-  预设天数只会让口径先于事实漂移。任一表命中下列之一即**另立任务**处置，且不得在建表或写入路径
-  里挂自动清理：
-  - 表体积 ≥ 1 GB，或行数 ≥ 10 万行；
-  - 消费端点（`GET /llm/calls` 与各作业列表）延迟因该表体积可辨识劣化；
-  - 备份／迁移窗口因该表体积无法在人工窗口内完成。
-- **裁剪粒度＝终态流水行，且四类行不可裁剪**（2026-10-21 按代码实读更正本条举拯，
-  原判据两处举了代码中不存在的指针）：① 未到终态的作业行（`qt_tasks` 与 `af_operations` 的
-  running／pending 态）；② 被**生效指针**引用的行＝`af_books.active_job_id` 所指的解析版本行
-  （该列归 Axiom-Flow 所有，根侧只读消费）；③ 被**跨表句柄**引用的行＝`qt_tasks.task_id`（8900 侧
-  任务适配按此回读进度）与 `qt_selections.selection_id`；④ **派生集合的输入表**：`qt_selections`
-  不是流水表而是**数据源表**——`QED-Tracker/src/qed_tracker/db/selection_repository.py:183-190` 的
-  `downloaded_arxiv_ids()` 以**全表** `payload.downloads` 派生论文去重集，按时间裁剪会缩小去重集并
-  导致重复下载，故该表整表不入裁剪窗口。学习面 `ref_id` 的 `kind` 闭集为 book／af_version／knowledge，
-  指向书目与版本行而非作业行，不构成对作业表的引用。`qed_llm_calls` 只裁早于保留窗口的行，
-  窗口取值随触发任务一并裁决，不在本节预设。
+- **不设固定天数，只设触发条件**：表体积 ≥ 1 GB、行数 ≥ 10 万、消费端点延迟可辨识劣化，
+  或备份／迁移窗口因表体积无法完成时，另立任务处置；写入路径不得挂自动清理。
+- **不可裁剪对象**：未到终态的作业行、被生效指针或跨表句柄引用的行、派生集合的输入表，
+  以及已确认或被引用的人工资产。`qt_selections` 以全表 `payload.downloads` 派生论文去重集，
+  因此整表不进入按时间裁剪窗口。
 - **分表口径**：
-  - `qed_llm_calls`（根建表、8901／8902 直写）落 7.3 的**有外部写方例外档**＝可按行 DELETE 流水，
-    **绝不 DROP 重建**；删除前只要求台账留下计数与被删行的时间范围，不强制 dump。
-  - `qt_tasks`／`qt_selections`（QED-Tracker 所有）＝只有 `qt_tasks` 的终态作业行可裁剪，`qt_selections`
-    按上条 ④ 整表保留；保留窗与执行由所有权方自定，根侧不代设数值、不代执行。原出站请求
-    REQ-128 经用户 2026-10-21 裁决取消＝根侧边界由本节成文即已成立，不需对方回执，取消依据见
-    completed.md 该行。
-  - `af_operations`（Axiom-Flow 所有）＝版本化产物的事件史，删行等于抹掉一段解析版本史，按 7.3 的
-    **备份确认档**走；保留窗由所有权方自定，且须声明被 `af_books.active_job_id` 引用之行永不裁剪；
-  出站口径已并入综合请求 [REQ-136](../history/plans/2026-10/2026-10-21-af-family-rebuild-consolidated-request.md) 其工作项 R5
-  （原 REQ-129 行经用户同日裁决并入，见 completed.md 该行）。**2026-10-24 随该请求收口＝所有权方口径已成文**（其 PLAN-024「保留与裁剪判据」表 RP-1／RP-3）＝明文**「一律不清理」、不设保留窗数值**，覆盖 `af_operations` 与 `af_kp` 两表；不可裁剪四类＝被 `af_books.active_job_id` 引用的 parse 行、全部 `lifecycle='intent'` 意图行、`status` 为 queued／running 的在飞行、已确认或被引用的人背知识点行；触发阈值与执行另批（其 RP-4 要求只读清单先行 → 用户批准 → 逐书执行）。本节的「须声明」要求自此由对方文档兑现，根侧仍不代设数值、不代执行。
+  - `qed_llm_calls` 按行删除终态流水，绝不 DROP 重建；删除前在台账记录计数与时间范围。
+  - `qt_tasks` 只裁剪终态作业行；保留窗与执行由 QED-Tracker 所有权方确定。
+  - `qt_selections` 整表保留；`af_operations` 与 `af_kp` 不自动清理，任何处置先经只读盘点、
+    用户批准与逐表备份确认。
 - **归档形态**：库内不建历史表、不设归档区。需要留证的批次以单表 dump 落
-  `dataset/backups/YYYY-MM-DD-<任务标识>`，只为本次回滚窗口存在、验收即清（7.3 与 ADR 0019 同口径）；
-  长期可追溯由台账的计数与时间范围承载，不靠物理副本。
-- **生产库红线**：生产 `qed` 库的任何 DELETE 属人工窗口，随发布批次执行，与 7.6 的 DDL 窗口同形。
+  `dataset/backups/YYYY-MM-DD-<任务标识>`，只为本次回滚窗口存在，验收后清理。
+- **生产库红线**：生产 `qed` 库的任何 DELETE 属人工窗口，随发布批次执行。
 
 ## 八、守护与验证
 
@@ -1660,11 +1572,11 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 | 总览↔矩阵↔角色 | 全库总览、读写矩阵与角色分类表集合、表数一致 | `::test_database_design_inventory_matrix_and_roles_cover_same_tables` |
 | 前缀与排序规则 | 根侧三表前缀 `qe_*`；五张根侧 DDL 显式声明库默认 collation；旧形零残留 | `::test_root_private_table_prefix_and_collation_match_database_design` |
 | 关系视图 | 保留 mermaid ER 图 | `::test_database_design_keeps_er_diagram` |
-| 文档元数据 | 设计状态、实现状态、关联代码、关联测试、关联 ADR、确认状态各一次 | `::test_fixed_api_and_database_documents_declare_metadata` |
+| 文档元数据 | 设计状态与关联文档各一次；关联文档仅指向稳定文档目录 | `::test_fixed_api_and_database_documents_declare_metadata` |
 
 - 根侧门禁：`pytest tests/contract -q`、全量 `pytest -q`、`ruff check backend tests`，解释器按[开发指南](../guides/development.md)「环境速查与命令矩阵」。
 - Tracker 门禁：其 ORM/schema/仓储测试与 `tests/test_documentation.py`；AF 门禁：其模型/迁移/文档契约。子项目测试只使用各自隔离环境。
 - **守护数值**：`ROOT_PRIVATE_TABLES`＝三枚、总览表数＝16、`MASTER_TABLES`＝16、代码 DDL 表集合＝两张共享表＋三张根私有表、COLLATE 显式声明计数＝5。表族增删须两侧同批。
-- 列数守护另在 `tests/test_learn_knowledge.py`：共享主表 `_POINT_COLUMNS` 随 §7.8 T14／T15 窗口为 27；未开新窗口不得改数值。
+- 列数守护另在 `tests/test_learn_knowledge.py`：共享主表 `_POINT_COLUMNS` 为 27；表形状变化须同批更新。
 - 运行面核验：8900 `/config/database` 返回真实连接状态且不含密码；生产形状只能在人工窗口核验，不以测试库结果替代。
 - 跨仓引用一律写纯路径；仓库内相对链接由 `tests/contract/test_markdown_links.py` 守护。

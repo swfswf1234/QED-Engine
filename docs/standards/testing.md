@@ -1,7 +1,7 @@
 # 测试架构与门禁
 
 状态：Current
-最后更新：2026-09-11
+最后更新：2026-11-28
 确认状态：已确认
 治理对象：测试职责、分层、隔离、替身、门禁与覆盖率证据；治理契约测试的守护面清单、契约头、编写约定与新增流程
 依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`../history/adr/v0.1/0006-engineering-governance-contract.md`
@@ -58,8 +58,8 @@ Axiom-Flow 分层模式建立 `integration/`、`system/`、`smoke/` 并登记 AD
 | 文档结构与导航 | 文档目录边界、index 入口、命名稳定、AGENTS 协议单一、Markdown 链接有效 | `test_document_structure.py`、`test_markdown_links.py` |
 | 标准治理 | standards/ 目录边界、标准统一元数据与章节、索引镜像、AGENTS 路由、goals 五层结构、完成导向基线表与任务事实边界、QED 技能端无关与指针可达 | `test_standard_governance.py`、`test_goals_document_contract.py`、`test_qoder_skills_governance.py` |
 | ADR 治理 | ADR 编号单调、元数据完整、索引登记、取代关系双向、章节顺序 | `test_adr_governance.py` |
-| 计划与任务治理 | 计划命名/元数据/生命周期、任务 ID 稳定唯一、todo 镜像活跃计划、roadmap 无状态 | `test_plan_governance.py`、`test_tracker_governance.py` |
-| 架构与设计追溯 | 架构/设计元数据、Mermaid 视图、代码-文档-测试双向映射（DesignRef）、8900 端点清单与 api-contracts 双向一致 | `test_architecture_documents.py`、`test_design_documents.py`、`test_code_document_mapping.py`、`test_api_endpoint_inventory.py` |
+| 计划与任务治理 | 计划命名/元数据/生命周期、任务 ID 稳定唯一、todo 镜像活跃计划、tracker 目录边界与总体阶段快照 | `test_plan_governance.py`、`test_tracker_governance.py` |
+| 架构与设计追溯 | 三项目 architecture 文件集合、结果元数据、稳定关联、过程编号、索引纯导航、Mermaid 视图、端点清单与端点计数、code-map 双向覆盖、design 元数据与代码-文档-测试双向映射（DesignRef） | `test_architecture_documents.py`、`test_design_documents.py`、`test_document_structure.py`、`test_code_document_mapping.py`、`test_api_endpoint_inventory.py` |
 | 测试工程与门禁 | 测试目录边界与分层、pytest 配置、契约测试自身规范 | `test_test_suite_governance.py` |
 | 跨项目协作 | 子项目独立 git、根仓库不越权、todo 请求标注目标仓库、模板字段 | `test_cross_project_collaboration.py` |
 | 文档与测试一致性 | 文档中声明的规范格式（如正则）与契约测试中的实际实现保持一致，防止 doc/test 漂移 | `test_doc_test_id_alignment.py` |
@@ -82,8 +82,9 @@ Axiom-Flow 分层模式建立 `integration/`、`system/`、`smoke/` 并登记 AD
 """
 ```
 
-- DesignRef 指向守护的核心标准；同一文件被多个标准关联时，可声明多行 DesignRef（第一行为
-  核心标准）。
+- DesignRef 默认指向守护的核心标准；同一文件被多个标准关联时，可声明多行 DesignRef（第一行为
+  核心标准）。goals 结构契约已迁入 design，`test_goals_document_contract.py` 使用
+  `docs/design/goals-document-contract.md`；其他 design 文档不得借此绕过标准关联。
 - 「实现状态」必须为 Current；历史守护场景进入 `history/` 后不再守护。
 
 #### 编写约定（自包含与零依赖）

@@ -55,6 +55,13 @@ v0.1 的模型调用形态由 [ADR 0007](../history/adr/v0.1/0007-qed-engine-bac
   数据域适配 + 共享表读取」。
 - Axiom-Flow `llm_client.py` 的双模式视觉调用退役，改由引擎适配器承接；`qed_llm_calls` 调用
   记录由 Axiom-Flow 在直连成功路径自写（`service=axiom_flow`）。
+  > 勘误（2026-11-29）：本句「AF 直连自写调用账」已失效——现行口径为**生产调用账统一经 8900
+  > 写入 `qed_llm_calls`**（AF 梳理文字经 8900 网关，解析调用由 AF 组好归因上送 8900），本地写器仅
+  > 用于显式隔离测试与历史兼容验证；8901 direct 是已确认的外部写方例外。现行事实源：
+  > [four-service-architecture.md](../architecture/four-service-architecture.md) 资源所有权表
+  > `qed_llm_calls` 行、[database-design.md](../architecture/database-design.md) `qed_llm_calls` 节、
+  > [llm-gateway.md](../design/llm-gateway.md)「调用记录表」节。决定本体（模型生命周期归 8900、
+  > 解析管线归 AF、解析直连不经网关、前端仍只连 8900）不变，本勘误不改变 ADR 状态。
 - 解析产物格式、`af_*` 表结构与 8902 契约需按新形态重新定义（详见两份设计文档：
   [解析管理 UI 设计](../design/frontend/parsing-ui.md)、
   [文档解析管理·全链路设计](../design/parsing-flow.md)）。

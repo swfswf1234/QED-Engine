@@ -10,7 +10,7 @@
 [dataset-conventions.md](../../../design/dataset-conventions.md)（论文落盘与内容身份口径）、
 [cross-project-contracts.md](../../../design/cross-project-contracts.md)（8901 能力面与「写操作=后台任务」）
 关联 Tracker：docs/trackers/todo.md REQ-101；登记与跟踪由
-[ARCH-024 滚动壳](../../../plans/2026-09-22-tracker-v1-continuous-optimization.md)线 2 条目承载；
+[ARCH-024 滚动壳](../2026-11/2026-09-22-tracker-v1-continuous-optimization.md)线 2 条目承载；
 需求稿正文已写入 QED-Tracker `docs/plans/2026-09-14-paper-pipeline-alignment.md`
 「根侧需求扩展」节（实施事实源在对方台账，根侧不双写）
 归档判定：Retain（移交存根随 REQ-101 关闭归档）

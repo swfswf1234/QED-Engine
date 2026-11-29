@@ -13,7 +13,7 @@
 的「Axiom-Flow 本轮承接清单」甲／乙／丙三段（本壳是其发函件，不另立第二事实源）；
 对方侧被请求文档＝Axiom-Flow [knowledge-analysis.md](../../../../Axiom-Flow/docs/design/knowledge-analysis.md)（`KA-1~KA-28`）、
 [database-design.md](../../../../Axiom-Flow/docs/architecture/database-design.md)（`af_kp`／`af_pages` 列面与恒 0 守护）、
-[api.md](../../../../Axiom-Flow/docs/architecture/api.md)（8902 端点表，其 `:166` 自陈「`af_kp` 本轮没有任何公开端点读写其内容」）；
+[api.md](../../../../Axiom-Flow/docs/architecture/api-contracts.md)（8902 端点表，其 `:166` 自陈「`af_kp` 本轮没有任何公开端点读写其内容」）；
 根侧消费面＝[cross-project-contracts.md](../../../design/cross-project-contracts.md) §4／§6 与
 [database-design.md](../../../architecture/database-design.md) 的 `qed_knowledge_point` 提升契约
 关联 Tracker：docs/trackers/todo.md（REQ-139 登记在普通任务轮 ARCH-035 节，归属＝知识点梳理段（模块总任务行 REQ-151；对方承接行）；本函由 REQ-138 核查轮 W7 派生；「轮线 2」「节·方向 2」两代表述随 2026-10-25「一总线＋三分线」裁决统一改指分线行 ARCH-025-L2，2026-11-06 起随知识点梳理独立任务改挂知识点梳理段、该分线行撤销）
@@ -25,7 +25,7 @@
 | --- | --- |
 | 需求方 | QED-Engine 根仓库（8900 消费侧与 8903 管理台「知识点梳理」屏；本函由 REQ-138 核查轮发起） |
 | 目标项目 | Axiom-Flow（8902，`af_*` 表族与 `KA-` 条文所有权方；其分析模块术语即「知识点梳理」） |
-| 接口面 | 其 `design/knowledge-analysis.md` 的 `KA-1~KA-28` 条文、`architecture/database-design.md` 的 `af_kp`／`af_pages` 列面与四条恒 0 计数守护、`architecture/api.md` 的 8902 端点表（拟新增 8 枚）；根侧消费面＝8900 拉取式提升腿（`from_detail_id` 幂等锚）与 8903 梳理屏 |
+| 接口面 | 其 `design/knowledge-analysis.md` 的 `KA-1~KA-28` 条文、`architecture/database-design.md` 的 `af_kp`／`af_pages` 列面与四条恒 0 计数守护、`architecture/api-contracts.md` 的 8902 端点表（拟新增 8 枚）；根侧消费面＝8900 拉取式提升腿（`from_detail_id` 幂等锚）与 8903 梳理屏 |
 | 评审方 | 用户（根侧方向与优先级）＋ Axiom-Flow 独立评审轮（其 ADR、准入守则与 `KA-` 判据为准，根侧只提消费语义） |
 | 执行方 | Axiom-Flow（条文改判、写者与端点代码、其迁移链与库内面）；根侧零代码零 DDL，不代改其任何实现文件（本函在其台账与壳里的登记属协作规范允许的「创建或修改其文档」动作） |
 | 验收标准 | 见台账行 REQ-139 的 `成功标准` 列（正本在行，ADR 0023），本壳不复制判据条目 |

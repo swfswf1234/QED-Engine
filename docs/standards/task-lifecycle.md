@@ -1,10 +1,10 @@
 # 任务生命周期
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-28
 确认状态：已确认
 治理对象：任务分类、计划准入、tracker 状态、实施门禁与关闭交付
-依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`docs/history/adr/v1.1/0020-task-closure-cadence-and-thin-registration.md`、`docs/history/adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md`、`docs/history/adr/v1.1/0022-task-chain-clarifications.md`、`docs/adr/0023-todo-row-carries-scope-and-criteria.md`、`docs/history/adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md`、`docs/history/adr/v1.1/0031-dsh-agent-tooling-and-approval-conventions.md`、`docs/history/adr/v1.1/0032-functional-task-model.md`、`docs/adr/0036-five-task-categories-and-local-cross-project-closeout.md`
+依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`docs/history/adr/v1.1/0020-task-closure-cadence-and-thin-registration.md`、`docs/history/adr/v1.1/0021-round-proliferation-cap-and-per-row-doc-anchor.md`、`docs/history/adr/v1.1/0022-task-chain-clarifications.md`、`docs/adr/0023-todo-row-carries-scope-and-criteria.md`、`docs/history/adr/v1.1/0029-tracker-round-hierarchy-and-row-scope-cap.md`、`docs/history/adr/v1.1/0031-dsh-agent-tooling-and-approval-conventions.md`、`docs/history/adr/v1.1/0032-functional-task-model.md`、`docs/adr/0036-five-task-categories-and-local-cross-project-closeout.md`、`docs/adr/0041-task-ledger-and-service-goals-fact-boundary.md`
 关联测试：`tests/contract/test_plan_governance.py`、`tests/contract/test_tracker_governance.py`
 
 ## 目的与边界
@@ -220,7 +220,8 @@ stateDiagram-v2
   由**一个任务行**镜像（任务行直接链接壳，ADR 0038，不再另设 PLAN 镜像行）。
 - `plans/index.md` 只解释目录边界并链接 todo，不维护第二张计划状态表。
 - 计划不复制通用命令、设计正文、实验结果或逐日工作日志，只链接对应事实源。
-- 长期能力依赖只在 roadmap 维护且不写任务状态；任务终态时从 todo 原子移除并写入 completed。
+- `project-status.md` 只记总体开发阶段与阅读入口，不镜像任务、服务明细或执行进展。
+- 长期能力方向只在 goals 四份目标稿的「目标基线」维护且不写任务状态；任务终态时从 todo 原子移除并写入 completed。
 
 **todo 状态**（ADR 0038＋ADR 0036：状态列枚举封闭）：
 

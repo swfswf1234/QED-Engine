@@ -12,7 +12,7 @@
 [api-contracts.md](../../../architecture/api-contracts.md)（W2 透传端点登记宿主）、
 [REQ-101 请求壳](2026-09-30-req101-paper-scope-books-adoption-request.md)（对方能力面 R1～R4 事实源指针）
 关联 Tracker：docs/trackers/todo.md REQ-102；登记与跟踪由
-[ARCH-024 滚动壳](../../../plans/2026-09-22-tracker-v1-continuous-optimization.md)线 2 条目承载
+[ARCH-024 滚动壳](../2026-11/2026-09-22-tracker-v1-continuous-optimization.md)线 2 条目承载
 关联代码：backend/qed_engine/clients/tracker_client.py、backend/qed_engine/api/tracker.py、
 web-ui/src/pages/Downloads.tsx、web-ui/src/components/{DomainCard,DownloadsTree,ExploreFlowModal}.tsx
 归档判定：Retain（收口时按当时里程碑归档 history/plans/）

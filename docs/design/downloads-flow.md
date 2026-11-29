@@ -2,12 +2,12 @@
 
 设计状态：Accepted
 实现状态：Implemented
-最后更新：2026-10-14
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：backend/qed_engine/api/domain_explore.py、backend/qed_engine/api/explore.py、backend/qed_engine/services/explore_sessions.py、backend/qed_engine/services/shared_tables.py、backend/qed_engine/clients/tracker_client.py、web-ui/src/pages/Downloads.tsx、web-ui/src/components/{DownloadsTree,DomainCard,DomainConfirmModal,CourseConfirmModal,ExploreFlowModal}.tsx、web-ui/src/api/{tracker,explore-helpers}.ts、web-ui/src/stores/downloads.ts（端点请求/返回细节见 [api-contracts](../architecture/api-contracts.md)，不重复登记）
 关联测试：tests/test_domain_explore.py、tests/test_explore_sessions.py、web-ui/src/pages/Downloads.test.tsx、web-ui/src/components/DownloadsTree.state.test.tsx
 关联 ADR：[ADR 0011](../history/adr/v0.1/0011-pending-design-location.md)（设计晋升位置）、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（8900 网关唯一入口）、[ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md)（设计文档结构契约）
-关联文档：[downloads-ui.md](frontend/downloads-ui.md)（UI 展示规范与异常降级的用户可见表现唯一事实源）、[api-contracts](../architecture/api-contracts.md)（8900 端点请求/返回细节唯一事实源）；8901 原生契约以 QED-Tracker `docs/architecture/api.md` 为事实源（不复制）
+关联文档：[downloads-ui.md](frontend/downloads-ui.md)（UI 展示规范与异常降级的用户可见表现唯一事实源）、[api-contracts](../architecture/api-contracts.md)（8900 端点请求/返回细节唯一事实源）；8901 原生契约以 QED-Tracker `docs/architecture/api-contracts.md` 为事实源（不复制）
 关联计划：[arch019-explore-ui-logic](../history/plans/2026-09/2026-09-08-arch019-explore-ui-logic.md)、
 [arch019-explore-backend-chain](../history/plans/2026-09/2026-09-08-arch019-explore-backend-chain.md)（PLAN-033/034 晋升来源）；
 论文链路（§7）界面形态唯一事实源＝[downloads-ui.md](frontend/downloads-ui.md) §4.4；
@@ -69,7 +69,7 @@ explore-status 口径、降级链路规则、课程收集业务流程规则（�
 | --- | --- |
 | UI 展示层级、筛选、弹窗与异常降级的用户可见表现 | [downloads-ui.md](frontend/downloads-ui.md) |
 | 8900 端点请求/返回细节 | [api-contracts](../architecture/api-contracts.md) |
-| 8901 原生契约 | QED-Tracker `docs/architecture/api.md`（不复制） |
+| 8901 原生契约 | QED-Tracker `docs/architecture/api-contracts.md`（不复制） |
 | 书籍状态机字段口径（选用 + 生命周期） | QED-Tracker `architecture/database-private-tables.md`（本文档仅使用术语分组，见 §6） |
 | 数据根与产物目录约定 | [dataset-conventions.md](dataset-conventions.md) |
 
@@ -325,7 +325,7 @@ flowchart LR
 - **当前课程的书籍全部按套下载完成后，才进入下一课程**（逐课程推进）。
 - 下载动作：书目经自动下载任务（`POST /books/{id}/fetch`，8901 书库化链路）或
   **人工导入登记**（`POST /books/{id}/register`，数据根内相对路径）；成品落
-  `dataset/<QED_DATA_ROOT>/raw/<领域>/<课程>/`（目录约定见 [dataset-conventions.md](dataset-conventions.md)）。
+  `<QED_DATA_ROOT>/raw/<领域>/<课程>/`（`QED_DATA_ROOT` 默认已含 `dataset/` 顶层；目录约定见 [dataset-conventions.md](dataset-conventions.md)）。
 
 ### 6.4 阶段 3：第二轮评估（人工审核）
 

@@ -1,7 +1,7 @@
 # 计划索引
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-28
 
 本目录保存对应**进行中任务的讨论与计划**（不确定文档，ADR 0010）；待评审设计随计划承载，
 确定后按 [ADR 0011](../history/adr/v0.1/0011-pending-design-location.md) 迁入 `design/` 或合并固定文档。
@@ -38,6 +38,9 @@ QED-Engine 端有明确结束目标的普通任务、修复任务与跨项目支
 任务类别、唯一父任务、长期单表与执行槽口径见[任务生命周期](../standards/task-lifecycle.md)「任务实体与功能归属」；本索引不复述。
 
 ## 已归档计划（2026-11）
+- [trackers/goals 事实源收敛（req199-tracker-goals-convergence）](../history/plans/2026-11/2026-11-28-req199-tracker-goals-convergence.md)（REQ-199，**Achieved** 2026-11-28 关闭：todo／completed／project-status／goals 各归唯一事实源，roadmap 内容迁移后退役，project-status 压缩为 28 行总体阶段入口；ADR 0041 与防膨胀守护在册；契约 121 passed、全量 1046 passed）
+- [goals 文档标准与四服务目标稿（goals-document-contract-and-service-goals）](../history/plans/2026-11/2026-11-26-goals-document-contract-and-service-goals.md)（REQ-191，**Achieved** 2026-11-28 关闭：ADR 0034 转正，goals 契约迁入 design，standards 形成 7＋index，四稿与索引按五层收敛且无任务事实；用户审核先于转正）
+- [v1.1 指南文档梳理与台账/goals 提案（v11-guide-documentation-survey）](../history/plans/2026-11/2026-11-25-v11-guide-documentation-survey.md)（REQ-183，**Achieved** 2026-11-28 关闭：四服务现状、五项 v1.1 冲突、completed 274 行全量统计、todo／goals 最小结构与 Q1～Q13 裁决成文；后续稳定改造由 REQ-184／191／199 分别承接）
 - [DSH 约定固化与审核姿态（dsh-conventions-and-approval-posture）](../history/plans/2026-11/2026-11-25-dsh-conventions-and-approval-posture.md)（REQ-180，**Achieved** 2026-11-27 关闭：机器级约定卡＋全局技能落位且可读回；ADR 0031 归档至 history（Superseded by 0037）、0019/0023 补充句仍在；两份标准交叉指针与 `.gitignore` tmp/tool 例外在册；S6 经用户裁定按「无本任务引入的新失败」解释——契约 117 passed / 3 failed，三红为 W37 归因范围外存量，技能自检 9/15/0）
 - [学习设计轮·主链路（课程注册·链路编译·判分推进）（learning-design-mainline）](../history/plans/2026-11/2026-09-22-learning-design-mainline.md)（ARCH-027，**Partial** 2026-11-25 关闭：四段全部终态，S5 收口达成、S1~S3 达成／按 ADR 0026 D2 判退，S4 部分达成——M3 本地模型出题＋判分＋一键回退真机冒烟未跑；全量 993 passed／ruff clean／契约 94 passed）
 - [习题集梳理缺口回流文档下载管理（exercise-gap-feedback-to-downloads）](../history/plans/2026-11/2026-11-14-exercise-gap-feedback-to-downloads.md)（REQ-173，**Not Applicable** 2026-11-25 关闭：用户 11-14 裁「先不做只挂红」、11-23 裁「保留在册」，W1~W5 从未开工；底层需求已由 REQ-168/177/178 习题链实质覆盖，下载页缺口分区/检索/收敛能力不存在，重启需用户发令）

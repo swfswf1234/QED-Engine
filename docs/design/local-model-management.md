@@ -2,9 +2,9 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-10-03
+最后更新：2026-11-29
 确认状态：已确认
-关联代码：`backend/qed_engine/services/llm/model_manager.py`、`backend/qed_engine/services/llm/supervisor.py`、`scripts/text-model/`、`scripts/image-model/`、`model/`（根模型文件目录）、`web-ui/src/stores/runtime.ts`（operateModel/selectModel/fetchSlots）、`web-ui/src/api/llm.ts`（operateModel/selectModel/getSlotStatus。注册表 `services/llm/registry.py` 主登记见 [llm-gateway.md](llm-gateway.md)、runtimes/ 适配器见本设计「槽位与 runtime」节，均在「关键组件文件」表引用；控制域路由注册与模型探针见 [api-contracts](../architecture/api-contracts.md)，不重复登记）
+关联代码：`backend/qed_engine/services/llm/model_manager.py`、`backend/qed_engine/services/llm/supervisor.py`、`backend/qed_engine/services/llm/runtimes/base.py`、`backend/qed_engine/services/llm/runtimes/lmstudio.py`、`backend/qed_engine/services/llm/runtimes/llamacpp.py`、`backend/qed_engine/services/llm/runtimes/docker.py`、`scripts/text-model/qed_qwen_service.py`、`scripts/image-model/qed_mineru_service.py`、`model/`（根模型文件目录）、`web-ui/src/stores/runtime.ts`（operateModel/selectModel/fetchSlots）、`web-ui/src/api/llm.ts`（operateModel/selectModel/getSlotStatus。注册表 `services/llm/registry.py` 主登记见 [llm-gateway.md](llm-gateway.md)、runtimes/ 四件适配器见本设计「槽位与 runtime」节与「关键组件文件」表；控制域路由注册与模型探针见 [api-contracts](../architecture/api-contracts.md)，不重复登记）
 关联测试：`tests/test_llm_model_manager.py`、`tests/test_llm_supervisor.py`、`tests/test_llm_endpoints.py`、`web-ui/src/pages/Console.test.tsx`
 关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)
 关联设计：[llm-gateway.md](llm-gateway.md)（网关/调用记录/全局模式/身份目录——分工见下）、[admin-console.md](frontend/admin-console.md)（控制台三区）、[dataset-conventions.md](dataset-conventions.md)（数据目录约定）
@@ -31,7 +31,7 @@
 
 | 槽位（slot） | 类别 | api 身份 | 本地渠道选项（默认 → 可选） | 探针 | 测试端点 |
 | --- | --- | --- | --- | --- | --- |
-| `text` | 文字 | qwen-plus | 默认（=全局 `QED_LOCAL_RUNTIME`）；**LM Studio / llama.cpp 登记可用**；Docker 待上线 | `GET /monitor/text`（旧 `/monitor/qwen` 别名） | `POST /llm/test/text` |
+| `text` | 文字 | qwen-plus | 默认（=全局 `QED_LOCAL_RUNTIME`）；**LM Studio 登记可用**；llama.cpp / Docker 待上线（llama.cpp 按 2026-11-29 用户裁决暂不启用，注册表已有引用但控制台维持置灰，见 [llm-gateway.md](llm-gateway.md)「渠道选项」） | `GET /monitor/text`（旧 `/monitor/qwen` 别名） | `POST /llm/test/text` |
 | `vision` | 图像 | qwen-vl-plus | 默认（=docker）；**Docker（MinerU）登记可用**；LM Studio / llama.cpp 待上线 | `GET /monitor/vision`（旧 `/monitor/mineru` 别名） | `POST /llm/test/vision` |
 | `embedding` | 向量 | text-embedding-v4 | 无本地候选（全待上线；**来源固定 api，全局 local 不影响**） | — | `POST /llm/test/embedding` |
 
@@ -40,6 +40,8 @@
   runtime（`text` = `QED_LOCAL_RUNTIME`，`vision` = `docker`）。`api` 来源渠道显示「直连」。
 - **渠道选项**（控制台下拉，从注册表派生）：该 runtime 在槽位下有身份引用 = 登记可用，否则
   待上线（置灰不可选）。新增部署形态 = 注册表加身份本地引用，渠道选项自动出现。
+  **现行例外（2026-11-29 用户裁决）**：llamacpp 虽已被注册表两个 text 身份引用（物性登记），仍按待上线置灰、
+  不作为可用渠道呈现；放开须由用户再次裁决并同步 [llm-gateway.md](llm-gateway.md)「渠道选项」。
 
 - **runtime 同化接口**（`services/llm/runtimes/`）：三种部署形态各实现同一接口，`model_manager`
   只面向接口，不感知部署细节：

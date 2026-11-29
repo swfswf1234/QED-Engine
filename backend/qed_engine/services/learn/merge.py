@@ -538,6 +538,5 @@ def _apply_delete(store: Any, op: dict[str, Any], *, scope: str) -> dict[str, An
     merged_meta = _merge_meta(source)
     merged_meta["merge"]["merged_into"] = into or None
     merged_meta["merge"]["prev_state"] = source.get("confirm_state")
-    return store.patch_point(
-        str(op["target_kp_id"]), confirm_state=CONFIRM_REJECTED, meta=merged_meta,
-    )
+    # 机器只置隐藏位，不写人工驳回位（ADR 0027 / REQ-200）：confirm_state 保持源值。
+    return store.patch_point(str(op["target_kp_id"]), hidden=1, meta=merged_meta)

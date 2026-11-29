@@ -1,16 +1,11 @@
 # 三项目四服务总体架构
 
 设计状态：Accepted
-实现状态：In Progress
-最后更新：2026-11-27
-确认状态：已确认
-关联代码：`web-ui/`、backend/qed_engine/、`QED-Tracker/src/qed_tracker/`、`Axiom-Flow/src/axiom_flow/`；逐文件模块映射见 [code-map.md](code-map.md)
-关联测试：`tests/contract/test_architecture_documents.py`、三项目各自服务与文档契约测试
-关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0003](../history/adr/v0.1/0003-shared-qed-database-independence.md)、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)、[ADR 0033](../adr/0033-management-components-model-spend-and-rag-boundary.md)、[ADR 0035](../adr/0035-unified-sixteen-table-database-design.md)
+关联文档：[前端架构](frontend-architecture.md)、[后端架构](backend-architecture.md)、[API 契约](api-contracts.md)、[数据库设计](database-design.md)、[代码映射](code-map.md)、[跨项目契约](../design/cross-project-contracts.md)、[数据目录约定](../design/dataset-conventions.md)
 
 ## 定位与开发模型
 
-QED-Engine 是长期演进的**个人图书馆**系统，当前以高等数学学习起步，个人核心领域为数学与计算机科学（AI 方向）。资料覆盖教材、习题集、论文、博客与官方文档；产品仍处探索阶段，形态随真实学习需求演进。
+QED-Engine 是**个人图书馆**系统，以高等数学学习为起点，个人核心领域为数学与计算机科学（AI 方向）。资料覆盖教材、习题集、论文、博客与官方文档；产品形态由真实学习需求与三个中心的职责共同确定。
 
 系统由三个独立 git 仓库、四个服务组成：
 
@@ -22,7 +17,7 @@ QED-Engine 是长期演进的**个人图书馆**系统，当前以高等数学�
 
 产品按三个中心呈现，三者是同一系统的用户视图，不是新增服务：
 
-| 中心 | 用户目标 | 当前承载 |
+| 中心 | 用户目标 | 承载 |
 | --- | --- | --- |
 | 学习中心 | 探索课程与知识结构、学习教材、完成练习与复习 | 8903 学习页面，业务由 8900 裁定 |
 | 管理中心 | 整理资料、下载登记、解析对照、知识点复核 | 8903 管理页面，经 8900 适配 8901/8902 |
@@ -67,7 +62,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | QED-Engine 前端 | 8903 | SPA、页面流程、状态呈现与静态托管；不提供业务 API | [frontend-architecture.md](frontend-architecture.md) |
 | QED-Engine 后端 | 8900 | 配置、密钥状态、服务托管、监控诊断、模型生命周期、LLM 网关、子项目数据适配与根业务编排 | [backend-architecture.md](backend-architecture.md) |
-| QED-Tracker | 8901 | 候选发现、检索计划、匹配评估、确定性下载、校验、登记与资源整理 | `QED-Tracker/docs/architecture/system-overview.md` |
+| QED-Tracker | 8901 | 候选发现、检索计划、匹配评估、确定性下载、校验、登记与资源整理 | `QED-Tracker/docs/architecture/overview.md` |
 | Axiom-Flow | 8902 | ingest、OCR/解析、归一化、版本产物、质量审阅、人工编辑与知识点梳理 | `Axiom-Flow/docs/architecture/overview.md` |
 
 浏览器只访问 8900，不直连 8901、8902、MySQL 或模型服务。8900 对 `qt_*`、`af_*` 一律经 HTTP 消费，不直连这两族表。解析流量由 Axiom-Flow 引擎适配器直连模型运行时；8900 只管理其生命周期、健康与可用状态。
@@ -78,7 +73,7 @@ flowchart LR
 | --- | --- | --- |
 | 共享 `qed_domain`、`qed_course` | QED-Engine 所有；QED-Tracker 受托物理建表并维护行数据 | 8900 优先经 8901；明确的离线降级白名单可直写 |
 | 共享 `qed_knowledge_point` | QED-Engine 所有；根侧维护主表与提升腿 | 8900 直接读写；8901 按共享契约消费；8902 读坐标，并仅按显式 `chapter_kp_id` 做课程级窄写 |
-| 共享 `qed_llm_calls` | 三项目共享审计；根侧维护建表 | 生产调用账由 8900 统一写；8901 local 直写；8902 生产经 8900，本地写器仅用于隔离测试与历史兼容验证 |
+| 共享 `qed_llm_calls` | 三项目共享审计；根侧维护建表 | 生产调用账由 8900 统一写；8901 local 直写；8902 生产经 8900，本地写器仅用于显式隔离测试 |
 | 根私有 `qe_learning`、`qe_question`、`qe_attempt` | QED-Engine 所有；根侧建表与维护 | 仅 8900 直接访问，8903 经 8900 |
 | Tracker 私有 `qt_*` 五表 | QED-Tracker 所有；Tracker ORM 与 schema 建面 | 8900 仅经 8901 HTTP，8903 再经 8900 |
 | Axiom-Flow 私有 `af_*` 四表 | Axiom-Flow 所有；Alembic 迁移实施 | 8900 仅经 8902 HTTP，8903 再经 8900 |
@@ -89,7 +84,7 @@ flowchart LR
 
 全库 16 张表的列级设计、索引、约束与展示 DDL 以 [database-design.md](database-design.md) 为唯一正本。建表面仍按所有权分布：Tracker ORM 建 `qed_domain`/`qed_course` 与 `qt_*`，根侧代码建两张共享表与三张根私有表，Axiom-Flow Alembic 建 `af_*`。正本集中不转移实施所有权，也不授权自动迁移。
 
-向量数据库当前没有已实现的存储、索引或运行时组件。向量写入、索引、召回与 RAG 编排归 8900 后续能力，须另行设计确认，不改变现有表族和访问边界。
+向量数据库、索引、召回与 RAG 编排不属于现有四服务运行时，也不改变现有表族与访问边界。
 
 ## 数据流与共享资源
 

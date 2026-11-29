@@ -1,7 +1,7 @@
 # ADR 索引
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-28
 确认状态：暂定
 
 本目录登记影响长期约束的架构决策：决定、理由、后果和取代关系。编号与生命周期规则见
@@ -20,12 +20,14 @@
 | [`0027`](0027-kp-human-confirm-column.md) | 共享知识点主表落人工确认位与「已确认」口径落真 | 架构与边界 | v0.1 | Accepted | — |
 | [`0030`](0030-kp-book-and-course-planes.md) | 共享知识点主表分书目层与课程层（plane 列与 book_ref 复兴） | 架构与边界 | v0.1 | Accepted | — |
 | [`0033`](0033-management-components-model-spend-and-rag-boundary.md) | 8900 组件管理边界、模型支出策略与知识分析分工 | 架构与边界 | v1.1 | Accepted | — |
-| [`0034`](0034-goals-document-structure-contract.md) | 服务目标文档五层结构与任务同步契约 | 工程治理 | v1.1 | Proposed | — |
+| [`0034`](0034-goals-document-structure-contract.md) | 服务目标文档五层结构与任务同步契约 | 工程治理 | v1.1 | Accepted | — |
 | [`0035`](0035-unified-sixteen-table-database-design.md) | 全库十六表设计集中到根数据库总设计 | 架构与边界 | v1.1 | Accepted | — |
 | [`0036`](0036-five-task-categories-and-local-cross-project-closeout.md) | 任务台账五类模型、长期单表与跨项目本地收口 | 工程治理 | v1.1 | Accepted | — |
 | [`0037`](0037-adr-consolidation-global-identity-and-archive.md) | ADR 分层收敛、同版本巩固归档与全局编号 | 工程治理 | v1.1 | Accepted | 取代 0031 |
 | [`0038`](0038-integrated-task-governance.md) | 任务治理整合为五类任务与薄登记闭环 | 工程治理 | v1.1 | Accepted | 取代 0016, 0020, 0021, 0022, 0029, 0032 |
 | [`0039`](0039-demo-gate-and-current-schema-rebuild-tiers.md) | demo 门续行与 schema 重建档位按外部写方收窄 | 工程治理 | v1.1 | Accepted | 取代 0024 |
 | [`0040`](0040-standards-boundary-guides-and-subproject-git.md) | standards 边界收敛、指南迁移与子项目 git 绝对禁止 | 工程治理 | v1.1 | Accepted | — |
+| [`0041`](0041-task-ledger-and-service-goals-fact-boundary.md) | 任务台账与服务目标事实边界收敛 | 工程治理 | v1.1 | Accepted | — |
+| [`0042`](0042-architecture-result-document-contract.md) | 架构结果文档契约与稳定关联边界 | 工程治理 | v1.1 | Accepted | — |
 
-下一个可用编号：0041
+下一个可用编号：0043

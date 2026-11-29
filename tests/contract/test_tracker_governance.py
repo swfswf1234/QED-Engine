@@ -1,10 +1,10 @@
 """
-模块职责：验证任务 ID、活跃计划镜像、收口纪律（状态枚举·成功标准列·文档锚·节归属）和关闭证据、无状态路线图保持一致。
+模块职责：验证任务 ID、活跃计划镜像、收口纪律（状态枚举·成功标准列·文档锚·节归属）和关闭证据、总体阶段快照边界保持一致。
 设计关联（DesignRef）：docs/standards/task-lifecycle.md
 实现状态：Current
 被测代码：docs/trackers、docs/plans
 守护面：计划与任务治理
-失效后果：任务 ID、计划镜像或 roadmap 漂移，终态行滞留 todo、执行进展混进成功标准列、无锚行与已关闭轮次残留节无人发现，任务状态失真
+失效后果：任务 ID、计划镜像或总体阶段快照漂移，终态行滞留 todo、执行进展混进成功标准列、无锚行与已关闭轮次残留节无人发现，任务状态失真
 """
 
 import hashlib
@@ -204,14 +204,12 @@ def _todo_rows() -> list[dict[str, str]]:
 
 
 def test_tracker_directory_has_exact_governed_files_and_index_links():
-    # completed.md 为按需创建的关闭台账（见 task-lifecycle 终态规则）；project-status.md
-    # 为实时状态快照（ADR 0010 移入，见 doc-governance.md），其余文件必须齐全
     names = {path.name for path in TRACKERS.glob("*.md")}
-    assert names <= {"index.md", "roadmap.md", "todo.md", "completed.md", "project-status.md"}
-    assert {"index.md", "roadmap.md", "todo.md"} <= names
+    assert names == {"index.md", "todo.md", "completed.md", "project-status.md"}
     index = (TRACKERS / "index.md").read_text(encoding="utf-8")
-    for filename in ("roadmap.md", "todo.md", "project-status.md"):
+    for filename in ("todo.md", "completed.md", "project-status.md"):
         assert f"]({filename})" in index
+    assert "roadmap.md" not in index
 
 
 def test_completed_log_rows_reference_closed_tasks():
@@ -298,18 +296,38 @@ def test_todo_plan_rows_exactly_mirror_active_plan_bodies():
         assert row["ID"] in tracker
 
 
-def test_roadmap_is_status_free_and_references_registered_tasks():
-    roadmap = TRACKERS / "roadmap.md"
-    columns = ("方向", "能力目标", "关联任务")
-    rows = _table(roadmap, columns)
-    registered = {row["ID"] for row in _todo_rows()}
+def _assert_slim_project_status(content: str) -> None:
+    assert len(content.splitlines()) <= 40
+    assert not TASK_ID.search(content)
+    assert not any(line.lstrip().startswith("|") for line in content.splitlines())
+    assert not re.search(r"\b89(?:00|01|02|03)\b", content)
+    for forbidden in ("| 服务 |", "| ID |", "执行槽", "历史进展", "路线图"):
+        assert forbidden not in content
+    for heading in ("## 用途", "## 当前阶段", "## 阅读入口", "## 维护规则"):
+        assert heading in content
+    for filename in ("todo.md", "completed.md", "../goals/index.md"):
+        assert f"]({filename})" in content
 
-    assert rows
-    assert "| 状态 |" not in roadmap.read_text(encoding="utf-8")
-    for row in rows:
-        task_ids = TASK_ID.findall(row["关联任务"])
-        assert task_ids, row["方向"]
-        assert set(task_ids) <= registered
+
+def test_project_status_is_a_slim_overall_phase_entry():
+    content = (TRACKERS / "project-status.md").read_text(encoding="utf-8")
+    _assert_slim_project_status(content)
+    assert not (TRACKERS / "roadmap.md").exists()
+
+
+def test_project_status_guard_rejects_tables_and_service_details():
+    content = (TRACKERS / "project-status.md").read_text(encoding="utf-8")
+
+    def rejects(sample: str) -> bool:
+        try:
+            _assert_slim_project_status(sample)
+        except AssertionError:
+            return True
+        return False
+
+    assert rejects(content.replace("## 当前阶段", "| 模块 | 说明 |\n| --- | --- |\n| 8900 | 服务明细 |"))
+    assert rejects(content + "\n8900 服务当前状态：已运行。\n")
+    assert rejects(content.replace("## 阅读入口", "## 其他"))
 
 
 def test_todo_status_column_uses_open_status_enum_only():

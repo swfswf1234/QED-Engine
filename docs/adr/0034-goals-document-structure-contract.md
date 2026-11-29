@@ -1,6 +1,6 @@
 # ADR 0034：服务目标文档五层结构与任务同步契约
 
-状态：Proposed
+状态：Accepted
 日期：2026-11-26
 领域：工程治理
 决策阶段：v1.1
@@ -28,15 +28,15 @@
 - 目标基线能够说明一项功能如何确认完成，但不替代 todo 的任务成功标准；待开发功能保留调整实现思路的空间。
 - 读者需要从 todo 判断当前任务、排期和完成情况，不能从 goals 反推执行状态。
 - 大任务收口时需要做一次目标稿同步检查，否则当前现状与待开发功能会滞后。
-- 本 ADR 通过前，新标准与目标稿保持暂定/待审核，不借机械门禁自动转正。
+- 2026-11-28 用户确认后，本 ADR 转为 Accepted，结构契约与四份目标稿同步转正，契约迁入 `design/`。
 - 本决定不改变 ADR 0033 的服务边界、模型支出策略与知识分析分工，也不改变既有任务成功标准。
 
 ## 关联
 
 - 目标稿：[8900](../goals/8900-qed-management.md)、[8901](../goals/8901-qed-tracker.md)、
   [8902](../goals/8902-axiom-flow.md)、[8903](../goals/8903-qed-web.md)
-- 标准：[goals 文档结构契约](../standards/goals-document-contract.md)
+- 标准：[goals 文档结构契约](../design/goals-document-contract.md)
 - 相关决策：[ADR 0033](0033-management-components-model-spend-and-rag-boundary.md)（服务边界与目标内容）、
   [ADR 0017](../history/adr/v1.1/0017-design-doc-structure-contract.md)（文档结构与事实源唯一）、
   [ADR 0023](0023-todo-row-carries-scope-and-criteria.md)（任务事实落 todo/plans）
-- 承载：[goals 文档标准与四服务目标稿计划](../plans/2026-11-26-goals-document-contract-and-service-goals.md)（REQ-191）
+- 承载：[goals 文档标准与四服务目标稿计划](../history/plans/2026-11/2026-11-26-goals-document-contract-and-service-goals.md)（REQ-191）

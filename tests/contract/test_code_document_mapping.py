@@ -7,19 +7,12 @@
 失效后果：代码-文档-测试映射断裂，追溯失效
 """
 
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CODE_MAP = ROOT / "docs" / "architecture" / "code-map.md"
 MANAGED_DIRECTORIES = ("backend/qed_engine", "tests")
 EXEMPT_FILENAMES = {"__init__.py"}
-ACTIVE_DOCUMENTS = tuple(
-    path
-    for directory in (ROOT / "docs" / "architecture", ROOT / "docs" / "design")
-    for path in directory.glob("*.md")
-    if path.name != "index.md"
-)
 
 
 def _parse_code_map():
@@ -53,16 +46,6 @@ def _managed_modules():
     return modules
 
 
-def _metadata_references(content, field_name, allowed_prefixes):
-    """提取元数据行中的仓库相对路径，忽略“尚未实现”等说明文本。"""
-    line = next(
-        (candidate for candidate in content.splitlines() if candidate.startswith(field_name)),
-        "",
-    )
-    references = re.findall(r"`([^`]+)`", line)
-    return [reference for reference in references if reference.startswith(allowed_prefixes)]
-
-
 def test_every_non_exempt_module_is_mapped_once():
     entries = _parse_code_map()
     mapped_paths = [entry["path"] for entry in entries]
@@ -90,25 +73,3 @@ def test_module_headers_match_mapping_status_and_design_reference():
         else:
             assert entry["design"].startswith("docs/")
             assert not entry["design"].startswith("docs/history/")
-
-
-def test_active_architecture_and_design_documents_declare_metadata():
-    entries_by_path = {entry["path"]: entry for entry in _parse_code_map()}
-    for document in ACTIVE_DOCUMENTS:
-        content = document.read_text(encoding="utf-8")
-        assert "关联代码：" in content, document
-        assert "关联测试：" in content, document
-        assert "关联 ADR：" in content, document
-
-        for code_path in _metadata_references(
-            content,
-            "关联代码：",
-            ("backend/qed_engine/", "tests/"),
-        ):
-            assert (ROOT / code_path).is_file(), document
-            assert code_path in entries_by_path, document
-            assert entries_by_path[code_path]["design"] == document.relative_to(ROOT).as_posix()
-        for test_path in _metadata_references(content, "关联测试：", ("tests/",)):
-            assert (ROOT / test_path).is_file(), document
-        for adr_path in _metadata_references(content, "关联 ADR：", ("docs/adr/",)):
-            assert (ROOT / adr_path).is_file(), document

@@ -146,7 +146,7 @@ Axiom-Flow [database-design.md](../../../../Axiom-Flow/docs/architecture/databas
 | `af_pages.section_kind` 闭集＝`cover`/`preface`/`ack`/`toc`/`chapter`/`appendix`/`back`/`other`，`''`＝未判，且明文「要能可筛可判；版本换代走页行继承机制不重判」 | Axiom-Flow [database-design.md:367](../../../../Axiom-Flow/docs/architecture/database-design.md) | **P4 与第二步同时有解**：`toc` 值给出「书内目录所在页」的定位（第一步互验的输入面），`cover`/`preface`/`ack`/`appendix`/`back` 给出「剔前言致谢附录」的判定域；初判说「剔除规则无承载」是错的，正确说法是**有值域、无写者、无条文** |
 | `af_kp` 的 outline 行可写 `summary`（≤1000）与 `narrative_ref`（长文指针，`''`＝无） | 同上 `:401`／`:404` | 第三步「章节总结＋学习导读」= 章级 `summary` ＋章级长文文件，**根侧 `angles` 六词闭集不必扩**（Q5 的甲案有了对方列面背书） |
 | `af_kp.book_id` 行原文＝「跨书合并归根侧主表」 | 同上 `:388` | 课程级合并的归属**对方已明文判归根侧**，Q6 走甲不需对方向；`dedup_of` 那条事实错仍待更正（「遗留与移交」第 3 项） |
-| 8902 端点自陈：「`af_kp` 是分析模块（知识点梳理）的存储形状，**本轮没有任何公开端点读写其内容**……通路设计仍在承接计划内待评审」 | Axiom-Flow [api.md:166](../../../../Axiom-Flow/docs/architecture/api.md) | P1 定性＝对方明文空白而非我方臆断；且对方术语就是「知识点梳理」，与本次定名天然对齐 |
+| 8902 端点自陈：「`af_kp` 是分析模块（知识点梳理）的存储形状，**本轮没有任何公开端点读写其内容**……通路设计仍在承接计划内待评审」 | Axiom-Flow [api.md:166](../../../../Axiom-Flow/docs/architecture/api-contracts.md) | P1 定性＝对方明文空白而非我方臆断；且对方术语就是「知识点梳理」，与本次定名天然对齐 |
 | 对方四文档与代码内 **无任何** `kp` 端点／梳理作业实现；`KpRepository` 只有读与删除面 | Axiom-Flow [todo.md](../../../../Axiom-Flow/docs/trackers/todo.md) PLAN-024 行自陈「W10 为其实现批，待立项」＋ 本轮 `main.py` 端点全集实测 | 乙／丙两段全部挂在 W10，属对方排期，我方只发请求 |
 
 ### 甲・条文面（改 `design/knowledge-analysis.md`）

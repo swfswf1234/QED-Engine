@@ -289,7 +289,8 @@ def _course_tree(
     三级形态沿用 M6：知识点归属折叠到所属章（`parent_kp_id` 为空的未归档知识点不进推进序列，
     整理归文档分析处理面）；`kp_path` 非空时按学习者给定的顺序重排，未列入者按默认序垫尾。
     `book` 给定时只读该书的书目层；缺省读本课全部书目层（书架逐本计数需要全量）。
-    书目层尚未回填的课程回落课程层，切读不改变 REQ-144 T4 的可观察行为。
+    单读源（ADR 0030 D4 / REQ-201）：只读书目层，书目层为空即空序列，不回落课程层；
+    未整理的书由书架灰卡不可进承载（stage=none/curating）。
     """
     rows = store.kp_rows()
     knowledge = _optional_knowledge(request)
@@ -303,14 +304,6 @@ def _course_tree(
         course_id=course_id, kind="point", plane=PLANE_BOOK, book=book,
         limit=5000, exclude_rejected=True,
     )
-    if not outline_rows and not points:
-        outline_rows = knowledge.list_outline(
-            course_id, exclude_rejected=True, plane=PLANE_COURSE
-        )
-        points, _total = knowledge.list_points(
-            course_id=course_id, kind="point", plane=PLANE_COURSE, limit=5000,
-            exclude_rejected=True,
-        )
     by_kp = {str(row["kp_id"]): row for row in outline_rows}
     book_refs = [
         str(r.get("ref_id") or "")

@@ -3,8 +3,8 @@
 设计状态：Accepted
 实现状态：In Progress
 确认状态：已确认
-最后更新：2026-11-22
-关联代码：`web-ui/`（React 19 + TypeScript + Vite + AntD 5，构建产物 `web-ui/dist/` 由 `scripts/serve_web.py` 静态托管 8903）
+最后更新：2026-11-29
+关联代码：`web-ui/`（React 19 + TypeScript + Vite + AntD 5，构建产物 `web-ui/dist/` 由 8903 静态托管；托管脚本归属见 [service-hosting.md](../service-hosting.md)）
 关联测试：`tests/test_web.py`（serve_web 契约 + web-ui 源码 token）、`web-ui/src/**/*.test.tsx`（vitest）
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0039](../../adr/0039-demo-gate-and-current-schema-rebuild-tiers.md)（demo 门 / 范围锁死）
 

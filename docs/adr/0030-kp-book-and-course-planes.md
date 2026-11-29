@@ -42,14 +42,14 @@
 
 | ID | 决定 | 理由 | 落点 |
 | --- | --- | --- | --- |
-| D1 | 主表加一列 `plane VARCHAR(16) NOT NULL DEFAULT 'course'`，闭集 `book`／`course`；声明序置于 `confirm_state` 之后，物理列序因追加式 ALTER 落 `updated_at` 之后（同 §7.8 T14 既有形态）。主表 **26 → 27 列** | 判别位是「这一行属于哪条承载面」这一单一事实，一个事实一个位（承 AF「同一事实两处存是族内红线」的反面）；复用 `type` 会与四分类及 outline 空值不变量冲突 | 总纲 §五 用途与注释节、§7.8 T15、`services/learn/knowledge.py` 的 `CREATE_TABLE_SQL`／`ensure_columns()`／`_POINT_COLUMNS` |
+| D1 | 主表加一列 `plane VARCHAR(16) NOT NULL DEFAULT 'course'`，闭集 `book`／`course`；声明序置于 `confirm_state` 之后，物理列序因追加式 ALTER 落 `updated_at` 之后（同追加式 ALTER 既有形态；原引 §7.8 T14 追溯表已按 ADR 0042 删除）。主表 **26 → 27 列** | 判别位是「这一行属于哪条承载面」这一单一事实，一个事实一个位（承 AF「同一事实两处存是族内红线」的反面）；复用 `type` 会与四分类及 outline 空值不变量冲突 | 总纲 §五 用途与注释节、§7.2 追加式演进、`services/learn/knowledge.py` 的 `CREATE_TABLE_SQL`／`ensure_columns()`／`_POINT_COLUMNS`（原引 §7.8 T15 追溯表已按 ADR 0042 删除） |
 | D2 | **书目层（`plane='book'`）＝每本教材唯一一份目录**。行身份＝`book_ref`（书）＋`from_detail_id`（AF 侧目录行）；写入走按 `(course_id, book_ref, from_detail_id)` 的**幂等 upsert**，同书重跑零增长；`book_ref` 在书目层必填，`node_kind`／`depth`／`parent_kp_id` 直接镜像书内层级 | 「每套书唯一一个目录」是用户令的限制条件；幂等 upsert 让它可重跑自愈而不产生第二份。唯一性由写侧 upsert＋读服务断言承担：给共享表加唯一索引须先清 4 行残值并处理 NULL 语义，属数据清理任务，不在本决定内假称由索引保证 | `knowledge.py` 的书目层写入腿、`api/learn.py` 的 sync 适配、`tests/test_learn_merge.py` |
 | D3 | **课程层（`plane='course'`）＝梳理出的课程核心脉络（标准答案）**：章／单元的 `summary` 与 `narrative_ref` 承载导读，知识点间的先修与关联落 `meta.relations`；`book_ref` 在课程层一律写 NULL，行身份＝课程内 `norm_key`＋层级（沿用 REQ-145 的合并口径）；探索面只画这一层 | 用户令②③：合并的成果是「课程的脉络」，不是任何一本书的影子；课程层必须能脱离书单独成立，否则换书即换课程 | 总纲 §五 注释节、REQ-162 的 `meta.merge` 七键、REQ-165 W5 |
 | D4 | **读写面分工**：知识探索／搜索／星图计数默认 `plane='course'`；学习面按所选书读 `plane='book'` 且必带 `book`（缺书 422）。切换在五本书目层回填完成后**一次性原子切**，不做按请求回退或双读兜底 | 两条读面对着同一条形状是现状混乱的根因；一次性切换让「读源」只有一个答案，观察行为（REQ-144 T4 换书回书架、到界提示）一字不改 | `api/learn.py` 三个读端点的参数面、`api-contracts.md` §⑥、REQ-165 W4 |
-| D5 | `book_ref` **复兴为书目层行身份**，同时**撤销**总纲 §7.8 T13「`book_ref` 语义完全退役」中**属于书目层的那一半**：课程层仍不使用 `book_ref`（写 NULL），退役表述改为「课程层退役、书目层复兴」。ADR 0026 的 D5／D6 不动，本 ADR 不转其状态（部分改判，判据同 ADR 0027 D8） | 用户令①把书身份重新变成必要事实；一次改判只推翻被覆盖的那一半，不重做整张定档表 | 总纲 §7.8 T13 勘误注记、§五 `book_ref` 字段行与注释节 |
+| D5 | `book_ref` **复兴为书目层行身份**，同时**撤销**总纲 §7.8 T13「`book_ref` 语义完全退役」中**属于书目层的那一半**：课程层仍不使用 `book_ref`（写 NULL），退役表述改为「课程层退役、书目层复兴」。ADR 0026 的 D5／D6 不动，本 ADR 不转其状态（部分改判，判据同 ADR 0027 D8） | 用户令①把书身份重新变成必要事实；一次改判只推翻被覆盖的那一半，不重做整张定档表 | 总纲 §五 `book_ref` 字段行与注释节（原 §7.8 T13 勘误注记所在追溯表已按 ADR 0042 删除，勘误结论并入 §五） |
 | D6 | **关系只落 `meta.relations`**，形态 `[{target, kind, note?}]`；`target` 为同课程内的 `norm_key`，`kind` 闭集 `prerequisite`／`feedback`／`parallel`／`application`；写入前校验同课程、非自指、单元级 `prerequisite` 无环。**不新增表、不新增关系列** | 表族冻结在 16 张（ADR 0026 D1）；关系是梳理成果的附注而非第二套结构，`meta` 本就是「不参与筛」的脚本槽（§五 注释节） | `knowledge.py` 的写入校验、REQ-165 W5、探索面 W6 |
-| D7 | **存量零回填**：`DEFAULT 'course'` 让现网 333 行落 `course`，与「现表即课程层」的事实一致；4 行 `book_ref` 残值与 3 行 `rejected` **不改值**，在 W2 探针里点名留档。书目层由 W3 逐本新写，不靠改动课程层行「就地拆」 | 回填取值必须来自事实；把课程层行改写成某本书的目录等于凭空发明书内位置 | 总纲 §7.8 T15、REQ-165 W2／W3 的过程读数 |
-| D8 | **执行编排**：`plane` 补列走 §7.2 追加式 ALTER＋§7.5 四步窗（`qed_test` 先单表 dump 再幂等补列）；**生产 `qed` 的补列属人工红线窗**，agent 只出命令原文与核验判据；代码可先行、库不动，中间态（代码已具列、库未具列）在读面靠幂等补列自愈，不得以 SELECT 不存在列报错；新增 `idx_kp_plane (course_id, plane, book_ref, node_kind)` 普通索引，与补列同窗 | 表族冻结下唯一合法形状变更路径；「生产何时执行」与「代码何时具备」必须分开（同 ADR 0027 D7） | 总纲 §7.2／§7.5／§7.8 T15、`knowledge.py::ensure_columns()` |
+| D7 | **存量零回填**：`DEFAULT 'course'` 让现网 333 行落 `course`，与「现表即课程层」的事实一致；4 行 `book_ref` 残值与 3 行 `rejected` **不改值**，在 W2 探针里点名留档。书目层由 W3 逐本新写，不靠改动课程层行「就地拆」 | 回填取值必须来自事实；把课程层行改写成某本书的目录等于凭空发明书内位置 | 总纲 §7.3 重建档位、REQ-165 W2／W3 的过程读数（原 §7.8 T15 追溯表已按 ADR 0042 删除） |
+| D8 | **执行编排**：`plane` 补列走 §7.2 追加式 ALTER＋§7.5 四步窗（`qed_test` 先单表 dump 再幂等补列）；**生产 `qed` 的补列属人工红线窗**，agent 只出命令原文与核验判据；代码可先行、库不动，中间态（代码已具列、库未具列）在读面靠幂等补列自愈，不得以 SELECT 不存在列报错；新增 `idx_kp_plane (course_id, plane, book_ref, node_kind)` 普通索引，与补列同窗 | 表族冻结下唯一合法形状变更路径；「生产何时执行」与「代码何时具备」必须分开（同 ADR 0027 D7） | 总纲 §7.2／§7.5（原 §7.8 T15 追溯表已按 ADR 0042 删除）、`knowledge.py::ensure_columns()` |
 | D9 | **跨项目按 §6.1 只读列通知**：`plane` 对 8901／8902 是追加式、两族均不消费，只走「改本文＋改接口契约＋跨项目登记」，**不发函**；Axiom-Flow 侧无需改码（`af_kp` 的目录行本就是书目层事实源，`plane` 是根侧承载面的判别位） | 8901／8902 不读 `qed_knowledge_point` 的列形状；发函只会制造无消费方的接口面 | 总纲 §6.1、`cross-project-contracts.md` §6 |
 
 考虑过的替代方案与排除原因：① **扩 `type` 枚举到五值（用户令字面「做一个单独的 type 类型」）**
@@ -84,7 +84,7 @@
 ## 关联
 
 - 被改判的正文（本 ADR 生效后须同批随步）：[数据库设计总纲](../architecture/database-design.md)
-  §三 总览行／§4.2 主线行／§五 `qed_knowledge_point` 用途·注释节／§6.1 只读列通知／§7.8 T13 勘误·T15 新行、
+  §三 总览行／§4.2 主线行／§五 `qed_knowledge_point` 用途·注释节／§6.1 只读列通知／§7.2 追加式演进（原 §7.8 T13 勘误·T15 新行追溯表已按 ADR 0042 删除）、
   [api-contracts.md](../architecture/api-contracts.md) §⑥、
   [cross-project-contracts.md](../design/cross-project-contracts.md) §6、
   [knowledge-point-exploration-ui.md](../design/frontend/knowledge-point-exploration-ui.md) §9~§11、

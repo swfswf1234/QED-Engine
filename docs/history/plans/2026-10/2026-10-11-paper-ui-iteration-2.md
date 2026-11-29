@@ -8,7 +8,7 @@
 I8~I12 实施清单；§1~§10 为第一轮基准）、`../architecture/api-contracts.md`（§③ papers 端点透传字段）、
 `../design/downloads-flow.md`（§7 论文链路状态机事实源）
 关联 Tracker：docs/trackers/todo.md（REQ-109 登记）；滚动跟踪挂
-[ARCH-024 壳](../../../plans/2026-09-22-tracker-v1-continuous-optimization.md)线 2「论文探索和下载」条目
+[ARCH-024 壳](../2026-11/2026-09-22-tracker-v1-continuous-optimization.md)线 2「论文探索和下载」条目
 归档判定：Retain（收口时按当时里程碑归档 `history/plans/2026-10/`）
 
 ## 目标与成功标准

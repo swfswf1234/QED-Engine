@@ -75,6 +75,7 @@ def test_root_test_files_are_the_config_center_suite():
         "test_qed_qwen_service.py",
         "test_qed_mineru_service.py",
         "test_qed_web_service.py",
+        "test_retrieval.py",
         "test_self_restart.py",
         "test_tracker_client.py",
         "test_web.py",
@@ -89,15 +90,23 @@ def test_pytest_uses_strict_markers_and_importlib():
     assert {"--strict-markers", "--import-mode=importlib"} <= flags
 
 
-def test_contract_tests_reference_a_governing_standard():
+def test_contract_tests_reference_a_governing_document():
     standards_dir = ROOT / "docs" / "standards"
+    goals_contract = "docs/design/goals-document-contract.md"
     for path in TESTS.rglob("test_*.py"):
         if path.parent.name != "contract":
             continue
         content = path.read_text(encoding="utf-8")
-        assert "设计关联（DesignRef）：docs/standards/" in content
+        assert (
+            "设计关联（DesignRef）：docs/standards/" in content
+            or f"设计关联（DesignRef）：{goals_contract}" in content
+        ), path.name
         reference = content.split("设计关联（DesignRef）：", 1)[1].splitlines()[0].strip()
-        assert (standards_dir / reference.removeprefix("docs/standards/")).is_file()
+        if reference.startswith("docs/standards/"):
+            assert (standards_dir / reference.removeprefix("docs/standards/")).is_file()
+        else:
+            assert reference == goals_contract
+            assert (ROOT / reference).is_file()
 
 
 def test_contract_tests_declare_complete_contract_headers():
@@ -108,7 +117,10 @@ def test_contract_tests_declare_complete_contract_headers():
             continue
         content = path.read_text(encoding="utf-8")
         assert "模块职责：" in content, path.name
-        assert "设计关联（DesignRef）：docs/standards/" in content, path.name
+        assert (
+            "设计关联（DesignRef）：docs/standards/" in content
+            or "设计关联（DesignRef）：docs/design/goals-document-contract.md" in content
+        ), path.name
         assert "实现状态：Current" in content, path.name
         assert "被测代码：" in content, path.name
         match = re.search(r"^守护面：(.+)$", content, re.MULTILINE)

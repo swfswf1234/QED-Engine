@@ -28,15 +28,9 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 
 ## 开发状态指针
 
-**接手任何任务前，先读[项目状态快照](docs/trackers/project-status.md)**：四服务当前实现
-状态、三中心定位与当前主线一览（30 秒了解项目到哪）。未关闭任务与未来方向分别见
-[任务台账](docs/trackers/todo.md) 与[能力路线图](docs/trackers/roadmap.md)。
+**接手任何任务前，先读[项目总体状态](docs/trackers/project-status.md)**：了解当前开发阶段并找到任务、服务目标与关闭证据入口。未关闭任务以[任务台账](docs/trackers/todo.md)为准，服务能力和长期方向以[服务目标](docs/goals/index.md)为准。
 
-**文档优先级**：agent 与项目开发优先读取**已确认文档**（当前过渡态：`standards/` 共 8 份，其中 7 份已确认，
-`goals-document-contract.md` 暂定；ADR 0034 正式转正后迁入 `design/`，最终形成 7 份＋index。
-`architecture/`、`design/` 按各自声明的确认状态——`four-service-architecture.md`、`code-map.md`、
-`api-contracts.md`、`database-design.md` 已确认，其余**暂定**，可读可执行但待评审）。文档链路规则见
-[文档治理规范](docs/standards/doc-governance.md)。
+**文档优先级**：agent 与项目开发优先读取**已确认文档**（`standards/` 共 7 份已确认标准＋index；goals 结构契约已迁入 `design/` 并确认）。**architecture 是结果文档**：正文只声明设计状态与稳定关联文档，不保存实现状态、确认状态、任务过程或运行现状；规则见[文档治理规范](docs/standards/doc-governance.md)。`design/` 按各自声明的确认状态读取，暂定文档可读可执行但地位低于已确认文档。
 
 ## 四个服务与独立性
 
@@ -52,12 +46,12 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 ## 阅读顺序
 
 1. 先读本文件；进入子项目目录前必须先读其 `AGENTS.md`。
-2. 接手任务前读[项目状态快照](docs/trackers/project-status.md)（30 秒现状）。
+2. 接手任务前读[项目总体状态](docs/trackers/project-status.md)（30 秒现状）。
 3. `docs/standards/` 是工程治理规则的唯一事实源，入口[规范索引](docs/standards/index.md)。
 4. 按下方「标准映射」定位本任务需要的标准与文档；用 `rg` 搜索真实实现和测试，不根据历史文件名推断行为。
 5. 未关闭任务见[任务台账](docs/trackers/todo.md)；只有追溯旧系统时才读 `docs/history/`。
 
-事实冲突时依次采用：运行代码和测试、当前设计、当前架构、当前指南、路线图、历史资料。历史资料不能覆盖当前实现。
+事实冲突时依次采用：运行代码和测试、当前设计、当前架构、当前指南、服务目标、历史资料。历史资料不能覆盖当前实现。
 
 ## 文档入口与标准映射（概念 → 本仓库文件）
 
@@ -65,9 +59,10 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 
 | 概念 | 本仓库文件 |
 | --- | --- |
-| 项目状态快照 | [docs/trackers/project-status.md](docs/trackers/project-status.md) |
+| 项目总体状态 | [docs/trackers/project-status.md](docs/trackers/project-status.md) |
+| 服务目标与长期方向 | [docs/goals/index.md](docs/goals/index.md) |
 | 文档治理 | [docs/standards/doc-governance.md](docs/standards/doc-governance.md) |
-| goals 文档结构 | [docs/standards/goals-document-contract.md](docs/standards/goals-document-contract.md) |
+| goals 文档结构 | [docs/design/goals-document-contract.md](docs/design/goals-document-contract.md) |
 | ADR 治理 | [docs/standards/adr-governance.md](docs/standards/adr-governance.md) |
 | 任务生命周期 | [docs/standards/task-lifecycle.md](docs/standards/task-lifecycle.md) |
 | 测试门禁 | [docs/standards/testing.md](docs/standards/testing.md) |
@@ -79,7 +74,7 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 | 系统结构与服务边界 | [docs/architecture/index.md](docs/architecture/index.md) |
 | 服务契约与相对确定设计 | [docs/design/index.md](docs/design/index.md) |
 | 开发/联调门禁 | [docs/guides/development.md](docs/guides/development.md) |
-| 未关闭任务与路线图 | [docs/trackers/index.md](docs/trackers/index.md) |
+| 未关闭任务与关闭证据 | [docs/trackers/index.md](docs/trackers/index.md) |
 | 长期决策（ADR） | [docs/adr/index.md](docs/adr/index.md) |
 | 全部入口汇总 | [docs/index.md](docs/index.md) |
 
@@ -99,7 +94,7 @@ QED-Engine/            # 本仓库（git：QED-Engine）
 | 前端（8903） | `web-ui/src/` | [frontend-architecture.md](docs/architecture/frontend-architecture.md)、[downloads-ui.md](docs/design/frontend/downloads-ui.md) | `web-ui/src/**/*.test.tsx`（vitest）、`tests/test_web.py` |
 | 代码-设计-测试映射、模块定位 | 全受管模块（映射唯一事实源） | [code-map.md](docs/architecture/code-map.md) | `tests/contract/test_code_document_mapping.py` |
 | 项目状态与主线 | —（状态快照） | [docs/trackers/project-status.md](docs/trackers/project-status.md) | — |
-| 服务目标与 goals | `docs/goals/` | [docs/standards/goals-document-contract.md](docs/standards/goals-document-contract.md) | `tests/contract/test_goals_document_contract.py` |
+| 服务目标与 goals | `docs/goals/` | [docs/design/goals-document-contract.md](docs/design/goals-document-contract.md) | `tests/contract/test_goals_document_contract.py` |
 | 文档治理与契约 | `docs/`、`tests/contract/` | [docs/standards/doc-governance.md](docs/standards/doc-governance.md) | `tests/contract/` |
 
 ## 强制约束

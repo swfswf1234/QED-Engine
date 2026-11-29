@@ -81,6 +81,20 @@ def test_all_docs_indexes_contain_no_rule_body():
         assert "## 规则" not in content, index
 
 
+def test_architecture_index_only_navigates_result_documents():
+    directories = (
+        DOCS / "architecture",
+        ROOT / "QED-Tracker" / "docs" / "architecture",
+        ROOT / "Axiom-Flow" / "docs" / "architecture",
+    )
+    for directory in directories:
+        content = (directory / "index.md").read_text(encoding="utf-8")
+        for forbidden in ("实现状态", "确认状态", "关联代码", "关联测试", "关联 ADR"):
+            assert forbidden not in content, f"{directory}/index.md 只能导航，不得声明 {forbidden}"
+        for process_id in ("REQ-", "QED-0", "PLAN-", "ADR 0", "DEFECT-", "ARCH-"):
+            assert process_id not in content, f"{directory}/index.md 含过程性编号 {process_id}"
+
+
 def test_agents_routes_tasks_problems_and_completion():
     content = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     for required in (

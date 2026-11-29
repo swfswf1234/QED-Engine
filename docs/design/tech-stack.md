@@ -2,11 +2,11 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-10-18
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：`web-ui/`（React 重构版，已接管 8903；后端三服务代码见各自契约文档）
 关联测试：`tests/contract/test_design_documents.py`
-关联 ADR：`../history/adr/v0.1/0002-frontend-and-port-centralization.md`、`../history/adr/v0.1/0003-shared-qed-database-independence.md`、`../history/adr/v0.1/0005-control-center-service-hosting.md`
+关联 ADR：`../history/adr/v0.1/0002-frontend-and-port-centralization.md`、`../history/adr/v0.1/0003-shared-qed-database-independence.md`、`../history/adr/v0.1/0005-control-center-service-hosting.md`、`../adr/0033-management-components-model-spend-and-rag-boundary.md`（组件管理归 8900、模型支出策略）、`../adr/0035-unified-sixteen-table-database-design.md`（全库十六表总正本）
 
 > 评估过程与对比实验不随个人笔记类目沉淀（`learning/` 已于 2026-09-22 退役，[ADR 0015](../history/adr/v1.1/0015-learning-category-retirement.md)，旧笔记靠 Git 历史找回）；本文档只保存选型结论与理由。新增/替换技术先更新本文档再实现。
 

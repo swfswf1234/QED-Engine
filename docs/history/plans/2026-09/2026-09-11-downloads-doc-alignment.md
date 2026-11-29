@@ -31,7 +31,7 @@
 1. 五份文档（downloads-flow / downloads-ui / admin-dashboard / cross-project-contracts /
    api-contracts）内部与相互之间零矛盾；`downloads-flow.md` 为探索 + 下载唯一事实源。
 2. `cross-project-contracts.md` 的 8901 契约与 `api-contracts.md` §③ 的语义描述与
-   QED-Tracker `docs/architecture/api.md`（2026-09-11）一致，明确标注 8900 路由集的
+   QED-Tracker `docs/architecture/api-contracts.md`（2026-09-11）一致，明确标注 8900 路由集的
    待对齐项。
 3. QED-Tracker 请求清单（REQ-076/077/078）与根仓库代码跟进清单登记入 todo。
 4. `pytest tests/contract -q` 全绿（含端点清单、计划治理、设计元数据、Markdown 链接守护）。
@@ -49,7 +49,7 @@
 
 - 用户裁决已确认：课程 5 态、书籍 UI 5 档、失败态纳入、`explore_pending.kind` 归一到
   QED-Tracker 形态、`active_session` 统一、PATCH /courses 走 QED-Tracker 支持（D1~D4）。
-- 事实源：QED-Tracker `docs/architecture/api.md`、`database-shared-tables.md`、
+- 事实源：QED-Tracker `docs/architecture/api-contracts.md`、`database-shared-tables.md`、
   `database-private-tables.md`、`docs/design/{exploration-pipeline,download-pipeline,knowledge-import}.md`。
 
 ## 工作项
@@ -97,7 +97,7 @@
 | 请求 | 内容 | 目标文档 |
 | --- | --- | --- |
 | REQ-076 | 课程探索状态机 6 态 → **5 态**（删除课程「已生成」，仅领域保留）；`explore_pending.kind` 归一为 `review_results` / `name_confirmation` / `error` | `database-shared-tables.md`、`exploration-pipeline.md` |
-| REQ-077 | `PATCH /courses/{course_id}` 支持 `exploration_stage` 字段（8900 课程阶段流转改经该端点，取消直写依赖） | `architecture/api.md` ②组 |
+| REQ-077 | `PATCH /courses/{course_id}` 支持 `exploration_stage` 字段（8900 课程阶段流转改经该端点，取消直写依赖） | `architecture/api-contracts.md` ②组 |
 | REQ-078 | 确认探索产物 JSON（`domains.json`/`courses.json`/`tutorials.json`）写入 `raw/` 的 dataset 例外口径，供根仓库 `dataset-conventions.md` 同步 | `exploration-pipeline.md`、`knowledge-import.md` |
 
 ## 附：根仓库代码跟进清单（不在本轮）

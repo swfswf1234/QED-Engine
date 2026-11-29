@@ -1,10 +1,10 @@
 # 文档治理规范
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-28
 确认状态：已确认
-治理对象：文档分类与事实边界、设计文档结构契约、goals 服务目标文档分类、确认状态、文档生命周期、任务与文档绑定、写作命名索引元数据、归档与删除
-依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`../history/adr/v0.1/0010-documentation-versioning.md`、`../history/adr/v0.1/0011-pending-design-location.md`
+治理对象：文档分类与事实边界、architecture 结果文档契约、设计文档结构契约、goals 服务目标文档分类、确认状态、文档生命周期、任务与文档绑定、写作命名索引元数据、归档与删除
+依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`../history/adr/v0.1/0010-documentation-versioning.md`、`../history/adr/v0.1/0011-pending-design-location.md`、`../adr/0034-goals-document-structure-contract.md`、`../adr/0041-task-ledger-and-service-goals-fact-boundary.md`、`../adr/0042-architecture-result-document-contract.md`
 关联测试：`tests/contract/test_document_structure.py`、`tests/contract/test_markdown_links.py`、`tests/contract/test_standard_governance.py`
 
 ## 目的与边界
@@ -17,7 +17,7 @@
 归档总纲）。各文档类型的**专项机制**由专项标准承接：计划状态机与关闭判定→
 [任务生命周期](task-lifecycle.md)（已确认），ADR 准入/编号/状态/取代→[ADR 治理规范](adr-governance.md)（已确认），
 测试分层与门禁→[测试架构与门禁](testing.md)（已确认），服务目标稿五层结构与任务同步→
-[goals 文档结构契约](goals-document-contract.md)（暂定）；本文档不复制其正文。
+[goals 文档结构契约](../design/goals-document-contract.md)（已确认）；本文档不复制其正文。
 
 具体任务状态查 [任务台账](../trackers/todo.md)，长期决策查 [ADR 索引](../adr/index.md)，
 项目管理办法总入口见[规范索引](index.md)。指南只维护可重复操作；新文档遵守对应 standard，
@@ -35,14 +35,14 @@
 | 根 `README.md` | 面向用户和新开发者的项目定位、三项目总览、四服务、快速启动入口（用户手册）。 |
 | 根 `AGENTS.md` | Agent 执行总纲：仓库结构、服务边界、协作流程摘要、**变更分级与边界**（AI 开发守则，ADR 0012）与文档入口。指引与边界入口，不保存流程细则与契约正文（细则见 `guides/development.md`）。 |
 | `docs/index.md` 与各目录 `index.md` | 只导航当前文件，不保存正文事实。 |
-| `architecture/` | **固定架构文档**：①三项目四服务总体架构；②架构设计图（项目组件、分层、前端/后端技术栈）；③API 设计文档；④数据库设计文档（只写共享表设计）；⑤code-map（按主流程和测试流程、按模块划分）；⑥前端项目设计（代码架构）；⑦后端项目设计（代码架构）。类目确定如现状，新增类目必须经 todo + plans/ 文档阐明原因和修改影响。 |
+| `architecture/` | **架构结果文档**：三项目分别保存总体／服务架构、API 契约、数据库设计与 code-map；只描述当前稳定的系统结构、接口与数据契约，不保存任务过程、决策沿革或运行现状。文件集合与结果元数据见下方专节。 |
 | `design/` | **固定设计文档**，按模块划分：知识探索、课程学习、课后练习、控制台、仪表盘、文档下载管理（进行中）、文档解析管理等。**只有 plans/ 下评审确认完毕才晋升**为 design/ 文档；此前只在 plans/ 列计划与讨论。变更分级（大改 vs 小修/bug）见下方「变更分级」节。 |
-| `standards/` | **项目管理办法**（工程治理规则唯一事实源）：当前过渡态 8 份标准中 7 份已确认；[goals 文档结构契约](goals-document-contract.md)暂定，ADR 0034 正式转正后迁入 `design/`，最终形成 7 份＋index。本地环境事实归 `guides/`，代码追溯规则归代码规范。 |
+| `standards/` | **项目管理办法**（工程治理规则唯一事实源）：当前为 7 份已确认标准＋index。本地环境事实归 `guides/`，代码追溯规则归代码规范；goals 结构契约归 `design/`。 |
 | `adr/` | 长期决策登记，当前按 [ADR 治理规范](adr-governance.md)（已确认）约束。 |
 | `guides/` | 人类可读的**操作文档**与**开发文档**（介绍项目怎么开发、怎么运维），可包含架构信息；为人类设计，由人类判断何时整理，agent 开发时不主动涉及。例外（ADR 0012）：`development.md` 的「开发流程」节由人类授权承载 agent 开发流程细则。 |
-| `goals/` | **服务目标文档**：按 8900/8901/8902/8903 表达服务边界、服务目标、基线目标、待开发功能与非目标；结构契约见 [goals 文档结构契约](goals-document-contract.md)，任务事实仍由 plans/todo 承载。 |
+| `goals/` | **服务目标文档**：按 8900/8901/8902/8903 表达服务边界、服务目标、基线目标、待开发功能与非目标；结构契约见 [goals 文档结构契约](../design/goals-document-contract.md)，任务事实仍由 plans/todo 承载。 |
 | `plans/` | **临时计划**：进行中任务的讨论与计划，todo 任务结束即归档。**规范文档**：整理完成后晋升、替代或合并进 `architecture/`、`standards/`、`design/` 固定文档。例外：长期滚动文档（[AI Agent 知识收件箱](../plans/ai-agent-knowledge-inbox.md)、[设计类小修与 bug 修复台账](../plans/design-bugfix-log.md)）常驻本目录，豁免清单由 `test_plan_governance.py::STANDING_DOCS` 守护。 |
-| `trackers/` | 任务台账（todo，按四个主要轮、普通任务轮与长期任务组织）、实时状态快照（project-status，主任务完成或长期任务重大变化时记录）、无执行状态的能力路线图（roadmap）、关闭台账（completed）。 |
+| `trackers/` | 任务执行事实（todo）、总体阶段入口（project-status）、关闭结果与证据（completed）与纯导航（index）；服务能力和长期方向归 goals。 |
 | `history/` | 选择性保留的长期审计证据、旧基线文档和 Git 锚点。 |
 
 一个事实只设一个维护位置，其他文档使用链接。标准不得复制操作命令、设计契约或 ADR 决策理由。
@@ -67,8 +67,27 @@
 **事实源唯一铁律**：design 文档可陈述**消费语义**（哪个动作调哪个端点、超时/轮询节奏、
 状态判据），但**不得复制维护端点表、DDL 或字段级契约**。契约形状事实源唯一：根侧
 surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`，子项目侧归
-其仓库文档（如 Axiom-Flow `api.md` / `database-design.md` 与 Alembic），design 文档一律
+其仓库文档（如 Axiom-Flow `api-contracts.md` / `database-design.md` 与 Alembic），design 文档一律
 指针代替复制。新文档自起笔适用；存量六篇已按本契约梳理（2026-09-23 ARCH-029 轮）。
+
+### architecture 结果文档契约
+
+`architecture/` 是当前系统结构的稳定结果，不是实施台账。正文回答「系统如何组成、接口是什么、
+数据如何组织、代码落在哪里」；任务进度、运行读数、评审过程和决策理由分别归 trackers、运行监控、
+plans 与 ADR。
+
+| ID | 守则 | 理由 | 落点与守护 |
+| --- | --- | --- | --- |
+| AR-01 | 三项目文件集合固定：QED-Engine 为 `index.md`、`four-service-architecture.md`、`frontend-architecture.md`、`backend-architecture.md`、`api-contracts.md`、`database-design.md`、`code-map.md`；QED-Tracker 与 Axiom-Flow 各为 `index.md`、`overview.md`、`api-contracts.md`、`database-design.md`、`code-map.md` | 目录边界稳定后才能谈事实稳定 | 三项目 `docs/architecture/`；`test_architecture_documents.py` |
+| AR-02 | `index.md` 只导航当前结果文档并说明各文档回答的唯一问题，不列实现状态、确认状态、过程编号或运行证据 | 索引变化不应制造第二份事实 | 三项目 architecture 索引；`test_document_structure.py` |
+| AR-03 | 正文元数据只声明 `设计状态` 与 `关联文档`；设计状态取 `Draft`、`Proposed`、`Accepted`、`Rejected`、`Superseded`、`Historical` | 实现与评审过程不属于架构结果 | 三项目 architecture 正文；`test_architecture_documents.py`、`test_code_document_mapping.py` |
+| AR-04 | `关联文档` 只指向本项目 `architecture/`、`design/`、`standards/`、`goals/` 下的稳定文档；不得关联代码、测试、ADR、plans、trackers 或 history | 稳定结果只依赖稳定结果 | 三项目 architecture 正文；`test_architecture_documents.py` |
+| AR-05 | 正文与索引不得出现 `REQ-*`、`QED-<数字>`、`PLAN-*`、`DEFECT-*`、`ARCH-*`、`BUGFIX-*`、`OPS-*`、`FEAT-*`、`ADR <数字>` 等过程性编号；`QED-Engine`、`QED-Tracker`、端口、表名和端点路径不属于过程编号 | 过程追溯不能侵入结果正文 | 三项目 architecture；`test_architecture_documents.py` |
+| AR-06 | API 正文只写当前端点契约；端点总表、声明总数、分类计数与源码路由必须一致，写接口的真实性核验不得破坏运行数据 | 端点清单必须可定位、可复算 | `api-contracts.md`；`test_api_endpoint_inventory.py` |
+| AR-07 | 数据库正文只写表、键、约束与交互契约；迁移进度、补列窗口、实例读数和历史表名归 plans／运行证据 | 设计正本不能退化为运维快照 | `database-design.md`；数据库契约测试 |
+
+新增、重命名或删除 architecture 文件属于大修改，先登记 todo 与 plans 改造计划；文件移动与删除仍须
+逐次取得用户确认。规则变更先立 ADR，稳定后由本标准与机械守护承接，ADR 按治理规则归档。
 
 ### 变更分级（AI 开发守则，ADR 0012）
 
@@ -87,13 +106,14 @@ surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`�
 
 ### 确认状态
 
-- 所有受治理文档（`architecture/`、`design/`、`standards/` 正文文档）声明 `确认状态：暂定 | 已确认`。
+- 受治理的 `design/`、`standards/` 正文文档声明 `确认状态：暂定 | 已确认`；`architecture/` 结果正文不使用确认状态。
 - **已确认**：经评审通过的事实源，agent 与项目开发优先读取；**暂定**：可读可执行、待评审，
   地位低于已确认文档。
-- 当前过渡态：8 份标准中 7 份已确认，`standards/goals-document-contract.md` 暂定；本地环境事实已迁至
-  `guides/local-dev.md`，代码追溯规则由 `standards/code-standards.md` 承接。ADR 0034 正式转正后，
-  goals 契约迁入 `design/`，standards 最终为 7 份＋index。`architecture/`、`design/` 文档各自声明确认状态。
-- 转正评审：设计按模块确认后晋升 design/ 并标已确认；标准按各自评审轮确认后转正。
+- 当前 `standards/` 为 7 份已确认标准＋index；goals 结构契约已于 2026-11-28 随 ADR 0034 转正迁入
+  `design/goals-document-contract.md`。本地环境事实归 `guides/local-dev.md`，代码追溯规则由
+  `standards/code-standards.md` 承接。`design/` 文档各自声明确认状态。
+- 转正评审：设计按模块确认后晋升 design/ 并标已确认；标准按各自评审轮确认后转正。architecture
+  通过设计状态表达方案的采纳、取代或历史命运，不参与确认状态流转。
 
 - **冲突优先级**：同一事实的多份文档内容冲突时，按优先级取舍：已确认 > 暂定；`architecture/` >
   `design/` > `plans/`；同类文档以最后更新时间较新者为准（但不得以此绕过评审流程）。冲突无法
@@ -107,8 +127,9 @@ surface 归 `architecture/api-contracts.md` / `architecture/database-design.md`�
   2. 该文档关联的主任务、子任务或缺陷修复（todo）达成且门禁通过；
   3. 该文档已通过相关契约测试（architecture/ 和 design/ 的元数据测试 + 链接测试）且无 pending
      评审标注。
-  转正操作：将 `确认状态：暂定` 改为 `确认状态：已确认`，更新 `最后更新` 日期。转正后若发现
-  严重事实错误，可由用户发起回退（改回暂定并标注原因）。
+  转正操作：`design/`、`standards/` 正文将 `确认状态：暂定` 改为 `确认状态：已确认`，并更新
+  `最后更新` 日期；architecture 不执行该操作。转正后若发现严重事实错误，可由用户发起回退
+  （改回暂定并标注原因）。
 
 ### 版本与固定文档
 
@@ -148,8 +169,7 @@ flowchart LR
   设计/契约晋升为 `design/` 或 `architecture/` 固定文档，或操作结果同步 `guides/` 与 `trackers/`。
 - todo 完成时**同时清理 todo 任务与对应 plans/ 文档**（临时计划归档至 `history/plans/` 或删除）；
   规范文档整理完成后晋升/替代/合并进固定文档，计划壳随之归档或删除。
-- 主任务完成或长期任务重大变化在 `trackers/project-status.md` 记录；能力路线图只保留无执行状态的
-  方向，不因历史轮次结束而自动归档，具体任务状态仍只查 `todo.md`。
+- 主任务完成或长期任务重大变化时，先按任务生命周期收口 todo/completed 并回填 plans；project-status 只在总体开发阶段变化时更新。服务能力方向与目标基线归 goals，不另设能力路线图。
 
 #### plan 晋升流程
 
@@ -195,19 +215,21 @@ plan 状态机到达 `Completed` 且 `关闭结果：Achieved`，且该 plan 包
 
 ### 元数据
 
-- 架构和设计声明设计状态、实现状态、最后更新、关联代码、关联测试和关联 ADR，并声明**确认状态**。
+- architecture 正文只声明 `设计状态` 与 `关联文档`；索引只导航，字段按 AR-02 执行。
+- design 正文声明设计状态、实现状态、最后更新、关联代码、关联测试、关联 ADR 与确认状态。
 - 标准声明状态、最后更新、治理对象、依据、关联测试和**确认状态**，并使用统一公共章节。
 - 计划、ADR 的字段和值分别由任务生命周期和 ADR 治理规定。
 - 指南、索引和 tracker 至少声明 `状态` 与 `最后更新`。
-- 架构/设计的设计状态只允许 `Draft`、`Proposed`、`Accepted`、`Rejected`、`Superseded`、
-  `Historical`；实现状态只允许 `Not Started`、`In Progress`、`Implemented`、`Verified`、
-  `Blocked`、`Completed`；确认状态只允许 `暂定`、`已确认`。
+- 设计状态只允许 `Draft`、`Proposed`、`Accepted`、`Rejected`、`Superseded`、`Historical`；
+  design 实现状态只允许 `Not Started`、`In Progress`、`Implemented`、`Verified`、`Blocked`、
+  `Completed`；design／standards 确认状态只允许 `暂定`、`已确认`。
 
 `Implemented` 表示实现和本地定向门禁完成；`Verified` 还要求适用全量与远端门禁通过；`Blocked`
-必须声明证据、恢复条件和责任位置。
+必须声明证据、恢复条件和责任位置。该实现状态语义只适用于 design，不适用于 architecture。
 
-**设计状态与确认状态的关系**：两者是正交的两个维度——设计状态描述设计方案本身的成熟度与
-命运（是否被采纳、是否被取代），确认状态描述文档作为事实源的权威性（agent 应优先遵循哪份）。
+**设计状态与确认状态的关系**：在 design／standards 范围内，两者是正交的两个维度——设计状态
+描述设计方案本身的成熟度与命运（是否被采纳、是否被取代），确认状态描述文档作为事实源的权威性
+（agent 应优先遵循哪份）。architecture 只使用设计状态表达结果成熟度。
 
 | 设计状态 | 确认状态 | 含义 |
 | --- | --- | --- |

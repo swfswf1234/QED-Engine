@@ -27,7 +27,7 @@
    `POST /books` 按目标契约描述；§③.9 书籍组收敛为已完成。
 6. 门禁：后端 `pytest tests -q` + `ruff`、前端 `vitest` + `tsc` + `build`、契约 `tests/contract` 全绿。
 
-## 目标契约（事实源：QED-Tracker `docs/architecture/api.md` 书籍节）
+## 目标契约（事实源：QED-Tracker `docs/architecture/api-contracts.md` 书籍节）
 
 | 端点 | 8900 目标行为 |
 | --- | --- |

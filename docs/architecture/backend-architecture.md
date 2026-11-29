@@ -1,12 +1,7 @@
 # QED-Engine 后端架构（8900）
 
 设计状态：Accepted
-实现状态：Implemented
-最后更新：2026-11-27
-确认状态：暂定
-关联代码：backend/qed_engine/ 全部受管模块、`scripts/qed_engine_service.py`、`web-ui/`（唯一浏览器消费方）；逐文件 DesignRef 见 [code-map.md](code-map.md)
-关联测试：`tests/test_api.py`、`tests/test_config.py`、`tests/test_tracker_client.py`、`tests/test_log_viewer.py`、`tests/test_monitor.py`、`tests/test_self_restart.py`、`tests/test_llm_gateway.py`、`tests/test_llm_clients.py`、`tests/test_llm_call_log.py`、`tests/test_llm_endpoints.py`、`tests/test_learn.py`、`tests/test_learn_practice.py`、`tests/test_learn_knowledge.py`、`tests/test_explore_sessions.py`、`tests/test_retrieval.py`、`tests/contract/test_architecture_documents.py`
-关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口）、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)（服务托管）、[ADR 0008](../history/adr/v0.1/0008-frontend-react-refactor.md)（前端独立演进）、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析与模型边界）、[ADR 0026](../adr/0026-v1-root-table-family-freeze.md)（根私有表族）、[ADR 0030](../adr/0030-kp-book-and-course-planes.md)（知识点双平面）、[ADR 0033](../adr/0033-management-components-model-spend-and-rag-boundary.md)（组件与 RAG 边界）、[ADR 0035](../adr/0035-unified-sixteen-table-database-design.md)（数据库总设计）
+关联文档：[四服务总体架构](four-service-architecture.md)、[API 契约](api-contracts.md)、[数据库设计](database-design.md)、[代码映射](code-map.md)、[跨项目契约](../design/cross-project-contracts.md)、[服务托管设计](../design/service-hosting.md)
 
 ## 定位与边界
 
@@ -24,7 +19,7 @@ Axiom-Flow 仍各自拥有代码、服务、git 仓库、专用表族实施与�
 
 浏览器不得直连 8901、8902 或 MySQL；8900 对 `qt_*`、`af_*` 一律通过 HTTP 访问，不直连表。
 完整解析管线归 Axiom-Flow，模型运行时与生命周期归 8900。8901/8902 离线时，8900 的配置、
-监控及已落地本地数据能力按各自降级规则继续可用。
+监控及本地数据能力按各自降级规则继续可用。
 
 ## 运行时结构
 
@@ -53,7 +48,7 @@ AxiomClient 在应用工厂创建；探索会话管理器随应用建立；学�
 
 ### 三域组织
 
-| 域 | 路由与依赖 | 当前职责 |
+| 域 | 路由与依赖 | 职责 |
 | --- | --- | --- |
 | 控制域 | `api/control.py`；`services/` 与 `services/llm/` | 配置与密钥布尔状态、数据库快照与即时探测、服务托管、日志/GPU/模型监控、自身重启、LLM 网关与调用记录 |
 | 数据域·QED-Tracker | `api/tracker.py` → `clients/tracker_client.py` → 8901 | 目录、领域/课程、教程、书籍、任务、论文与领域探索状态适配 |
@@ -68,7 +63,7 @@ AxiomClient 在应用工厂创建；探索会话管理器随应用建立；学�
 脚本启停，状态由 socket 预检与 health 请求判定；8900 自身不经 `/services` 启停，只提供
 `/self-restart`。配置单元拒绝经服务托管执行启停。日志从实际生命周期产物定位，不按服务名猜测。
 
-MySQL 已纳入组件管理面，当前实现为连接配置、启动快照、即时连通性测试与服务状态展示，
+MySQL 组件管理面包括连接配置、启动快照、即时连通性测试与服务状态展示，
 不包含 MySQL 进程启停托管。模型槽位由 8900 执行单活仲裁、健康探测、受控恢复与诊断。
 
 ## 程序设计架构
@@ -93,8 +88,7 @@ MySQL 已纳入组件管理面，当前实现为连接配置、启动快照、�
 
 `registry` 解析模型身份及 API/本地渠道，`gateway` 统一文字、视觉与向量调用。本地调用先经
 模型管理器确认资源可用，监督器负责防抖、健康状态与受控恢复；成功和失败调用均写入审计表。
-当前已实现 embedding 调用，但没有向量数据库、索引、召回或 RAG 编排；这些属于后续能力，
-不得作为现有运行时依赖。
+向量数据库、索引、召回与 RAG 编排不属于 8900 API 的运行时依赖。
 
 ### 数据适配与错误边界
 
@@ -124,7 +118,7 @@ Tracker/Axiom 路由经各自客户端消费上游语义 API，上游客户端�
 | --- | --- | --- | --- |
 | 共享 `qed_domain`、`qed_course` | QED-Tracker 与获准的领域探索流程 | 三项目共享；Tracker ORM 建表，根总设计管形状 | 优先 HTTP 8901；既有共享表降级读写仅限明确白名单 |
 | 共享 `qed_knowledge_point` | 8900 人工登记与 Axiom-Flow HTTP 提升 | 共享主表；根侧维护学习投影与提升 | 根服务直接读写；AF 工作区数据只经 HTTP 拉取 |
-| 共享 `qed_llm_calls` | 8900、8901 的生产调用与 AF 生产经 8900 记账 | 共享审计；根侧维护建表与生产账 | 8900 统一生产写入；8901 local 可直写；AF 本地写器仅隔离测试与历史兼容；8900 提供查询 API |
+| 共享 `qed_llm_calls` | 8900、8901 的生产调用与 AF 生产经 8900 记账 | 共享审计；根侧维护建表与生产账 | 8900 统一生产写入；8901 local 可直写；AF 本地写器仅用于显式隔离测试；8900 提供查询 API |
 | 根私有 `qe_*` | 8900 学习与练习服务 | QED-Engine 私有；根侧建表与迁移 | 8900 直接访问；子项目与浏览器不直连 |
 | QED-Tracker 私有 `qt_*` | QED-Tracker | QED-Tracker 私有；Tracker ORM 与 schema 实施 | **仅 HTTP 8901，不直连** |
 | Axiom-Flow 私有 `af_*` | Axiom-Flow | Axiom-Flow 私有；AF 迁移实施 | **仅 HTTP 8902，不直连** |
@@ -132,8 +126,7 @@ Tracker/Axiom 路由经各自客户端消费上游语义 API，上游客户端�
 | `dataset/parsed/` | Axiom-Flow | AF 拥有的解析产物区 | 8900 仅按业务与路径守卫读取；浏览器经 8900 |
 | 根 `.env` 与运行密钥 | 本机部署者 | QED-Engine 运行配置 | 仅后端进程读取，不下发、不版本化 |
 
-向量数据库当前没有已实现的存储、索引或运行时组件；RAG 的接入须另行设计并确认，不改变
-现有表族与访问边界。
+向量数据库与 RAG 不属于 8900 数据访问边界；任何接入不得改变现有表族、HTTP 边界与密钥约束。
 
 ## 验证与维护
 

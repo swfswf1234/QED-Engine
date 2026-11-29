@@ -12,7 +12,7 @@
 [ADR 0026](../../../adr/0026-v1-root-table-family-freeze.md)（共享主表只存已确认知识点，故章与点的结构态不得在 `qed_*` 侧另存一份）
 关联设计：[REQ-138 壳](2026-10-23-admin-render-and-kp-review-workspace.md)（梳理四步的核查正文、缺口清单与 Q3／Q4 裁决来源，本壳不重复现象判据）、
 [REQ-139 壳](2026-10-23-kp-review-af-request.md)（对方面 N1~N3 与 C7 的请求正文与核对读数）、
-Axiom-Flow [api.md](../../../../Axiom-Flow/docs/architecture/api.md) ④（七条 `kp` 端点的参数与响应形状＝透传的正本）、
+Axiom-Flow [api.md](../../../../Axiom-Flow/docs/architecture/api-contracts.md) ④（七条 `kp` 端点的参数与响应形状＝透传的正本）、
 Axiom-Flow [knowledge-analysis.md](../../../../Axiom-Flow/docs/design/knowledge-analysis.md)（`KA-8`／`KA-11`／`KA-14`／`KA-17`／`KA-19` 的写域与确认语义）、
 [REQ-116 壳](2026-10-15-doc-analysis-processing.md)（四职责定名在册正本）、
 本仓库 [api-contracts.md](../../../architecture/api-contracts.md) §⑥、[code-map.md](../../../architecture/code-map.md)、

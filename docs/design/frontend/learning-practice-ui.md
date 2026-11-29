@@ -2,12 +2,15 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-24
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：`web-ui/src/pages/Practice.tsx`、`web-ui/src/App.tsx`、`web-ui/src/pages/Home.tsx`、
-`web-ui/src/api/learn.ts`、`web-ui/src/theme.ts`、`web-ui/src/help/sections.ts`、
-`backend/qed_engine/api/learn.py`（选题计划与单题解答两枚只读面）、
-`backend/qed_engine/services/learn/practice.py`（`build_practice_plan` 门与档序）
+`web-ui/src/api/learn.ts`、`web-ui/src/theme.ts`、`web-ui/src/help/sections.ts`
+（**不认领后端模块**：选题计划与单题解答两枚只读面的 8900 实现实为
+`backend/qed_engine/api/learn.py`、`build_practice_plan` 门与档序实为
+`backend/qed_engine/services/learn/practice.py`，二者设计归属分别是
+[api-contracts.md](../../architecture/api-contracts.md) §⑥ 与 [database-design.md](../../architecture/database-design.md)；
+本档只陈述消费语义）
 （下线不下架的旧四区实现仍在册：`web-ui/src/components/practice/` 五件组件、
 `web-ui/src/stores/practice.ts`、`web-ui/src/exerciseParse.ts`——核心屏不再挂载它们，形态见 §9）
 （8900 练习域端点形状与表结构**不认领**：事实源正本在

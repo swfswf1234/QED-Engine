@@ -1,7 +1,7 @@
 # 设计文档索引
 
 状态：Current
-最后更新：2026-11-06
+最后更新：2026-11-29
 
 本目录保存**相对确定的设计文档**，按职责分组：项目配置 / 模型管理 / 项目协同 /
 **前端设计（`frontend/` 子目录）** / 后端全链路。每份职责边界单一，后续 plans/ 计划
@@ -73,7 +73,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | 文档 | 设计状态 | 实现状态 | 内容 |
 | --- | --- | --- | --- |
 | [knowledge-point-exploration-ui.md](frontend/knowledge-point-exploration-ui.md) | Accepted | In Progress | 学习中心·知识探索单面 UI（`#/knowledge` 同页两视图：领域星图「层＝行 × 轨迹＝列」森林 ＋ 课程层章节虚框与框内条目层级星图，含 `starMapLayout.ts`／`kpTreeLayout.ts` 布局几何唯一正本、悬停与降级矩阵、零跨界出口与零写面硬边界；课程层结构正本＝共享主表的**课程级一套骨架**，书在本面完全透明，REQ-145 口径改道段尚未落码。**已确认**（2026-11-03 随知识探索收尾转正） |
-| [learning-practice-ui.md](frontend/learning-practice-ui.md) | Accepted | In Progress | 学习中心·课后练习独立面 UI（`#/practice`：领域选择＋服务端按学习进度选题＋一屏一题（`上一题`／`查看解答`／`下一题` 置底）＋`查看解答` 单题按需读；**状态只有正常与系统异常两类**——筛选全在后端，读取失败直报异常；含 `exerciseParse.ts` 抽取规格唯一正本与降级矩阵，旧四区形态后置。**已确认**，2026-11-22 按原型图定稿） |
+| [learning-practice-ui.md](frontend/learning-practice-ui.md) | Accepted | In Progress | 学习中心·课后练习独立面 UI（`#/practice`：领域选择＋服务端按学习进度选题＋一屏一题（`上一题`／`查看解答`／`下一题` 置底）＋`查看解答` 单题按需读；**状态分为在途／正常／系统异常三类**——筛选全在后端，读取失败直报异常；含 `exerciseParse.ts` 抽取规格唯一正本与降级矩阵，旧四区形态后置。**已确认**，2026-11-22 按原型图定稿） |
 | [learning-course-ui.md](frontend/learning-course-ui.md) | Accepted | In Progress | 学习中心·课程学习两屏 UI（`#/learn` 书架清单 ＋ `#/learn/c/:learnCourseId?book=` 单屏工作台：阅读单位＝「章 ＋ 知识点」两级、目录只出梳理成品的纯净层、左栏零处理进度说明、中栏跨页正文流与两档左缘且零指导语、右栏**批注至多四段**（章总结／章学习导读／知识点总结／记录，缺位整段不渲染）、推进三枚居中置底、序列按书切且换书回书架、文案禁现矩阵与降级矩阵。**暂定**，待人工评审转正） |
 
 三面（知识探索／课程学习／课后练习）已全部晋升 `frontend/`；「三面同批晋升」的 2026-10-11 拆分裁决
@@ -87,7 +87,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | [admin-console.md](frontend/admin-console.md) | Accepted | In Progress | 管理后台·控制台与模型调用记录页 UI（`#/admin` 三区结构：服务管理/基础设施/资源监控 + `#/admin/llm-calls` 检索与审核） |
 | [admin-dashboard.md](frontend/admin-dashboard.md) | Accepted | In Progress | 管理后台·仪表盘只读看板 UI（`#/admin/dashboard`：服务在线 + 文档下载进度双饼图 + 解析进度，统计四态 = holding×status 派生） |
 | [downloads-ui.md](frontend/downloads-ui.md) | Accepted | In Progress | 文档下载管理·UI 设计（`#/admin/downloads`：左树领域→课程→教程→论文节点、右侧四层展示 + 领域论文栏、流程筛选与排序、论文探索弹窗五段与检索口径、三层状态口径声明、异常与降级的用户可见表现） |
-| [parsing-ui.md](frontend/parsing-ui.md) | Accepted | Implemented | 文档解析管理·UI 设计（`#/admin/parsing`：单屏左书目树（纯选择）+ 右对照区，原页 bbox 双向联动 + 块编辑：判定/备注/文字/范围；资源告警弹窗；后端全链路见 [parsing-flow.md](parsing-flow.md)） |
+| [parsing-ui.md](frontend/parsing-ui.md) | Accepted | In Progress | 文档解析管理·UI 设计（`#/admin/parsing`：单屏左书目树（纯选择）+ 右对照区，原页 bbox 双向联动 + 块编辑：判定/备注/文字/范围；资源告警弹窗；后端全链路见 [parsing-flow.md](parsing-flow.md)） |
 | [kp-review-ui.md](frontend/kp-review-ui.md) | Accepted | In Progress | 知识点梳理·UI 设计（`#/admin/kp-review`：解析完成门、选书行书级四态只上色（无色／金 `#faad14`／浅绿 `#73d13d`／深绿 `#52c41a`）、AF 派生 `stage` 完成判据与在飞优先、整页三行头部＋三栏弹性撑满与折叠、目录/内容批次与逐行确认流程、禁词与降级矩阵。**暂定**，待人工评审转正） |
 
 ## 后端全链路（`design/` 顶层·过程与状态机）
@@ -95,7 +95,13 @@ REQ-104/110/113/114 四行合一份晋升为
 | 文档 | 设计状态 | 实现状态 | 内容 |
 | --- | --- | --- | --- |
 | [downloads-flow.md](downloads-flow.md) | Accepted | Implemented | 文档下载管理·后台全链路：领域 6 态 / 课程 5 态状态机、8900 五态门面 6 端点、终态写点矩阵、课程收集五阶段规则（原 course-acquisition-flow 并入）、8901 对齐缺口 |
-| [parsing-flow.md](parsing-flow.md) | Accepted | Implemented | 文档解析管理·后端全链路（8900/8902/模型服务三方职责边界 + 全链路数据流（窗口分块/续跑/空白页/版本激活）、统一 blocks schema、产物布局、引擎适配、状态与降级；af_* 列级结构以根数据库总设计为正本、8902 端点契约以 Axiom-Flow 为准，本档 §2 指针表登记去处） |
+| [parsing-flow.md](parsing-flow.md) | Accepted | In Progress | 文档解析管理·后端全链路（8900/8902/模型服务三方职责边界 + 全链路数据流（窗口分块/续跑/空白页/版本激活）、统一 blocks schema、产物布局、引擎适配、状态与降级；af_* 列级结构以根数据库总设计为正本、8902 端点契约以 Axiom-Flow 为准，本档 §2 指针表登记去处） |
+
+## 服务目标
+
+| 文档 | 设计状态 | 实现状态 | 内容 |
+| --- | --- | --- | --- |
+| [goals-document-contract.md](goals-document-contract.md) | Accepted | Implemented | 四服务目标稿的五层结构、基线双子层、完成导向目标基线、待开发缺口与 todo 大任务同步契约 |
 
 ## 治理说明
 

@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-09-26
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：8902 侧 `Axiom-Flow/src/axiom_flow/orchestrator/pipeline.py`、`Axiom-Flow/src/axiom_flow/engines/mineru.py`、`Axiom-Flow/src/axiom_flow/normalize/blocks.py`、`Axiom-Flow/src/axiom_flow/ingest/artifacts.py`；8900 侧适配层（api/axiom.py、clients/axiom_client.py）的模块映射与 DesignRef 登记在 [code-map.md](../architecture/code-map.md)，面向前端的端点契约事实源为 [api-contracts.md](../architecture/api-contracts.md) §④
 关联测试：`tests/test_api.py`、`tests/contract/test_design_documents.py`（本文件入 CURRENT_DOCUMENTS）
@@ -35,7 +35,7 @@
 | --- | --- |
 | 8900 面向前端的端点表（路径与请求/响应形状） | [api-contracts.md](../architecture/api-contracts.md) §④（含 8900 自有端点与错误映射） |
 | `af_*` 四表结构（DDL/列/索引） | 根侧 [database-design.md](../architecture/database-design.md) 为唯一列级正本；Axiom-Flow 数据库文档与 Alembic 迁移只承载建表面、迁移机制与实现镜像 |
-| 8902 原生 API 契约（全量端点与形状） | Axiom-Flow `docs/architecture/api.md` 与其契约测试 |
+| 8902 原生 API 契约（全量端点与形状） | Axiom-Flow `docs/architecture/api-contracts.md` 与其契约测试 |
 | `parsed/` 目录布局与产物版本划分约定正文 | [dataset-conventions.md](dataset-conventions.md) |
 | 模型启停/探针/槽位/水位与运维约束 | [local-model-management.md](local-model-management.md) |
 | 前端交互、组件与状态模型 | [parsing-ui.md](frontend/parsing-ui.md) |
@@ -170,7 +170,7 @@ sequenceDiagram
 
 - 数据域适配：8900 透传 8902 的解析链路端点（书目 CRUD/同步/ingest、解析任务提交与
   查询、页数据与编辑读写）；8902 端点全量清单与形状以 Axiom-Flow
-  `docs/architecture/api.md` 为事实源，8900 面向前端的完整端点表（含 `GET /parsing/tree`
+  `docs/architecture/api-contracts.md` 为事实源，8900 面向前端的完整端点表（含 `GET /parsing/tree`
   聚合与 `GET /books/{id}/file` 源 PDF 本地端点两个 8900 自有端点）以
   [api-contracts.md](../architecture/api-contracts.md) §④ 为事实源，本文档不重复维护；
   消费面语义要点：页未解析读取返回 404（非错误）、任务受理后异步推进靠轮询；

@@ -2,11 +2,12 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-18
+最后更新：2026-11-29
 确认状态：暂定
 关联代码：`web-ui/src/pages/KpReview.tsx`、`web-ui/src/stores/kpReview.ts`、
-`web-ui/src/api/kp.ts`、`web-ui/src/stores/dashboard.ts`、
-`backend/qed_engine/api/axiom.py`（8900 梳理透传面；工作区回包按第 5 节派生 `stage`）
+`web-ui/src/api/kp.ts`、`web-ui/src/stores/dashboard.ts`
+（**不认领后端模块**：本档消费的 8900 梳理透传面实为 `backend/qed_engine/api/axiom.py`，其设计归属与
+端点形状事实源是 [api-contracts.md](../../architecture/api-contracts.md) §④；本档只在第 5 节消费其派生的 `stage`）
 关联测试：`web-ui/src/pages/KpReview.test.tsx`、`web-ui/src/stores/kpReview.test.ts`、
 `web-ui/src/api/kp.test.ts`、`tests/contract/test_design_documents.py`
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
@@ -367,7 +368,7 @@ note）**（`failed` 只说明审核腿没判出来、不是第四种结论；�
   `POST …/exercises/sync/pending?book=`（只处理缺口那批，已入库行零触碰）；两钮完成后都回读四数，
   并如实展示本次报数（新增／更新／未变／各类跳过）。
 - **与 AF 自动同步的分工**：AF 在 `confirm` 成功后会自己回调同一条同步腿（Axiom-Flow
-  `docs/architecture/api.md` 的 confirm 节「确认即同步课后练习」），所以正常路径下审核成功即已在库；
+  `docs/architecture/api-contracts.md` 的 confirm 节「确认即同步课后练习」），所以正常路径下审核成功即已在库；
   本弹窗是**人工查看与补救入口**（自动同步失败、或历史已确认行尚未投影时用）。
   两条路径共用同一个幂等键，重跑不造重影行。
 - **`/learn/*` 白名单例外**：本屏的铁律是「不发 `/learn/*`」，这两枚同步腿是**唯一例外**且仅在这
@@ -485,6 +486,9 @@ Axiom-Flow ARCH-036 在 `af_books` 增加的「梳理结局」真列表达的是
 | --- | --- | --- |
 | 标准本目录 | `GET …/knowledge-points?include_outline=true&book=<standard_book_id>` | 该书书目层（一本自己的章点） |
 | 合并结果 | `GET …/knowledge-points?include_outline=true` | 课程层（合并写回的平面） |
+
+两视图的读源都只出「可见行」：`confirm_state != 'rejected'` 且机器隐藏位 `hidden = 0`——合并梳理的机器
+`delete` 只置 `hidden=1`、不改 `confirm_state`，故该位必须与驳回位一并过滤（`api-contracts.md` §⑥ 同口径）。
 
 **行为**：打开弹窗即读 overview 并在 `ready`（已有章骨架）时读标准本目录；`ready=false` 时图区出
 「本课还没有目录骨架，先完成一本教材的梳理」，不给合并入口。改选标准本＝`PUT …/merge/standard` →

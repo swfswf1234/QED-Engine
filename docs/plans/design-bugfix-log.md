@@ -557,18 +557,6 @@
   **2026-10-17 收尾随步扩两处同因失真**：[project-configuration.md](../design/project-configuration.md) 变量表现状段补「本机联调落点」一条（三库同钉 `qed_test` + 托管不注入 `QED_DB_*` 的缺口指向 DEFECT-015）；[database-design.md](../architecture/database-design.md) 共享表行与「REQ-118 定档结论」两处的「库内落地待放行／生产 `qed` 随发布批次」改为两库已落地零差。
 - **状态**：已修复（2026-10-17）
 
-### BUGFIX-032：共享知识点主表「8900 唯一写者」旧口径与 AF 课程级窄写例外并存
-
-- **发现日期**：2026-11-27（REQ-050 W38 文档治理复核）
-- **设计文档**：`../design/cross-project-contracts.md` §4
-- **问题与根因**：§4 开头已按现行边界写明「AF 仅按显式 `chapter_kp_id` 窄写课程级 outline」，
-  但随后两段历史加列说明仍写「8900 是唯一写者」「8901／8902 对它只读」，与 2026-11-27
-  AF 已接受的窄写例外直接冲突；结构所有权、通用写权与受控窄写例外没有在同一段统一表达。
-- **修复与验证**：将两段历史叙述收敛为当前设计态——根侧持结构所有权与通用读写权，Tracker 只读，
-  AF 仅可更新既有课程级 outline 行的四个字段；追加式且消费方无需改码时通知即可，需对方改码或
-  删改语义时仍走跨项目请求流程。修复后运行设计文档与链接契约测试。
-- **状态**：待修复
-
 ### BUGFIX-032：parsing-flow §9「8902 离线 → 数据域端点返回 503」对 `GET /parsing/tree` 不成立，且掩盖两种同形空态
 
 - **发现日期**：2026-10-17（并库取证：排查 8903 文档解析管理页空数据时逐行核降级口径）
@@ -980,3 +968,62 @@
   （`assets/index-CYLht_e6.js`）。8903 真机 b07：895 题框中裸 `$$` 盒 0、`.katex-display` 2958、
   KaTeX 报错块仅 1（源数据括号不配平，保留原样降级）、控制台零 error。
 - **状态**：已修复（2026-11-18，随 REQ-177 W6 正文渲染轮）
+
+### BUGFIX-056：共享知识点主表「8900 唯一写者」旧口径与 AF 课程级窄写例外并存
+
+- **发现日期**：2026-11-27（REQ-050 W38 文档治理复核）
+- **设计文档**：`../design/cross-project-contracts.md` §4
+- **问题与根因**：§4 开头已按现行边界写明「AF 仅按显式 `chapter_kp_id` 窄写课程级 outline」，
+  但随后两段历史加列说明仍写「8900 是唯一写者」「8901／8902 对它只读」，与 2026-11-27
+  AF 已接受的窄写例外直接冲突；结构所有权、通用写权与受控窄写例外没有在同一段统一表达。
+- **修复与验证**：将两段历史叙述收敛为当前设计态——根侧持结构所有权与通用读写权，Tracker 只读，
+  AF 仅可更新既有课程级 outline 行的四个字段；追加式且消费方无需改码时通知即可，需对方改码或
+  删改语义时仍走跨项目请求流程。验证＝本轮三份相关文档断链 0；W38 治理契约定向
+  `60 passed in 0.77s`。
+- **状态**：已修复（2026-11-27）
+
+### BUGFIX-057：design 族退役口径、索引状态与元数据漂移集中批修（A 组）
+
+- **发现日期**：2026-11-29（design/ADR 全量只读梳理轮）
+- **设计文档**：`../design/dataset-conventions.md`、`../design/cross-project-contracts.md`、
+  `../design/service-hosting.md`、`../design/index.md`、`../design/project-configuration.md`、
+  `../design/downloads-flow.md`、`../design/parsing-flow.md`、
+  `../design/frontend/learning-course-ui.md`、`../design/frontend/knowledge-point-exploration-ui.md`、
+  `../design/frontend/admin-console.md`、`../design/frontend/admin-dashboard.md`、
+  `../design/llm-gateway.md`、`../design/local-model-management.md`、`../design/tech-stack.md`
+- **问题与根因**：六类同根漂移——① 已关闭/退役事项仍以现行口径留在正文（JSON 岛、REQ-163、8902 双进程、
+  `api/service_manager.py` 错路径）；② `design/index.md` 摘要与正文冲突（练习面两类 vs 三类、parsing-ui
+  Implemented vs 文档 In Progress）；③ 7+ 篇头部「最后更新」早于正文自引的最新事实日期；④ 一处路径重复
+  `dataset/<QED_DATA_ROOT>`；⑤ tech-stack 缺 ADR 0033/0035 关联；⑥ 同一事实多处维护（llamacpp 渠道、
+  槽位卡数量）——llamacpp 由用户 2026-11-29 裁决「暂标不可用/待上线」，以 `admin-console` 两卡口径为准。
+  根因＝design 文档多处复制易变状态（正文、摘要、头部日期），`test_design_documents.py` 只校验字段合法性与全集，
+  不校验 index↔正文一致性。
+- **修复与验证**：① dataset-conventions 两处 JSON 岛改「已退役，读路径全切 DB」；cross-project-contracts
+  REQ-163 标题改「已关闭（Not Applicable），目标形状存档」；service-hosting 路径改 `services/service_manager.py`
+  （路由在 `api/control.py`）、删 8902 双进程验收项。② index 练习面改三类状态、parsing-ui 实现状态改
+  `In Progress`。③ 刷新 9 篇头部「最后更新」至正文最新事实日期。④ downloads-flow 路径改 `<QED_DATA_ROOT>/raw/...`。
+  ⑤ tech-stack 关联 ADR 补 0033/0035。⑥ llm-gateway 三槽位卡改两卡（与 admin-console/local-model-management 对齐）；
+  llamacpp 统一标「待上线（注册表已登记引用但用户裁决暂不启用）」，llm-gateway §身份目录表相应标注。
+  验证＝改动面 29 项定向契约（`test_design_documents` / `test_markdown_links` / `test_document_structure` /
+  `test_plan_governance` / `test_standard_governance`）29 passed；全量 `tests/contract` 122 passed／6 failed，
+  6 红均落在未改的 architecture/code-map 面，经 HEAD 基线同批复跑确认既存（基线同两文件 16 passed／7 failed），
+  非本条引入。
+- **状态**：已修复（2026-11-29）
+
+### BUGFIX-058：ADR 历史锚点 `§7.8 Tnn` 悬空与幽灵端点 `GET /learn/search`（冲突 5/6 文档回读）
+
+- **发现日期**：2026-11-29（design/ADR 全量梳理轮冲突 5/6）
+- **设计文档**：`../adr/0025-database-design-master-doc-and-ddl-ownership.md`、
+  `../adr/0026-v1-root-table-family-freeze.md`、`../adr/0027-kp-human-confirm-column.md`、
+  `../adr/0030-kp-book-and-course-planes.md`
+- **问题与根因**：`database-design.md` 的 §7.8「待确认事项追溯表」（T1~T16）已被 ADR 0042 去过程化时删除
+  （章节从 §7.7 直跳 §7.9），其内容按性质沉淀到 §五字段/DDL、§7.2 追加式演进、§7.3 重建档位、§7.6 改名、
+  §7.9 保留期等现行稳定章节；但四份当前有效 ADR 的正文仍以「§7.8 Tnn」作落点/追溯锚（共 13 处），指针悬空。
+  另 ADR 0027 D3 以幽灵端点 `GET /learn/search` 举例读判据，本仓从无该端点，检索面实为 `GET /learn/knowledge-points`。
+  根因＝architecture 按新规去过程化时未回读 ADR 正文的历史锚点（ADR 是历史决策记录，不随架构改版自动更新）。
+- **修复与验证**：按用户「按新规改下即可」裁决——在各 ADR 加统一勘误说明「§7.8 追溯表已按 ADR 0042 删除，
+  现行事实源指向稳定章节」，把决定/关联节的落点指针改指现行章节，历史注记保留但明确标「历史锚点」；
+  ADR 0027 D3 幽灵端点改 `GET /learn/knowledge-points`。不改 ADR 状态、不改决定语义（属明确勘误，
+  依 ADR 治理规范「审查与优化留痕」）。`database-design.md` 侧幽灵端点已在 BUGFIX-057（REQ-200 W3）修掉。
+  验证＝`test_adr_governance` + `test_markdown_links` + `test_document_structure` 全绿，破除锚点后零死链。
+- **状态**：已修复（2026-11-29）

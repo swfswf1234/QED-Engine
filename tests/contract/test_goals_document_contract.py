@@ -1,6 +1,6 @@
 """
 模块职责：验证四份服务目标稿与 goals 索引遵守稳定五层结构，目标基线和待开发功能不承载任务执行事实。
-设计关联（DesignRef）：docs/standards/goals-document-contract.md
+设计关联（DesignRef）：docs/design/goals-document-contract.md
 实现状态：Current
 被测代码：docs/goals
 守护面：标准治理
@@ -57,8 +57,11 @@ def test_goals_directory_has_exact_service_documents_and_index():
     index = (GOALS / "index.md").read_text(encoding="utf-8")
     for filename in SERVICE_DOCS:
         assert index.count(f"]({filename})") == 1
-    for heading in ("服务边界", "服务目标", "基线目标", "待开发功能", "非目标"):
-        assert heading in index
+    assert "](../design/goals-document-contract.md)" in index
+    assert "目标摘要" not in index
+    assert "服务关系" not in index
+    assert "|" not in index
+    assert not TASK_ID.search(index)
 
 
 def test_service_goal_documents_have_five_sections_in_stable_order():
@@ -66,7 +69,8 @@ def test_service_goal_documents_have_five_sections_in_stable_order():
         content = (GOALS / filename).read_text(encoding="utf-8")
         headings = re.findall(r"^## .+$", content, re.MULTILINE)
         assert headings == list(SECTIONS), filename
-        assert "文档状态：待审核" in content
+        assert "文档状态：已确认" in content
+        assert "确认状态：已确认" in content
         assert "最后更新：" in content
         for heading in SECTIONS[:2]:
             assert _section(content, heading, SECTIONS[SECTIONS.index(heading) + 1]).strip(), filename

@@ -1,10 +1,10 @@
 # 代码规范
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-28
 确认状态：已确认
 治理对象：代码风格、命名、类型与错误处理、日志、依赖声明、前后端分层、允许/禁止清单、code-map 与模块 DesignRef 同步
-依据 ADR：[ADR 0001](../history/adr/v0.1/0001-root-contract-tests.md)、[ADR 0040](../adr/0040-standards-boundary-guides-and-subproject-git.md)
+依据 ADR：[ADR 0001](../history/adr/v0.1/0001-root-contract-tests.md)、[ADR 0040](../adr/0040-standards-boundary-guides-and-subproject-git.md)、[ADR 0042](../adr/0042-architecture-result-document-contract.md)
 关联测试：`tests/contract/test_code_standards_governance.py`、`tests/contract/test_code_document_mapping.py`、`tests/contract/test_api_endpoint_inventory.py`
 
 ## 目的与边界
@@ -28,8 +28,11 @@
 | 规则 | 要求 |
 | --- | --- |
 | 映射唯一源 | 所有受管且非豁免模块必须在 code-map 恰好登记一次 |
+| 受管范围 | `backend/qed_engine/`、`tests/`、`web-ui/src/`、`scripts/`；前端覆盖 `.ts` 与 `.tsx`，Python 覆盖 `.py` |
+| 双向覆盖 | 受管模块集合与 code-map 路径集合必须相等；code-map 的路径、DesignRef 与关联测试必须存在 |
 | 同步触发 | 新增、移动、删除模块或改变 DesignRef 时，同一变更内同步 code-map、文件头和关联测试 |
 | Python 文件头 | 首个 import 前使用中文模块 docstring，声明模块职责、`设计关联（DesignRef）` 与实现状态；测试模块还声明被测代码 |
+| 前端与脚本 | `.ts`／`.tsx` 只要求进入 code-map，不新增中文文件头格式；`scripts/` 下 Python 文件仍遵守 Python 文件头 |
 | 豁免边界 | `__init__.py`、纯常量和极短无业务语义文件可豁免，但不得承载业务规则 |
 | 外部工具约束 | 存在编码约束的配置文件使用 ASCII `DesignRef:` 与 `Status:`；中文职责保留在 code-map 与关联设计 |
 
@@ -97,8 +100,10 @@
 - 前端：`npm run build`、`npm test`（vitest）与 `tsc` 无错。
 - 修改代码前先在 code-map 定位职责、DesignRef、状态与定向测试；职责或契约变化先完成适用
   ADR/设计，再同步实现、文件头、code-map 与语义测试。
-- `tests/contract/test_code_document_mapping.py` 守护受管路径、文件头与双向引用；
-  `tests/contract/test_api_endpoint_inventory.py` 守护端点清单双向一致。
+- `tests/contract/test_code_document_mapping.py` 守护受管路径、文件头与 code-map 双向覆盖；
+  `tests/contract/test_api_endpoint_inventory.py` 守护端点清单双向一致与声明总数／分类计数。
+- `tests/contract/test_architecture_documents.py` 守护三项目 architecture 文件集合、结果元数据、
+  稳定关联与过程编号边界。
 - `tests/contract/test_code_standards_governance.py` 守护本标准与 `pyproject.toml`、
   `web-ui/tsconfig.app.json`、根 `AGENTS.md` 强制约束的一致性。
 

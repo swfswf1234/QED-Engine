@@ -22,6 +22,7 @@ CURRENT_DOCUMENTS = {
     "tech-stack.md",
     "downloads-flow.md",
     "parsing-flow.md",
+    "goals-document-contract.md",
     # design/frontend/ 子目录（REQ-115 前端设计整合轮迁入，递归守护下仍受元数据/索引校验）
     "frontend/frontend-overview.md",
     "frontend/admin-console.md",

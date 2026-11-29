@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-27
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：子项目各自仓库（`Axiom-Flow/`、`QED-Tracker/`）、`backend/qed_engine/clients/tracker_client.py`（8901 客户端实现）
 关联测试：`tests/test_api.py`、`tests/test_config.py`、`tests/test_tracker_client.py`、`tests/test_web.py`；子项目各自契约测试
@@ -33,8 +33,8 @@
 - 四服务结构、职责、端口与独立性铁律 → [四服务架构与边界](../architecture/four-service-architecture.md)（唯一事实源）；
 - 8900 面向前端的接口形状（含 8901/8902 适配后的透传端点与错误映射）→
   [api-contracts.md](../architecture/api-contracts.md)；
-- 8901 端点/字段级契约 → QED-Tracker 仓库 `docs/architecture/api.md`（本文件 §5 只登记能力面）；
-- 8902 端点/字段级契约 → Axiom-Flow 仓库 `docs/architecture/api.md`（本文件 §6 只登记能力面；
+- 8901 端点/字段级契约 → QED-Tracker 仓库 `docs/architecture/api-contracts.md`（本文件 §5 只登记能力面）；
+- 8902 端点/字段级契约 → Axiom-Flow 仓库 `docs/architecture/api-contracts.md`（本文件 §6 只登记能力面；
   全链路消费语义见 [parsing-flow.md](parsing-flow.md)）；
 - 表结构 → [database-design.md](../architecture/database-design.md) 总纲 + 子项目各自数据库文档；
 - **书目种类（教材／习题集）的派生判据** → Axiom-Flow ARCH-036（`BookSyncItem.roles` → 种类列 → 受理门种类闸）；
@@ -111,7 +111,7 @@ R3 逐列形状与净新增两枚知识点表准入（并入原 `REQ-133` R2／R
 [`history/plans/2026-10/`](../history/plans/2026-10/2026-10-17-af-books-parse-status-request.md) 并置 `状态：Superseded`
 （`REQ-129` 原无独立壳，承载在 [普通任务轮壳 W5](../plans/2026-09-29-ordinary-tasks-round.md)），逐条映射写在
 [completed.md](../trackers/completed.md) 四行；对方台账的两枚入站承接行（其 `todo.md:33` 的 `REQ-123`、其 `todo.md:45` 的
-`REQ-129`）**已改指 `REQ-136`**（2026-10-21 实读其行文，见上条登记口径）；`REQ-121` → QED-Tracker，`qt_books` 书级两列（`intro`／`audience`，或按其 meta 守则改判为 `qt_books.meta` 键位）＋ 8901 `GET /books` 透传＋存量回填口径（R1~R5；**行数更正**＝原写「17 行」系 2026-10-16 立项读数，2026-10-23 只读探针复算 `qed_test`＝`qt_books` **26 行**，其中 17 本已进 `af_books`（17/17 命中 10 枚教程套）、9 本尚未进解析侧），承载壳见 [2026-10-16-book-intro-audience-tracker-request.md](../history/plans/2026-10/2026-10-16-book-intro-audience-tracker-request.md)；**2026-10-23 发函**（用户授权原文＝「我确认授权根侧代登对方文档面；与REQ-119 并成一枚发函」）＝与上条 `REQ-119` 残余并成**一枚三事**落对方同一承接窗口（其 todo `QED-082` 行＋其 `docs/plans/2026-09-24-v1-task-chain.md`「承载根仓库 REQ-121」节，只改其两份既有文档、零新建 md），携带＝本请求 R1~R5 ＋ `REQ-119` 两未做项（R5 双仓同批改面清单、逐条回执催办）＋ `REQ-128` 取消告知（其 `QED-078` 行失去需求方）；并函只并**发函与承接窗口**、不并根侧台账行（`REQ-119` 已收口且四项达成，另立综合 ID 会作废既有证据并要对方重新承接，与 `REQ-136` 四枚未承接请求的并法不同）；根侧消费动因随步＝教材卡两列现由套级派生，`kt-mathanalysis-3`（4 本）与 `kt-mathanalysis-4`（5 本）两枚套吃掉 9 本共用两句简介，判定已由「已知妥协」升级为**现网误陈述**，而书级事实源在对方、根侧不可自行修正；「R1 是否收窄为只要 `intro`、`audience` 推后」在同批裁决中用户未答曾**保持待定**，**2026-10-23 用户复裁＝收窄落地**（原文＝「确认只要只要 intro，audience 推后，继续执行，可用授权你最小化改动qed-tracker并进行两方的收尾」）⇒ R1 终态＝`qt_books.meta.intro` 单键（**零 ALTER**，走对方 meta 守则的键位替代），`audience` 推后、面向对象继续读套级 `position`；R2 取证＝对方 `to_dict()` 全列天然透传 `meta`，**现网零改码即成立**（原请求稿的 `GET /books/{id}` 单数端点在对方不存在，读位＝`GET /books`）；R3 口径回执＝**判退套级派生批量回填**（复制同一句套话零信息增量、会把误陈述固化入库），逐本登记走本批新增写面 `PATCH /api/v1/books/{id}`（按键合并），现网 26 行 `meta` 全 NULL ⇒ 卡面文案当前不变；根侧消费面随步＝`api/learn.py` 的 `books[].intro` 改**书级优先**、套级降兜底（`api-contracts.md` §⑥ 同批改定），两枚定向用例守护「书级命中」「书库腿离线回落」；**本行已于 2026-10-23 以 `Achieved` 收口**（S1~S5 逐条对照见归档壳「关闭与归档」），执行身份披露＝对方侧代码与回执由根侧 agent 依上述授权**代执行代出**、非对方会话独立出具，对方复核后可改判（表结构零改动、撤回路径逐条在归档壳「遗留与移交」）；对方门禁随步＝其 `tests/test_documentation.py` 代登前 **1 failed／8 passed**（唯一红＝其 `QED-080` 行仍指 `REQ-119` 请求稿的归档前路径，系 2026-10-23 收口批移动文件未随步入站链接，本批顺带修红）→ 代登后 **9 passed**；`REQ-128` → QED-Tracker 的两张作业表**保留期口径自定**请求于 **2026-10-21 取消**（**Not Applicable**，需求失效依据两条：
+`REQ-129`）**已改指 `REQ-136`**（2026-10-21 实读其行文，见上条登记口径）；`REQ-121` → QED-Tracker，`qt_books` 书级两列（`intro`／`audience`，或按其 meta 守则改判为 `qt_books.meta` 键位）＋ 8901 `GET /books` 透传＋存量回填口径（R1~R5；**行数更正**＝原写「17 行」系 2026-10-16 立项读数，2026-10-23 只读探针复算 `qed_test`＝`qt_books` **26 行**，其中 17 本已进 `af_books`（17/17 命中 10 枚教程套）、9 本尚未进解析侧），承载壳见 [2026-10-16-book-intro-audience-tracker-request.md](../history/plans/2026-10/2026-10-16-book-intro-audience-tracker-request.md)；**2026-10-23 发函**（用户授权原文＝「我确认授权根侧代登对方文档面；与REQ-119 并成一枚发函」）＝与上条 `REQ-119` 残余并成**一枚三事**落对方同一承接窗口（其 todo `QED-082` 行＋其 `docs/plans/2026-09-24-v1-task-chain.md`「承载根仓库 REQ-121」节，只改其两份既有文档、零新建 md），携带＝本请求 R1~R5 ＋ `REQ-119` 两未做项（R5 双仓同批改面清单、逐条回执催办）＋ `REQ-128` 取消告知（其 `QED-078` 行失去需求方）；并函只并**发函与承接窗口**、不并根侧台账行（`REQ-119` 已收口且四项达成，另立综合 ID 会作废既有证据并要对方重新承接，与 `REQ-136` 四枚未承接请求的并法不同）；根侧消费动因随步＝教材卡两列现由套级派生，`kt-mathanalysis-3`（4 本）与 `kt-mathanalysis-4`（5 本）两枚套吃掉 9 本共用两句简介，判定已由「已知妥协」升级为**现网误陈述**，而书级事实源在对方、根侧不可自行修正；「R1 是否收窄为只要 `intro`、`audience` 推后」在同批裁决中用户未答曾**保持待定**，**2026-10-23 用户复裁＝收窄落地**（原文＝「确认只要只要 intro，audience 推后，继续执行，可用授权你最小化改动qed-tracker并进行两方的收尾」）⇒ R1 终态＝`qt_books.meta.intro` 单键（**零 ALTER**，走对方 meta 守则的键位替代），`audience` 推后、面向对象继续读套级 `position`；R2 取证＝对方 `to_dict()` 全列天然透传 `meta`，**现网零改码即成立**（原请求稿的 `GET /books/{id}` 单数端点在对方不存在，读位＝`GET /books`）；R3 口径回执＝**判退套级派生批量回填**（复制同一句套话零信息增量、会把误陈述固化入库），逐本登记走本批新增写面 `PATCH /api/v1/books/{id}`（按键合并），现网 26 行 `meta` 全 NULL ⇒ 卡面文案当前不变；根侧消费面随步＝`api/learn.py` 的 `books[].intro` 改**书级优先**、套级降兜底（`api-contracts.md` §⑥ 同批改定），两枚定向用例守护「书级命中」「书库腿离线回落」；**本行已于 2026-10-23 以 `Achieved` 收口**（S1~S5 逐条对照见归档壳「关闭与归档」），执行身份披露＝对方侧代码与回执由根侧 agent 依上述授权**代执行代出**、非对方会话独立出具，对方复核后可改判（表结构零改动、撤回路径逐条在归档壳「遗留与移交」）；对方门禁随步＝其 `QED-Tracker/tests/test_documentation.py` 代登前 **1 failed／8 passed**（唯一红＝其 `QED-080` 行仍指 `REQ-119` 请求稿的归档前路径，系 2026-10-23 收口批移动文件未随步入站链接，本批顺带修红）→ 代登后 **9 passed**；`REQ-128` → QED-Tracker 的两张作业表**保留期口径自定**请求于 **2026-10-21 取消**（**Not Applicable**，需求失效依据两条：
 ① 根侧总纲 §7.9 的裁剪边界与「四类行不可裁剪」已成文，根侧既不代设数值也不代执行，向对方发函无新增约束；② 代码查证推翻
 原 S2 的立论前提——`qt_selections` 不是流水表而是**数据源表**，`QED-Tracker/src/qed_tracker/db/selection_repository.py:183-190`
 以全表 `payload.downloads` 派生论文去重集，按行裁剪即误删去重记忆）；同批的 `REQ-129`（`af_parse_jobs` 保留期）**不随取消**，
@@ -199,7 +199,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
 
 ## 5. QED-Tracker 服务接口契约（8901）
 
-端点/字段级形状事实源：QED-Tracker 仓库 `docs/architecture/api.md`；8900 对前端的适配面与
+端点/字段级形状事实源：QED-Tracker 仓库 `docs/architecture/api-contracts.md`；8900 对前端的适配面与
 错误映射事实源：[api-contracts.md §③](../architecture/api-contracts.md)。本节只登记能力面
 与消费语义（2026-09-24 用户裁决：端点详表收回子仓库，原「对接快照」例外关闭）。
 
@@ -232,7 +232,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
 
 ## 6. Axiom-Flow 服务接口契约（8902）
 
-端点/字段级形状事实源：Axiom-Flow 仓库 `docs/architecture/api.md`；8900 对前端的适配面与
+端点/字段级形状事实源：Axiom-Flow 仓库 `docs/architecture/api-contracts.md`；8900 对前端的适配面与
 错误映射事实源：[api-contracts.md §④](../architecture/api-contracts.md)（含「规划契约」
 即 8902 已实现而 8900 透传未排期的端点）；全链路设计与消费语义见
 [parsing-flow.md](parsing-flow.md)。本节与 §5 同口径，只登记能力面与消费语义。
@@ -277,7 +277,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
   `qe_question`；练习域以该表为承载，与知识点序列不同表、不同语义。
 
 
-- **课程级章总结与导读生成腿（2026-11-10 定档，尚未落地；请求行 REQ-163，AF 承接 PLAN-034）**：合并梳理后的
+- **课程级章总结与导读生成腿（2026-11-10 定档；REQ-163 已按「不重要舍弃任务收尾」记 Not Applicable 关闭，AF 未承接、端点未建；下记目标形状存档，非现行契约）**：合并梳理后的
   （2026-11-14 状态：REQ-163 按「不重要舍弃任务收尾」记 Not Applicable 关闭，AF 未承接、端点未建；本节保留的是定档的
   目标形状，章正文现由 REQ-143 生成腿＋REQ-162 合并后按多本证据重写承担）
   课程级章正文只在 8902 生成一处——无状态端点 `POST /api/v1/kp/merge/chapter-text`，调用方证据包

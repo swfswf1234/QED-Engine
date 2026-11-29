@@ -501,8 +501,8 @@ def test_point_units_project_confirmed_points_without_writing(monkeypatch):
     client, course_id, rows = _study_client(monkeypatch)
     chapter = _outline_row(rows, "第一章 实数")
     section = _outline_row(rows, "1.1 实数的完备性")
-    first = _confirm_point(client, "确界原理", parent=section["kp_id"])
-    second = _confirm_point(client, "单调有界定理", parent=chapter["kp_id"])
+    first = _confirm_point(client, "确界原理", parent=section["kp_id"], order_hint=1)
+    second = _confirm_point(client, "单调有界定理", parent=chapter["kp_id"], order_hint=2)
 
     body = _sequence(client, course_id)
     units = body["units"]
@@ -523,6 +523,41 @@ def test_point_units_project_confirmed_points_without_writing(monkeypatch):
     assert chapters[0]["point_count"] == 2
 
     assert client.app.state.learn_store.kp_rows() == {}
+
+
+def test_sequence_does_not_fall_back_to_course_plane_when_book_plane_empty(monkeypatch):
+    """REQ-201 / ADR 0030 D4：书目层为空时序列不回落课程层，只对书目层单读源。"""
+    knowledge_store = InMemoryKnowledgeStore()
+    client = _sync_client(monkeypatch, knowledge_store=knowledge_store)
+    client.post("/api/v1/learn/courses/sync")
+    course_id = _courses_by_id(client)[STUDY_COURSE]["learn_course_id"]
+
+    # 只在课程层放章与点，书目层完全为空
+    course_tree = [
+        {"name": "课程层章", "page_start": 1, "page_end": 5,
+         "children": [{"name": "课程层点", "page_start": 2, "page_end": 3}]},
+    ]
+    knowledge_store.upsert_outline(STUDY_COURSE, "mathanalysis-b05", course_tree)
+    course_chapter = next(
+        row for row in knowledge_store.points.values()
+        if row["node_kind"] == "outline" and row["name"] == "课程层章"
+    )
+    knowledge_store.add_point(
+        course_id=STUDY_COURSE, name="课程层点", parent_kp_id=course_chapter["kp_id"],
+    )
+    body = _sequence(client, course_id)
+    assert body["enrolled"] is True
+    assert body["units"] == [], "书目层为空时不得投影课程层单元（ADR 0030 D4）"
+
+    # 写入书目层后恢复投影
+    outline = client.put(
+        f"/api/v1/learn/courses/{STUDY_COURSE}/outline",
+        json={"book_ref": "mathanalysis-b05", "tree": DEFAULT_OUTLINE},
+    ).json()["outline"]
+    chapter_b = _outline_row(outline, "第一章 实数")
+    _confirm_point(client, "书目层点", parent=chapter_b["kp_id"])
+    units = _sequence(client, course_id)["units"]
+    assert [u["title"] for u in units] == ["书目层点"]
 
 
 def test_point_projection_falls_back_to_anchor_pages(monkeypatch):
@@ -551,6 +586,12 @@ def test_point_projection_orders_by_chapter_sequence_then_hint(monkeypatch):
     )
     ch1 = _outline_row(rows, "第一章 实数")
     ch2 = _outline_row(rows, "第二章 极限")
+    from qed_engine.services.learn import knowledge_memory
+    ticks = iter(range(10))
+    monkeypatch.setattr(
+        knowledge_memory, "_now",
+        lambda: f"2026-11-28T00:00:{next(ticks):02d}.000000+00:00",
+    )
     _confirm_point(client, "未归档点")  # parent_kp_id NULL＝未归档池
     _confirm_point(client, "章二后学", parent=ch2["kp_id"], order_hint=2)
     _confirm_point(client, "章二先学", parent=ch2["kp_id"], order_hint=1)
@@ -614,7 +655,9 @@ def test_progress_writes_kp_row_and_counts_points(monkeypatch):
     ).status_code == 200
     store = client.app.state.learn_store
     assert set(store.kp_rows()) == {first}  # 重复勾选不起第二行
-    assert _sequence(client, course_id)["units"][0]["learner"]["status"] == "done"
+    sequence_units = _sequence(client, course_id)["units"]
+    completed_unit = next(unit for unit in sequence_units if unit["kp_id"] == first)
+    assert completed_unit["learner"]["status"] == "done"
 
     assert client.post(
         f"/api/v1/learn/courses/{course_id}/progress", json={"kp_id": second, "status": "skipped"}
@@ -1321,8 +1364,8 @@ def test_mastery_lists_gate_states_and_degrades_without_practice(monkeypatch):
     """门态清单＝投影知识点行逐条给门；练习腿不可达按零作答派生，不给降级旁路也不 503（D-M3-4）。"""
     client, course_id, rows = _study_client(monkeypatch)
     chapter = _outline_row(rows, "第一章 实数")
-    first = _confirm_point(client, "确界原理", parent=chapter["kp_id"])
-    second = _confirm_point(client, "单调有界定理", parent=chapter["kp_id"])
+    first = _confirm_point(client, "确界原理", parent=chapter["kp_id"], order_hint=1)
+    second = _confirm_point(client, "单调有界定理", parent=chapter["kp_id"], order_hint=2)
 
     body = client.get(f"/api/v1/learn/courses/{course_id}/mastery").json()
     assert [item["unit_id"] for item in body["items"]] == [f"kp:{first}", f"kp:{second}"]
@@ -1370,8 +1413,8 @@ def test_qualitative_assess_records_learner_provenance_and_moves_cursor(monkeypa
     """D-M3-2 自评位过门＝learner provenance：门态即时派生，勾选位与 done 计数不受判定影响。"""
     client, course_id, rows = _study_client(monkeypatch, practice_store=InMemoryPracticeStore())
     chapter = _outline_row(rows, "第一章 实数")
-    first = _confirm_point(client, "确界原理", parent=chapter["kp_id"])
-    second = _confirm_point(client, "单调有界定理", parent=chapter["kp_id"])
+    first = _confirm_point(client, "确界原理", parent=chapter["kp_id"], order_hint=1)
+    second = _confirm_point(client, "单调有界定理", parent=chapter["kp_id"], order_hint=2)
 
     posted = client.post(
         f"/api/v1/learn/courses/{course_id}/mastery/assess",
@@ -1433,8 +1476,8 @@ def test_attempt_sequence_over_gate_sets_system_provenance(monkeypatch):
     """量化门过门＝system provenance：勾选一位未动，游标已由门推进（门就是游标，D-M3-1）。"""
     client, course_id, rows = _study_client(monkeypatch, practice_store=InMemoryPracticeStore())
     chapter = _outline_row(rows, "第一章 实数")
-    drilled = _confirm_point(client, "极值判别法", parent=chapter["kp_id"], point_type="procedure")
-    untouched = _confirm_point(client, "确界原理", parent=chapter["kp_id"])
+    drilled = _confirm_point(client, "极值判别法", parent=chapter["kp_id"], point_type="procedure", order_hint=1)
+    untouched = _confirm_point(client, "确界原理", parent=chapter["kp_id"], order_hint=2)
     question_id = _attach_point_questions(client, drilled, kp_type="procedure")[0]
     _answer_correctly(client, question_id, times=3)
 
@@ -1476,8 +1519,8 @@ def test_due_review_pulls_next_step_before_the_cursor(monkeypatch):
     """到期复习优先于推进：游标停在第一个未掌握行，next_step 先把它拽回去复习。"""
     client, course_id, rows = _study_client(monkeypatch, practice_store=InMemoryPracticeStore())
     chapter = _outline_row(rows, "第一章 实数")
-    drilled = _confirm_point(client, "极值判别法", parent=chapter["kp_id"], point_type="procedure")
-    later = _confirm_point(client, "确界原理", parent=chapter["kp_id"])
+    drilled = _confirm_point(client, "极值判别法", parent=chapter["kp_id"], point_type="procedure", order_hint=1)
+    later = _confirm_point(client, "确界原理", parent=chapter["kp_id"], order_hint=2)
     drilled_q, still_due = _attach_point_questions(client, drilled, kp_type="procedure", count=2)
     _answer_correctly(client, drilled_q, times=1)
     assert client.post(
@@ -1500,8 +1543,8 @@ def test_skipped_rows_do_not_stop_the_gate_cursor(monkeypatch):
     """跳过＝学习者显式让位：不进门（未掌握），也不停游标。"""
     client, course_id, rows = _study_client(monkeypatch, practice_store=InMemoryPracticeStore())
     chapter = _outline_row(rows, "第一章 实数")
-    skipped = _confirm_point(client, "已跳过点", parent=chapter["kp_id"])
-    pending = _confirm_point(client, "待学点", parent=chapter["kp_id"])
+    skipped = _confirm_point(client, "已跳过点", parent=chapter["kp_id"], order_hint=1)
+    pending = _confirm_point(client, "待学点", parent=chapter["kp_id"], order_hint=2)
     for kp_id, status in ((skipped, "skipped"), (pending, "pending")):
         assert client.post(
             f"/api/v1/learn/courses/{course_id}/progress", json={"kp_id": kp_id, "status": status}

@@ -1,7 +1,7 @@
 # 本地开发环境
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-30
 
 ## 目的与边界
 
@@ -107,11 +107,19 @@ DSH 的 shell 进程运行在 **Low 完整性级别**（`S-1-16-4096`），而�
 **判据：shell 报 Access denied 不是权限配置错误，是这条链路的固有边界**——改用宿主文件工具，
 不要原样重试或提权探测。需要 shell 落盘时用 `%TEMP%`（可写），不要用 `tmp/`。
 
+### 备份类写入的既定通路（2026-11-29 W39.6A 实测确立）
+
+`dataset/**`（含 `dataset/backups/`）被权限层与项目规则双重拦截，这是**策略性沙箱拒绝，不是 ACL
+问题**。停机备份等确需写入 dataset 的操作，既定通路是**单次 `danger-full-access` 提权**执行备份
+命令（`justification` 写明做什么 + 边界 + 为什么必须越界），**不走 ACL 推导**——2026-11-29 实测
+ACL 技能修复后 `WinError 5` 依旧复现，白耗两轮往返。判据同步见技能 `dsh-tooling-conventions` 第 4 节。
+
 ### shell 与解释器事实
 
 | 项目 | 事实 |
 |------|------|
 | `pwsh` 实际版本 | PowerShell **5.1.26100**（非 7）：无 `-SkipHttpErrorCheck`；`Start-Process -ArgumentList` 报 Access denied；`ConvertTo-Json` 中文正常 |
+| `pwsh` 性能 | 启动与执行在本机明显偏慢，**实际配置导向：命令一律 `cmd /c`，pwsh 仅在宿主工具链强制要求时使用** |
 | `curl` | `C:\windows\system32\curl.exe` 可用 |
 | 裸 `python` | **3.10.9**，无 `tomllib`（会伪装成项目故障） |
 | 固定解释器 | `D:\software\anaconda3\envs\QED_env\python.exe`（3.12.0，pytest 9.0.3 / ruff 0.16.1） |

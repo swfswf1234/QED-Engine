@@ -6,7 +6,7 @@
 关联 ADR：`../history/adr/v0.1/0011-pending-design-location.md`（本稿为待晋升设计，评审确认后并入 `design/`）、`../adr/0017-design-doc-structure-contract.md`（设计本体骨架与事实源唯一铁律）、`../adr/0020-task-closure-cadence-and-thin-registration.md`（达成即收、不扩载）
 关联设计：`../design/downloads-ui.md`（§3 左树、§4.1 展示层级、§4.4 论文展示行与探索弹窗——本稿晋升目标）、`../design/downloads-flow.md`（§7 论文链路唯一事实源）、`../architecture/api-contracts.md`（§③ papers 端点契约事实源）、`../design/cross-project-contracts.md`（§5 8901 能力组；R3/R4/Q1 均已裁为不提请求，本轮不改）
 关联 Tracker：docs/trackers/todo.md（REQ-107 登记）；滚动跟踪挂
-[ARCH-024 壳](../../../plans/2026-09-22-tracker-v1-continuous-optimization.md)线 2「论文探索和下载」条目
+[ARCH-024 壳](../2026-11/2026-09-22-tracker-v1-continuous-optimization.md)线 2「论文探索和下载」条目
 归档判定：Retain（按本文档实施完成并经用户确认后，才做 `design/` 晋升；晋升后本壳归档
 `history/plans/2026-10/`，设计本体并入 downloads-ui.md）
 

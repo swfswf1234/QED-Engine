@@ -50,10 +50,10 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   domain_label VARCHAR(255) DEFAULT '' COMMENT '领域名快照',
   course_id VARCHAR(64) NOT NULL COMMENT '课程坐标（逻辑引用 qed_course）',
   course_label VARCHAR(255) DEFAULT '' COMMENT '课程名快照',
-  node_kind VARCHAR(16) NOT NULL DEFAULT 'point' COMMENT '闭集 outline=目录节点(章节) / point=知识点（两型都可进知识点序列；序列永不含习题行，见 ADR 0028 G1）',
+  node_kind VARCHAR(16) NOT NULL DEFAULT 'point' COMMENT '闭集 outline=目录节点(章节) / point=知识点（两型都可进知识点序列；序列永不含习题行）',
   parent_kp_id VARCHAR(64) COMMENT 'outline：父 outline（章=NULL，节=章）；point：所属 outline（NULL=未归档池）',
   depth TINYINT COMMENT 'outline 层级：1=章 2=节；point 行 NULL',
-  book_ref VARCHAR(64) COMMENT 'outline：来源书（qt_books.book_id，版本换代不碎树）；point 行 NULL（空串哨兵随 DEFECT-011 唯一键降级后撤销）',
+  book_ref VARCHAR(64) COMMENT 'outline：来源书（qt_books.book_id，版本换代不碎树）；point 行 NULL（不用空串哨兵表意）',
   name VARCHAR(500) NOT NULL COMMENT '展示名（章名 / 知识点权威名，别名进 aliases）',
   aliases JSON COMMENT '同物异名列表 ["…"]（多教程对同一章节或知识点的不同称谓；name 恒为权威名，本列不表权威）',
   norm_key VARCHAR(200) NOT NULL COMMENT '去重键（全角转半角+空白折叠+小写）',
@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS qed_knowledge_point (
   from_detail_id VARCHAR(64) COMMENT '提升幂等锚=Axiom-Flow af_kp.node_id（梳理侧节点稳定身份，一经发放不可变）',
   meta JSON COMMENT '扩展槽：未定档字段先入本列（只读不筛）；定档后升为实体列并清空对应键',
   confirm_state VARCHAR(16) NOT NULL DEFAULT 'unconfirmed' COMMENT '人工确认位 闭集 unconfirmed/confirmed/rejected（人背书位；提升腿按上游 af_kp.confirmed 镜像只升不降，机器路径不写 rejected）',
+  hidden TINYINT NOT NULL DEFAULT 0 COMMENT '机器隐藏位（0=可见；1=合并梳理机器 delete 隐藏源行，不改 confirm_state；人工 PATCH confirm_state 自动清位）',
   plane VARCHAR(16) NOT NULL DEFAULT 'course' COMMENT '承载面 闭集 book=每本教材自己唯一一份目录（学习面读，book_ref 为身份键） / course=课程级梳理脉络（知识探索读，book_ref 恒 NULL）；与 type 正交',
   created_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '创建写入方标识（qed_engine）',
   updated_by VARCHAR(16) NOT NULL DEFAULT '' COMMENT '最近写入方标识（qed_engine）',
@@ -84,7 +85,7 @@ COMMENT='知识点主数据（领域→课程→章节(outline)→知识点(poin
 _POINT_COLUMNS = (
     "kp_id, domain_id, domain_label, course_id, course_label, node_kind, parent_kp_id, depth, "
     "book_ref, name, aliases, norm_key, type, order_hint, summary, narrative_ref, angles, "
-    "source_ref, anchors, from_detail_id, meta, confirm_state, plane, created_by, updated_by, "
+    "source_ref, anchors, from_detail_id, meta, confirm_state, hidden, plane, created_by, updated_by, "
     "created_at, updated_at"
 )
 # 承载面闭集（ADR 0030 D1）：book＝每本教材自己唯一一份目录；course＝课程级梳理脉络
@@ -106,6 +107,7 @@ def _create_column_ddl(name: str) -> str:
 # 追加式补列清单：库内缺哪列就 ALTER 哪列（绝不隐式 DROP）；新列定档即在此登记
 _ADDABLE_COLUMNS = {
     "confirm_state": _create_column_ddl("confirm_state"),
+    "hidden": _create_column_ddl("hidden"),
     "plane": _create_column_ddl("plane"),
 }
 # 追加式补索引清单：旧库补列后一并收敛到同一形状（普通索引，非唯一）
@@ -285,7 +287,10 @@ def book_stats_from_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
     统计域＝未驳回的 outline／point 行（与 AF `_kp_stage` 同口径）；未定位＝锚非空且全停
     目录页（目录页集合取章行 `meta.toc_pages`，缺席时不判未定位）。
     """
-    live = [row for row in rows if str(row.get("confirm_state") or "") != CONFIRM_REJECTED]
+    live = [
+        row for row in rows
+        if str(row.get("confirm_state") or "") != CONFIRM_REJECTED and not row.get("hidden")
+    ]
     toc_pages: set[int] = set()
     for row in live:
         if str(row.get("node_kind") or "") != "outline":
@@ -424,12 +429,12 @@ class MySQLKnowledgeStore:
                     "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
                     " parent_kp_id, depth, book_ref, name, aliases, norm_key, type, order_hint, "
                     " summary, narrative_ref, angles, source_ref, anchors, from_detail_id, meta, "
-                    " confirm_state, plane, created_by, updated_by, created_at, updated_at) "
+                    " confirm_state, hidden, plane, created_by, updated_by, created_at, updated_at) "
                     "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
                     " %(course_label)s, 'point', %(parent_kp_id)s, NULL, %(book_ref)s, %(name)s, "
                     " %(aliases)s, %(norm_key)s, %(type)s, %(order_hint)s, %(summary)s, "
                     " %(narrative_ref)s, NULL, %(source_ref)s, %(anchors)s, %(from_detail_id)s, "
-                    " %(meta)s, %(confirm_state)s, %(plane)s, %(writer)s, %(writer)s, "
+                    " %(meta)s, %(confirm_state)s, 0, %(plane)s, %(writer)s, %(writer)s, "
                     " %(now)s, %(now)s)",
                     {
                         "kp_id": kp_id,
@@ -484,7 +489,7 @@ class MySQLKnowledgeStore:
         plane: str | None = None,
         book: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
-        where: list[str] = []
+        where: list[str] = ["hidden=0"]
         params: list[Any] = []
         if exclude_rejected:
             where.append("confirm_state<>%s")
@@ -533,7 +538,7 @@ class MySQLKnowledgeStore:
                     "SELECT course_id, "
                     "SUM(confirm_state <> 'rejected') AS total, "
                     "SUM(confirm_state = 'confirmed') AS confirmed FROM qed_knowledge_point "
-                    "WHERE node_kind='point' AND plane=%s GROUP BY course_id",
+                    "WHERE node_kind='point' AND plane=%s AND hidden=0 GROUP BY course_id",
                     (PLANE_COURSE,),
                 )
                 for row in cursor.fetchall():
@@ -549,7 +554,7 @@ class MySQLKnowledgeStore:
         self, course_id: str, book_ref: str | None = None, *,
         exclude_rejected: bool = False, plane: str | None = None,
     ) -> list[dict[str, Any]]:
-        where = ["node_kind='outline'", "course_id=%s"]
+        where = ["node_kind='outline'", "course_id=%s", "hidden=0"]
         params: list[Any] = [course_id]
         if exclude_rejected:
             where.append("confirm_state<>%s")
@@ -573,7 +578,7 @@ class MySQLKnowledgeStore:
                     rows = [row for row in rows if book_ref in covered_books(row)]
                 cursor.execute(
                     "SELECT parent_kp_id, COUNT(*) AS n FROM qed_knowledge_point "
-                    "WHERE node_kind='point' AND course_id=%s AND confirm_state<>%s "
+                    "WHERE node_kind='point' AND course_id=%s AND confirm_state<>%s AND hidden=0 "
                     "GROUP BY parent_kp_id",
                     (course_id, CONFIRM_REJECTED),
                 )
@@ -728,7 +733,7 @@ class MySQLKnowledgeStore:
                     "SELECT kp_id, parent_kp_id, depth, book_ref, name, norm_key, aliases, "
                     "anchors, meta, source_ref, summary, order_hint FROM qed_knowledge_point "
                     "WHERE node_kind='outline' AND course_id=%s AND plane='course' "
-                    "AND confirm_state<>%s FOR UPDATE",
+                    "AND confirm_state<>%s AND hidden=0 FOR UPDATE",
                     (course_id, CONFIRM_REJECTED),
                 )
                 buckets: dict[tuple[Any, str], dict[str, Any]] = {}
@@ -766,13 +771,13 @@ class MySQLKnowledgeStore:
                             "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
                             " parent_kp_id, depth, book_ref, name, aliases, norm_key, type, "
                             " order_hint, summary, narrative_ref, angles, source_ref, anchors, "
-                            " from_detail_id, meta, confirm_state, plane, "
+                            " from_detail_id, meta, confirm_state, hidden, plane, "
                             " created_by, updated_by, created_at, updated_at) "
                             "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
                             " %(course_label)s, 'outline', %(parent)s, %(depth)s, NULL, "
                             " %(name)s, %(aliases)s, %(norm_key)s, NULL, %(hint)s, %(summary)s, "
                             " '', NULL, %(source_ref)s, %(anchors)s, %(from_detail_id)s, "
-                            " %(meta)s, %(confirm_state)s, 'course', %(writer)s, %(writer)s, "
+                            " %(meta)s, %(confirm_state)s, 0, 'course', %(writer)s, %(writer)s, "
                             " %(now)s, %(now)s)",
                             {
                                 "kp_id": kp_id, "parent": node["parent_kp_id"],
@@ -921,14 +926,14 @@ class MySQLKnowledgeStore:
                             "(kp_id, domain_id, domain_label, course_id, course_label, node_kind, "
                             " parent_kp_id, depth, book_ref, name, aliases, norm_key, type, "
                             " order_hint, summary, narrative_ref, angles, source_ref, anchors, "
-                            " from_detail_id, meta, confirm_state, plane, "
+                            " from_detail_id, meta, confirm_state, hidden, plane, "
                             " created_by, updated_by, created_at, updated_at) "
                             "VALUES (%(kp_id)s, %(domain_id)s, %(domain_label)s, %(course_id)s, "
                             " %(course_label)s, 'outline', %(parent)s, %(depth)s, %(book_ref)s, "
                             " %(name)s, %(aliases)s, %(norm_key)s, NULL, %(hint)s, %(summary)s, "
                             " %(narrative_ref)s, NULL, %(source_ref)s, %(anchors)s, "
                             " %(from_detail_id)s, %(meta)s, "
-                            " %(confirm_state)s, 'book', %(writer)s, %(writer)s, %(now)s, %(now)s)",
+                            " %(confirm_state)s, 0, 'book', %(writer)s, %(writer)s, %(now)s, %(now)s)",
                             {
                                 "kp_id": kp_id, "parent": node["parent_kp_id"],
                                 "domain_id": domain_id, "domain_label": domain_label,
@@ -1068,6 +1073,11 @@ class MySQLKnowledgeStore:
                         raise LearnConflict(f"confirm_state 必须是 {CONFIRM_STATES} 之一")
                     sets.append("confirm_state=%s")
                     params.append(state)
+                    # 人工背书/驳回/翻案即恢复可见（REQ-200）；hidden 只由机器删除腿置 1。
+                    sets.append("hidden=0")
+                if "hidden" in fields:
+                    sets.append("hidden=%s")
+                    params.append(1 if fields["hidden"] else 0)
                 if "from_detail_id" in fields:
                     sets.append("from_detail_id=%s")
                     params.append(fields["from_detail_id"] or None)

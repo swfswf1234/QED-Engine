@@ -116,10 +116,10 @@ def make_env(monkeypatch, tmp_path):
 
 
 def _chapters(env, course_id: str, *names: str) -> dict[str, str]:
-    """课程层章骨架（outline 行）：章名 → kp_id。"""
-    env.knowledge.upsert_outline(
+    """书目层章骨架（outline 行）：章名 → kp_id（REQ-201 单读源，与学习面同尺）。"""
+    env.knowledge.replace_outline(
         course_id,
-        "mathanalysis-b05",
+        "mathanalysis-b07",
         [
             {"name": name, "page_start": 9 + 40 * index, "page_end": 40 + 40 * index}
             for index, name in enumerate(names)
@@ -127,7 +127,7 @@ def _chapters(env, course_id: str, *names: str) -> dict[str, str]:
     )
     return {
         row["name"]: row["kp_id"]
-        for row in env.knowledge.list_outline(course_id, plane="course")
+        for row in env.knowledge.list_outline(course_id, plane="book")
     }
 
 
@@ -136,7 +136,7 @@ def _points(env, course_id: str, chapter_id: str, *names: str) -> list[str]:
     return [
         env.knowledge.add_point(
             course_id=course_id, name=name, parent_kp_id=chapter_id, type="concept",
-            order_hint=index + 1,
+            order_hint=index + 1, plane="book", book_ref="mathanalysis-b07",
         )["kp_id"]
         for index, name in enumerate(names)
     ]

@@ -1,10 +1,10 @@
 """
-模块职责：守护架构正文、Mermaid 视图和已知实现偏差保持同步。
+模块职责：守护三项目 architecture 结果文档的集合、元数据、稳定关联与正文边界。
 设计关联（DesignRef）：docs/standards/code-standards.md
 实现状态：Current
-被测代码：docs/architecture
+被测代码：docs/architecture、QED-Tracker/docs/architecture、Axiom-Flow/docs/architecture
 守护面：架构与设计追溯
-失效后果：架构正文、Mermaid 视图与实现偏差失去同步
+失效后果：架构结果文档混入过程事实或偏离统一结构，失去稳定事实源地位
 """
 
 import re
@@ -13,7 +13,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ARCHITECTURE = ROOT / "docs" / "architecture"
 MERMAID_BLOCK = re.compile(r"```mermaid\s*\n(?P<body>.*?)```", re.DOTALL)
-# architecture/ 只放确定文档：总体架构 + 服务架构（前端/后端）+ 固定 API/数据库文档 + code-map
 CURRENT_DOCUMENTS = {
     "four-service-architecture.md",
     "frontend-architecture.md",
@@ -22,16 +21,30 @@ CURRENT_DOCUMENTS = {
     "database-design.md",
     "code-map.md",
 }
-VALID_DESIGN_STATUSES = {"Draft", "Proposed", "Accepted", "Rejected", "Superseded", "Historical"}
-VALID_IMPLEMENTATION_STATUSES = {
-    "Not Started",
-    "In Progress",
-    "Implemented",
-    "Verified",
-    "Blocked",
-    "Completed",
+TARGET_ARCHITECTURE_DOCUMENTS = {
+    "QED-Engine": {"index.md", *CURRENT_DOCUMENTS},
+    "QED-Tracker": {
+        "index.md",
+        "overview.md",
+        "api-contracts.md",
+        "database-design.md",
+        "code-map.md",
+    },
+    "Axiom-Flow": {
+        "index.md",
+        "overview.md",
+        "api-contracts.md",
+        "database-design.md",
+        "code-map.md",
+    },
 }
-VALID_CONFIRM_STATUSES = {"暂定", "已确认"}
+ARCHITECTURE_METADATA = ("设计状态", "关联文档")
+STABLE_DOCUMENT_DIRECTORIES = {"architecture", "design", "standards", "goals"}
+VALID_DESIGN_STATUSES = {"Draft", "Proposed", "Accepted", "Rejected", "Superseded", "Historical"}
+PROCESS_REFERENCE = re.compile(
+    r"\b(?:REQ|QED|PLAN|DEFECT|ARCH|BUGFIX|OPS|FEAT)-\d+\b|\bADR[\s-]*\d+\b"
+)
+DOCUMENT_REFERENCE = re.compile(r"`([^`]+)`|\[[^\]]+\]\(([^)]+)\)")
 
 
 def _mermaid(document: str) -> list[str]:
@@ -45,6 +58,46 @@ def _field(content: str, name: str) -> str:
     return matches[0].strip()
 
 
+def _metadata_keys(content: str) -> tuple[str, ...]:
+    keys = []
+    for line in content.splitlines():
+        if line.startswith("## "):
+            break
+        if "：" in line and not line.startswith(("#", ">", "-")):
+            keys.append(line.split("：", 1)[0].strip())
+    return tuple(keys)
+
+
+def _architecture_directories() -> dict[str, Path]:
+    return {
+        "QED-Engine": ARCHITECTURE,
+        "QED-Tracker": ROOT / "QED-Tracker" / "docs" / "architecture",
+        "Axiom-Flow": ROOT / "Axiom-Flow" / "docs" / "architecture",
+    }
+
+
+def _related_document_paths(content: str, directory: Path, project_root: Path) -> list[Path]:
+    paths = []
+    for backtick, link in DOCUMENT_REFERENCE.findall(_field(content, "关联文档")):
+        reference = (backtick or link).split("#", 1)[0]
+        if not reference.endswith(".md"):
+            continue
+        base = project_root if reference.startswith("docs/") else directory
+        paths.append((base / reference).resolve())
+    return paths
+
+
+def _assert_result_metadata(document: str) -> str:
+    return _assert_result_metadata_at(ARCHITECTURE / document)
+
+
+def _assert_result_metadata_at(path: Path) -> str:
+    content = path.read_text(encoding="utf-8")
+    assert _metadata_keys(content) == ARCHITECTURE_METADATA, path
+    assert _field(content, "设计状态") in VALID_DESIGN_STATUSES, path
+    return content
+
+
 def test_architecture_directory_has_one_index_and_current_documents():
     assert {path.name for path in ARCHITECTURE.glob("*.md")} == {
         "index.md",
@@ -55,28 +108,57 @@ def test_architecture_directory_has_one_index_and_current_documents():
         assert f"]({document})" in index
 
 
-def test_every_architecture_document_declares_confirm_status():
-    for document in CURRENT_DOCUMENTS:
-        content = (ARCHITECTURE / document).read_text(encoding="utf-8")
-        assert _field(content, "确认状态") in VALID_CONFIRM_STATUSES, document
+def test_three_project_architecture_directories_match_target_sets():
+    for project, directory in _architecture_directories().items():
+        expected = TARGET_ARCHITECTURE_DOCUMENTS[project]
+        assert directory.is_dir(), f"{project}: architecture 目录不存在 {directory}"
+        actual = {path.name for path in directory.glob("*.md")}
+        assert actual == expected, f"{project}: {sorted(actual)}"
+        assert (directory / "index.md").is_file(), f"{project}: 缺少 index.md"
+        index = (directory / "index.md").read_text(encoding="utf-8")
+        for document in expected - {"index.md"}:
+            assert f"]({document})" in index, f"{project}/index.md 缺少 {document}"
 
 
-def test_service_architecture_documents_declare_metadata():
-    for document in ("frontend-architecture.md", "backend-architecture.md"):
-        content = (ARCHITECTURE / document).read_text(encoding="utf-8")
-        assert _field(content, "设计状态") in VALID_DESIGN_STATUSES
-        assert _field(content, "实现状态") in VALID_IMPLEMENTATION_STATUSES
-        for field in ("关联代码", "关联测试", "关联 ADR"):
-            _field(content, field)
+def test_architecture_contract_documents_declare_only_result_metadata():
+    for project, directory in _architecture_directories().items():
+        for document in sorted(TARGET_ARCHITECTURE_DOCUMENTS[project] - {"index.md"}):
+            _assert_result_metadata_at(directory / document)
+
+
+def test_architecture_related_documents_are_stable():
+    for project, directory in _architecture_directories().items():
+        project_root = ROOT if project == "QED-Engine" else ROOT / project
+        for document in sorted(TARGET_ARCHITECTURE_DOCUMENTS[project] - {"index.md"}):
+            path = directory / document
+            for related in _related_document_paths(path.read_text(encoding="utf-8"), directory, project_root):
+                assert related.is_file(), f"{project}/{document}: 关联文档不存在 {related}"
+                # 稳定关联判定：目标须落在某项目 docs/<稳定目录>/ 下。
+                # 子项目正文可指向另一项目的稳定文档（判例：Tracker 架构正文指向根 database-design.md），
+                # 故按「docs 之后的首个目录是否为稳定目录」判定，而不是钉死本项目根。
+                parts = related.parts
+                stable = any(
+                    parts[index] == "docs" and index + 1 < len(parts)
+                    and parts[index + 1] in STABLE_DOCUMENT_DIRECTORIES
+                    for index in range(len(parts) - 1)
+                )
+                assert stable, f"{project}/{document}: 关联文档只能指向稳定结果文档 {related}"
+
+
+def test_architecture_documents_exclude_process_references():
+    for project, directory in _architecture_directories().items():
+        for document in sorted(directory.glob("*.md")):
+            offenders = [
+                f"{line_number}: {line.strip()[:100]}"
+                for line_number, line in enumerate(document.read_text(encoding="utf-8").splitlines(), 1)
+                if PROCESS_REFERENCE.search(line)
+            ]
+            assert not offenders, f"{project}/{document.name}: 含过程性编号\n" + "\n".join(offenders)
 
 
 def test_fixed_api_and_database_documents_declare_metadata():
     for document in ("api-contracts.md", "database-design.md"):
-        content = (ARCHITECTURE / document).read_text(encoding="utf-8")
-        assert _field(content, "设计状态") in VALID_DESIGN_STATUSES
-        assert _field(content, "实现状态") in VALID_IMPLEMENTATION_STATUSES
-        for field in ("关联代码", "关联测试", "关联 ADR"):
-            _field(content, field)
+        _assert_result_metadata(document)
     api = (ARCHITECTURE / "api-contracts.md").read_text(encoding="utf-8")
     assert "前端无 API" in api
 
@@ -89,21 +171,14 @@ def test_database_design_keeps_er_diagram():
 
 
 def test_four_service_architecture_declares_metadata_and_diagram():
-    content = (ARCHITECTURE / "four-service-architecture.md").read_text(encoding="utf-8")
-    assert _field(content, "设计状态") in VALID_DESIGN_STATUSES
-    assert _field(content, "实现状态") in VALID_IMPLEMENTATION_STATUSES
-    for field in ("关联代码", "关联测试", "关联 ADR"):
-        _field(content, field)
+    _assert_result_metadata("four-service-architecture.md")
     assert len(_mermaid("four-service-architecture.md")) >= 1
-    # 四服务（ADR 0007 后：节点命名「QED-Engine 后端」承载配置/数据/服务三域）
     for label in ("QED-Engine 前端", "QED-Engine 后端", "Axiom-Flow", "QED-Tracker"):
         assert label in _mermaid("four-service-architecture.md")[0]
 
 
 def test_code_map_declares_metadata_and_mapped_modules():
-    content = (ARCHITECTURE / "code-map.md").read_text(encoding="utf-8")
-    for field in ("设计状态", "实现状态", "关联代码", "关联测试", "关联 ADR"):
-        _field(content, field)
+    content = _assert_result_metadata("code-map.md")
     assert "| 代码路径 |" in content
 
 
@@ -126,7 +201,7 @@ SERVICE_ARCHITECTURE_SECTIONS = (
 SERVICE_ARCHITECTURE_FILES = {
     "backend-architecture.md": ROOT / "docs" / "architecture" / "backend-architecture.md",
     "frontend-architecture.md": ROOT / "docs" / "architecture" / "frontend-architecture.md",
-    "QED-Tracker": ROOT / "QED-Tracker" / "docs" / "architecture" / "system-overview.md",
+    "QED-Tracker": ROOT / "QED-Tracker" / "docs" / "architecture" / "overview.md",
     "Axiom-Flow": ROOT / "Axiom-Flow" / "docs" / "architecture" / "overview.md",
 }
 
@@ -136,6 +211,7 @@ def test_architecture_documents_follow_the_confirmed_pure_architecture_skeleton(
     headings = tuple(re.findall(r"^## (.+)$", content, re.MULTILINE))
     assert headings == TOTAL_ARCHITECTURE_SECTIONS
     for name, path in SERVICE_ARCHITECTURE_FILES.items():
+        assert path.is_file(), f"{name}: 缺少目标服务架构文档 {path}"
         content = path.read_text(encoding="utf-8")
         headings = tuple(re.findall(r"^## (.+)$", content, re.MULTILINE))
         assert headings == SERVICE_ARCHITECTURE_SECTIONS, name
@@ -503,9 +579,9 @@ def test_af_operation_kp_batch_semantics_match_current_writer():
         (ARCHITECTURE / "database-design.md").read_text(encoding="utf-8"),
         "af_operations",
     )
-    assert "kp 批次行＝gen_batch" in section
+    assert "kp 批次行＝`gen_batch`" in section
     assert "kp 相关行＝node_id" not in section
-    assert "index 当前无写者" in section
+    assert "index 无写入口" in section
 
 
 def test_tracker_llm_audit_fallback_is_disclosed_as_noncanonical():

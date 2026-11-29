@@ -1,16 +1,11 @@
 # QED-Engine 前端架构（8903）
 
 设计状态：Accepted
-实现状态：Implemented
-最后更新：2026-11-27
-确认状态：暂定
-关联代码：`web-ui/`（React 19 + TypeScript + Vite）、`web-ui/dist/`（构建产物）、`scripts/serve_web.py`（8903 静态托管）、`web-ui/.env.production`（API 基址）；模块清单见 [code-map.md](code-map.md)
-关联测试：`tests/test_web.py`、`web-ui/src/**/*.test.ts`、`web-ui/src/**/*.test.tsx`
-关联 ADR：[ADR 0002](../history/adr/v0.1/0002-frontend-and-port-centralization.md)（端口规划）、[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0008](../history/adr/v0.1/0008-frontend-react-refactor.md)（React 前端独立演进）、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属）、[ADR 0030](../adr/0030-kp-book-and-course-planes.md)（学习与探索读面）
+关联文档：[四服务总体架构](four-service-architecture.md)、[后端架构](backend-architecture.md)、[API 契约](api-contracts.md)、[数据库设计](database-design.md)、[代码映射](code-map.md)、[前端总体设计](../design/frontend/frontend-overview.md)
 
 ## 定位与边界
 
-8903 是 QED-Engine 的单页应用（SPA），当前范围包括建设中的学习中心与管理后台。学习中心提供
+8903 是 QED-Engine 的单页应用（SPA），范围包括学习中心与管理后台。学习中心提供
 知识探索、课程书架、课程学习工作台与课后练习；管理后台提供控制台、仪表盘、文档下载管理、
 文档解析管理、知识点梳理与模型调用记录。
 
@@ -35,7 +30,7 @@ QED-Engine 根仓库负责总体设计、任务编排、跨仓契约、联调与
 `main.tsx` 以 StrictMode、AntD ConfigProvider 与 AntApp 装配全局主题和消息容器；`App.tsx` 在
 HashRouter 外层设置 ErrorBoundary。路由负责页面级布局与挂载，管理页共享 AdminLayout。
 
-| 路由 | 页面 | 当前职责 |
+| 路由 | 页面 | 职责 |
 | --- | --- | --- |
 | `#/` | Home | 学习中心入口与使用帮助 |
 | `#/knowledge` | Knowledge | 领域到课程的知识探索与课程脉络展示 |
@@ -120,7 +115,7 @@ KaTeX。图表与公式按功能引入，不把渲染库作为状态或 API 层�
 | `web-ui/dist/` | 前端构建产物 | 8903 静态托管 |
 | 模型与数据库密钥 | 部署者与 8900 运行时 | 前端只读布尔状态，不获取、不存储密钥 |
 
-向量数据库与 RAG 是后续能力，当前前端不包含其存储、检索或问答链路。
+浏览器不拥有向量存储、索引、召回或问答链路；这些能力不属于前端运行边界。
 
 ## 验证与维护
 

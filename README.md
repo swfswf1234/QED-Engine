@@ -139,7 +139,7 @@ python scripts/axiom_flow_service.py start
 
 - [文档索引](docs/index.md)
 - [任务台账](docs/trackers/todo.md)
-- [能力路线图](docs/trackers/roadmap.md)
+- [服务目标与长期能力方向](docs/goals/index.md)
 
 ## License
 

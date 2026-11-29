@@ -1,5 +1,5 @@
 """
-模块职责：守护 8900 端点清单——api-contracts.md（正文与端点总表）与 api/ 路由文件双向一致。
+模块职责：守护 8900 端点清单、总表、声明计数与关键端点语义契约。
 设计关联（DesignRef）：docs/standards/code-standards.md
 实现状态：Current
 被测代码：docs/architecture/api-contracts.md、backend/qed_engine/api
@@ -8,6 +8,7 @@
 """
 
 import re
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,10 @@ REGISTRY_BLOCK = re.compile(
 )
 REGISTRY_ROW = re.compile(
     r"^\|\s*(GET|POST|PUT|PATCH|DELETE)\s*\|\s*(\S+)\s*\|\s*([①②③④⑤⑥])\s*\|\s*(在用|过渡)\s*\|\s*$"
+)
+DECLARED_TOTAL = re.compile(r"共\s*(\d+)\s*端点")
+DECLARED_CATEGORY = re.compile(
+    r"^\|\s*([①②③④⑤⑥])\s+[^|]+\|[^|]+\|\s*(\d+)\s*\|\s*$", re.MULTILINE
 )
 
 
@@ -107,6 +112,7 @@ def test_registry_table_matches_implemented_endpoints():
     rows = _registry_rows()
     assert rows
     registry = {(method, _normalize(path)) for method, path, _domain, _status in rows}
+    assert len(rows) == len(registry), "端点总表存在重复方法／路径行"
     implemented = _code_endpoints()
 
     missing_in_registry = sorted(implemented - registry)
@@ -121,3 +127,130 @@ def test_registry_table_matches_implemented_endpoints():
         assert path.startswith("/api/v1"), f"总表路径必须带 /api/v1 前缀：{method} {path}"
         assert domain in "①②③④⑤⑥"
         assert status in {"在用", "过渡"}
+
+
+def test_paper_books_endpoint_documents_semantic_contract():
+    content = API_DOC.read_text(encoding="utf-8")
+    match = re.search(
+        r"^#### `GET /api/v1/papers/books`\n(.*?)(?=^#{2,4} |\Z)",
+        content,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert match, "api-contracts.md 缺少论文书行枚举端点正文"
+    section = match.group(1)
+    required_clauses = {
+        "用途": "发现论文书行枚举",
+        "消费方": "8903 领域论文栏",
+        "上游": "8901 `GET /api/v1/books`",
+        "读写": "只读",
+        "查询参数": "`domain_id`（可选）、`course_id`（可选）",
+        "返回": "200 `QtBook.to_dict()` 全列数组",
+        "错误": "503",
+        "生命周期": "在用",
+    }
+    missing = []
+    for label, expected in required_clauses.items():
+        clause = re.search(
+            rf"^\*\*{re.escape(label)}：\*\*\s*(.+)$",
+            section,
+            re.MULTILINE,
+        )
+        if clause is None or expected not in clause.group(1):
+            missing.append(label)
+    assert not missing, f"论文书行枚举端点缺少语义契约字段：{missing}"
+
+
+def test_knowledge_confirm_endpoint_documents_request_body():
+    content = API_DOC.read_text(encoding="utf-8")
+    match = re.search(
+        r"^#### `POST /api/v1/knowledge/\{knowledge_id\}/confirm`\n(.*?)(?=^#{2,4} |\Z)",
+        content,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert match, "api-contracts.md 缺少教程确认端点正文"
+    section = match.group(1)
+    required_fields = (
+        "textbook_ref",
+        "exercise_ref",
+        "textbook_intro",
+        "exercise_intro",
+    )
+    missing = [field for field in required_fields if f"`{field}`" not in section]
+    assert not missing, f"教程确认端点请求体缺少字段：{missing}"
+    assert "无 body" not in section, "教程确认端点存在可选 JSON 请求体，不得声明为无 body"
+
+
+def test_book_registration_and_download_transitions_use_download_state():
+    content = API_DOC.read_text(encoding="utf-8")
+    register = re.search(
+        r"^#### `POST /api/v1/books/\{book_id\}/register`\n(.*?)(?=^#{2,4} |\Z)",
+        content,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert register, "api-contracts.md 缺少书籍原地登记端点正文"
+    section = register.group(1)
+    assert "holding=owned + file_path + download_state=downloaded" in section
+    assert "`status` 不变" in section
+    assert "status=downloaded" not in section
+
+    transitions = {
+        "start": "download_state none/failed → downloading，status 须为 decided",
+        "fail": "download_state downloading → failed，holding 仍 missing",
+        "verify": "download_state downloaded → verified",
+        "cancel": "download_state downloading → none，status 保持 decided",
+    }
+    for operation, transition in transitions.items():
+        endpoint = re.search(
+            rf"^#### `POST /api/v1/books/\{{book_id\}}/{operation}`\n(.*?)(?=^#{{2,4}} |\Z)",
+            content,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert endpoint, f"api-contracts.md 缺少书籍 {operation} 端点正文"
+        assert transition in endpoint.group(1), f"{operation} 未按 download_state 描述"
+
+
+def test_af_read_faces_use_visible_version_and_disclose_manifest_writeback():
+    content = API_DOC.read_text(encoding="utf-8")
+    pages = re.search(
+        r"^\| `GET /books/\{book_id\}/pages` \|(.*)$",
+        content,
+        re.MULTILINE,
+    )
+    assert pages, "api-contracts.md 缺少 AF 页清单端点"
+    page_row = pages.group(1)
+    assert "可见读面版本" in page_row
+    assert "已解析页最多" in page_row
+    assert "并列时优先" in page_row
+    assert "未激活＝书目录根" not in page_row
+
+    manifest = re.search(
+        r"^\| `GET /books/\{book_id\}/manifest` \|(.*)$",
+        content,
+        re.MULTILINE,
+    )
+    assert manifest, "api-contracts.md 缺少 AF manifest 端点"
+    manifest_row = manifest.group(1)
+    assert "写回" in manifest_row
+    assert "manifest.json" in manifest_row
+
+
+def _declared_endpoint_counts() -> tuple[int, dict[str, int]]:
+    content = API_DOC.read_text(encoding="utf-8")
+    total_match = DECLARED_TOTAL.search(content)
+    assert total_match, "api-contracts.md 未声明端点总数"
+    categories = {
+        domain: int(count)
+        for domain, count in DECLARED_CATEGORY.findall(content)
+    }
+    return int(total_match.group(1)), categories
+
+
+def test_declared_endpoint_counts_match_registry_and_code():
+    rows = _registry_rows()
+    declared_total, declared_categories = _declared_endpoint_counts()
+    actual_categories = dict(Counter(domain for _method, _path, domain, _status in rows))
+    assert (declared_total, declared_categories) == (len(rows), actual_categories), (
+        "api-contracts.md 端点总数／分类计数与总表不一致："
+        f"声明={declared_total}/{declared_categories}，实际={len(rows)}/{actual_categories}"
+    )
+    assert len(rows) == len(_code_endpoints())

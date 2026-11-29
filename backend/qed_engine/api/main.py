@@ -19,11 +19,13 @@ from qed_engine import __version__
 from qed_engine.api import control as api_control
 from qed_engine.api.axiom import router as axiom_router
 from qed_engine.api.control import router as control_router
+from qed_engine.api.retrieval import create_retrieval_router
 from qed_engine.api.tracker import router as tracker_router
 from qed_engine.clients.axiom_client import AxiomClient
 from qed_engine.clients.tracker_client import TrackerClient
 from qed_engine.config import Settings
 from qed_engine.services.llm import call_log as llm_call_log
+from qed_engine.services.retrieval import RetrievalService, SecureHttpsFetcher
 from qed_engine.services.service_manager import configure as configure_services
 
 logger = logging.getLogger("qed_engine")
@@ -150,6 +152,8 @@ def create_app(
         allow_headers=["*"],
     )
 
+    app.state.retrieval_service = RetrievalService(SecureHttpsFetcher())
+    app.include_router(create_retrieval_router(app.state.retrieval_service))
     app.include_router(control_router)
     app.include_router(tracker_router)
     app.include_router(axiom_router)

@@ -135,7 +135,7 @@
   **R5 双仓同批改面清单（用户 2026-10-23 裁「维持两列都删」，缺一侧即报错）**：
   ① 对方侧＝`db/models.py:92`／`:126` 删列声明、`db/knowledge_repository.py:271`（建课 `related_targets=[]`）与 `:305`
   （`row.path_results = path_results`）去写腿、`api/main.py:793`／`:803`／`:855`（平铺视图）／`:906`（PATCH 入参）与
-  `courses.py:35`／`:59` 去读腿、`docs/architecture/api.md:156`／`:158`／`:169`／`:179`／`:240`／`:246`／`:362` 去响应字段、
+  `courses.py:35`／`:59` 去读腿、`docs/architecture/api-contracts.md:156`／`:158`／`:169`／`:179`／`:240`／`:246`／`:362` 去响应字段、
   `docs/architecture/database-design.md:466`／`:502`／`:551`／`:552`／`:451`／`:585` 随步，其守护测试
   `tests/test_knowledge_api.py:201`／`:215`、`tests/test_db_models.py:23`／`:27`、`tests/test_schema_mysql_smoke.py:54`／`:59` 同批改。
   ② 根侧＝`backend/qed_engine/services/shared_tables.py` 的 `path_results` 腿（`:91`／`:102`／`:125`／`:137`／`:261`／`:326`）与

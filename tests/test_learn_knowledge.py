@@ -1193,15 +1193,16 @@ def test_point_and_outline_share_coords(client):
 
 
 def test_main_table_ddl_declares_v1_shape():
-    """DDL 定档：27 列含三枚 v1.0 新列、`confirm_state` 与 `plane`，去重索引按 (course_id,node_kind,norm_key)，book_ref 去空串哨兵，审计两列齐备。"""
+    """DDL 定档：28 列含三枚 v1.0 新列、`confirm_state`／`hidden`（REQ-200 机器隐藏位）与 `plane`，去重索引按 (course_id,node_kind,norm_key)，book_ref 去空串哨兵，审计两列齐备。"""
     from qed_engine.services.learn.knowledge import _POINT_COLUMNS, CREATE_TABLE_SQL
 
-    assert len(_POINT_COLUMNS.split(",")) == 27
+    assert len(_POINT_COLUMNS.split(",")) == 28
     for column in (
         "aliases JSON",
         "narrative_ref VARCHAR(500) NOT NULL DEFAULT " + chr(39) + chr(39),
         "angles JSON",
         "confirm_state VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "unconfirmed" + chr(39),
+        "hidden TINYINT NOT NULL DEFAULT 0",
         "plane VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "course" + chr(39),
     ):
         assert column in CREATE_TABLE_SQL, column
@@ -1262,22 +1263,23 @@ def test_ensure_columns_backfills_confirm_state_idempotently(monkeypatch):
     settings = SimpleNamespace(qed_db_name="qed_test")
     absent = _RecordingConn([], [])
     monkeypatch.setattr(knowledge_module, "_connect", lambda _settings: absent)
-    assert knowledge_module.ensure_columns(settings) == ["confirm_state", "plane", "idx_kp_plane"]
+    assert knowledge_module.ensure_columns(settings) == ["confirm_state", "hidden", "plane", "idx_kp_plane"]
     added = [sql for sql in absent.executed if sql.startswith("ALTER TABLE")]
-    assert len(added) == 3
+    assert len(added) == 4
     assert "ADD COLUMN confirm_state VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "unconfirmed" in added[0]
-    assert "ADD COLUMN plane VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "course" in added[1]
-    assert "ADD INDEX idx_kp_plane (course_id, plane, book_ref, node_kind)" in added[2]
+    assert "ADD COLUMN hidden TINYINT NOT NULL DEFAULT 0" in added[1]
+    assert "ADD COLUMN plane VARCHAR(16) NOT NULL DEFAULT " + chr(39) + "course" in added[2]
+    assert "ADD INDEX idx_kp_plane (course_id, plane, book_ref, node_kind)" in added[3]
 
     present = _RecordingConn(
-        [("kp_id",), ("confirm_state",), ("plane",)], [("idx_kp_plane",)]
+        [("kp_id",), ("confirm_state",), ("hidden",), ("plane",)], [("idx_kp_plane",)]
     )
     monkeypatch.setattr(knowledge_module, "_connect", lambda _settings: present)
     assert knowledge_module.ensure_columns(settings) == []
     assert not [sql for sql in present.executed if sql.startswith("ALTER TABLE")]
 
     no_index = _RecordingConn(
-        [("kp_id",), ("confirm_state",), ("plane",)], [("PRIMARY",)]
+        [("kp_id",), ("confirm_state",), ("hidden",), ("plane",)], [("PRIMARY",)]
     )
     monkeypatch.setattr(knowledge_module, "_connect", lambda _settings: no_index)
     assert knowledge_module.ensure_columns(settings) == ["idx_kp_plane"]

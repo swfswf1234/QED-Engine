@@ -13,7 +13,7 @@ S5 的 b07 半边达成（895 题全带 verify 读数：done 877／failed 2／�
 关联设计：[api-contracts.md](../../../architecture/api-contracts.md)（8900 只透传）、
 [frontend/kp-review-ui.md](../../../design/frontend/kp-review-ui.md)（屏面消费口径）、
 Axiom-Flow `docs/design/knowledge-analysis.md`（`KA-*` 判据正本）与
-`docs/architecture/api.md`（习题读面形状）
+`docs/architecture/api-contracts.md`（习题读面形状）
 关联 Tracker：docs/trackers/todo.md（REQ-178 行登记在练习与探索段细则）
 归档判定：Retain（R1~R5 是 AF 匹配腿与审核腿的口径来源，实施后由其计划承接）
 
@@ -51,7 +51,7 @@ Axiom-Flow `docs/design/knowledge-analysis.md`（`KA-*` 判据正本）与
   b17 仍按书名同族配 b05；教材 b05／b12／b13／b18 目录行集合逐行不变。
 - **R6 读面与文档**：`exercise.items[]` 增 `pair_state/pair_reason/verify_state/verify_verdict/
   verify_note` 五键；`docs/design/knowledge-analysis.md` 增 KA-71（三阶段与 80% 门）并改 KA-70
-  （三态／四判／英文翻译／独立模式）；`docs/architecture/api.md` 同步；补门禁用例。
+  （三态／四判／英文翻译／独立模式）；`docs/architecture/api-contracts.md` 同步；补门禁用例。
 
 **非目标**：
 

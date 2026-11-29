@@ -19,7 +19,7 @@ from qed_engine.config import Settings
 
 logger = logging.getLogger("qed_engine.llm")
 
-META_COMMENT = "扩展槽：未定档字段先入本列（只读不筛，不进 WHERE/索引）；定档后升为实体列并清空对应键（REQ-118）"
+META_COMMENT = "扩展槽：未定档字段先入本列（只读不筛，不进 WHERE/索引）；定档后升为实体列并清空对应键"
 PROVIDER_COMMENT = "模型提供方：api 渠道为厂商名（qwen/deepseek/glm/gateway），local 模式为 runtime 名（lmstudio/llamacpp/mineru）"
 
 CREATE_TABLE_SQL = f"""CREATE TABLE IF NOT EXISTS qed_llm_calls (
@@ -36,10 +36,10 @@ CREATE_TABLE_SQL = f"""CREATE TABLE IF NOT EXISTS qed_llm_calls (
   status VARCHAR(16) NOT NULL COMMENT '调用结果：success/error',
   error VARCHAR(500) COMMENT '失败原因（截断至 500 字符）',
   created_at DATETIME NOT NULL COMMENT 'UTC 调用时间',
-  task VARCHAR(64) COMMENT '任务标识（REQ-060 扩展，如 paper-plan、domain-explore）',
-  step VARCHAR(32) COMMENT '步骤标识（REQ-060 扩展，如 plan、assess、domain）',
-  review_status VARCHAR(16) DEFAULT 'unreviewed' COMMENT '审核态：unreviewed/passed/rejected（REQ-060 扩展）',
-  review_note VARCHAR(1000) DEFAULT '' COMMENT '审核备注（REQ-060 扩展）',
+  task VARCHAR(64) COMMENT '任务标识（如 paper-plan、domain-explore）',
+  step VARCHAR(32) COMMENT '步骤标识（如 plan、assess、domain）',
+  review_status VARCHAR(16) DEFAULT 'unreviewed' COMMENT '审核态：unreviewed/passed/rejected',
+  review_note VARCHAR(1000) DEFAULT '' COMMENT '审核备注',
   meta JSON COMMENT '{META_COMMENT}',
   KEY idx_llm_created (created_at),
   KEY idx_llm_service_created (service, created_at),
@@ -62,10 +62,10 @@ _COLUMN_COMMENTS: dict[str, str] = {
     "status": "调用结果：success/error",
     "error": "失败原因（截断至 500 字符）",
     "created_at": "UTC 调用时间",
-    "task": "任务标识（REQ-060 扩展，如 paper-plan、domain-explore）",
-    "step": "步骤标识（REQ-060 扩展，如 plan、assess、domain）",
-    "review_status": "审核态：unreviewed/passed/rejected（REQ-060 扩展）",
-    "review_note": "审核备注（REQ-060 扩展）",
+    "task": "任务标识（如 paper-plan、domain-explore）",
+    "step": "步骤标识（如 plan、assess、domain）",
+    "review_status": "审核态：unreviewed/passed/rejected",
+    "review_note": "审核备注",
     "meta": META_COMMENT,
 }
 

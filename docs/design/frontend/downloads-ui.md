@@ -2,13 +2,16 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-10-14
+最后更新：2026-11-29
 确认状态：已确认
 关联代码：`web-ui/src/pages/Downloads.tsx`、`web-ui/src/components/DownloadsTree.tsx`、
-`web-ui/src/components/{DomainCard,DomainConfirmModal,CourseConfirmModal,ExploreFlowModal}.tsx`、
-`web-ui/src/components/{PaperExploreModal,PaperColumn,PaperCandidateDetail,PaperOriginSection}.tsx`、
-`web-ui/src/{paperDirections,paperShortlist}.ts`、`web-ui/src/stores/{downloads,paperExplore,index}.ts`、
-`web-ui/src/api/{tracker,explore-helpers}.ts`、`web-ui/src/downloads.css`、
+`web-ui/src/components/DomainCard.tsx`、`web-ui/src/components/DomainConfirmModal.tsx`、
+`web-ui/src/components/CourseConfirmModal.tsx`、`web-ui/src/components/ExploreFlowModal.tsx`、
+`web-ui/src/components/PaperExploreModal.tsx`、`web-ui/src/components/PaperColumn.tsx`、
+`web-ui/src/components/PaperCandidateDetail.tsx`、`web-ui/src/components/PaperOriginSection.tsx`、
+`web-ui/src/paperDirections.ts`、`web-ui/src/paperShortlist.ts`、
+`web-ui/src/stores/downloads.ts`、`web-ui/src/stores/paperExplore.ts`、`web-ui/src/stores/index.ts`、
+`web-ui/src/api/tracker.ts`、`web-ui/src/api/explore-helpers.ts`、`web-ui/src/downloads.css`、
 `web-ui/src/pages/Downloads.test.tsx`、`web-ui/src/stores/downloads.test.ts`
 关联测试：`web-ui/` Vitest（downloads.test.ts / Downloads.test.tsx / DownloadsTree.state.test.tsx /
 DownloadsTree.papers.test.tsx / PaperColumn.test.tsx / PaperExploreModal.test.tsx /
@@ -42,7 +45,7 @@ stores/paperExplore.test.ts）、
 | 内容 | 唯一事实源 |
 | --- | --- |
 | 探索状态机、终态写点矩阵、后端降级规则 | [downloads-flow.md](../downloads-flow.md) |
-| 端点路径与请求/响应形状 | [api-contracts.md](../../architecture/api-contracts.md)；8901 原生契约归 QED-Tracker `docs/architecture/api.md` |
+| 端点路径与请求/响应形状 | [api-contracts.md](../../architecture/api-contracts.md)；8901 原生契约归 QED-Tracker `docs/architecture/api-contracts.md` |
 | 书籍状态机字段定义 | QED-Tracker `architecture/database-private-tables.md` |
 | 业务流程规则（课程收集五阶段） | [downloads-flow.md](../downloads-flow.md) §6 |
 | 论文链路的任务态/报告态与五层态派生徽标 | [downloads-flow.md](../downloads-flow.md) §7.2 |
