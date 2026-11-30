@@ -1,4 +1,12 @@
 # 书目详情界面"确认下载"链路重构 Implementation Plan
+<!-- HIST-SUMMARY
+任务ID：PLAN-036
+主题：书目详情界面"确认下载"链路重构 Implementation Plan
+结论：Archived
+关闭日期：2026-09-10
+承接文档：—
+-->
+
 
 状态：In Progress
 最后更新：2026-09-10

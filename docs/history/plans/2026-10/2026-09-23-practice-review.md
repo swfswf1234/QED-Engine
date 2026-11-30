@@ -1,4 +1,12 @@
 # 学习设计轮 M2·练习与复习（出题·间隔复习·错题本）（practice-review）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027-M2
+主题：学习设计轮 M2·练习与复习
+结论：Achieved
+关闭日期：2026-10-09
+承接文档：api-contracts.md
+-->
+
 
 状态：Completed
 任务类型：B

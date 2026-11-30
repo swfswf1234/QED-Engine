@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-29
+最后更新：2026-11-30
 确认状态：已确认
 关联代码：`web-ui/src/pages/Downloads.tsx`、`web-ui/src/components/DownloadsTree.tsx`、
 `web-ui/src/components/DomainCard.tsx`、`web-ui/src/components/DomainConfirmModal.tsx`、
@@ -11,9 +11,8 @@
 `web-ui/src/components/PaperCandidateDetail.tsx`、`web-ui/src/components/PaperOriginSection.tsx`、
 `web-ui/src/paperDirections.ts`、`web-ui/src/paperShortlist.ts`、
 `web-ui/src/stores/downloads.ts`、`web-ui/src/stores/paperExplore.ts`、`web-ui/src/stores/index.ts`、
-`web-ui/src/api/tracker.ts`、`web-ui/src/api/explore-helpers.ts`、`web-ui/src/downloads.css`、
-`web-ui/src/pages/Downloads.test.tsx`、`web-ui/src/stores/downloads.test.ts`
-关联测试：`web-ui/` Vitest（downloads.test.ts / Downloads.test.tsx / DownloadsTree.state.test.tsx /
+`web-ui/src/api/tracker.ts`、`web-ui/src/api/explore-helpers.ts`、`web-ui/src/downloads.css`
+关联测试：`web-ui/src/pages/Downloads.test.tsx`、`web-ui/src/stores/downloads.test.ts`、`web-ui/` Vitest（downloads.test.ts / Downloads.test.tsx / DownloadsTree.state.test.tsx /
 DownloadsTree.papers.test.tsx / PaperColumn.test.tsx / PaperExploreModal.test.tsx /
 PaperOriginSection.test.tsx / paperDirections.test.ts / paperShortlist.test.ts /
 stores/paperExplore.test.ts）、
@@ -106,19 +105,17 @@ stores/paperExplore.test.ts）、
   「领域名（必填；创建后不可改）」，两个维护/确认表单为只读的「领域名」（领域已建，改名不在此处发生）。
 - **描述可空**：三处表单的 `description` 均为非必填（空值由探索生成或保留默认句），
   领域卡对空描述显示「（暂无描述，可点『探索领域知识』生成）」。
-- **领域级字段的读面（DEFECT-024 口径）**：左树的领域对象来自 `GET /courses`，该端点的领域层**不返回
-  `scope`**（对方载荷如此，根侧不改其形状），故 `scope` 由 `GET /domains` 同步补齐——`fetchAll` 在
-  `/courses` 之后读一次，只填「`/courses` 里缺该键」的领域行、已有值不覆盖（对方日后补齐 `/courses`
-  时补齐腿自动让位），补齐值随 store 状态留存，5s 轮询只换树数据不清它。
+- **领域级字段的读面（DEFECT-024 口径）**：左树的领域对象来自 `GET /courses`；现网实测该端点的领域层**已返回 `scope`**（2026-11-23 直连 8901 复核，185 字符全文与 `/domains` 同值，见 [completed.md DEFECT-024 行](../../trackers/completed.md)）。`fetchAll` 保留 `GET /domains` 补齐腿作兜底——只填「`/courses` 里缺该键」的领域行、已有值不覆盖（对方已补齐故自动让位），补齐值随 store 状态留存，5s 轮询只换树数据不清它。
 - **取不到不等于空值**：`scope` 为 `undefined`（读面失败）时表单初值留空且**提交体不含该键**，
   避免读面缺口覆写库内正文；为空串（库里确实为空或用户主动清空）时**照常发送**——清空是用户的权利。
 
-**消费现状（未接通面）**：8901 领域探索后台任务当前只把领域名送入 domain 提示词，
-`description/scope/level/stages` 既不进入提示词，库中值还被探索结果就地覆盖（`description`、
-`stages` 恒被输出替换，`level` 仅输出缺失时回退）；`scope` 全程无人消费。四字段的真读取与
-「用户写过的描述不被覆盖」已按跨项目请求登记（见 [todo.md](../../trackers/todo.md) 请求行与
-QED-Tracker 滚动缺陷台账）。接通前，本表单默认值只决定入库初值与领域卡展示，不影响探索输出；
-设计正文描述的是目标态契约。
+**消费现状（2026-11-30 更新）**：8901 领域探索后台任务仍只把领域名送入 domain 提示词，
+`description/scope/level/stages` **未进入提示词**、`scope` 全程无人消费（真实消费仍需跨项目请求，见
+[todo.md](../../trackers/todo.md) 请求行）；但 DEFECT-024 S4 已修复「库中值被探索结果就地覆盖」的
+读面覆写问题（`description`／`stages` 恒被输出替换的旧描述作废），「用户写过的描述不被覆盖」按
+[completed.md DEFECT-024 行](../../trackers/completed.md) 已生效；剩余覆盖缺口（若有）按
+[REQ-182](../../trackers/todo.md) 待评估项跟踪。接通前，本表单默认值只决定入库初值与领域卡展示，
+不影响探索输出；设计正文描述的是目标态契约。
 
 ## 4. 右侧栏
 

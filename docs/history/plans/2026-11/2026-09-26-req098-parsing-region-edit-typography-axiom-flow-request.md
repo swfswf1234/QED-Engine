@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）解析页区域驱动重解析与块结构编辑（parsing-region-edit-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-099
+主题：（请求：Axiom-Flow）解析页区域驱动重解析与块结构编辑（parsing-region-edit-request）
+结论：Partial
+关闭日期：2026-11-25
+承接文档：parsing-flow.md
+-->
+
 
 状态：Completed（2026-11-25 用户裁决按 Partial 收口，见「过程与证据」末条）
 任务类型：A

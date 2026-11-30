@@ -1,4 +1,12 @@
 # 根私有表前缀定档 qe_ 去 learn_ 段与共享库总纲四段式重排（root-private-prefix-and-four-part-design）
+<!-- HIST-SUMMARY
+任务ID：REQ-120
+主题：根私有表前缀定档 qe_ 去 learn_ 段与共享库总纲四段式重排
+结论：Achieved
+关闭日期：2026-10-23
+承接文档：database-design.md
+-->
+
 
 状态：Closed（Achieved，2026-10-23 与 [REQ-132](2026-10-21-qe-family-rename-and-refactor.md) 同批改判并收口：S1~S5 逐条全达成，其中 S2 的 `af_*` 五表与 S3 的定档目标名两处判据内容已被上游改判取代，取代关系写入「过程与证据」；判 Retain 归档）
 任务类型：B

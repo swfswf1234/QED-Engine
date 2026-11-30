@@ -1,4 +1,12 @@
 # 习题集梳理面·第二种类书的题目与解答（exercise-book-curation-face）
+<!-- HIST-SUMMARY
+任务ID：REQ-158
+主题：习题集梳理面·第二种类书的题目与解答
+结论：Achieved
+关闭日期：2026-11-07
+承接文档：kp-review-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

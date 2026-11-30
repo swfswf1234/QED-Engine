@@ -1,4 +1,12 @@
 # 学习设计轮 M3·本地模型适配层（local-model-adaptation）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027-M3
+主题：学习设计轮 M3·本地模型适配层
+结论：Partial
+关闭日期：2026-10-18
+承接文档：llm-gateway.md
+-->
+
 
 状态：Accepted
 任务类型：B

@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-29
+最后更新：2026-11-30
 确认状态：已确认
 关联代码：`web-ui/src/pages/Knowledge.tsx`、`web-ui/src/pages/CourseKnowledge.tsx`、
 `web-ui/src/components/starMapLayout.ts`、`web-ui/src/components/StarMapGraph.tsx`、
@@ -59,7 +59,7 @@
   `aliases`／`narrative_ref`／`angles` 三列后，检索命中别名与「详解正文」展示属**新增信息面**，
   尚未设计，另批承载，本档不预先约定其版式）；8903 全局信息架构与视觉 token→
   [frontend-architecture.md](../../architecture/frontend-architecture.md)；复习／练习的界面语义→
-  [learning-practice-ui.md](learning-practice-ui.md)；课程学习界面→课程学习设计稿（待晋升）；
+  [learning-practice-ui.md](learning-practice-ui.md)；课程学习界面→[learning-course-ui.md](learning-course-ui.md)（已晋升）；
   管理后台各页→[admin-console.md](admin-console.md)、[admin-dashboard.md](admin-dashboard.md)。
 - **非目标**：不做力导向布局与自动美化迭代；不引入新图形依赖（ECharts 按需 `GraphChart`）；
   图上不承载知识点计数以外的业务操作；**不新增任何跨界跳转**。
@@ -245,9 +245,9 @@
   **只从共享主表取数**——不读 `af_*`、不读推进序列（`sequence` 只在已加入学习时非空，本面是只读浏览面）；
   URL 参数只有 `?course=`，**不引入任何书参数**（`?book=` 只影响学习序列，本面不用）。
 - **书透明＝硬边界**：书名、来源书标识、「几本书未梳理」一类说明在本面任何位置都不出现（含悬停提示、
-  空态与加载态）；`aliases` 是否进悬停**待裁**（REQ-145 U2），未裁前**不进**。
+  空态与加载态）；`aliases` **不进悬停**——REQ-145 已于 2026-11-14 以 Achieved 关闭且「零残留」，其 U2 未见单独放行裁决，按未放行处理维持不进；后续若要展示须另走设计变更。
 - **页面不含**：待选池与确认/驳回操作、手工登记候选写面、「已确认 N · 待选 M」统计行、轨迹 Tag、
-  同名词多版本候选抽屉，以及**浅色画布底与实体白底卡片**；知识点写操作全部归后台管理·文档分析处理（REQ-116）。
+  同名词多版本候选抽屉，以及**浅色画布底与实体白底卡片**；知识点写操作全部归后台管理·知识点梳理屏（[kp-review-ui.md](kp-review-ui.md)）与其 Axiom-Flow 生产面；原 REQ-116 文档分析处理设计稿已于 2026-11-06 按 Not Applicable 关闭作废。
 - 空态：该课程**无任何章节框**（既无 outline 也无已归入的 point）→ 图区置空空态
   「该课程暂无已整理知识点」，课程名与介绍照常显示，不白屏、不画骨架；
   纯 outline（无 point 行）课程**照常出图**。空态**只说没有什么**，不解释为什么没有——

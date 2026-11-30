@@ -1,4 +1,12 @@
 # 知识点合并梳理·标准本目录与 LLM 增改删（kp-course-merge-standard-and-llm-curation）
+<!-- HIST-SUMMARY
+任务ID：REQ-162
+主题：知识点合并梳理·标准本目录与 LLM 增改删
+结论：Partial
+关闭日期：2026-11-14
+承接文档：knowledge-point-exploration-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

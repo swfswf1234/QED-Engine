@@ -1,4 +1,12 @@
 # 前端设计整合轮（design/frontend/ 子目录·核心全流程总设计·UI 文档迁入）（frontend-design-consolidation）
+<!-- HIST-SUMMARY
+任务ID：REQ-115
+主题：前端设计整合轮
+结论：Achieved
+关闭日期：2026-10-15
+承接文档：design/index.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（S1~S6 逐条达成；S4 括号内「web-ui 注释」子面经用户 2026-10-15 裁决列为遗留移交项，非本轮承接且不受契约与链接门禁守护，不计本行未做核心项）

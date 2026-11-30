@@ -1,4 +1,12 @@
 # QED-Tracker 持续优化滚动记录（tracker-v1-continuous-optimization）
+<!-- HIST-SUMMARY
+任务ID：REQ-182
+主题：QED-Tracker 持续优化滚动记录
+结论：Achieved
+关闭日期：2026-11-25
+承接文档：downloads-flow.md
+-->
+
 
 状态：Completed（2026-11-25 用户裁决删除总览行，整壳归档 history，下载功能另立 REQ-182）
 任务类型：A

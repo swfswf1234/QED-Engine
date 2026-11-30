@@ -1,4 +1,12 @@
 # 学习设计轮 M4·知识探索（问答与召回消费面，后置）（knowledge-exploration）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027-M4
+主题：学习设计轮 M4·知识探索
+结论：Not Applicable
+关闭日期：2026-11-14
+承接文档：frontend-architecture.md
+-->
+
 
 状态：Completed
 任务类型：B

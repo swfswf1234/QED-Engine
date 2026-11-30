@@ -1,4 +1,12 @@
 # 本地模型启动参数配置（ARCH-028 稳定性轮支线壳，model-startup-params）
+<!-- HIST-SUMMARY
+任务ID：ARCH-033
+主题：本地模型启动参数配置
+结论：Achieved
+关闭日期：2026-09-24
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：B

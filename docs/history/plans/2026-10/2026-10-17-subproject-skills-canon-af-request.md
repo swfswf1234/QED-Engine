@@ -1,4 +1,12 @@
 # 子仓库技能正本治理跨项目请求稿（Axiom-Flow 承接）（subproject-skills-canon-af-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-125
+主题：子仓库技能正本治理跨项目请求稿
+结论：Partial
+关闭日期：2026-10-20
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Partial（S1 达成＝其 todo `REQ-125` 入站承接行在位（由本会话经用户当令代登，六项口径由本壳「对接信息」表承载）；S2 形式达成＝R1／R2／R3 逐条均有取值与其门禁输出 640 passed／10 skipped ＋ ruff 全绿，但 R1／R2 的「落地」是根侧代执行的自我声明、R3 的「推后」是根侧判定，均**非对方回执**；S3 部分达成＝R1 白名单落地并已于 2026-10-20 随其 `570f0b2` 入库（`git ls-files .qoder/skills` 实测由 0 转 **4**）、R2 端专有名命中 0 且值长 212→190，R3 的骨架对齐与自查声明未做。按 task-lifecycle「关闭判定逐条对照 S 条目·有未做的核心项记 Partial，不看工作量大小」取 `Partial`，尾巴见「遗留与移交」第 3 条）

@@ -42,7 +42,7 @@ ARCHITECTURE_METADATA = ("设计状态", "关联文档")
 STABLE_DOCUMENT_DIRECTORIES = {"architecture", "design", "standards", "goals"}
 VALID_DESIGN_STATUSES = {"Draft", "Proposed", "Accepted", "Rejected", "Superseded", "Historical"}
 PROCESS_REFERENCE = re.compile(
-    r"\b(?:REQ|QED|PLAN|DEFECT|ARCH|BUGFIX|OPS|FEAT)-\d+\b|\bADR[\s-]*\d+\b"
+    r"\b(?:REQ|QED|PLAN|DEFECT|ARCH|BUGFIX|OPS|FEAT)-\d+\b|\bADR[\s-]*\d+\b|\bM\d+\b"
 )
 DOCUMENT_REFERENCE = re.compile(r"`([^`]+)`|\[[^\]]+\]\(([^)]+)\)")
 

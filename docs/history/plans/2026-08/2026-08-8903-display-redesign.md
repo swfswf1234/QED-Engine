@@ -1,4 +1,12 @@
 # 2026-08 前端展示重构（display-redesign-v5）
+<!-- HIST-SUMMARY
+任务ID：REQ-006
+主题：2026-08 前端展示重构
+结论：Achieved
+关闭日期：2026-08-06
+承接文档：—
+-->
+
 
 状态：Accepted
 任务类型：B

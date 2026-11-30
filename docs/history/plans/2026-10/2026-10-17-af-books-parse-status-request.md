@@ -1,4 +1,12 @@
 # af_books 书级三列回写与跨库分叉归一跨项目请求稿（Axiom-Flow 承接）（af-books-parse-status-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-123
+主题：af_books 书级三列回写与跨库分叉归一跨项目请求稿
+结论：Not Applicable
+关闭日期：2026-10-21
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Superseded
 关闭结果：Not Applicable（用户 2026-10-21 裁决把对 Axiom-Flow 的四枚在册数据库修改请求合并为单枚综合请求 [REQ-136](2026-10-21-af-family-rebuild-consolidated-request.md)，本壳 R1／R2（书级三列复位与两库分叉归一）整体并入其 R4 随档 B 重建同窗裁定；归并不删壳（ADR 0021 第 5 条），本件正文保留作原请求口径与实读证据锚点，不再单独追回执）

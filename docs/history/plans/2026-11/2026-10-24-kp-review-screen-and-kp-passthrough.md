@@ -1,4 +1,12 @@
 # 知识点梳理屏前端与 8900 梳理透传（kp-review-screen-and-kp-passthrough）
+<!-- HIST-SUMMARY
+任务ID：REQ-141
+主题：知识点梳理屏前端与 8900 梳理透传
+结论：Partial
+关闭日期：2026-11-14
+承接文档：REQ-138 壳
+-->
+
 
 状态：Completed
 任务类型：B

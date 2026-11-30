@@ -1,4 +1,12 @@
 # 文档下载管理界面优化（REQ-067 综合计划）
+<!-- HIST-SUMMARY
+任务ID：REQ-067
+主题：文档下载管理界面优化
+结论：Achieved
+关闭日期：2026-09-08
+承接文档：2026-08-27-download-ux-flow.md
+-->
+
 
 状态：Completed
 任务类型：B

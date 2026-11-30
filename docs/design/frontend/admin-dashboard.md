@@ -2,10 +2,10 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-09-24
+最后更新：2026-11-30
 确认状态：已确认
-关联代码：`web-ui/src/pages/Dashboard.tsx`、`web-ui/src/stores/dashboard.ts`、`web-ui/src/components/dashboard/LocalModelStatus.tsx`、`web-ui/src/api/axiom.ts`、`web-ui/src/stores/runtime.ts`（后端透传端点见 [api-contracts](../../architecture/api-contracts.md)，不重复登记）
-关联测试：`web-ui/src/pages/Dashboard.test.tsx`、`web-ui/src/stores/dashboard.aggregate.test.ts`
+关联代码：`web-ui/src/pages/Dashboard.tsx`、`web-ui/src/stores/dashboard.ts`、`web-ui/src/components/dashboard/LocalModelStatus.tsx`、`web-ui/src/api/axiom.ts`、`web-ui/src/api/tracker.ts`、`web-ui/src/stores/runtime.ts`（后端透传端点见 [api-contracts](../../architecture/api-contracts.md)，不重复登记）
+关联测试：`web-ui/src/pages/Dashboard.test.tsx`、`web-ui/src/stores/dashboard.aggregate.test.ts`、`tests/test_web.py`
 关联 ADR：[ADR 0002](../../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
 关联设计：[前端架构](../../architecture/frontend-architecture.md)、[数据库总纲](../../architecture/database-design.md)、[downloads-flow.md](../downloads-flow.md)（探索状态机口径）、[downloads-ui.md](downloads-ui.md)（筛选档状态口径）、[admin-console.md](admin-console.md)（控制台，服务数据共享方）
 关联计划：[REQ-033 承载壳（已归档）](../../history/plans/2026-09/2026-09-24-req033-admin-display-optimization.md)；

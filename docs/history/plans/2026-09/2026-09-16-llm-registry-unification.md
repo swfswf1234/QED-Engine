@@ -1,4 +1,12 @@
 # 模型注册表与三接口统一轮（llm-registry-unification）
+<!-- HIST-SUMMARY
+任务ID：PLAN-046
+主题：模型注册表与三接口统一轮
+结论：Achieved
+关闭日期：2026-09-21
+承接文档：llm-gateway.md
+-->
+
 
 状态：Closed（2026-09-21 关闭归档）
 （2026-09-16 用户确认设计 v2 并授权开工；工作区遗留已提交 10fe43b，W1 起实施；

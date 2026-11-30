@@ -1,4 +1,12 @@
 # 课程探索界面设计计划（ARCH-019·重点交付）
+<!-- HIST-SUMMARY
+任务ID：PLAN-020
+主题：课程探索界面设计计划
+结论：Archived
+关闭日期：2026-08-23
+承接文档：course-acquisition-flow.md
+-->
+
 
 状态：In Progress
 任务类型：B

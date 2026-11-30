@@ -1,4 +1,12 @@
 # AI 开发守则整合轮（REQ-069）
+<!-- HIST-SUMMARY
+任务ID：REQ-069
+主题：AI 开发守则整合轮
+结论：Achieved
+关闭日期：2026-09-10
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-09-10 关闭：成功标准 1-6 全达成，契约 52 passed + 全量 401 passed + ruff clean）

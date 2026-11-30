@@ -1,4 +1,12 @@
 # v1.1 指南文档梳理与台账/goals 提案（v11-guide-documentation-survey）
+<!-- HIST-SUMMARY
+任务ID：REQ-183
+主题：v1.1 指南文档梳理与台账/goals 提案
+结论：Achieved
+关闭日期：2026-11-28
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Achieved

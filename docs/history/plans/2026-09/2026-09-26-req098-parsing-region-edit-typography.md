@@ -1,4 +1,12 @@
 # 解析页框图编辑与版式重排版设计（parsing-region-edit-typography）
+<!-- HIST-SUMMARY
+任务ID：REQ-098
+主题：解析页框图编辑与版式重排版设计
+结论：Achieved
+关闭日期：2026-09-29
+承接文档：parsing-ui.md
+-->
+
 
 状态：Completed
 任务类型：A

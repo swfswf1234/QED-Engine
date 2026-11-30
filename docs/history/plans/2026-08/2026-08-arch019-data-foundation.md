@@ -1,4 +1,12 @@
 # 数据前置轮计划：数据库清理重置与统一数据根规范（ARCH-019 前置）
+<!-- HIST-SUMMARY
+任务ID：ARCH-019
+主题：数据前置轮计划：数据库清理重置与统一数据根规范
+结论：Archived
+关闭日期：2026-08-23
+承接文档：dataset-conventions.md
+-->
+
 
 状态：In Progress
 任务类型：B

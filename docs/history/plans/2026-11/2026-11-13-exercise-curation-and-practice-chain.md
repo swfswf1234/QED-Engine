@@ -1,4 +1,12 @@
 # 习题梳理与课后练习全链・根表同步与重梳理粒度（exercise-curation-and-practice-chain）
+<!-- HIST-SUMMARY
+任务ID：REQ-168
+主题：习题梳理与课后练习全链・根表同步与重梳理粒度
+结论：Achieved
+关闭日期：2026-11-22
+承接文档：learning-practice-ui.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-22 用户令「确认收尾」：S1~S5 逐条达成；S3 经用户同日裁决按新口径

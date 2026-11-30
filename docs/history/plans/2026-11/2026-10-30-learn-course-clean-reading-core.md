@@ -1,4 +1,12 @@
 # 课程学习面接梳理成品・最简核心阅读闭环（learn-course-clean-reading-core）
+<!-- HIST-SUMMARY
+任务ID：REQ-144
+主题：课程学习面接梳理成品・最简核心阅读闭环
+结论：Achieved
+关闭日期：2026-11-03
+承接文档：frontend/learning-course-ui.md
+-->
+
 
 状态：In Progress
 任务类型：B

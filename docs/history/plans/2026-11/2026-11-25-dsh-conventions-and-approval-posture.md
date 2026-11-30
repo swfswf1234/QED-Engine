@@ -1,4 +1,12 @@
 # DSH 约定固化与审核姿态（dsh-conventions-and-approval-posture）
+<!-- HIST-SUMMARY
+任务ID：REQ-180
+主题：DSH 约定固化与审核姿态
+结论：Achieved
+关闭日期：2026-11-27
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Achieved

@@ -1,4 +1,12 @@
 # 文档下载管理·论文线界面第二轮迭代（paper-ui-iteration-2）
+<!-- HIST-SUMMARY
+任务ID：REQ-109
+主题：文档下载管理·论文线界面第二轮迭代
+结论：Achieved
+关闭日期：2026-10-14
+承接文档：—
+-->
+
 
 状态：Closed（Achieved，2026-10-14 收口：S1~S6 全达成，判 Retain 归档）
 任务类型：A

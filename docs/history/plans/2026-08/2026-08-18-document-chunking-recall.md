@@ -1,4 +1,12 @@
 # 文档切分与召回草案（document-chunking-recall）
+<!-- HIST-SUMMARY
+任务ID：REQ-082
+主题：文档切分与召回草案
+结论：Not Applicable
+关闭日期：2026-09-21
+承接文档：学习功能现状
+-->
+
 
 状态：Blocked
 任务类型：C

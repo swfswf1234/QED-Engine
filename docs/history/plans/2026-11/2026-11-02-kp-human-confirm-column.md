@@ -1,4 +1,12 @@
 # 知识点人工确认位落共享主表・「已确认」口径落真（kp-human-confirm-column）
+<!-- HIST-SUMMARY
+任务ID：REQ-148
+主题：知识点人工确认位落共享主表・「已确认」口径落真
+结论：Achieved
+关闭日期：2026-11-06
+承接文档：database-design.md
+-->
+
 
 状态：Completed
 任务类型：B

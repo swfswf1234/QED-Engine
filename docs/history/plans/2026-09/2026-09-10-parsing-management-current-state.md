@@ -1,4 +1,12 @@
 # 文档解析管理现状（Parsing）
+<!-- HIST-SUMMARY
+任务ID：REQ-070-PARS
+主题：文档解析管理现状
+结论：Achieved
+关闭日期：2026-09-10
+承接文档：—
+-->
+
 
 状态：In Progress
 任务类型：A

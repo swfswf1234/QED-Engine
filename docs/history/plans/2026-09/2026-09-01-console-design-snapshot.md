@@ -1,4 +1,12 @@
 # 控制台（Console）设计快照
+<!-- HIST-SUMMARY
+任务ID：PLAN-030
+主题：控制台（Console）设计快照
+结论：Archived
+关闭日期：2026-09-01
+承接文档：前端架构
+-->
+
 
 状态：In Progress
 最后更新：2026-09-01

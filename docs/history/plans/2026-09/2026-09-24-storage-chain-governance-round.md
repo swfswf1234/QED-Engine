@@ -1,4 +1,12 @@
 # 存储链路规范化轮（storage-chain-governance-round）
+<!-- HIST-SUMMARY
+任务ID：ARCH-032
+主题：存储链路规范化轮
+结论：Achieved
+关闭日期：2026-09-26
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：B

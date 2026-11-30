@@ -15,6 +15,8 @@ Windows 注意：os.kill(pid, 0) 会直接 TerminateProcess，进程存在性检
 探测失败曾被当作「进程已死」导致假 stopped（实机复现：stop 回显 stopped 而 uvicorn 仍服务
 8900）；优雅信号（CTRL_BREAK）在 conda run 等跨 console 语境下可能静默空放，一律以
 _proc_alive 确认 + taskkill 强杀树兜底，终止失败显式报错退出 1。
+设计关联（DesignRef）：docs/design/service-hosting.md
+实现状态：Current
 """
 
 from __future__ import annotations

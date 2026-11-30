@@ -1,4 +1,12 @@
 # `qe_*` 族表名定档去 `learn_` 段与逐表重构梳理轮（qe-family-rename-and-refactor）
+<!-- HIST-SUMMARY
+任务ID：REQ-132
+主题：`qe_*` 族表名定档去 `learn_` 段与逐表重构梳理轮
+结论：Achieved
+关闭日期：2026-10-23
+承接文档：database-design.md
+-->
+
 
 状态：Closed（Achieved，2026-10-23 收口：S1~S5 逐条全达成，其中 S2／S5 的达成经**上游改判**（ADR 0026 D1~D3 三张定档＋生产库零表）成立，取代关系已在「过程与证据」2026-10-23 条写明；判 Retain 归档）
 任务类型：B

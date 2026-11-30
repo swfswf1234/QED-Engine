@@ -1,4 +1,12 @@
 # 导入领域知识 API 契约（REQ-067-A 配套）
+<!-- HIST-SUMMARY
+任务ID：REQ-067-A
+主题：导入领域知识 API 契约
+结论：Achieved
+关闭日期：2026-08-30
+承接文档：2026-08-29-req067-downloads-optimization.md
+-->
+
 
 状态：Accepted
 任务类型：B

@@ -1,4 +1,12 @@
 # 学习设计轮 M6·书籍目录知识点树与三栏学习工作台（toc-knowledge-tree-and-learn-workbench）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027-M6
+主题：学习设计轮 M6·书籍目录知识点树与三栏学习工作台
+结论：Achieved
+关闭日期：2026-10-05
+承接文档：learning-star-map.md
+-->
+
 
 状态：Completed
 任务类型：B

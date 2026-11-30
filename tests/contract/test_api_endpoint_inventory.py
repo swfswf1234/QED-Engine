@@ -7,16 +7,16 @@
 失效后果：端点契约漏写或遗漏登记，前端按文档联调时出现 404 或文档漂移
 """
 
+import ast
 import re
 from collections import Counter
 from pathlib import Path
 
+from fastapi import FastAPI
+
 ROOT = Path(__file__).resolve().parents[2]
-API_DIR = ROOT / "backend" / "qed_engine" / "api"
 API_DOC = ROOT / "docs" / "architecture" / "api-contracts.md"
 
-ROUTE = re.compile(r'@router\.(get|post|put|patch|delete)\(\s*"([^"]+)"')
-PREFIX = re.compile(r'APIRouter\(prefix="([^"]+)"')
 HEADING = re.compile(r"^#{2,4}\s+(GET|POST|PUT|PATCH|DELETE)\s+(\S+)")
 TABLE_CELL = re.compile(r"^\|\s+(GET|POST|PUT|PATCH|DELETE)\s+(\S+)\s+\|")
 PLACEHOLDER = re.compile(r"\{[^}]*\}")
@@ -47,15 +47,99 @@ def _expand_union(path: str) -> list[str]:
     return [prefix + segment for segment in segments]
 
 
+def _app_endpoints(app: FastAPI) -> set[tuple[str, str]]:
+    return {
+        (method, _normalize(route.path))
+        for route in app.routes
+        for method in getattr(route, "methods", set())
+        if method in {"GET", "POST", "PUT", "PATCH", "DELETE"}
+        and route.path.startswith("/api/v1")
+    }
+
+
+def _openapi_endpoints(app: FastAPI) -> set[tuple[str, str]]:
+    schema = app.openapi()
+    return {
+        (method.upper(), _normalize(path))
+        for path, operations in schema["paths"].items()
+        for method in operations
+        if method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}
+        and path.startswith("/api/v1")
+    }
+
+
+def test_endpoint_detector_reads_runtime_routes_and_openapi() -> None:
+    app = FastAPI()
+
+    @app.get("/api/v1/runtime/{item_id}")
+    def runtime_route(item_id: str) -> dict[str, str]:
+        return {"item_id": item_id}
+
+    app.add_api_route(path="/api/v1/runtime/{item_id}", endpoint=lambda: None, methods=["POST"])
+    expected = {("GET", "/api/v1/runtime/{}"), ("POST", "/api/v1/runtime/{}")}
+    assert _app_endpoints(app) == expected
+    assert _openapi_endpoints(app) == expected
+
+
 def _code_endpoints() -> set[tuple[str, str]]:
-    endpoints = set()
-    for path in sorted(API_DIR.glob("*.py")):
-        source = path.read_text(encoding="utf-8")
-        prefix_match = PREFIX.search(source)
-        prefix = prefix_match.group(1) if prefix_match else ""
-        for method, route_path in ROUTE.findall(source):
-            endpoints.add((method.upper(), _normalize(prefix + route_path)))
-    return endpoints
+    return _app_endpoints(_contract_app())
+
+
+def _contract_app() -> FastAPI:
+    from qed_engine.api import control, tracker
+    from qed_engine.api.axiom import router as axiom_router
+    from qed_engine.api.domain_explore import router as domain_explore_router
+    from qed_engine.api.explore import router as explore_router
+    from qed_engine.api.learn import router as learn_router
+    from qed_engine.api.retrieval import create_retrieval_router
+    from qed_engine.clients.axiom_client import AxiomClient
+    from qed_engine.clients.tracker_client import TrackerClient
+    from qed_engine.services.retrieval import RetrievalService, SecureHttpsFetcher
+
+    app = FastAPI(title="QED-Engine route contract")
+    app.state.tracker_client = TrackerClient(base_url="http://tracker.test")
+    app.state.axiom_client = AxiomClient(base_url="http://axiom.test")
+    app.state.retrieval_service = RetrievalService(SecureHttpsFetcher())
+    app.include_router(create_retrieval_router(app.state.retrieval_service))
+    app.include_router(control.router)
+    app.include_router(tracker.router)
+    app.include_router(axiom_router)
+    app.include_router(explore_router)
+    app.include_router(domain_explore_router)
+    app.include_router(learn_router)
+    return app
+
+
+def test_contract_app_router_assembly_matches_production_entry() -> None:
+    source = (ROOT / "backend" / "qed_engine" / "api" / "main.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    create_app = next(
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "create_app"
+    )
+    includes = [
+        ast.unparse(node.args[0])
+        for node in ast.walk(create_app)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "include_router"
+        and node.args
+    ]
+    assert includes == [
+        "create_retrieval_router(app.state.retrieval_service)",
+        "control_router",
+        "tracker_router",
+        "axiom_router",
+        "explore_router",
+        "domain_explore_router",
+        "learn_router",
+    ]
+
+
+def test_runtime_routes_and_openapi_are_identical() -> None:
+    app = _contract_app()
+    assert _app_endpoints(app) == _openapi_endpoints(app)
+    assert len(_app_endpoints(app)) == 142
 
 
 def _doc_endpoints() -> set[tuple[str, str]]:

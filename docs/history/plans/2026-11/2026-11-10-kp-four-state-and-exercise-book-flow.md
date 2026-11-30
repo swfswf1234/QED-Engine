@@ -1,4 +1,12 @@
 # 梳理屏书级四态与习题集匹配目录／习题解析（kp-four-state-and-exercise-book-flow）
+<!-- HIST-SUMMARY
+任务ID：REQ-161
+主题：梳理屏书级四态与习题集匹配目录／习题解析
+结论：Partial
+关闭日期：2026-11-14
+承接文档：REQ-151 壳
+-->
+
 
 状态：Completed
 任务类型：B

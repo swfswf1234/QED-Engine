@@ -1,4 +1,12 @@
 # af_ 表族结构梳理与迁移指针对齐跨项目请求稿（Axiom-Flow 承接）（af-family-table-refactor-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-133
+主题：af_ 表族结构梳理与迁移指针对齐跨项目请求稿
+结论：Not Applicable
+关闭日期：2026-10-21
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Superseded
 关闭结果：Not Applicable（用户 2026-10-21 裁决合并入单枚综合请求 [REQ-136](2026-10-21-af-family-rebuild-consolidated-request.md)：本壳 R1（迁移指针与库内实存）并入其 R1，R2／R3／R5／R6（逐列形状、双列权威、跨族列宽、命名与键风格）并入其 R3，R4（`af_books` 三列）并入其 R4；归并不删壳（ADR 0021 第 5 条），本件保留作原请求六项判据原文，不再单独追回执）

@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）习题集目录套级匹配与一层章（af-exercise-outline-set-matching-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-170
+主题：（请求：Axiom-Flow）习题集目录套级匹配与一层章（af-exercise-outline-set-matching-request）
+结论：Achieved
+关闭日期：2026-11-22
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-22 用户令「REQ-170 和 REQ-178 这两个任务应该是做完了，确认一下然后收尾」：

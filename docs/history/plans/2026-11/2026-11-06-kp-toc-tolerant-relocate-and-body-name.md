@@ -1,4 +1,12 @@
 # 目录腿容错回定位与「名以正文为准」・两本书梳理跑通（kp-toc-tolerant-relocate-and-body-name）
+<!-- HIST-SUMMARY
+任务ID：REQ-153
+主题：目录腿容错回定位与「名以正文为准」・两本书梳理跑通
+结论：Partial
+关闭日期：2026-11-06
+承接文档：knowledge-analysis.md
+-->
+
 
 状态：In Progress
 任务类型：B

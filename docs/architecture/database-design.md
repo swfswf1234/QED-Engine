@@ -255,8 +255,7 @@ R＝可读，W＝可写，–＝不直连（经对应服务 HTTP API 消费）�
 - **`qe_learning` 是单表继承的跨角色例外**：course 行属主数据（`target_id` 即共享 `course_id`），
   kp 行属学习者终态事实（含 `learner_note` 等人工位，R6）。角色按 `target_kind` 分档判定，但
   **重建档位取两者中较严的一档**（备份确认档，见 7.3），不因 course 行可低成本再生而降档。
-- **调度态整类在本库退出**：可重算的派生态一律不再持久化，到期队列与掌握门读 `qe_attempt`
-  流水重放；进度与错题本不落列。
+- **调度态不持久化**：可重算的派生态由 `qe_attempt` 流水重放，进度与错题本不落列。
 - `af_operations` 是 AF 侧的单表事件流（解析、编辑、结构意图与审阅判定同表），按事务事实对待。
 
 ## 五、详细设计（全库 16 表）
@@ -670,7 +669,7 @@ CREATE TABLE IF NOT EXISTS qe_learning (
   config JSON COMMENT 'course 行专用：{resources:[{kind,ref_id,label}],kp_path:[kp_id…]}；kp 行 NULL（整行读出、不内部筛选）',
   qualitative_passed TINYINT(1) NULL COMMENT 'kp 行专用：质性门结论 1/0，NULL=未判（仅 concept/design 知识点有值）',
   qualitative_note VARCHAR(1000) DEFAULT '' COMMENT 'kp 行专用：判读证据一句话（v1 只存学习者自评理由；不含密钥）',
-  assessed_by VARCHAR(16) DEFAULT '' COMMENT 'kp 行专用：provenance learner=自评位／model=预留（本轮端点拒绝）',
+  assessed_by VARCHAR(16) DEFAULT '' COMMENT 'kp 行专用：provenance learner=自评位；model 为扩展位，端点不写',
   assessed_at DATETIME NULL COMMENT 'kp 行专用：最近一次质性判定 UTC 时刻',
   learner_note TEXT NULL COMMENT '学习者备注（课程级与知识点级通用；人工位，机器不写）',
   created_at DATETIME NOT NULL COMMENT 'UTC 创建时间',
@@ -707,7 +706,7 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
 | `stem` | TEXT | – | NOT NULL | 题干 | flashcard 存正面 |
 | `stem_hash` | CHAR(64) | UQ | NOT NULL | 去重键（题干规范化后 sha256） | 重复入库幂等命中 |
 | `options` | JSON | – | 可空 | choice 题选项 `[{label,body}]` | `label` 恰 A/B/C/D；其余题型 NULL |
-| `answer_back` | MEDIUMTEXT | – | 可空 | flashcard 背面 | quiz 行 NULL；与 `expected_answer` 分列，判分路径不混用 |
+| `answer_back` | MEDIUMTEXT | – | 可空 | flashcard 背面 | quiz 行 NULL；与 `expected_answer` 分列，与判分依据分列 |
 | `expected_answer` | TEXT | – | 可空 | 服务端判分依据 | quiz 行必填；题面下发响应剔除本列 |
 | `keywords` | JSON | – | 可空 | open 题关键词列表 | 命中比判分依据；choice/short 为 NULL |
 | `explanation` | TEXT | – | 可空 | 答案解析 | 判分后才回传 |
@@ -737,27 +736,27 @@ COMMENT='学习记录（owner×目标×状态单表：course 行=选课与学习
 ```sql
 CREATE TABLE IF NOT EXISTS qe_question (
   question_id VARCHAR(64) PRIMARY KEY COMMENT '题目 ID（服务端生成 q-<hex12>）',
-  course_id VARCHAR(64) NOT NULL COMMENT '课程坐标（逻辑引用 qed_course，与知识点主表/星图/M6 工作台同源）',
+  course_id VARCHAR(64) NOT NULL COMMENT '课程坐标（逻辑引用 qed_course，与知识点主表/星图同源）',
   kp_id VARCHAR(64) COMMENT '归属细知识点（逻辑引用 qed_knowledge_point 的 point 行；NULL=未归档题）',
   kind VARCHAR(16) NOT NULL DEFAULT 'quiz' COMMENT '闭集 quiz=判分题 / flashcard=记忆卡（自评，不判分；裁决 ⑨：answer_source=none 时强制本值）',
-  question_type VARCHAR(16) COMMENT 'quiz 行判分闭集 choice/short/open（与 M-3 三类一一对应）；flashcard 行 NULL',
-  stem TEXT NOT NULL COMMENT '题干（LaTeX/Markdown 原文，按 M1 UI-1 渲染基线回原样；flashcard 存正面）',
+  question_type VARCHAR(16) COMMENT 'quiz 行判分闭集 choice/short/open；flashcard 行 NULL',
+  stem TEXT NOT NULL COMMENT '题干（LaTeX/Markdown 原文，按原文渲染；flashcard 存正面）',
   stem_hash CHAR(64) NOT NULL COMMENT '去重键（题干规范化：全角转半角+空白折叠+小写后 sha256），重复入库幂等命中',
   options JSON COMMENT 'choice 题选项 [{label,body}]，label 恰 A/B/C/D；其余 NULL',
-  answer_back MEDIUMTEXT COMMENT 'flashcard 背面（quiz 行 NULL；与 expected_answer 分列，判分路径不混用）',
-  expected_answer TEXT COMMENT '服务端判分依据（quiz 行必填，题面下发响应剔除本列，缝 2）；flashcard 行 NULL',
+  answer_back MEDIUMTEXT COMMENT 'flashcard 背面（quiz 行 NULL；与 expected_answer 分列，与判分依据分列）',
+  expected_answer TEXT COMMENT '服务端判分依据（quiz 行必填，题面下发响应剔除本列，服务端字段）；flashcard 行 NULL',
   keywords JSON COMMENT 'open 题关键词列表（命中比判分依据；choice/short 为 NULL）',
   explanation TEXT COMMENT '答案解析（判分后才回传）',
   difficulty VARCHAR(16) NOT NULL DEFAULT 'medium' COMMENT '闭集 easy/medium/hard',
-  kp_type VARCHAR(16) COMMENT '知识点四分类**快照** memory/concept/procedure/design（间隔序列依据；主表 type 后改不回溯，R-6）',
-  source_kind VARCHAR(16) NOT NULL DEFAULT 'exercise_book' COMMENT '题源闭集 exercise_book=习题集 / textbook_chapter=教材课后习题 / solutions_book=题解书 / manual=人工录入 / generated=v2 生成',
-  book_ref VARCHAR(64) NOT NULL DEFAULT '' COMMENT '来源书（qt_books.book_id，书目级稳定，判例 M6 裁决 R10）',
+  kp_type VARCHAR(16) COMMENT '知识点四分类memory/concept/procedure/design 快照（间隔序列依据；分类写入后不回溯）',
+  source_kind VARCHAR(16) NOT NULL DEFAULT 'exercise_book' COMMENT '题源闭集 exercise_book=习题集 / textbook_chapter=教材课后习题 / solutions_book=题解书 / manual=人工录入 / generated=模型生成',
+  book_ref VARCHAR(64) NOT NULL DEFAULT '' COMMENT '来源书（qt_books.book_id，书目级稳定，课程来源书标识）',
   source_ref JSON COMMENT '溯源 {page,block_indexes,answer_page?,section?}（页序=PDF 页序；题面所在页与答案所在页分开记）',
-  answer_source VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT '答案来源闭集 same_page=同页 / solution_section=书内答案节 / sibling_book=关联题解书（qt_knowledge.textbook_ref↔exercise_ref 配对）/ manual=人工录入 / llm=v2 生成 / none=无答案（⑨：强制 flashcard 自评）',
+  answer_source VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT '答案来源闭集 same_page=同页 / solution_section=书内答案节 / sibling_book=关联题解书（qt_knowledge.textbook_ref↔exercise_ref 配对）/ manual=人工录入 / llm=模型生成 / none=无答案（⑨：强制 flashcard 自评）',
   gen_batch VARCHAR(64) NOT NULL DEFAULT '' COMMENT '入库批次（抽取或生成一次作业一批，整批可核销；v1 取代作业表）',
   model_ref VARCHAR(128) NOT NULL DEFAULT '' COMMENT '产出者标识（manual/extract/模型名；不含密钥）',
-  meta JSON COMMENT '杂项 {issues:[…],angle,extraction:{rule,confidence},plan_index}（J1：只读不筛的字段一律进本列）',
-  retired TINYINT(1) NOT NULL DEFAULT 0 COMMENT '坏题软删位（人工写，机器不写 1；作答复历保留，R-4）',
+  meta JSON COMMENT '杂项 {issues:[…],angle,extraction:{rule,confidence},plan_index}只读不筛的扩展字段写入本列',
+  retired TINYINT(1) NOT NULL DEFAULT 0 COMMENT '坏题软删位（人工写，机器不写 1；作答历史保留）',
   created_at DATETIME NOT NULL COMMENT 'UTC 创建时间',
   updated_at DATETIME NOT NULL COMMENT 'UTC 更新时间',
   UNIQUE KEY uq_question_course_hash (course_id, stem_hash),
@@ -799,7 +798,7 @@ COMMENT='练习题库（根自建；一行=一道题/一张卡，expected_answer
 | `is_correct` | TINYINT(1) | IDX | NOT NULL，默认 0 | 判分结果 | **服务端确定性判分写入**；自评卡由 `self_result` 置位 |
 | `method` | VARCHAR(16) | – | NOT NULL，默认 `'deterministic'` | 闭集 `deterministic`/`llm`/`self` | open 题 LLM 批改与 flashcard 自评 |
 | `judge_note` | VARCHAR(1000) | – | 默认 `''` | 判分/批改说明 | `method=llm` 时存模型意见；不含密钥 |
-| `resolved` | TINYINT(1) | IDX | NOT NULL，默认 0 | 已解决位（**纯人工位**） | 只由学习者在错题本工位置位，机器判分不写本列（R6，与 `bookmarked` 同族） |
+| `resolved` | TINYINT(1) | IDX | NOT NULL，默认 0 | 已解决位（纯人工位） | 只由学习者在错题本工位置位，机器判分不写本列（R6，与 `bookmarked` 同族） |
 | `bookmarked` | TINYINT(1) | – | NOT NULL，默认 0 | 错题本收藏 | **人工位，机器不写**（R6） |
 | `answered_at` | DATETIME | IDX | NOT NULL | UTC 作答时间 | 近因加权排序键 |
 
@@ -820,10 +819,10 @@ CREATE TABLE IF NOT EXISTS qe_attempt (
   origin VARCHAR(16) NOT NULL DEFAULT 'new' COMMENT '闭集 new=首练 / review=复习队列 / manual=人工重做',
   review_date DATETIME COMMENT 'origin=review 时=当次到期时刻（重放幂等依据）',
   user_answer TEXT NOT NULL COMMENT '学习者作答原文（不清洗不截断，判分函数内部规范化）',
-  is_correct TINYINT(1) NOT NULL DEFAULT 0 COMMENT '判分结果（**服务端确定性判分写入，不信任客户端**，缝 1；自评卡由 self_result 置位）',
+  is_correct TINYINT(1) NOT NULL DEFAULT 0 COMMENT '判分结果（服务端确定性判分写入，不信任客户端；自评卡由 self_result 置位）',
   method VARCHAR(16) NOT NULL DEFAULT 'deterministic' COMMENT '闭集 deterministic/llm/self（open 题 LLM 批改与 flashcard 自评）',
   judge_note VARCHAR(1000) DEFAULT '' COMMENT '判分/批改说明（method=llm 时存模型意见；不含密钥）',
-  resolved TINYINT(1) NOT NULL DEFAULT 0 COMMENT '已解决位（**纯人工位**：只由学习者在错题本工位置位，机器判分不写本列）',
+  resolved TINYINT(1) NOT NULL DEFAULT 0 COMMENT '已解决位（纯人工位：只由学习者在错题本工位置位，机器判分不写本列）',
   bookmarked TINYINT(1) NOT NULL DEFAULT 0 COMMENT '错题本收藏（人工位，机器不写）',
   answered_at DATETIME NOT NULL COMMENT 'UTC 作答时间（近因加权排序键）',
   UNIQUE KEY uq_attempt_idem (owner, question_id, review_date, origin),
@@ -832,7 +831,7 @@ CREATE TABLE IF NOT EXISTS qe_attempt (
   KEY idx_attempt_course (owner, course_id, answered_at),
   KEY idx_attempt_open (course_id, resolved, is_correct)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次行不做只留终态的合并，缝 4；趋势与到期档位读时重放不落列）';
+COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次作答行；趋势与到期档位读时重放）';
 ```
 
 **Axiom-Flow 私有 `af_*` 四表**（版本化解析产物与知识点梳理；列级设计正本在本文，实施与迁移归 Axiom-Flow）
@@ -1518,13 +1517,13 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 
 ### 7.6 命名与库内改名规则
 
-- 表族前缀即所有权（R1）；根私有表族使用 `qe_*`，不再使用 `qed_learn_*`／`qe_learn_*`。
-- 表名变更不动列形状与语义。目标名未实存且旧名表有数据时直接 `RENAME TABLE`；目标名已实存时，
-  先迁移旧表数据再删除旧表，空旧表可直接删除后由懒建重建。
+- 表族前缀即所有权（R1）；根私有表族使用 `qe_*`。
+- 表名变更不动列形状与语义。目标名未实存且源表有数据时直接 `RENAME TABLE`；目标名已实存时，
+  先迁移源表数据再删除源表，空源表可直接删除后由懒建重建。
 - `RENAME TABLE` 不改存量表排序规则；改名后的形状归一仍按 7.2 与 7.5 核验。
 - 根私有学习族固定为 `qe_learning`／`qe_question`／`qe_attempt` 三张；学习记录按 `target_kind`
   单表继承，复习调度由 `qe_attempt` 读时重放，不另立节点表、候选池表或调度表。
-- 已退出表名的数据处置按是否含不可再生人工位分流：无独有信息时备份后整表删除；含人工位时先迁入
+- 表名退出后的数据处置按是否含不可再生人工位分流：无独有信息时备份后整表删除；含人工位时先迁入
   目标表，映射解析不出即停在原地报人工；需要保留取证的行先导出黄金样本再删除。
 - 生产 `qed` 库的建表、ALTER、改名与索引变更均属人工窗口。
 
@@ -1539,7 +1538,7 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
   说明以 [project-configuration.md](../design/project-configuration.md) 变量表为唯一事实源，
   本文不复制。
 
-### 7.9 账本与作业表的保留期口径
+### 7.8 敏感数据审计
 
 治理对象＝`qed_llm_calls`（调用账）、`qt_tasks`（后台作业）、`qt_selections`（论文选择报告）与
 `af_operations`（解析与编辑事件流）。本节回答**什么时候裁剪**，7.3 回答**能不能重建**，
@@ -1570,13 +1569,13 @@ COMMENT='论文选择报告表：一行一个报告，实体列承载索引/排�
 | 等价展示 DDL | 11 张 ORM 表 ↔ 列名·列序·类型·可空性 | `::test_database_design_display_ddl_matches_all_orm_tables` |
 | 每表四件套 | 16 表均含用途、涉及模块、字段明细、建表语句 | `::test_database_design_table_sections_carry_four_parts` |
 | 总览↔矩阵↔角色 | 全库总览、读写矩阵与角色分类表集合、表数一致 | `::test_database_design_inventory_matrix_and_roles_cover_same_tables` |
-| 前缀与排序规则 | 根侧三表前缀 `qe_*`；五张根侧 DDL 显式声明库默认 collation；旧形零残留 | `::test_root_private_table_prefix_and_collation_match_database_design` |
+| 前缀与排序规则 | 根侧三表前缀 `qe_*`；五张根侧 DDL 显式声明库默认 collation；非目标前缀零残留 | `::test_root_private_table_prefix_and_collation_match_database_design` |
 | 关系视图 | 保留 mermaid ER 图 | `::test_database_design_keeps_er_diagram` |
 | 文档元数据 | 设计状态与关联文档各一次；关联文档仅指向稳定文档目录 | `::test_fixed_api_and_database_documents_declare_metadata` |
 
 - 根侧门禁：`pytest tests/contract -q`、全量 `pytest -q`、`ruff check backend tests`，解释器按[开发指南](../guides/development.md)「环境速查与命令矩阵」。
 - Tracker 门禁：其 ORM/schema/仓储测试与 `tests/test_documentation.py`；AF 门禁：其模型/迁移/文档契约。子项目测试只使用各自隔离环境。
 - **守护数值**：`ROOT_PRIVATE_TABLES`＝三枚、总览表数＝16、`MASTER_TABLES`＝16、代码 DDL 表集合＝两张共享表＋三张根私有表、COLLATE 显式声明计数＝5。表族增删须两侧同批。
-- 列数守护另在 `tests/test_learn_knowledge.py`：共享主表 `_POINT_COLUMNS` 为 27；表形状变化须同批更新。
+- 列数守护另在 `tests/test_learn_knowledge.py`：共享主表 `_POINT_COLUMNS` 为 28；表形状变化须同批更新。
 - 运行面核验：8900 `/config/database` 返回真实连接状态且不含密码；生产形状只能在人工窗口核验，不以测试库结果替代。
 - 跨仓引用一律写纯路径；仓库内相对链接由 `tests/contract/test_markdown_links.py` 守护。

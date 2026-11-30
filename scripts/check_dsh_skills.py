@@ -4,6 +4,8 @@
 不做任何镜像比对（原 `.qoder/skills/dsh` 镜像通道已取消）。
 
 本脚本供人工与门禁调用，只读、不写文件。退出码 0 表示全部技能有效，1 表示有无效技能。
+设计关联（DesignRef）：docs/standards/doc-governance.md
+实现状态：Current
 """
 
 from __future__ import annotations

@@ -1,4 +1,12 @@
 # 学习中心 · 知识梳理星图 UI 设计（learning-star-map）
+<!-- HIST-SUMMARY
+任务ID：—
+主题：学习中心 · 知识梳理星图 UI 设计
+结论：Archived
+关闭日期：2026-10-07
+承接文档：frontend-architecture.md
+-->
+
 
 设计状态：Accepted
 实现状态：Implemented
@@ -19,7 +27,7 @@
 [api-contracts.md](../../../architecture/api-contracts.md)（学习域端点契约事实源）、
 [database-design.md](../../../architecture/database-design.md)（知识点两表结构事实源）
 关联计划：形态演进（首版扇区环布局 → 森林版式）与实施取证由
-[M5 知识点体系与知识梳理星图壳](2026-09-30-knowledge-point-star-map.md承载，关闭后归档
+[M5 知识点体系与知识梳理星图壳](2026-09-30-knowledge-point-star-map.md)承载，关闭后归档
 `history/plans/`；本档只写设计态。复习入口（课程节点悬停行的「今日复习 N 条」与课程知识点页
 页头按钮）由 [M2 练习与复习壳](2026-09-23-practice-review.md承载。
 

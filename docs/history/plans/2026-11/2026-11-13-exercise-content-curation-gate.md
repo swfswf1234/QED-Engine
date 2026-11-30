@@ -1,4 +1,12 @@
 # 习题集内容梳理・可用性红黄门与确认入库（exercise-content-curation-gate）
+<!-- HIST-SUMMARY
+任务ID：REQ-171
+主题：习题集内容梳理・可用性红黄门与确认入库
+结论：Not Applicable
+关闭日期：2026-11-22
+承接文档：kp-review-ui.md
+-->
+
 
 状态：Completed
 关闭结果：Not Applicable（2026-11-22 用户令「确定前者，直接收尾」：本行设计的内容可用性红黄门与

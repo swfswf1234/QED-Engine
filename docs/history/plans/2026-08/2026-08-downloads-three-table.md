@@ -1,4 +1,12 @@
 # 2026-08 文档下载管理三表统一轮（downloads-three-table）
+<!-- HIST-SUMMARY
+任务ID：REQ-026
+主题：2026-08 文档下载管理三表统一轮
+结论：Achieved
+关闭日期：2026-08-14
+承接文档：三表模型设计
+-->
+
 
 状态：In Progress
 任务类型：C

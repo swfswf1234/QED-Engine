@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）习题集目录腿缺陷修复与整段抄录提速（af-exercise-outline-leg-fix-and-stream-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-172
+主题：（请求：Axiom-Flow）习题集目录腿缺陷修复与整段抄录提速（af-exercise-outline-leg-fix-and-stream-request）
+结论：Not Applicable
+关闭日期：2026-11-22
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 关闭结果：Not Applicable（2026-11-22 用户裁决：本请求的缺陷修复需求被 REQ-169/170 的「教材复用链」

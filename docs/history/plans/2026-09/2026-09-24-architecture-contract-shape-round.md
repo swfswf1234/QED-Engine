@@ -1,4 +1,12 @@
 # 架构文档契约形态轮（architecture-contract-shape-round）
+<!-- HIST-SUMMARY
+任务ID：ARCH-031
+主题：架构文档契约形态轮
+结论：Achieved
+关闭日期：2026-09-24
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：B

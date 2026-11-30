@@ -1,4 +1,12 @@
 # 共享知识点表课程级归并与知识探索去书化（kp-course-level-merge-and-explore-source）
+<!-- HIST-SUMMARY
+任务ID：REQ-145
+主题：共享知识点表课程级归并与知识探索去书化
+结论：Achieved
+关闭日期：2026-11-14
+承接文档：frontend/knowledge-point-exploration-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

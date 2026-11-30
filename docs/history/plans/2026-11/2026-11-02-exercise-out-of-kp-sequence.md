@@ -1,4 +1,12 @@
 # 习题不入知识点序列・两级闸（exercise-out-of-kp-sequence）
+<!-- HIST-SUMMARY
+任务ID：REQ-149
+主题：习题不入知识点序列・两级闸
+结论：Achieved
+关闭日期：2026-11-03
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-03 用户人工验收通过；S1~S5 逐条达成，8900 重启后现网复跑提升腿幂等、`excluded` 四键可读，读数见「过程与证据」）

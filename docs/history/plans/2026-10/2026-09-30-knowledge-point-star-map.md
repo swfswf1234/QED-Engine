@@ -1,4 +1,12 @@
 # 学习设计轮 M5·知识点体系与知识梳理星图（knowledge-point-star-map）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027-M5
+主题：学习设计轮 M5·知识点体系与知识梳理星图
+结论：Achieved
+关闭日期：2026-10-01
+承接文档：database-design.md
+-->
+
 
 状态：Completed
 任务类型：B

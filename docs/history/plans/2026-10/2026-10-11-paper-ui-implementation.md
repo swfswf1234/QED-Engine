@@ -1,4 +1,12 @@
 # 文档下载管理·论文线界面实施（paper-ui-implementation）
+<!-- HIST-SUMMARY
+任务ID：REQ-108
+主题：文档下载管理·论文线界面实施
+结论：Achieved
+关闭日期：2026-10-14
+承接文档：—
+-->
+
 
 状态：Closed（Achieved，2026-10-14 收口：S1~S7 全达成，判 Retain 归档）
 任务类型：A

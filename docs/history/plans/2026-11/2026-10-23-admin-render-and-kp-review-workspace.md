@@ -1,4 +1,12 @@
 # 管理台文档解析渲染与知识点梳理两屏核心流程核查与实施设计（admin-render-and-kp-review-workspace）
+<!-- HIST-SUMMARY
+任务ID：REQ-138
+主题：管理台文档解析渲染与知识点梳理两屏核心流程核查与实施设计
+结论：Partial
+关闭日期：2026-11-14
+承接文档：REQ-116 壳
+-->
+
 
 状态：Completed
 任务类型：B

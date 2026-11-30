@@ -1,4 +1,12 @@
 # 文档探索+下载全流程计划（ARCH-019·REQ-064 配套）
+<!-- HIST-SUMMARY
+任务ID：PLAN-022
+主题：文档探索+下载全流程计划
+结论：Achieved
+关闭日期：2026-09-01
+承接文档：downloads-flow.md
+-->
+
 
 状态：Achieved
 任务类型：B

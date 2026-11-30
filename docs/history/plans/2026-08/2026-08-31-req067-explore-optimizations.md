@@ -1,4 +1,12 @@
 # REQ-067 领域探索优化（B9-B12）
+<!-- HIST-SUMMARY
+任务ID：REQ-067
+主题：REQ-067 领域探索优化
+结论：Achieved
+关闭日期：2026-08-31
+承接文档：2026-08-29-req067-downloads-optimization.md
+-->
+
 
 状态：Draft
 任务类型：B

@@ -28,6 +28,10 @@
 | [`0039`](0039-demo-gate-and-current-schema-rebuild-tiers.md) | demo 门续行与 schema 重建档位按外部写方收窄 | 工程治理 | v1.1 | Accepted | 取代 0024 |
 | [`0040`](0040-standards-boundary-guides-and-subproject-git.md) | standards 边界收敛、指南迁移与子项目 git 绝对禁止 | 工程治理 | v1.1 | Accepted | — |
 | [`0041`](0041-task-ledger-and-service-goals-fact-boundary.md) | 任务台账与服务目标事实边界收敛 | 工程治理 | v1.1 | Accepted | — |
-| [`0042`](0042-architecture-result-document-contract.md) | 架构结果文档契约与稳定关联边界 | 工程治理 | v1.1 | Accepted | — |
+| [`0043`](0043-delegated-cross-project-execution.md) | 明确委派下的根侧跨项目执行与 git 边界 | 工程治理 | v1.1 | Accepted | — |
 
-下一个可用编号：0043
+## v1.1 巩固归档
+
+- [`0042` 架构结果文档契约与稳定关联边界](../history/adr/v1.1/0042-architecture-result-document-contract.md)：Accepted；规则已由稳定文档与根契约测试承接。
+
+下一个可用编号：0044

@@ -1,4 +1,12 @@
 # 学习中心·课程学习面重设计轮（消费成品·与文档分析处理划界）（learn-course-study-redesign）
+<!-- HIST-SUMMARY
+任务ID：REQ-117
+主题：学习中心·课程学习面重设计轮
+结论：Achieved
+关闭日期：2026-10-18
+承接文档：前端总设计
+-->
+
 
 状态：Completed
 关闭结果：Achieved（行 S1~S5 逐条达成并留证；S3 阅读单位口径按 C15／W11 改判核销；门禁＝契约 88＋全量 813 passed（1 枚红＝并行共享表轮的 QED-Tracker 死链，非本轮）＋ruff 净＋`tsc -b`＋vitest 串行 66 files/843 tests＋build；LLM 生成／点赞两腿真机取证与知识点生产腿按用户 2026-10-18 裁决**不阻塞达成**，分别留挂主链 M-2/M-3 与 REQ-116，见「遗留与移交」）

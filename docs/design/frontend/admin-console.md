@@ -2,13 +2,13 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-10-03
+最后更新：2026-11-30
 确认状态：已确认
 关联代码：`web-ui/src/pages/Console.tsx`、`web-ui/src/pages/LlmCalls.tsx`、`web-ui/src/components/GpuOverview.tsx`、`web-ui/src/components/StatusBadge.tsx`、`web-ui/src/components/AdminLayout.tsx`、`web-ui/src/stores/runtime.ts`、`web-ui/src/stores/llmCalls.ts`、`web-ui/src/api/services.ts`、`web-ui/src/api/llm.ts`（后端控制域路由与资源探测见 [api-contracts](../../architecture/api-contracts.md)，不重复登记）
 关联测试：`web-ui/src/pages/Console.test.tsx`、`web-ui/src/pages/LlmCalls.test.tsx`、`web-ui/src/stores/llmCalls.test.ts`、`web-ui/src/components/GpuOverview.test.tsx`、`web-ui/src/stores/runtime.test.ts`、`tests/test_monitor.py`、`tests/test_llm_endpoints.py`
 关联 ADR：[ADR 0002](../../history/adr/v0.1/0002-frontend-and-port-centralization.md)、[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0008](../../history/adr/v0.1/0008-frontend-react-refactor.md)、[ADR 0017](../../history/adr/v1.1/0017-design-doc-structure-contract.md)（本文档结构契约与事实源唯一铁律）
 关联设计：[service-hosting.md](../service-hosting.md)（服务托管）、[local-model-management.md](../local-model-management.md)（本地模型生命周期）、[llm-gateway.md](../llm-gateway.md)（模型网关/调用记录）、[api-contracts](../../architecture/api-contracts.md)（固定 API）
-关联计划：[PLAN-046](../../history/plans/2026-09/2026-09-16-llm-registry-unification.md)（槽位卡定档来源）；
+关联计划：[REQ-193 后台管理 UI 轮](../../plans/2026-11-26-feat002-admin-ui.md)（2026-11-26 立项，S1 要求先出最小单屏原型、未确认不修改 `web-ui/src`；本档是当前控制台 UI 事实源，处于待原型确认状态）、[PLAN-046](../../history/plans/2026-09/2026-09-16-llm-registry-unification.md)（槽位卡定档来源）；
 界面演进经 git 历史与 `history/plans/` 各计划壳追溯
 
 ## 1. 定位与目标

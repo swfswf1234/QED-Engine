@@ -1,4 +1,12 @@
 # trackers/goals 事实源收敛（req199-tracker-goals-convergence）
+<!-- HIST-SUMMARY
+任务ID：REQ-199
+主题：trackers/goals 事实源收敛
+结论：Achieved
+关闭日期：2026-11-28
+承接文档：goals 文档结构契约
+-->
+
 
 状态：Completed
 关闭结果：Achieved

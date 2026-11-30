@@ -1,4 +1,12 @@
 # 文档解析管理·与 Axiom-Flow 交互全链路
+<!-- HIST-SUMMARY
+任务ID：PLAN-044
+主题：文档解析管理·与 Axiom-Flow 交互全链路
+结论：Achieved
+关闭日期：2026-09-23
+承接文档：dataset-conventions.md
+-->
+
 
 状态：Closed（2026-09-23 设计晋升 [parsing-flow.md](../../../design/parsing-flow.md)，收口记录见 completed.md）
 任务类型：A

@@ -1,4 +1,12 @@
 # 仪表盘（Dashboard）设计快照
+<!-- HIST-SUMMARY
+任务ID：PLAN-031
+主题：仪表盘（Dashboard）设计快照
+结论：Archived
+关闭日期：2026-09-07
+承接文档：前端架构
+-->
+
 
 状态：Accepted
 最后更新：2026-09-07

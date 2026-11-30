@@ -1,4 +1,12 @@
 # 统一上传与书目详情界面优化（unified-upload-book-detail）
+<!-- HIST-SUMMARY
+任务ID：PLAN-039
+主题：统一上传与书目详情界面优化
+结论：Achieved
+关闭日期：2026-09-11
+承接文档：downloads-ui.md
+-->
+
 
 状态：Achieved
 任务类型：B

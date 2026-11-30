@@ -3,7 +3,7 @@
 设计状态：Accepted
 实现状态：In Progress
 确认状态：已确认
-最后更新：2026-11-29
+最后更新：2026-11-30
 关联代码：`web-ui/`（React 19 + TypeScript + Vite + AntD 5，构建产物 `web-ui/dist/` 由 8903 静态托管；托管脚本归属见 [service-hosting.md](../service-hosting.md)）
 关联测试：`tests/test_web.py`（serve_web 契约 + web-ui 源码 token）、`web-ui/src/**/*.test.tsx`（vitest）
 关联 ADR：[ADR 0007](../../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端唯一入口 8900）、[ADR 0039](../../adr/0039-demo-gate-and-current-schema-rebuild-tiers.md)（demo 门 / 范围锁死）
@@ -69,7 +69,7 @@
 
 ## 5. 模块划分与详设索引
 
-一模块一详设文档（主管前端展示，QED-Engine 部分）。本轮（REQ-115）新增总设计（本文）；**文档分析处理详设已拆出为 [REQ-116](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)**（`plans/` 待晋升、细节移交 Axiom-Flow）；
+一模块一详设文档（主管前端展示，QED-Engine 部分）。本轮（REQ-115）新增总设计（本文）；**文档分析处理详设原拆出为 [REQ-116](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)，该稿已于 2026-11-06 按 Not Applicable 关闭作废**（独立屏与 `doc-analysis.md` 晋升一并取消，四职责归知识点梳理屏与 Axiom-Flow 生产面）；
 既有五份 UI 文档已迁入本目录（`design/frontend/`）；学习中心三面详设**已全部晋升**（知识探索 2026-10-15、课后练习 2026-10-14、课程学习 2026-10-18 随 REQ-117 重设计轮一次晋升），
 本文只在此定**流程定位 + 边界**，形态规格一律指针引详设档、不双写。
 
@@ -77,8 +77,8 @@
 
 | 模块 | 路由 | 详设文档 | 本轮口径 |
 | --- | --- | --- | --- |
-| 知识探索 | `#/knowledge`、`#/knowledge/c/:courseId` | 已晋升 [knowledge-point-exploration-ui.md](knowledge-point-exploration-ui.md)（已确认，REQ-104/110/113/114） | 只定流程定位 + 边界：浏览已整理知识点（章节虚框＋框内知识点条目）、下钻课程知识点；不含任何过程性内容 |
-| 课程学习 | `#/learn`（书架清单）、`#/learn/c/:learnCourseId?book=`（单屏工作台） | 已晋升 [learning-course-ui.md](learning-course-ui.md)（暂定，REQ-117 重设计轮一次晋升；v1 稿随 REQ-105 归档 [history](../../history/plans/2026-10/2026-10-11-learn-ui-course-study.md)） | 只定流程定位 + 边界：书架面＝**书架清单**（只列解析侧已就绪的教材，界面不新建不删除），工作台按**在册知识点**（排除驳回行）逐条推进；形态规格（两级目录、中栏跨页正文流、右栏「学习交流」三段、推进落正文末尾三枚、按需生成与点赞消费语义、文案禁现矩阵、降级矩阵）**唯一正本在详设档**，本文不复制。学习中心零过程性（§3/§6）与面间零跳转在此同样适用：与课后练习的联动**只发生在数据层**（学习进度 ↔ 练习到期 / 复习），**界面无出口**（正本见 [learning-practice-ui.md](learning-practice-ui.md)）；知识点生产与确认、目录人工修正腿归后台管理·文档分析处理（[REQ-116](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)） |
+| 知识探索 | `#/knowledge`（课程层为同页 `?course=` 查询参数，不另开页面） | 已晋升 [knowledge-point-exploration-ui.md](knowledge-point-exploration-ui.md)（已确认，REQ-104/110/113/114） | 只定流程定位 + 边界：浏览已整理知识点（章节虚框＋框内知识点条目）、下钻课程知识点；不含任何过程性内容 |
+| 课程学习 | `#/learn`（书架清单）、`#/learn/c/:learnCourseId?book=`（单屏工作台） | 已晋升 [learning-course-ui.md](learning-course-ui.md)（2026-11-30 转已确认；REQ-117 重设计轮一次晋升；v1 稿随 REQ-105 归档 [history](../../history/plans/2026-10/2026-10-11-learn-ui-course-study.md)） | 只定流程定位 + 边界：书架面＝**书架清单**（只列解析侧已就绪的教材，界面不新建不删除），工作台按**在册知识点**（排除驳回行）逐条推进；形态规格（两级目录、中栏跨页正文流、右栏**批注至多四段**＝章总结／章学习导读／知识点总结／记录且缺位整段不渲染、推进三枚居中置底、文案禁现矩阵与降级矩阵）**唯一正本在详设档**，本文不复制；旧「学习交流／按需生成／点赞」口径已随 REQ-105 v1 稿归档作废，禁现词见详设 §9。学习中心零过程性（§3/§6）与面间零跳转在此同样适用：与课后练习的联动**只发生在数据层**（学习进度 ↔ 练习到期 / 复习），**界面无出口**（正本见 [learning-practice-ui.md](learning-practice-ui.md)）；知识点生产与确认、目录人工修正腿归后台管理·知识点梳理屏（[kp-review-ui.md](kp-review-ui.md)）与其 Axiom-Flow 生产面（[REQ-116 归档稿](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md) 已按 Not Applicable 关闭，独立 `#/admin/analysis` 屏与 `doc-analysis.md` 晋升一并作废） |
 | 课后练习 | `#/practice` | [learning-practice-ui.md](learning-practice-ui.md)（已晋升·**已确认**，2026-11-18 REQ-130 重写形态、2026-11-22 按原型图定稿并转已确认） | 独立面，主界面「课后练习」卡为唯一入口；与课程学习的联动**只在数据层**（本面只读进度，做练习不写进度）、**界面无出口**；形态＝**领域 ＋ 进度门 ＋ 单题流**（服务端按已学进度选题，一屏一题，`查看解答` 单题按需读），四区旧形态与作答判分后置（正本 §9） |
 
 ### 后台管理
@@ -90,7 +90,7 @@
 | 文档下载管理 | `#/admin/downloads` | [downloads-ui.md](downloads-ui.md)（后端链路 [downloads-flow.md](../downloads-flow.md)） | 知识树 + 书籍卡片 + 流程筛选；对应全流程 ① |
 | 文档解析管理 | `#/admin/parsing` | [parsing-ui.md](parsing-ui.md)（后端链路 [parsing-flow.md](../parsing-flow.md)） | 原页图 + 语义 bbox + 块级编辑（判定 / 备注 / 文字 / 范围）；对应全流程 ② |
 | 知识点梳理 | `#/admin/kp-review` | [kp-review-ui.md](kp-review-ui.md) | 解析完成教材的目录/内容批次、逐行确认与合并梳理；书级四态只上色（无色／金／绿），完成判据由 Axiom-Flow 派生 `stage` 只读消费；对应全流程 ③ |
-| **文档分析处理** | `#/admin/analysis`（用户裁决 2026-10-18） | [REQ-116 设计稿](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)（`plans/` 待晋升） | 解析产物 → 目录生成修正 + 知识点登记确认 + 课本学习链路编排 + 课后习题讲解关联；对应全流程 ③。**拆出 REQ-115**、细节由 Axiom-Flow 负责；路由与命名已定，待对方承接口径回填后晋升 `design/frontend/doc-analysis.md` |
+| ~~文档分析处理~~（已作废，2026-11-06） | ~~`#/admin/analysis`~~ | [REQ-116 归档稿](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)（Not Applicable，无 `doc-analysis.md`） | 四职责（目录生成修正＋知识点登记确认＋课本学习链路编排＋课后习题讲解关联）已由**知识点梳理屏**（[kp-review-ui.md](kp-review-ui.md)）与 Axiom-Flow 生产面（ARCH-035~041）承接；独立分析屏与待晋升口径一并作废（见 [completed.md REQ-116](../../trackers/completed.md)） |
 
 ## 6. 边界铁律
 
@@ -105,13 +105,13 @@
 **已决（用户裁决 2026-10-15）**：
 
 - 配色：本文只定「蓝白黑 + 简洁」方向，**色值正本＝`web-ui/src/theme.ts`**，不列精确令牌表（§2）。
-- 文档分析处理：**拆出本轮**为 [REQ-116](../../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)（`plans/` 设计稿待晋升），路由与命名已定（`#/admin/analysis`，2026-10-18），待承接稿回填后晋升 `design/frontend/`；**驱动＝LLM 自动 + 人工确认**；**后续细节由 Axiom-Flow 负责**。
+- 文档分析处理：**已作废（REQ-116 于 2026-11-06 按 Not Applicable 关闭）**——原独立 `#/admin/analysis` 屏与 `design/frontend/doc-analysis.md` 待晋升口径随该关闭一并作废（文件从未建立）；四职责由知识点梳理屏与 Axiom-Flow 生产面承接，驱动＝LLM 自动＋人工确认（详见 [completed.md REQ-116](../../trackers/completed.md)）。
 - 系统问题定位：**不做单独模块**，暂并入控制台 / 仪表盘，后续再看有无必要（本轮忽略）。
 
 **已决（用户裁决 2026-10-15·验收批次）**：
 
 - **文案语气规范**：§3 原则**先按此执行**，后续发现问题再逐条补充，不单列成文用词清单。
-- **知识探索**：已由并行会话**晋升为 design 文档**（`knowledge-point-exploration-ui.md`）；**课程学习已于 2026-10-18 晋升**（[learning-course-ui.md](learning-course-ui.md)，暂定）。§5 指针已全部收敛。
+- **知识探索**：已由并行会话**晋升为 design 文档**（`knowledge-point-exploration-ui.md`）；**课程学习已于 2026-10-18 晋升**（[learning-course-ui.md](learning-course-ui.md)，2026-11-30 转已确认）。§5 指针已全部收敛。
 - **暗色星图例外**：属**知识探索单独设计**，为全局浅色下的**唯一例外**（§2）；不扩面，扩面须重新裁决。
 
 **晋升与迁移节奏（本轮之后）**：五份 UI 文档迁入 `design/frontend/`（W4，**一文档一评审**）→ 知识探索（2026-10-15）→ 课程学习（2026-10-18 已晋升）→ 文档分析处理（REQ-116 确认后晋升，唯一仍在 `plans/` 的学习链路设计稿）。

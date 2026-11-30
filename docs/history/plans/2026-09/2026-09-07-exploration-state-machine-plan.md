@@ -1,4 +1,12 @@
 # 文档下载管理探索状态机实施计划
+<!-- HIST-SUMMARY
+任务ID：PLAN-033
+主题：文档下载管理探索状态机实施计划
+结论：Archived
+关闭日期：2026-09-07
+承接文档：—
+-->
+
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

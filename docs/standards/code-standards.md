@@ -4,7 +4,7 @@
 最后更新：2026-11-28
 确认状态：已确认
 治理对象：代码风格、命名、类型与错误处理、日志、依赖声明、前后端分层、允许/禁止清单、code-map 与模块 DesignRef 同步
-依据 ADR：[ADR 0001](../history/adr/v0.1/0001-root-contract-tests.md)、[ADR 0040](../adr/0040-standards-boundary-guides-and-subproject-git.md)、[ADR 0042](../adr/0042-architecture-result-document-contract.md)
+依据 ADR：[ADR 0001](../history/adr/v0.1/0001-root-contract-tests.md)、[ADR 0040](../adr/0040-standards-boundary-guides-and-subproject-git.md)、[ADR 0042](../history/adr/v1.1/0042-architecture-result-document-contract.md)
 关联测试：`tests/contract/test_code_standards_governance.py`、`tests/contract/test_code_document_mapping.py`、`tests/contract/test_api_endpoint_inventory.py`
 
 ## 目的与边界

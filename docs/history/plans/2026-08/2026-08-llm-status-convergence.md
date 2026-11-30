@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ARCH-014
+主题：2026-08-llm-status-convergence
+结论：Achieved
+关闭日期：2026-08-16
+承接文档：../architecture/api-contracts.md
+-->
+
 ﻿# 2026-08 LLM 状态收敛与 DB 启动快照轮（llm-status-convergence）
 
 状态：Accepted

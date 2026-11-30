@@ -55,7 +55,7 @@ Axiom-Flow 分层模式建立 `integration/`、`system/`、`smoke/` 并登记 AD
 
 | 治理面 | 守护内容 | 契约测试 |
 | --- | --- | --- |
-| 文档结构与导航 | 文档目录边界、index 入口、命名稳定、AGENTS 协议单一、Markdown 链接有效 | `test_document_structure.py`、`test_markdown_links.py` |
+| 文档结构与导航 | 文档目录边界、index 入口、命名稳定、AGENTS 协议单一、Markdown 链接有效、history 归档索引覆盖率与摘要卡 | `test_document_structure.py`、`test_markdown_links.py`、`test_history_index.py` |
 | 标准治理 | standards/ 目录边界、标准统一元数据与章节、索引镜像、AGENTS 路由、goals 五层结构、完成导向基线表与任务事实边界、QED 技能端无关与指针可达 | `test_standard_governance.py`、`test_goals_document_contract.py`、`test_qoder_skills_governance.py` |
 | ADR 治理 | ADR 编号单调、元数据完整、索引登记、取代关系双向、章节顺序 | `test_adr_governance.py` |
 | 计划与任务治理 | 计划命名/元数据/生命周期、任务 ID 稳定唯一、todo 镜像活跃计划、tracker 目录边界与总体阶段快照 | `test_plan_governance.py`、`test_tracker_governance.py` |

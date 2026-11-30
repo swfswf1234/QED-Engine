@@ -1,4 +1,12 @@
 # v1.0 根私有表族定档为三张与库内重建（v1-root-table-family-freeze）
+<!-- HIST-SUMMARY
+任务ID：REQ-137
+主题：v1.0 根私有表族定档为三张与库内重建
+结论：Achieved
+关闭日期：2026-10-22
+承接文档：database-design.md
+-->
+
 
 状态：Closed（Achieved，2026-10-22 收口：S1~S5 全达成，判 Retain 归档）
 任务类型：B

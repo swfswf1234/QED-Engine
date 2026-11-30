@@ -1,4 +1,12 @@
 # 习题集梳理缺口回流文档下载管理（exercise-gap-feedback-to-downloads）
+<!-- HIST-SUMMARY
+任务ID：REQ-173
+主题：习题集梳理缺口回流文档下载管理
+结论：Not Applicable
+关闭日期：2026-11-25
+承接文档：downloads-ui.md
+-->
+
 
 状态：Completed（2026-11-25 用户裁决按 Not Applicable 收口，见「过程与证据」末条）
 任务类型：B

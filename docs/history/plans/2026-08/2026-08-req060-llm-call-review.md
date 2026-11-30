@@ -1,4 +1,12 @@
 # REQ-060 模型调用记录扩展与审核 UI
+<!-- HIST-SUMMARY
+任务ID：REQ-060
+主题：REQ-060 模型调用记录扩展与审核 UI
+结论：Archived
+关闭日期：2026-08-24
+承接文档：llm-gateway-and-model-management.md
+-->
+
 
 状态：已完成
 任务类型：B

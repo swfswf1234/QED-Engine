@@ -1,4 +1,12 @@
 # 习题集目录・套级匹配与一层章（exercise-outline-set-matching）
+<!-- HIST-SUMMARY
+任务ID：REQ-169
+主题：习题集目录・套级匹配与一层章
+结论：Achieved
+关闭日期：2026-11-22
+承接文档：kp-review-ui.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-22 用户令「REQ-169 按照这个口径收尾」：S1~S5 逐条达成——S5 删除半面

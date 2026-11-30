@@ -1,4 +1,12 @@
 # 2026-08 教材下载轮计划（textbook-download-round）
+<!-- HIST-SUMMARY
+任务ID：ARCH-002
+主题：2026-08 教材下载轮计划
+结论：Achieved
+关闭日期：2026-09-01
+承接文档：服务契约
+-->
+
 
 状态：Accepted
 任务类型：B

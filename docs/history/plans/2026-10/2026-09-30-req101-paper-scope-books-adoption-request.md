@@ -1,4 +1,12 @@
 # （请求：QED-Tracker）论文链路领域/课程 scope 化与书本化采纳（paper-scope-books-adoption-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-101
+主题：（请求：QED-Tracker）论文链路领域/课程 scope 化与书本化采纳（paper-scope-books-adoption-request）
+结论：Achieved
+关闭日期：2026-10-24
+承接文档：downloads-flow.md
+-->
+
 
 状态：Closed（**Achieved**，2026-10-24 收口：S1~S6 全达成；R4 由对方 2026-10-15 的 D 步裁决按「声明只读、不回填」分支给出答卷，原判据的「可转只读口径后单独关闭」与整行收口同时兑现，详见「关闭与归档」节；判 Retain 归档）
 任务类型：A

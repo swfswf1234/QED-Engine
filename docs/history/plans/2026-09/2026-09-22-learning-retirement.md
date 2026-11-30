@@ -1,4 +1,12 @@
 # learning/ 类目退役改造计划（learning-retirement）
+<!-- HIST-SUMMARY
+任务ID：PLAN-052
+主题：learning/ 类目退役改造计划
+结论：Achieved
+关闭日期：2026-09-22
+承接文档：tech-stack.md
+-->
+
 
 状态：Completed
 任务类型：A

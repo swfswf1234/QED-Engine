@@ -1,4 +1,12 @@
 # 领域探索后端链路与端点契约（ARCH-019）
+<!-- HIST-SUMMARY
+任务ID：PLAN-034
+主题：领域探索后端链路与端点契约
+结论：Archived
+关闭日期：2026-09-08
+承接文档：2026-08-27-download-ux-flow.md
+-->
+
 
 状态：In Progress
 任务类型：A

@@ -1,4 +1,12 @@
 # 文档下载管理领域探索 UI 逻辑与展示规范（ARCH-019）
+<!-- HIST-SUMMARY
+任务ID：PLAN-033
+主题：文档下载管理领域探索 UI 逻辑与展示规范
+结论：Archived
+关闭日期：2026-09-08
+承接文档：2026-08-27-download-ux-flow.md
+-->
+
 
 状态：In Progress
 任务类型：A

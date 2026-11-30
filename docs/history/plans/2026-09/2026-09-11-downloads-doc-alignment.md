@@ -1,4 +1,12 @@
 # 文档下载管理全链路文档对齐轮（downloads-doc-alignment）
+<!-- HIST-SUMMARY
+任务ID：PLAN-038
+主题：文档下载管理全链路文档对齐轮
+结论：Achieved
+关闭日期：2026-09-11
+承接文档：downloads-flow.md
+-->
+
 
 状态：Achieved
 任务类型：B

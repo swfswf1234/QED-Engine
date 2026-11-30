@@ -6,7 +6,7 @@
 到期时刻都不落列）、作答同事务落库（判分 + 幂等 + `meta.issues` 残余，缝 6）、错题本派生
 查询与统计；事实源＝docs/architecture/database-design.md §五 两节。
 两段式口径：判分依据（`expected_answer`/`keywords`/`explanation`）只存服务端，任何读取面经
-`public_question()` 投影剔除（缝 2），仅作答端点在判分完成后回传；REQ-130 起多一处**显式例外**
+`public_question()` 投影剔除（服务端字段），仅作答端点在判分完成后回传；REQ-130 起多一处**显式例外**
 ＝单题按需解答 `solution_view()`（学习者点开的白名单放行点，黑名单改白名单，§B4）。
 `score_trend` 同批退列（D9 C1）：趋势与到期都由流水读时派生，端点响应字段名不变、前端零扰动；
 `resolved` 与 `bookmarked` 是纯人工位（R6），机器判分恒不写。
@@ -46,7 +46,7 @@ SELF_RESULTS = ("correct", "again")
 SCORE_TRENDS = ("new", "improved", "declined", "unchanged")
 RETIRED_FILTERS = ("active", "all", "only")
 
-# 缝 2：判分依据三列，任何题面下发响应必须剔除
+# 服务端字段：判分依据三列，任何题面下发响应必须剔除
 SENSITIVE_COLUMNS = ("expected_answer", "keywords", "explanation")
 
 # 间隔序列与优先级（DeepTutor `learning/scheduler.py:13-98` 逐值直译；无秒级调试开关）
@@ -69,27 +69,27 @@ PLAN_FETCH_LIMIT = 2000
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS qe_question (
   question_id VARCHAR(64) PRIMARY KEY COMMENT '题目 ID（服务端生成 q-<hex12>）',
-  course_id VARCHAR(64) NOT NULL COMMENT '课程坐标（逻辑引用 qed_course，与知识点主表/星图/M6 工作台同源）',
+  course_id VARCHAR(64) NOT NULL COMMENT '课程坐标（逻辑引用 qed_course，与知识点主表/星图同源）',
   kp_id VARCHAR(64) COMMENT '归属细知识点（逻辑引用 qed_knowledge_point 的 point 行；NULL=未归档题）',
   kind VARCHAR(16) NOT NULL DEFAULT 'quiz' COMMENT '闭集 quiz=判分题 / flashcard=记忆卡（自评，不判分；裁决 ⑨：answer_source=none 时强制本值）',
-  question_type VARCHAR(16) COMMENT 'quiz 行判分闭集 choice/short/open（与 M-3 三类一一对应）；flashcard 行 NULL',
-  stem TEXT NOT NULL COMMENT '题干（LaTeX/Markdown 原文，按 M1 UI-1 渲染基线回原样；flashcard 存正面）',
+  question_type VARCHAR(16) COMMENT 'quiz 行判分闭集 choice/short/open；flashcard 行 NULL',
+  stem TEXT NOT NULL COMMENT '题干（LaTeX/Markdown 原文，按原文渲染；flashcard 存正面）',
   stem_hash CHAR(64) NOT NULL COMMENT '去重键（题干规范化：全角转半角+空白折叠+小写后 sha256），重复入库幂等命中',
   options JSON COMMENT 'choice 题选项 [{label,body}]，label 恰 A/B/C/D；其余 NULL',
-  answer_back MEDIUMTEXT COMMENT 'flashcard 背面（quiz 行 NULL；与 expected_answer 分列，判分路径不混用）',
-  expected_answer TEXT COMMENT '服务端判分依据（quiz 行必填，题面下发响应剔除本列，缝 2）；flashcard 行 NULL',
+  answer_back MEDIUMTEXT COMMENT 'flashcard 背面（quiz 行 NULL；与 expected_answer 分列，与判分依据分列）',
+  expected_answer TEXT COMMENT '服务端判分依据（quiz 行必填，题面下发响应剔除本列，服务端字段）；flashcard 行 NULL',
   keywords JSON COMMENT 'open 题关键词列表（命中比判分依据；choice/short 为 NULL）',
   explanation TEXT COMMENT '答案解析（判分后才回传）',
   difficulty VARCHAR(16) NOT NULL DEFAULT 'medium' COMMENT '闭集 easy/medium/hard',
-  kp_type VARCHAR(16) COMMENT '知识点四分类**快照** memory/concept/procedure/design（间隔序列依据；主表 type 后改不回溯，R-6）',
-  source_kind VARCHAR(16) NOT NULL DEFAULT 'exercise_book' COMMENT '题源闭集 exercise_book=习题集 / textbook_chapter=教材课后习题 / solutions_book=题解书 / manual=人工录入 / generated=v2 生成',
-  book_ref VARCHAR(64) NOT NULL DEFAULT '' COMMENT '来源书（qt_books.book_id，书目级稳定，判例 M6 裁决 R10）',
+  kp_type VARCHAR(16) COMMENT '知识点四分类memory/concept/procedure/design 快照（间隔序列依据；分类写入后不回溯）',
+  source_kind VARCHAR(16) NOT NULL DEFAULT 'exercise_book' COMMENT '题源闭集 exercise_book=习题集 / textbook_chapter=教材课后习题 / solutions_book=题解书 / manual=人工录入 / generated=模型生成',
+  book_ref VARCHAR(64) NOT NULL DEFAULT '' COMMENT '来源书（qt_books.book_id，书目级稳定，课程来源书标识）',
   source_ref JSON COMMENT '溯源 {page,block_indexes,answer_page?,section?}（页序=PDF 页序；题面所在页与答案所在页分开记）',
-  answer_source VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT '答案来源闭集 same_page=同页 / solution_section=书内答案节 / sibling_book=关联题解书（qt_knowledge.textbook_ref↔exercise_ref 配对）/ manual=人工录入 / llm=v2 生成 / none=无答案（⑨：强制 flashcard 自评）',
+  answer_source VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT '答案来源闭集 same_page=同页 / solution_section=书内答案节 / sibling_book=关联题解书（qt_knowledge.textbook_ref↔exercise_ref 配对）/ manual=人工录入 / llm=模型生成 / none=无答案（⑨：强制 flashcard 自评）',
   gen_batch VARCHAR(64) NOT NULL DEFAULT '' COMMENT '入库批次（抽取或生成一次作业一批，整批可核销；v1 取代作业表）',
   model_ref VARCHAR(128) NOT NULL DEFAULT '' COMMENT '产出者标识（manual/extract/模型名；不含密钥）',
-  meta JSON COMMENT '杂项 {issues:[…],angle,extraction:{rule,confidence},plan_index}（J1：只读不筛的字段一律进本列）',
-  retired TINYINT(1) NOT NULL DEFAULT 0 COMMENT '坏题软删位（人工写，机器不写 1；作答复历保留，R-4）',
+  meta JSON COMMENT '杂项 {issues:[…],angle,extraction:{rule,confidence},plan_index}只读不筛的扩展字段写入本列',
+  retired TINYINT(1) NOT NULL DEFAULT 0 COMMENT '坏题软删位（人工写，机器不写 1；作答历史保留）',
   created_at DATETIME NOT NULL COMMENT 'UTC 创建时间',
   updated_at DATETIME NOT NULL COMMENT 'UTC 更新时间',
   UNIQUE KEY uq_question_course_hash (course_id, stem_hash),
@@ -109,10 +109,10 @@ CREATE TABLE IF NOT EXISTS qe_attempt (
   origin VARCHAR(16) NOT NULL DEFAULT 'new' COMMENT '闭集 new=首练 / review=复习队列 / manual=人工重做',
   review_date DATETIME COMMENT 'origin=review 时=当次到期时刻（重放幂等依据）',
   user_answer TEXT NOT NULL COMMENT '学习者作答原文（不清洗不截断，判分函数内部规范化）',
-  is_correct TINYINT(1) NOT NULL DEFAULT 0 COMMENT '判分结果（**服务端确定性判分写入，不信任客户端**，缝 1；自评卡由 self_result 置位）',
+  is_correct TINYINT(1) NOT NULL DEFAULT 0 COMMENT '判分结果（服务端确定性判分写入，不信任客户端；自评卡由 self_result 置位）',
   method VARCHAR(16) NOT NULL DEFAULT 'deterministic' COMMENT '闭集 deterministic/llm/self（open 题 LLM 批改与 flashcard 自评）',
   judge_note VARCHAR(1000) DEFAULT '' COMMENT '判分/批改说明（method=llm 时存模型意见；不含密钥）',
-  resolved TINYINT(1) NOT NULL DEFAULT 0 COMMENT '已解决位（**纯人工位**：只由学习者在错题本工位置位，机器判分不写本列）',
+  resolved TINYINT(1) NOT NULL DEFAULT 0 COMMENT '已解决位（纯人工位：只由学习者在错题本工位置位，机器判分不写本列）',
   bookmarked TINYINT(1) NOT NULL DEFAULT 0 COMMENT '错题本收藏（人工位，机器不写）',
   answered_at DATETIME NOT NULL COMMENT 'UTC 作答时间（近因加权排序键）',
   UNIQUE KEY uq_attempt_idem (owner, question_id, review_date, origin),
@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS qe_attempt (
   KEY idx_attempt_course (owner, course_id, answered_at),
   KEY idx_attempt_open (course_id, resolved, is_correct)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次行不做只留终态的合并，缝 4；趋势与到期档位读时重放不落列）';
+COMMENT='答题事实明细（掌握门的唯一数据源；全量保留逐次作答行；趋势与到期档位读时重放）';
 """
 
 _QUESTION_COLUMNS = (
@@ -249,7 +249,7 @@ def derive_trend(attempts: list[dict[str, Any]]) -> str:
 
 
 def public_question(row: dict[str, Any]) -> dict[str, Any]:
-    """题面下发投影（缝 2）：剔除判分依据三列，其余原样回传。"""
+    """题面下发投影（服务端字段）：剔除判分依据三列，其余原样回传。"""
     return {key: value for key, value in row.items() if key not in SENSITIVE_COLUMNS}
 
 

@@ -1,4 +1,12 @@
 # 学习中心 · 三栏学习工作台 UI 设计（learning-workbench-ui）
+<!-- HIST-SUMMARY
+任务ID：—
+主题：学习中心 · 三栏学习工作台 UI 设计
+结论：Archived
+关闭日期：2026-10-09
+承接文档：—
+-->
+
 
 设计状态：Accepted
 实现状态：Implemented
@@ -61,17 +69,17 @@
   目录页文本 → 章/节树的解析规格与确认写面、批注登记的字段与闭环、练习面的题源选择与
   抽取/确认/入库/作答口径、本章复习队列与错题本人工位的呈现、空态与降级矩阵。
 - **本档不管**（事实源改指）：
-  - 端点形状、错误码与响应字段 → [api-contracts.md](../../../architecture/api-contracts.md 学习域节；
+  - 端点形状、错误码与响应字段 → [api-contracts.md](../../../architecture/api-contracts.md) 学习域节；
   - `qed_knowledge_point` / `qed_learn_kp_detail` 两表结构与 `node_kind`/`parent_kp_id`/`source_ref` 列语义，
     以及练习三表（`qed_learn_question`/`attempt`/`review_task`）结构
-    → [database-design.md](../../../architecture/database-design.md；
+    → [database-design.md](../../../architecture/database-design.md)；
   - **判分阈值与复习间隔序列表的取值**（choice/short/open 三型阈值、`kp_type` 五档间隔）
     → 服务端事实源（`services/learn/grading.py`、`services/learn/practice.py`）与其契约行，
     UI 只消费 `is_correct/method/score_trend/review` 字段，**不在界面复制任何阈值**；
   - 版式重排规则本体（字号阶梯、标题级差、目录启发式、符号表三列）→
-    [parsing-ui.md](../../design/parsing-ui.md §9.1 与 `web-ui/src/components/parsing/typography.ts`；
+    [parsing-ui.md](../../../design/frontend/parsing-ui.md) §9.1 与 `web-ui/src/components/parsing/typography.ts`；
   - 星图版式与图元 → [learning-star-map.md](learning-star-map.md)；
-  - 解析产物的生成与版本激活 → [parsing-flow.md](../../design/parsing-flow.md。
+  - 解析产物的生成与版本激活 → [parsing-flow.md](../../../design/parsing-flow.md)。
 - **非目标**：
   - **不做模型生成**：批注与候选的叙述一律人工书写，界面不提供「生成」按钮；
     模型生成候选属学习域后续设计面，其落点是候选池同一张表，不改变本界面的字段口径。

@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）目录行层级与身份确定性后置＋既有行改判腿（af-toc-shape-postpass-and-rejudge-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-164
+主题：（请求：Axiom-Flow）目录行层级与身份确定性后置＋既有行改判腿（af-toc-shape-postpass-and-rejudge-request）
+结论：Not Applicable
+关闭日期：2026-11-14
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 任务类型：A

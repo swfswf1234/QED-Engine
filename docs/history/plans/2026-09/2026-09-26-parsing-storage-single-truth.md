@@ -1,4 +1,12 @@
 # 解析产物存储单一事实源优化（parsing-storage-single-truth）
+<!-- HIST-SUMMARY
+任务ID：REQ-097
+主题：解析产物存储单一事实源优化
+结论：Achieved
+关闭日期：2026-09-26
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：B

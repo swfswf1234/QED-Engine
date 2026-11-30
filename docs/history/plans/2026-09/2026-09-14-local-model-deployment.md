@@ -1,4 +1,12 @@
 # 本地模型部署轮（local-model-deployment）
+<!-- HIST-SUMMARY
+任务ID：PLAN-045
+主题：本地模型部署轮
+结论：Achieved
+关闭日期：2026-09-14
+承接文档：local-model-management.md
+-->
+
 
 状态：Accepted
 任务类型：B

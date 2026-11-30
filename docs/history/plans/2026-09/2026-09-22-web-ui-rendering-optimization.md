@@ -1,4 +1,12 @@
 # 根仓库前端（8903）渲染优化滚动记录（web-ui-rendering-optimization）
+<!-- HIST-SUMMARY
+任务ID：PLAN-051
+主题：根仓库前端
+结论：Not Applicable
+关闭日期：2026-09-22
+承接文档：parsing-ui.md
+-->
+
 
 状态：Superseded
 任务类型：A

@@ -1,4 +1,12 @@
 # 目录生成腿落地与梳理屏一键总结／详解（kp-generation-leg-and-one-click-summary）
+<!-- HIST-SUMMARY
+任务ID：REQ-143
+主题：目录生成腿落地与梳理屏一键总结／详解
+结论：Partial
+关闭日期：2026-11-14
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：B

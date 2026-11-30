@@ -2,8 +2,8 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-29
-确认状态：暂定
+最后更新：2026-11-30
+确认状态：已确认
 关联代码：`web-ui/src/pages/LearnShelf.tsx`、`web-ui/src/pages/LearnWorkbench.tsx`、
 `web-ui/src/stores/learnWorkbench.ts`、`web-ui/src/components/learning/ChapterNotePane.tsx`、
 `web-ui/src/components/learning/AnnotationPane.tsx`、`web-ui/src/components/learning/AnnotationForm.tsx`、

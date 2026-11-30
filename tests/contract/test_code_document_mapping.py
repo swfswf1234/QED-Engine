@@ -11,8 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CODE_MAP = ROOT / "docs" / "architecture" / "code-map.md"
-MANAGED_DIRECTORIES = ("backend/qed_engine", "tests")
+MANAGED_DIRECTORIES = ("backend/qed_engine", "tests", "web-ui/src", "scripts")
 EXEMPT_FILENAMES = {"__init__.py"}
+MANAGED_SUFFIXES = {".py", ".ts", ".tsx"}
 
 
 def _parse_code_map():
@@ -39,7 +40,9 @@ def _parse_code_map():
 def _managed_modules():
     modules = set()
     for directory in MANAGED_DIRECTORIES:
-        for path in (ROOT / directory).rglob("*.py"):
+        for path in (ROOT / directory).rglob("*"):
+            if not path.is_file() or path.suffix not in MANAGED_SUFFIXES:
+                continue
             relative = path.relative_to(ROOT).as_posix()
             if path.name not in EXEMPT_FILENAMES:
                 modules.add(relative)
@@ -65,6 +68,8 @@ def test_mapped_paths_and_design_references_exist():
 
 def test_module_headers_match_mapping_status_and_design_reference():
     for entry in _parse_code_map():
+        if not entry["path"].endswith(".py"):
+            continue
         source = (ROOT / entry["path"]).read_text(encoding="utf-8")
         assert f"设计关联（DesignRef）：{entry['design']}" in source
         assert f"实现状态：{entry['status']}" in source

@@ -1,4 +1,12 @@
 # 文档下载管理·论文线合并设计与实施基准（paper-explore-ui-and-papers-column）
+<!-- HIST-SUMMARY
+任务ID：REQ-107
+主题：文档下载管理·论文线合并设计与实施基准
+结论：Achieved
+关闭日期：2026-10-14
+承接文档：—
+-->
+
 
 状态：Closed（Achieved，2026-10-14 收口：S1~S5 全达成、W2 晋升已执行，判 Retain 归档）
 任务类型：B

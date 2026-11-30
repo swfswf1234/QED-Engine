@@ -1,4 +1,12 @@
 # 知识点梳理六段・整本真机验收合并行（kp-wholebook-real-machine-acceptance）
+<!-- HIST-SUMMARY
+任务ID：REQ-159
+主题：知识点梳理六段・整本真机验收合并行
+结论：Not Applicable
+关闭日期：2026-11-14
+承接文档：REQ-151 壳
+-->
+
 
 状态：Completed
 任务类型：B

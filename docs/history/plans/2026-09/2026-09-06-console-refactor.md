@@ -1,4 +1,12 @@
 # 控制台重构与资源监控改造（console-refactor）
+<!-- HIST-SUMMARY
+任务ID：PLAN-032
+主题：控制台重构与资源监控改造
+结论：Archived
+关闭日期：2026-09-06
+承接文档：service-control.md
+-->
+
 
 状态：In Progress
 任务类型：D

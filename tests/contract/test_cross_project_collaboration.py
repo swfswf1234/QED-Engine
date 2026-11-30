@@ -105,16 +105,14 @@ def test_collaboration_standard_declares_template_fields():
 
 
 def test_collaboration_standard_declares_execution_boundary():
-    """执行边界条款守护：需求方 agent 在子项目工作区只能读文档与登记任务，不得写代码。
-
-    2026-08-16 亡羊补牢（V2-003 越界事件）：该条款是根仓库侧 agent 执行纪律的事实源，
-    缺失会导致跨项目代码越权。
-    """
+    """执行边界：默认请求制，用户明确委派可改代码，但子项目 git 永不豁免。"""
     content = STANDARD.read_text(encoding="utf-8")
     assert "执行纪律" in content, "跨项目协作标准必须声明「执行纪律」小节"
     assert "合法动作仅限" in content
-    for marker in ("用户口头指令不豁免", "subagent 派发合规", "误产生的代码改动"):
+    for marker in ("用户明确委派", "subagent 派发合规", "误产生的代码改动"):
         assert marker in content, f"执行边界小节缺少条款：{marker}"
+    assert "用户明确委派根侧执行" in content
+    assert "子项目 git 仍绝对禁止" in content
 
 
 def test_todo_request_rows_track_receipt_progress():
@@ -134,6 +132,48 @@ def test_todo_request_rows_track_receipt_progress():
         assert any(marker in content for marker in ("承接", "回执", "对方执行", "待开始")), (
             f"{row['ID']} 承载壳 {shell.name} 未记录对方承接/回执状态"
         )
+
+def test_delegated_execution_is_declared_in_all_agent_entries():
+    for path in (
+        ROOT / "AGENTS.md",
+        ROOT / "QED-Tracker" / "AGENTS.md",
+        ROOT / "Axiom-Flow" / "AGENTS.md",
+    ):
+        content = path.read_text(encoding="utf-8")
+        assert "用户明确委派根侧执行" in content, str(path)
+        assert "子项目 git 仍绝对禁止" in content, str(path)
+
+
+def test_delegation_contract_records_scope_and_safeguards():
+    content = STANDARD.read_text(encoding="utf-8")
+    delegation = content.split("#### 用户明确委派根侧执行", 1)[1].split("####", 1)[0]
+    for marker in (
+        "目标仓库、范围、成功标准与授权原话",
+        "目标仓库门禁",
+        "数据边界",
+        "独立性铁律",
+    ):
+        assert marker in delegation, f"明确委派契约缺少要素：{marker}"
+    flow = content.split("### 协作流程", 1)[1].split("###", 1)[0]
+    assert "默认由对方项目" in flow
+    assert "明确委派时由根侧" in flow
+    assert "代码、测试与配置" in delegation
+    assert "文档按默认权限办理" in delegation
+
+
+def test_root_completion_check_distinguishes_delegated_changes():
+    content = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    completion = content.split("### 完成检查", 1)[1]
+    assert "用户明确委派根侧执行" in completion
+    assert "越权代码改动" in completion
+    assert "**未在 Axiom-Flow / QED-Tracker 工作区产生代码改动**" not in completion
+
+
+def test_af_quick_start_separates_root_readonly_probe():
+    content = (ROOT / "Axiom-Flow" / "AGENTS.md").read_text(encoding="utf-8")
+    assert "根仓库 agent" in content
+    assert "非 git" in content
+
 
 def test_subproject_git_commands_are_absolutely_forbidden():
     content = STANDARD.read_text(encoding="utf-8")

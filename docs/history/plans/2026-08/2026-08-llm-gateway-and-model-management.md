@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ARCH-016
+主题：2026-08-llm-gateway-and-model-management
+结论：Achieved
+关闭日期：2026-08-20
+承接文档：llm-gateway-and-model-management.md
+-->
+
 ﻿# 2026-08 LLM 网关与模型管理实施轮（llm-gateway-and-model-management）
 
 > ⚠ **执行后变更（2026-08-20 用户裁决）**：逐厂商 key（QWEN/DEEPSEEK/GLM_API_KEY）已正式取消，

@@ -1,4 +1,12 @@
 # 四张共享表字段定档跨项目请求稿（QED-Tracker 承接）（shared-tables-tracker-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-119
+主题：四张共享表字段定档跨项目请求稿
+结论：Achieved
+关闭日期：2026-10-23
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Closed（**Partial**，2026-10-23 收口：S1／S3／S4 达成，**S2「对方逐条回执」未兑现且 R5 未执行**；用户两裁原文见「过程与证据」2026-10-23 条；残余归对方会话，判 Retain 归档）
 任务类型：A

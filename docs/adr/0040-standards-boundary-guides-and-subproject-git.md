@@ -45,3 +45,4 @@ REQ-050 只读审计发现三类治理问题：`standards/` 同时承载可复�
   `tests/contract/test_markdown_links.py`、`tests/contract/test_code_document_mapping.py`、
   `tests/contract/test_adr_governance.py`
 - 承载：[REQ-050 文档优化长期任务](../plans/2026-09-29-ordinary-tasks-round.md) W38
+- 部分补充：[ADR 0043](0043-delegated-cross-project-execution.md) 仅增加明确委派下的根侧代码执行通道；本 ADR 的子项目 git 绝对禁止继续有效。

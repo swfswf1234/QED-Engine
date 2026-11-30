@@ -1,4 +1,12 @@
 # 论文展示行与行内探索·根侧实现（paper-display-row-root-impl）
+<!-- HIST-SUMMARY
+任务ID：REQ-102
+主题：论文展示行与行内探索·根侧实现
+结论：Achieved
+关闭日期：2026-10-09
+承接文档：downloads-flow.md
+-->
+
 
 状态：Closed（Achieved，2026-10-09 收口：S1～S5 全达成，判 Retain 归档）
 任务类型：B

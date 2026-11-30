@@ -1,4 +1,12 @@
 # 文档下载全流程交互规范（ARCH-019）
+<!-- HIST-SUMMARY
+任务ID：ARCH-019
+主题：文档下载全流程交互规范
+结论：Superseded
+关闭日期：2026-09-11
+承接文档：2026-08-27-exploration-download-flow.md
+-->
+
 
 状态：Superseded
 关闭结果：Not Applicable

@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ARCH-018
+主题：2026-08-docs-restructure-round
+结论：Archived
+关闭日期：2026-08-20
+承接文档：架构索引
+-->
+
 ﻿# 2026-08 文档规范与架构确定轮（docs-restructure-round）
 
 状态：In Progress

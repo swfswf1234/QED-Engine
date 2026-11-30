@@ -1,4 +1,12 @@
 # 块类型人工标注通路、页域几何识别与 Axiom-Flow 取材回放（block-label-and-furniture-identification）
+<!-- HIST-SUMMARY
+任务ID：REQ-142
+主题：块类型人工标注通路、页域几何识别与 Axiom-Flow 取材回放
+结论：Achieved
+关闭日期：2026-10-26
+承接文档：REQ-140 壳
+-->
+
 
 状态：In Progress
 任务类型：B

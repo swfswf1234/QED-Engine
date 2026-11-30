@@ -1,4 +1,12 @@
 # 梳理→学习链路内容面与序列对账补强（review-to-learn-content-and-reconcile）
+<!-- HIST-SUMMARY
+任务ID：REQ-150
+主题：梳理→学习链路内容面与序列对账补强
+结论：Partial
+关闭日期：2026-11-14
+承接文档：learning-course-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

@@ -10,6 +10,8 @@
   python scripts/image-model/download-models.py --target <dir> # 自定义输出目录
 
 退出码：0 成功/已下载；1 运行失败；2 参数错误（argparse）。
+设计关联（DesignRef）：docs/design/local-model-management.md
+实现状态：Current
 """
 
 from __future__ import annotations

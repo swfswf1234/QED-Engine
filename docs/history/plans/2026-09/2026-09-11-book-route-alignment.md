@@ -1,4 +1,12 @@
 # 8900 书籍路由集对齐（book-route-alignment）
+<!-- HIST-SUMMARY
+任务ID：PLAN-040
+主题：8900 书籍路由集对齐
+结论：Achieved
+关闭日期：2026-09-11
+承接文档：api-contracts.md
+-->
+
 
 状态：Achieved
 任务类型：B

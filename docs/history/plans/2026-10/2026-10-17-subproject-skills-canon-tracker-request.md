@@ -1,4 +1,12 @@
 # 子仓库技能正本治理跨项目请求稿（QED-Tracker 承接）（subproject-skills-canon-tracker-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-124
+主题：子仓库技能正本治理跨项目请求稿
+结论：Achieved
+关闭日期：2026-10-20
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Achieved（S1＝其 todo `QED-081` 承接行与其承载节六项声明在位；S2＝R1／R2／R3 逐条取值均为「落地」并附其门禁输出 668 passed／1 skipped ＋ ruff 全绿（回执与承接稿由根侧会话经用户当令在其仓库内代笔，非对方自写，见「关闭与归档」节）；S3＝R1 其 `.gitignore` 白名单落地并已于 2026-10-20 随其 `067d5b9` 入库——`git ls-files .qoder/skills` 实测由 0 转 **5**，R2 值长 393→188 与 212→190 且主触发词保留，R3 四件套逐枚对齐＋三类允许差异声明表见其回执节，且根侧对本请求零改动。关闭判定原按「残余仅提交动作」记 Achieved，该动作同日已执行）

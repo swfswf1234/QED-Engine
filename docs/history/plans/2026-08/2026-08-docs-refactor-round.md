@@ -1,4 +1,12 @@
 # 2026-08 文档与架构重构轮（docs-refactor-round）
+<!-- HIST-SUMMARY
+任务ID：REQ-024
+主题：2026-08 文档与架构重构轮
+结论：Archived
+关闭日期：2026-08-09
+承接文档：项目状态快照
+-->
+
 
 状态：Accepted
 任务类型：A

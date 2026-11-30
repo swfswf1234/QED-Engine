@@ -14,8 +14,7 @@
 同目录挂指针；技术落地（技术栈 / 路由机制 / 端口 / 独立性降级）在
 [frontend-architecture.md](../architecture/frontend-architecture.md)，两者不重叠。
 
-**待晋升（设计稿暂居 `plans/`，评审确认后晋升）**：**文档分析处理**一面（
-[REQ-116 设计稿](../history/plans/2026-11/2026-10-15-doc-analysis-processing.md)，路由 `#/admin/analysis` 与中文名已由用户 2026-10-18 裁决，待 Axiom-Flow 承接稿回填后晋升 `frontend/doc-analysis.md`）；
+**待晋升（设计稿暂居 `plans/`）**：**无**——原「文档分析处理」设计稿 [REQ-116](../history/plans/2026-11/2026-10-15-doc-analysis-processing.md) 已于 2026-11-06 按 Not Applicable 关闭（独立 `#/admin/analysis` 屏与 `frontend/doc-analysis.md` 晋升一并作废，四职责由知识点梳理屏与 Axiom-Flow 生产面承接，见 [completed.md REQ-116](../trackers/completed.md)）；
 学习中心三面**已全部晋升**——「课后练习」2026-10-14 晋升为
 [learning-practice-ui.md](frontend/learning-practice-ui.md)（**2026-11-22 经用户评审转「已确认」**；
 2026-11-18 由 REQ-130 按「领域＋进度门＋单题流」重写形态，2026-11-22 再按原型图定稿简化状态模型
@@ -23,7 +22,7 @@
 REQ-104/110/113/114 四行合一份晋升为
 [knowledge-point-exploration-ui.md](frontend/knowledge-point-exploration-ui.md)（已确认），
 「课程学习」2026-10-18 由 REQ-117 重设计轮晋升为
-[learning-course-ui.md](frontend/learning-course-ui.md)（暂定）；原两份晋升稿归档于 `history/plans/2026-10/`
+[learning-course-ui.md](frontend/learning-course-ui.md)（2026-11-30 转已确认）；原两份晋升稿归档于 `history/plans/2026-10/`
 （learning-star-map、learning-workbench-ui），课程学习 v1 稿随 REQ-105 归档同月目录
 （2026-10-11-learn-ui-course-study）；
 文档切分与召回（原「探索」组，REQ-082）已于 2026-09-22 随 ARCH-021 整合关闭，未来规划
@@ -74,7 +73,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | --- | --- | --- | --- |
 | [knowledge-point-exploration-ui.md](frontend/knowledge-point-exploration-ui.md) | Accepted | In Progress | 学习中心·知识探索单面 UI（`#/knowledge` 同页两视图：领域星图「层＝行 × 轨迹＝列」森林 ＋ 课程层章节虚框与框内条目层级星图，含 `starMapLayout.ts`／`kpTreeLayout.ts` 布局几何唯一正本、悬停与降级矩阵、零跨界出口与零写面硬边界；课程层结构正本＝共享主表的**课程级一套骨架**，书在本面完全透明，REQ-145 口径改道段尚未落码。**已确认**（2026-11-03 随知识探索收尾转正） |
 | [learning-practice-ui.md](frontend/learning-practice-ui.md) | Accepted | In Progress | 学习中心·课后练习独立面 UI（`#/practice`：领域选择＋服务端按学习进度选题＋一屏一题（`上一题`／`查看解答`／`下一题` 置底）＋`查看解答` 单题按需读；**状态分为在途／正常／系统异常三类**——筛选全在后端，读取失败直报异常；含 `exerciseParse.ts` 抽取规格唯一正本与降级矩阵，旧四区形态后置。**已确认**，2026-11-22 按原型图定稿） |
-| [learning-course-ui.md](frontend/learning-course-ui.md) | Accepted | In Progress | 学习中心·课程学习两屏 UI（`#/learn` 书架清单 ＋ `#/learn/c/:learnCourseId?book=` 单屏工作台：阅读单位＝「章 ＋ 知识点」两级、目录只出梳理成品的纯净层、左栏零处理进度说明、中栏跨页正文流与两档左缘且零指导语、右栏**批注至多四段**（章总结／章学习导读／知识点总结／记录，缺位整段不渲染）、推进三枚居中置底、序列按书切且换书回书架、文案禁现矩阵与降级矩阵。**暂定**，待人工评审转正） |
+| [learning-course-ui.md](frontend/learning-course-ui.md) | Accepted | In Progress | 学习中心·课程学习两屏 UI（`#/learn` 书架清单 ＋ `#/learn/c/:learnCourseId?book=` 单屏工作台：阅读单位＝「章 ＋ 知识点」两级、目录只出梳理成品的纯净层、左栏零处理进度说明、中栏跨页正文流与两档左缘且零指导语、右栏**批注至多四段**（章总结／章学习导读／知识点总结／记录，缺位整段不渲染）、推进三枚居中置底、序列按书切且换书回书架、文案禁现矩阵与降级矩阵。**已确认**（2026-11-30 用户裁决转正；REQ-144/117 已 Achieved 且真机验收）） |
 
 三面（知识探索／课程学习／课后练习）已全部晋升 `frontend/`；「三面同批晋升」的 2026-10-11 拆分裁决
 按 2026-10-14（课后练习先行）、2026-10-15（知识探索四行合一份）、2026-10-18（课程学习随 REQ-117 重设计轮）
@@ -88,7 +87,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | [admin-dashboard.md](frontend/admin-dashboard.md) | Accepted | In Progress | 管理后台·仪表盘只读看板 UI（`#/admin/dashboard`：服务在线 + 文档下载进度双饼图 + 解析进度，统计四态 = holding×status 派生） |
 | [downloads-ui.md](frontend/downloads-ui.md) | Accepted | In Progress | 文档下载管理·UI 设计（`#/admin/downloads`：左树领域→课程→教程→论文节点、右侧四层展示 + 领域论文栏、流程筛选与排序、论文探索弹窗五段与检索口径、三层状态口径声明、异常与降级的用户可见表现） |
 | [parsing-ui.md](frontend/parsing-ui.md) | Accepted | In Progress | 文档解析管理·UI 设计（`#/admin/parsing`：单屏左书目树（纯选择）+ 右对照区，原页 bbox 双向联动 + 块编辑：判定/备注/文字/范围；资源告警弹窗；后端全链路见 [parsing-flow.md](parsing-flow.md)） |
-| [kp-review-ui.md](frontend/kp-review-ui.md) | Accepted | In Progress | 知识点梳理·UI 设计（`#/admin/kp-review`：解析完成门、选书行书级四态只上色（无色／金 `#faad14`／浅绿 `#73d13d`／深绿 `#52c41a`）、AF 派生 `stage` 完成判据与在飞优先、整页三行头部＋三栏弹性撑满与折叠、目录/内容批次与逐行确认流程、禁词与降级矩阵。**暂定**，待人工评审转正） |
+| [kp-review-ui.md](frontend/kp-review-ui.md) | Accepted | In Progress | 知识点梳理·UI 设计（`#/admin/kp-review`：解析完成门、选书行书级四态只上色（无色／金 `#faad14`／浅绿 `#73d13d`／深绿 `#52c41a`）、AF 派生 `stage` 完成判据与在飞优先、整页三行头部＋三栏弹性撑满与折叠、目录/内容批次与逐行确认流程、禁词与降级矩阵。**已确认**（2026-11-30 用户裁决转正；REQ-141/156/161/165 已 Achieved 且真机验收）） |
 
 ## 后端全链路（`design/` 顶层·过程与状态机）
 

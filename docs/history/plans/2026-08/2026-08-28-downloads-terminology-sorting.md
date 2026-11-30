@@ -1,4 +1,12 @@
 # 文档下载管理界面术语统一与排序优化计划
+<!-- HIST-SUMMARY
+任务ID：PLAN-024
+主题：文档下载管理界面术语统一与排序优化计划
+结论：Superseded
+关闭日期：2026-08-31
+承接文档：downloads-manage-redesign.md
+-->
+
 
 状态：Superseded（已被 REQ-067 吸收）
 任务类型：B

@@ -1,4 +1,12 @@
 # 四张共享表字段定档与 meta 扩展槽轮（领域·课程·知识点·LLM 记录）（shared-tables-field-freeze）
+<!-- HIST-SUMMARY
+任务ID：REQ-118
+主题：四张共享表字段定档与 meta 扩展槽轮
+结论：Achieved
+关闭日期：2026-10-18
+承接文档：database-design.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（S1~S5 逐条达成并留证；两枚死列改判经用户 2026-10-18 复裁收回、维持原裁决 ③＝两列都删，执行归 QED-Tracker（其请求口径随 REQ-119 R5 扩容）；S5「生产库 DDL 零执行」与 2026-10-17 用户授权在本窗口执行完毕的事实按**改判**记录；收口门禁＝契约 89 passed＋全量 819 passed＋ruff All checks passed（同批 REQ-116 轮记的 814 之后，并行窗口新增 5 枚用例随批入数））

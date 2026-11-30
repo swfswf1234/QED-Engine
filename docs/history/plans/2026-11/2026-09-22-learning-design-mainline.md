@@ -1,4 +1,12 @@
 # 学习设计轮·主链路（课程注册·链路编译·判分推进）（learning-design-mainline）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027
+主题：学习设计轮·主链路
+结论：Partial
+关闭日期：2026-11-25
+承接文档：api-contracts.md
+-->
+
 
 状态：Completed（2026-11-25 用户裁决按 Partial 收口，见「过程与证据」末条）
 任务类型：B

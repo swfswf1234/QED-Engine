@@ -4,7 +4,7 @@
 最后更新：2026-11-28
 确认状态：已确认
 治理对象：文档分类与事实边界、architecture 结果文档契约、设计文档结构契约、goals 服务目标文档分类、确认状态、文档生命周期、任务与文档绑定、写作命名索引元数据、归档与删除
-依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`../history/adr/v0.1/0010-documentation-versioning.md`、`../history/adr/v0.1/0011-pending-design-location.md`、`../adr/0034-goals-document-structure-contract.md`、`../adr/0041-task-ledger-and-service-goals-fact-boundary.md`、`../adr/0042-architecture-result-document-contract.md`
+依据 ADR：`../history/adr/v0.1/0001-root-contract-tests.md`、`../history/adr/v0.1/0010-documentation-versioning.md`、`../history/adr/v0.1/0011-pending-design-location.md`、`../adr/0034-goals-document-structure-contract.md`、`../adr/0041-task-ledger-and-service-goals-fact-boundary.md`、`../history/adr/v1.1/0042-architecture-result-document-contract.md`
 关联测试：`tests/contract/test_document_structure.py`、`tests/contract/test_markdown_links.py`、`tests/contract/test_standard_governance.py`
 
 ## 目的与边界

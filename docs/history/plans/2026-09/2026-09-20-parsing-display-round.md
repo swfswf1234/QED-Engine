@@ -1,4 +1,12 @@
 # 解析界面展示优化轮（parsing-display-round）
+<!-- HIST-SUMMARY
+任务ID：ARCH-020-UI
+主题：解析界面展示优化轮
+结论：Achieved
+关闭日期：2026-09-20
+承接文档：design/dataset-conventions.md
+-->
+
 
 状态：Closed（2026-09-20 关闭归档）
 任务类型：B

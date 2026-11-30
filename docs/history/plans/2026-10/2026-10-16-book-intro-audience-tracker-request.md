@@ -1,4 +1,12 @@
 # （请求：QED-Tracker）教材级「简介／面向对象」两列落 qt_books（book-intro-audience-tracker-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-121
+主题：（请求：QED-Tracker）教材级「简介／面向对象」两列落 qt_books（book-intro-audience-tracker-request）
+结论：Achieved
+关闭日期：2026-10-23
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Closed
 任务类型：A

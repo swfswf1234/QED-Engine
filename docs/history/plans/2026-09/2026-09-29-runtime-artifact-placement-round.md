@@ -1,4 +1,12 @@
 # 运行时产物与备份面规范化（logs/tmp/scripts/backups 落点收口）（runtime-artifact-placement-round）
+<!-- HIST-SUMMARY
+任务ID：ARCH-036
+主题：运行时产物与备份面规范化
+结论：Achieved
+关闭日期：2026-10-17
+承接文档：service-hosting.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved

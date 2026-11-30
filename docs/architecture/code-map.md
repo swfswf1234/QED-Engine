@@ -3,7 +3,7 @@
 设计状态：Accepted
 关联文档：[文档索引](index.md)、[代码规范](../standards/code-standards.md)、[测试规范](../standards/testing.md)、[API 契约](api-contracts.md)、[数据库设计](database-design.md)
 
-本表是代码与文档关系的唯一事实源。`__init__.py` 及无业务语义的极短文件豁免；子项目代码不进
+本表是代码与文档关系的唯一事实源。`__init__.py` 豁免；子项目代码不进
 入本表，以各自仓库 `docs/architecture/code-map.md` 为准。
 
 ## 映射表
@@ -48,7 +48,7 @@
 | `backend/qed_engine/services/shared_tables.py` | 共享表 exploration_stage 直读写层 | Current | `docs/design/downloads-flow.md` | `tests/test_explore_sessions.py` | 领域/课程 stage 状态流转（8901 在线优先、不可达时降级直写）；`_require_stage` 按表分档校验取值（领域 6 态／课程 5 态，越界抛 `ValueError`）；QED_DB_PASSWORD 未配置时静默跳过。 |
 | `backend/qed_engine/services/learn/base.py` | 学习域存储基座（`qe_learning` 单表 DDL+异常+源指纹+MySQL 存储） | Current | `docs/architecture/database-design.md` | `tests/test_learn.py` | qe_learning 幂等建表、源指纹、存储接口与 MySQL 实现；质性判定、进度与掌握状态分列写入，进度和掌握分读时派生。 |
 | `backend/qed_engine/services/learn/memory.py` | 学习域存储内存实现 | Current | `docs/architecture/database-design.md` | `tests/test_learn.py` | InMemoryLearnStore：`qe_learning` 单表接口的进程内实现（供契约测试注入），线程锁保护后台读写。同形承载学习判定面（`progress_rows`/`assess_qualitative`）：勾选只并写终态位，不抹质性判定列。 |
-| `backend/qed_engine/services/learn/knowledge.py` | 学习域知识点主表存储（outline/point 两级 + 书目/课程双平面，27 列） | Current | `docs/architecture/database-design.md` | `tests/test_learn_knowledge.py` | qed_knowledge_point 的幂等建表、规范化去重、双平面 outline/point 存储、星图计数、学习投影与 outline 替换；人工确认位只升不降，合并锚点与归属移动由白名单校验。 |
+| `backend/qed_engine/services/learn/knowledge.py` | 学习域知识点主表存储（outline/point 两级 + 书目/课程双平面，28 列） | Current | `docs/architecture/database-design.md` | `tests/test_learn_knowledge.py` | qed_knowledge_point 的幂等建表、规范化去重、双平面 outline/point 存储、星图计数、学习投影与 outline 替换；人工确认位只升不降，合并锚点与归属移动由白名单校验。 |
 | `backend/qed_engine/services/learn/knowledge_memory.py` | 知识点主表存储内存实现 | Current | `docs/architecture/database-design.md` | `tests/test_learn_knowledge.py` | InMemoryKnowledgeStore 提供与 MySQL 存储同形的 outline/point、双平面与合并接口，供契约测试注入。 |
 | `backend/qed_engine/services/learn/merge.py` | 知识点合并梳理编排纯函数面（提案／校验／落笔） | Current | `docs/architecture/api-contracts.md` | `tests/test_learn_merge.py` | parse_ops、validate_ops、propose 与 apply_ops 组成合并梳理纯函数面；提案经网关生成，落笔按确定性规则执行并保留来源与合并轨迹，不物删源行。 |
 | `backend/qed_engine/services/learn/annotations.py` | 学习面注解按需生成腿（取材 prompt＋成品清洗＋章级节流） | Current | `docs/design/llm-gateway.md` | `tests/test_learn.py` | 按用途与目标层闭集组装提示词，清洗模型成品并经网关生成；章级节流、条级追加，不直接访问数据库或网络。 |
@@ -63,7 +63,7 @@
 | 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `backend/qed_engine/services/llm/registry.py` | 模型身份注册表 | Current | `docs/design/llm-gateway.md` | `tests/test_llm_registry.py` | 身份目录、槽位来源与渠道运行态、渠道和模型选项派生；身份参数由运行时配置注入，本地文字槽位无引用时按适配策略继承或失败。 |
-| `backend/qed_engine/services/llm/gateway.py` | LLM 网关 | Current | `docs/design/llm-gateway.md` | `tests/test_llm_gateway.py`、`tests/test_llm_local_adapt.py` | 文字/视觉/向量统一入口，经注册表解析按 QED_API_SELECT 路由 api/local（local 经单活仲裁拉起）。success 前过 `classify_reply` 截断/空正文判定，local 正文饥饿按 `reasoning_effort=none` 单次降档重试。local 文字继承兜底交接——`resolved.model` 空时由 `clients.qwen_chat` 发现式取单活 runtime 已加载模型。 |
+| `backend/qed_engine/services/llm/gateway.py` | LLM 网关 | Current | `docs/design/llm-gateway.md` | `tests/test_llm_gateway.py`、`tests/test_llm_local_adapt.py` | 文字/视觉/向量统一入口，经注册表解析按 QED_API_SELECT 路由 api/local（local 经单活仲裁拉起）。success 前过 `classify_reply` 截断/空正文判定，local 正文饥饿按 `reasoning_effort=none` 单次降档重试。`resolved.model` 为空时，从 `clients.qwen_chat` 发现当前 runtime 已加载模型。 |
 | `backend/qed_engine/services/llm/clients.py` | LLM 供应商客户端 | Current | `docs/design/llm-gateway.md` | `tests/test_llm_clients.py` | qwen 文字/视觉、MinerU、provider_embeddings（向量）；httpx transport 可注入。文字调用返回 `ChatReply`（正文 str + `finish_reason`/`reasoning_content`，作为截断判定输入面）。 |
 | `backend/qed_engine/services/llm/local_adapt.py` | 本地模型适配层 | Current | `docs/design/llm-gateway.md` | `tests/test_llm_local_adapt.py` | 能力表（本地无工具 / JSON 模式三态）、response_format 注入判定与运行时拉黑、JSON 容错三件套 + 一次 repair、thinking 清洗、`classify_reply` 截断判定与饥饿口径；开关 `QED_LLM_LOCAL_ADAPT`。 |
 | `backend/qed_engine/services/llm/model_manager.py` | 本地模型服务维护（启停与单活仲裁） | Current | `docs/design/local-model-management.md` | `tests/test_llm_model_manager.py` | ensure_local_ready 执行槽位单活仲裁，operate_model 提供槽位化启停；启动宽限与进程级锁防止并发恢复越过互斥。 |
@@ -122,6 +122,7 @@
 | `tests/contract/test_tracker_governance.py` | 台账治理测试 | Current | `docs/standards/task-lifecycle.md` | — | 守护任务 ID、计划镜像、tracker 目录边界与总体阶段快照。 |
 | `tests/contract/test_doc_test_id_alignment.py` | 文档-测试正则对齐测试 | Current | `docs/standards/task-lifecycle.md` | — | 守护 task-lifecycle.md 中 TASK_ID 正则与契约测试中的正则一致，防止 doc/test 漂移。 |
 | `tests/contract/test_document_structure.py` | 文档结构测试 | Current | `docs/standards/doc-governance.md` | — | 守护目录入口与 Agent 协议。 |
+| `tests/contract/test_history_index.py` | 归档索引测试 | Current | `docs/standards/doc-governance.md` | — | 守护 history 两级索引覆盖率与摘要卡契约。 |
 | `tests/contract/test_markdown_links.py` | Markdown 链接测试 | Current | `docs/standards/doc-governance.md` | — | 本地相对链接可解析。 |
 | `tests/contract/test_api_endpoint_inventory.py` | 端点清单与语义契约测试 | Current | `docs/standards/code-standards.md` | — | 守护 api-contracts 端点清单与 api/ 路由文件双向一致（占位符归一、并集展开），并校验论文书行枚举端点的用途、消费方、上游、只读属性、参数、响应、错误与生命周期。 |
 | `tests/contract/test_architecture_documents.py` | 架构与数据库文档语义测试 | Current | `docs/standards/code-standards.md` | — | 守护固定架构骨架、元数据与 Mermaid 视图；全库 16 表逐列定义、展示 DDL、子项目实现镜像与表族所有权边界。 |
@@ -131,3 +132,261 @@
 | `tests/contract/test_cross_project_collaboration.py` | 跨项目协作治理测试 | Current | `docs/standards/cross-project-collaboration.md` | — | 守护根台账与子项目请求登记。 |
 | `tests/contract/test_code_standards_governance.py` | 代码规范治理测试 | Current | `docs/standards/code-standards.md` | — | 守护代码规范与 ruff / tsconfig / AGENTS 强制约束一致。 |
 | `tests/contract/test_storage_conventions_governance.py` | 存储规范治理测试 | Current | `docs/standards/storage-conventions.md` | — | 守护存储规范与 dataset 设计 / doc-governance / .gitignore 一致。 |
+
+### 前端·API 客户端
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/api/axiom.test.ts` | 契约测试：axiom | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/axiom.ts` | 前端 API 客户端：axiom | Current | `docs/architecture/api-contracts.md` | `web-ui/src/api/axiom.test.ts` | 仅经 8900 访问后端 |
+| `web-ui/src/api/client.test.ts` | 契约测试：client | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/client.ts` | 前端 API 客户端：client | Current | `docs/architecture/api-contracts.md` | `web-ui/src/api/client.test.ts` | 仅经 8900 访问后端 |
+| `web-ui/src/api/explore-helpers.ts` | 前端 API 客户端：explore-helpers | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/kp.test.ts` | 契约测试：kp | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/kp.ts` | 前端 API 客户端：kp | Current | `docs/architecture/api-contracts.md` | `web-ui/src/api/kp.test.ts` | 仅经 8900 访问后端 |
+| `web-ui/src/api/learn.test.ts` | 契约测试：learn | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/learn.ts` | 前端 API 客户端：learn | Current | `docs/architecture/api-contracts.md` | `web-ui/src/api/learn.test.ts` | 仅经 8900 访问后端 |
+| `web-ui/src/api/llm.ts` | 前端 API 客户端：llm | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/services.ts` | 前端 API 客户端：services | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/tracker.explore.test.ts` | 契约测试：tracker | Current | `docs/architecture/api-contracts.md` | `—` | 仅经 8900 访问后端 |
+| `web-ui/src/api/tracker.ts` | 前端 API 客户端：tracker | Current | `docs/architecture/api-contracts.md` | `web-ui/src/api/tracker.explore.test.ts` | 仅经 8900 访问后端 |
+
+
+### 前端·领域工具
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/App.test.tsx` | 契约测试：App | Current | `docs/design/frontend/frontend-overview.md` | `—` | 领域数据转换与对应契约测试 |
+| `web-ui/src/exerciseParse.test.ts` | 契约测试：exerciseParse | Current | `docs/design/frontend/frontend-overview.md` | `—` | 领域数据转换与对应契约测试 |
+| `web-ui/src/exerciseParse.ts` | 习题文本解析工具 | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/exerciseParse.test.ts` | 题面与解答结构解析 |
+| `web-ui/src/paperDirections.test.ts` | 契约测试：paperDirections | Current | `docs/design/frontend/frontend-overview.md` | `—` | 领域数据转换与对应契约测试 |
+| `web-ui/src/paperDirections.ts` | 论文方向整理工具 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/paperDirections.test.ts` | 论文候选方向归类 |
+| `web-ui/src/paperShortlist.test.ts` | 契约测试：paperShortlist | Current | `docs/design/frontend/frontend-overview.md` | `—` | 领域数据转换与对应契约测试 |
+| `web-ui/src/paperShortlist.ts` | 论文候选筛选工具 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/paperShortlist.test.ts` | 论文候选排序与筛选 |
+| `web-ui/src/tocParse.test.ts` | 契约测试：tocParse | Current | `docs/design/frontend/frontend-overview.md` | `—` | 领域数据转换与对应契约测试 |
+| `web-ui/src/tocParse.ts` | 目录文本解析工具 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/tocParse.test.ts` | 目录层级与条目解析 |
+
+
+### 前端·入口
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/App.tsx` | 应用路由与布局入口 | Current | `docs/design/frontend/frontend-overview.md` | `web-ui/src/App.test.tsx` | 按哈希路由组装页面 |
+| `web-ui/src/main.tsx` | React 挂载入口 | Current | `docs/design/frontend/frontend-overview.md` | `—` | 挂载根应用与全局样式 |
+| `web-ui/src/theme.ts` | 前端主题常量 | Current | `docs/design/frontend/frontend-overview.md` | `—` | AntD 主题与视觉基线 |
+| `web-ui/src/vite-env.d.ts` | Vite 类型声明 | Current | `docs/design/frontend/frontend-overview.md` | `—` | 前端构建环境类型 |
+
+
+### 前端·共享组件
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/components/AdminLayout.test.tsx` | 契约测试：AdminLayout | Current | `docs/design/frontend/admin-console.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/AdminLayout.tsx` | 共享组件：AdminLayout | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/components/AdminLayout.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/AppHeader.tsx` | 共享组件：AppHeader | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/CourseConfirmModal.tsx` | 共享组件：CourseConfirmModal | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/CourseKnowledgeConfirmModal.tsx` | 共享组件：CourseKnowledgeConfirmModal | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DomainCard.test.tsx` | 契约测试：DomainCard | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DomainCard.tsx` | 共享组件：DomainCard | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/DomainCard.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DomainConfirmModal.test.tsx` | 契约测试：DomainConfirmModal | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DomainConfirmModal.tsx` | 共享组件：DomainConfirmModal | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/DomainConfirmModal.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/domainFormDefaults.ts` | 共享组件：domainFormDefaults | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DownloadsTree.domainForm.test.tsx` | 契约测试：DownloadsTree | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DownloadsTree.explore.test.tsx` | 契约测试：DownloadsTree | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DownloadsTree.form.test.tsx` | 契约测试：DownloadsTree | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DownloadsTree.papers.test.tsx` | 契约测试：DownloadsTree | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DownloadsTree.state.test.tsx` | 契约测试：DownloadsTree | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/DownloadsTree.tsx` | 共享组件：DownloadsTree | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/DownloadsTree.domainForm.test.tsx、web-ui/src/components/DownloadsTree.explore.test.tsx、web-ui/src/components/DownloadsTree.form.test.tsx、web-ui/src/components/DownloadsTree.papers.test.tsx、web-ui/src/components/DownloadsTree.state.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/EChart.test.tsx` | 契约测试：EChart | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/EChart.tsx` | 共享组件：EChart | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/EChart.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/ErrorBoundary.tsx` | 共享组件：ErrorBoundary | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/ExploreFlowModal.tsx` | 共享组件：ExploreFlowModal | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/GpuOverview.test.tsx` | 契约测试：GpuOverview | Current | `docs/design/frontend/admin-dashboard.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/GpuOverview.tsx` | 共享组件：GpuOverview | Current | `docs/design/frontend/admin-dashboard.md` | `web-ui/src/components/GpuOverview.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/HelpModal.test.tsx` | 契约测试：HelpModal | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/HelpModal.tsx` | 共享组件：HelpModal | Current | `docs/design/frontend/frontend-overview.md` | `web-ui/src/components/HelpModal.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/KpTreeGraph.test.ts` | 契约测试：KpTreeGraph | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/KpTreeGraph.tsx` | 共享组件：KpTreeGraph | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/components/KpTreeGraph.test.ts` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/kpTreeLayout.test.ts` | 契约测试：kpTreeLayout | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/kpTreeLayout.ts` | 共享组件：kpTreeLayout | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/kpTreeLayout.test.ts` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/MarkdownView.test.tsx` | 契约测试：MarkdownView | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/MarkdownView.tsx` | 共享组件：MarkdownView | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/MarkdownView.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperCandidateDetail.tsx` | 共享组件：PaperCandidateDetail | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperColumn.test.tsx` | 契约测试：PaperColumn | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperColumn.tsx` | 共享组件：PaperColumn | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/PaperColumn.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperExploreModal.test.tsx` | 契约测试：PaperExploreModal | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperExploreModal.tsx` | 共享组件：PaperExploreModal | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/PaperExploreModal.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperOriginSection.test.tsx` | 契约测试：PaperOriginSection | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/PaperOriginSection.tsx` | 共享组件：PaperOriginSection | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/PaperOriginSection.test.tsx` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/ProposalCard.tsx` | 共享组件：ProposalCard | Current | `docs/design/frontend/kp-review-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/StarMapGraph.test.ts` | 契约测试：StarMapGraph | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/StarMapGraph.tsx` | 共享组件：StarMapGraph | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/components/StarMapGraph.test.ts` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/starMapLayout.test.ts` | 契约测试：starMapLayout | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/starMapLayout.ts` | 共享组件：starMapLayout | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/starMapLayout.test.ts` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/StatusBadge.tsx` | 共享组件：StatusBadge | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+
+
+### 前端·仪表盘
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/components/dashboard/LocalModelStatus.test.tsx` | 契约测试：LocalModelStatus | Current | `docs/design/frontend/admin-dashboard.md` | `—` | 本地模型与资源状态展示 |
+| `web-ui/src/components/dashboard/LocalModelStatus.tsx` | 仪表盘组件：LocalModelStatus | Current | `docs/design/frontend/admin-dashboard.md` | `web-ui/src/components/dashboard/LocalModelStatus.test.tsx` | 本地模型与资源状态展示 |
+
+
+### 前端·课程学习
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/components/learning/AdvancePane.tsx` | 学习组件：AdvancePane | Current | `docs/design/frontend/learning-course-ui.md` | `—` | 注解、推进与章节学习交互 |
+| `web-ui/src/components/learning/AnnotationForm.tsx` | 学习组件：AnnotationForm | Current | `docs/design/frontend/learning-course-ui.md` | `—` | 注解、推进与章节学习交互 |
+| `web-ui/src/components/learning/AnnotationPane.test.tsx` | 契约测试：AnnotationPane | Current | `docs/design/frontend/learning-course-ui.md` | `—` | 注解、推进与章节学习交互 |
+| `web-ui/src/components/learning/AnnotationPane.tsx` | 学习组件：AnnotationPane | Current | `docs/design/frontend/learning-course-ui.md` | `web-ui/src/components/learning/AnnotationPane.test.tsx` | 注解、推进与章节学习交互 |
+| `web-ui/src/components/learning/ChapterNotePane.tsx` | 学习组件：ChapterNotePane | Current | `docs/design/frontend/learning-course-ui.md` | `—` | 注解、推进与章节学习交互 |
+
+
+### 前端·解析对照
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/components/parsing/BlockEditor.tsx` | 解析对照组件：BlockEditor | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/BlockList.test.tsx` | 契约测试：BlockList | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/BlockList.tsx` | 解析对照组件：BlockList | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/BlockList.test.tsx` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/blocks.test.ts` | 契约测试：blocks | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/blocks.ts` | 解析对照组件：blocks | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/blocks.test.ts` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/BookTree.tsx` | 解析对照组件：BookTree | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/CompareView.test.tsx` | 契约测试：CompareView | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/CompareView.tsx` | 解析对照组件：CompareView | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/CompareView.test.tsx` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/PageImagePane.test.tsx` | 契约测试：PageImagePane | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/PageImagePane.tsx` | 解析对照组件：PageImagePane | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/PageImagePane.test.tsx` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/ParseToolbar.test.tsx` | 契约测试：ParseToolbar | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/ParseToolbar.tsx` | 解析对照组件：ParseToolbar | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/ParseToolbar.test.tsx` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/regions.test.ts` | 契约测试：regions | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/regions.ts` | 解析对照组件：regions | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/regions.test.ts` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/ResourceWatch.test.tsx` | 契约测试：ResourceWatch | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/ResourceWatch.tsx` | 解析对照组件：ResourceWatch | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/ResourceWatch.test.tsx` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/treeEmptyHint.test.ts` | 契约测试：treeEmptyHint | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/treeEmptyHint.ts` | 解析对照组件：treeEmptyHint | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/treeEmptyHint.test.ts` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/typography.test.ts` | 契约测试：typography | Current | `docs/design/frontend/parsing-ui.md` | `—` | 页图、块编辑、目录树与区域交互 |
+| `web-ui/src/components/parsing/typography.ts` | 解析对照组件：typography | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/components/parsing/typography.test.ts` | 页图、块编辑、目录树与区域交互 |
+
+
+### 前端·练习
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/components/practice/ChapterPractice.test.tsx` | 契约测试：ChapterPractice | Current | `docs/design/frontend/learning-practice-ui.md` | `—` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/ChapterPractice.tsx` | 练习组件：ChapterPractice | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/components/practice/ChapterPractice.test.tsx` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/CuratedPractice.tsx` | 练习组件：CuratedPractice | Current | `docs/design/frontend/learning-practice-ui.md` | `—` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/ExerciseConfirmPanel.test.tsx` | 契约测试：ExerciseConfirmPanel | Current | `docs/design/frontend/learning-practice-ui.md` | `—` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/ExerciseConfirmPanel.tsx` | 练习组件：ExerciseConfirmPanel | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/components/practice/ExerciseConfirmPanel.test.tsx` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/PracticePane.test.tsx` | 契约测试：PracticePane | Current | `docs/design/frontend/learning-practice-ui.md` | `—` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/PracticePane.tsx` | 练习组件：PracticePane | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/components/practice/PracticePane.test.tsx` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/QuestionCard.test.tsx` | 契约测试：QuestionCard | Current | `docs/design/frontend/learning-practice-ui.md` | `—` | 题目、确认与练习窗交互 |
+| `web-ui/src/components/practice/QuestionCard.tsx` | 练习组件：QuestionCard | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/components/practice/QuestionCard.test.tsx` | 题目、确认与练习窗交互 |
+
+
+### 前端·帮助
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/help/helpPages.test.ts` | 契约测试：helpPages | Current | `docs/design/frontend/frontend-overview.md` | `—` | 页面帮助文案与结构 |
+| `web-ui/src/help/sections.ts` | 帮助内容模块：sections | Current | `docs/design/frontend/frontend-overview.md` | `—` | 页面帮助文案与结构 |
+
+
+### 前端·页面
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/pages/Console.test.tsx` | 契约测试：Console | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Console.tsx` | 控制台页面 | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/pages/Console.test.tsx` | 配置、服务与模型管理 |
+| `web-ui/src/pages/CourseKnowledge.test.tsx` | 契约测试：CourseKnowledge | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/CourseKnowledge.tsx` | 课程知识点页面 | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/pages/CourseKnowledge.test.tsx` | 课程内知识点树与确认 |
+| `web-ui/src/pages/Dashboard.test.tsx` | 契约测试：Dashboard | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Dashboard.tsx` | 仪表盘页面 | Current | `docs/design/frontend/admin-dashboard.md` | `web-ui/src/pages/Dashboard.test.tsx` | 资源、模型与解析状态总览 |
+| `web-ui/src/pages/Downloads.test.tsx` | 契约测试：Downloads | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Downloads.tsx` | 文档下载管理页面 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/pages/Downloads.test.tsx` | 资源目录、任务与探索交互 |
+| `web-ui/src/pages/Home.test.tsx` | 契约测试：Home | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Home.tsx` | 学习中心首页 | Current | `docs/design/frontend/frontend-overview.md` | `web-ui/src/pages/Home.test.tsx` | 学习与管理面导航入口 |
+| `web-ui/src/pages/Knowledge.test.tsx` | 契约测试：Knowledge | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Knowledge.tsx` | 知识点探索页面 | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/pages/Knowledge.test.tsx` | 课程层级与知识点探索 |
+| `web-ui/src/pages/KpReview.test.tsx` | 契约测试：KpReview | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/KpReview.tsx` | 知识点梳理页面 | Current | `docs/design/frontend/kp-review-ui.md` | `web-ui/src/pages/KpReview.test.tsx` | 总结、导读与合并梳理 |
+| `web-ui/src/pages/learnPlaneCopy.test.tsx` | 契约测试：learnPlaneCopy | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/LearnShelf.test.tsx` | 契约测试：LearnShelf | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/LearnShelf.tsx` | 学习书架页面 | Current | `docs/design/frontend/learning-course-ui.md` | `web-ui/src/pages/LearnShelf.test.tsx` | 课程与教材选择 |
+| `web-ui/src/pages/LearnWorkbench.test.tsx` | 契约测试：LearnWorkbench | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/LearnWorkbench.tsx` | 课程学习工作台 | Current | `docs/design/frontend/learning-course-ui.md` | `web-ui/src/pages/LearnWorkbench.test.tsx` | 章节、知识点与注解学习 |
+| `web-ui/src/pages/LlmCalls.test.tsx` | 契约测试：LlmCalls | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/LlmCalls.tsx` | 模型调用记录页面 | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/pages/LlmCalls.test.tsx` | LLM 调用审计检索 |
+| `web-ui/src/pages/Parsing.test.tsx` | 契约测试：Parsing | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Parsing.tsx` | 文档解析管理页面 | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/pages/Parsing.test.tsx` | 解析进度、页图与原文对照 |
+| `web-ui/src/pages/Practice.test.tsx` | 契约测试：Practice | Current | `docs/design/frontend/frontend-overview.md` | `—` | 按路由组织的用户界面 |
+| `web-ui/src/pages/Practice.tsx` | 课后练习页面 | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/pages/Practice.test.tsx` | 选题、作答与判分反馈 |
+
+
+### 前端·状态
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/stores/courseKnowledge.test.ts` | 契约测试：courseKnowledge | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/courseKnowledge.ts` | 课程知识点状态 | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/stores/courseKnowledge.test.ts` | 知识点树与确认状态 |
+| `web-ui/src/stores/dashboard.aggregate.test.ts` | 契约测试：dashboard | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/dashboard.ts` | 仪表盘状态 | Current | `docs/design/frontend/admin-dashboard.md` | `web-ui/src/stores/dashboard.aggregate.test.ts` | 监控与资源聚合状态 |
+| `web-ui/src/stores/downloads.test.ts` | 契约测试：downloads | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/downloads.ts` | 下载管理状态 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/stores/downloads.test.ts` | 资源、任务与目录状态 |
+| `web-ui/src/stores/explore.mock.ts` | 前端状态模块：explore | Current | `docs/design/frontend/frontend-overview.md` | `web-ui/src/stores/explore.test.ts` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/explore.test.ts` | 契约测试：explore | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/explore.ts` | 探索会话状态 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/stores/explore.test.ts` | 领域与课程探索交互状态 |
+| `web-ui/src/stores/exploreRules.ts` | 前端状态模块：exploreRules | Current | `docs/design/frontend/downloads-ui.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/index.ts` | 前端状态模块：index | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/kpReview.test.ts` | 契约测试：kpReview | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/kpReview.ts` | 知识点梳理状态 | Current | `docs/design/frontend/kp-review-ui.md` | `web-ui/src/stores/kpReview.test.ts` | 梳理批次与合并操作状态 |
+| `web-ui/src/stores/learnWorkbench.test.ts` | 契约测试：learnWorkbench | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/learnWorkbench.ts` | 学习工作台状态 | Current | `docs/design/frontend/learning-course-ui.md` | `web-ui/src/stores/learnWorkbench.test.ts` | 课程、章节与注解状态 |
+| `web-ui/src/stores/llmCalls.test.ts` | 契约测试：llmCalls | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/llmCalls.ts` | 模型调用状态 | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/stores/llmCalls.test.ts` | 调用记录查询与展示状态 |
+| `web-ui/src/stores/mockFlag.ts` | 前端状态模块：mockFlag | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/paperExplore.test.ts` | 契约测试：paperExplore | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/paperExplore.ts` | 论文探索状态 | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/stores/paperExplore.test.ts` | 论文候选与方向选择状态 |
+| `web-ui/src/stores/parsing.test.ts` | 契约测试：parsing | Current | `docs/design/frontend/parsing-ui.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/parsing.ts` | 前端状态模块：parsing | Current | `docs/design/frontend/parsing-ui.md` | `web-ui/src/stores/parsing.test.ts` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/practice.test.ts` | 契约测试：practice | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/practice.ts` | 练习状态 | Current | `docs/design/frontend/learning-practice-ui.md` | `web-ui/src/stores/practice.test.ts` | 选题、作答与反馈状态 |
+| `web-ui/src/stores/runtime.test.ts` | 契约测试：runtime | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/runtime.ts` | 运行时状态 | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/stores/runtime.test.ts` | 配置、服务与模型运行态 |
+| `web-ui/src/stores/starMap.test.ts` | 契约测试：starMap | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+| `web-ui/src/stores/starMap.ts` | 星图状态 | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/stores/starMap.test.ts` | 知识点图布局与选择状态 |
+| `web-ui/src/stores/uiFlags.ts` | 前端状态模块：uiFlags | Current | `docs/design/frontend/frontend-overview.md` | `—` | 服务端事实拉取与页面状态 |
+
+
+### 前端·测试基座
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `web-ui/src/test/setup.ts` | 前端测试基座：setup | Current | `docs/standards/testing.md` | `—` | vitest 环境与共用初始化 |
+
+
+### 脚本·服务与治理
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `scripts/check_dsh_skills.py` | DSH 技能静态检查脚本 | Current | `docs/standards/doc-governance.md` | `tests/contract/test_qoder_skills_governance.py` | 校验技能正本与目录结构 |
+| `scripts/qed_engine_service.py` | 8900 生命周期脚本 | Current | `docs/design/service-hosting.md` | `tests/test_qed_engine_service.py` | 后端服务启停与健康检查 |
+| `scripts/qed_web_service.py` | 8903 生命周期脚本 | Current | `docs/design/service-hosting.md` | `tests/test_qed_web_service.py` | 前端服务启停与健康检查 |
+| `scripts/serve_web.py` | 8903 静态服务脚本 | Current | `docs/architecture/frontend-architecture.md` | `tests/test_web.py` | 托管前端构建产物 |
+
+
+### 脚本·图像模型
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `scripts/image-model/download-models.py` | 模型下载脚本 | Current | `docs/design/local-model-management.md` | `tests/test_qed_mineru_service.py` | 按模型清单下载并校验 |
+| `scripts/image-model/qed_mineru_service.py` | MinerU 生命周期脚本 | Current | `docs/design/local-model-management.md` | `tests/test_qed_mineru_service.py` | 图像模型容器启停与健康检查 |
+
+
+### 脚本·文字模型
+
+| 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| `scripts/text-model/qed_qwen_service.py` | 文字模型脚本：qed_qwen_service | Current | `docs/design/local-model-management.md` | `tests/test_qed_qwen_service.py` | 本地文字模型生命周期 |

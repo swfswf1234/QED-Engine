@@ -1,4 +1,12 @@
 # design/ 文档整合轮（design-docs-consolidation）
+<!-- HIST-SUMMARY
+任务ID：PLAN-047
+主题：design/ 文档整合轮
+结论：Achieved
+关闭日期：2026-09-21
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：B

@@ -1,7 +1,7 @@
 # ADR 索引（v1.1 巩固归档）
 
 状态：Current
-最后更新：2026-11-27
+最后更新：2026-11-30
 
 本目录保存 v1.1 版本内巩固归档的 ADR 审计证据。归档不等于失效：已被稳定文档完整吸收的决定保持 Accepted；被后续 Accepted ADR 完整取代的决定改为 Superseded，并保留双向关系。
 
@@ -26,3 +26,4 @@
 | [`0029`](0029-tracker-round-hierarchy-and-row-scope-cap.md) | 台账分层与轮节瘦身（备注下移、总任务上轮、行只写范围） | 工程治理 | v0.1 | Superseded | 被 [ADR 0038](../../../adr/0038-integrated-task-governance.md) 取代 |
 | [`0031`](0031-dsh-agent-tooling-and-approval-conventions.md) | DSH 工具约定全局固化、最小审核与任务产物收尾 | 工程治理 | v0.1 | Superseded | 被 [ADR 0037](../../../adr/0037-adr-consolidation-global-identity-and-archive.md) 取代 |
 | [`0032`](0032-functional-task-model.md) | 任务台账改为功能主任务、普通子任务与缺陷修复三类 | 工程治理 | v1.1 | Superseded | 被 [ADR 0038](../../../adr/0038-integrated-task-governance.md) 取代 |
+| [`0042`](0042-architecture-result-document-contract.md) | 架构结果文档契约与稳定关联边界 | 工程治理 | v1.1 | Accepted | — |

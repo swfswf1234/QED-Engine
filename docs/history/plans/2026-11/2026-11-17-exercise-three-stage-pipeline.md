@@ -1,4 +1,12 @@
 # 习题集三阶段链路・类型判定与审核披露（exercise-three-stage-pipeline）
+<!-- HIST-SUMMARY
+任务ID：REQ-177
+主题：习题集三阶段链路・类型判定与审核披露
+结论：Achieved
+关闭日期：2026-11-22
+承接文档：kp-review-ui.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-22 用户令「REQ-177 既然只有 W1 demo 门是唯一待办那么可直接收」：

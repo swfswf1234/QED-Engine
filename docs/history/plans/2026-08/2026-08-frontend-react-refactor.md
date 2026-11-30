@@ -1,4 +1,12 @@
 # 2026-08 前端重构主轮（frontend-react-refactor）
+<!-- HIST-SUMMARY
+任务ID：ARCH-011
+主题：2026-08 前端重构主轮
+结论：Achieved
+关闭日期：2026-08-16
+承接文档：前端重构设计
+-->
+
 
 状态：Accepted
 任务类型：B

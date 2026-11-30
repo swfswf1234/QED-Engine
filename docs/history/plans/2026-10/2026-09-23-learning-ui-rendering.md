@@ -1,4 +1,12 @@
 # 学习设计轮 M1·学习面 UI 与渲染基线（learning-ui-rendering）
+<!-- HIST-SUMMARY
+任务ID：ARCH-027-M1
+主题：学习设计轮 M1·学习面 UI 与渲染基线
+结论：Achieved
+关闭日期：2026-10-09
+承接文档：parsing-ui.md
+-->
+
 
 状态：Closed（Achieved，2026-10-09 用户裁决收口并 Retain 归档）
 任务类型：B

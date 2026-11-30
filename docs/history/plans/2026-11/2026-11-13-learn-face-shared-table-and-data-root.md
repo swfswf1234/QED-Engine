@@ -1,4 +1,12 @@
 # 学习面只读共享表与数据根（learn-face-shared-table-and-data-root）
+<!-- HIST-SUMMARY
+任务ID：REQ-167
+主题：学习面只读共享表与数据根
+结论：Achieved
+关闭日期：2026-11-13
+承接文档：learning-course-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：Implemented
-最后更新：2026-11-29
+最后更新：2026-11-30
 确认状态：已确认
 关联代码：backend/qed_engine/api/domain_explore.py、backend/qed_engine/api/explore.py、backend/qed_engine/services/explore_sessions.py、backend/qed_engine/services/shared_tables.py、backend/qed_engine/clients/tracker_client.py、web-ui/src/pages/Downloads.tsx、web-ui/src/components/{DownloadsTree,DomainCard,DomainConfirmModal,CourseConfirmModal,ExploreFlowModal}.tsx、web-ui/src/api/{tracker,explore-helpers}.ts、web-ui/src/stores/downloads.ts（端点请求/返回细节见 [api-contracts](../architecture/api-contracts.md)，不重复登记）
 关联测试：tests/test_domain_explore.py、tests/test_explore_sessions.py、web-ui/src/pages/Downloads.test.tsx、web-ui/src/components/DownloadsTree.state.test.tsx
@@ -332,8 +332,9 @@ flowchart LR
 - **系统预检**：下载完成时自动校验 PDF 完整性（sha256 / 页数 / 大小）。
 - **人工审核**：打开本地下载目录/预览 PDF，确认版本（书名、语言、版次、内容完整性）；
   验收通过（`verify` → verified 终态）或否定（`retired` + `retire_reason` 留痕）。
-- **版本核对（规划中，跨项目请求）**：系统预检增加「登记版本 vs PDF 首页标题」自动核对，
-  已登记 todo REQ-019（请求：QED-Tracker）。
+- **版本核对（REQ-019 已于 2026-09-14 以 Achieved 关闭，见 [completed.md](../trackers/completed.md)）**：
+  「登记版本 vs PDF 首页标题」自动核对属 QED-Tracker 侧已收口请求；现行预检能力以对方
+  [下载管线设计](../../QED-Tracker/docs/design/download-pipeline.md)为准，本文只记对接口径。
 
 ### 6.5 阶段 4：一轮课程完成
 
@@ -344,8 +345,8 @@ flowchart LR
 ### 6.6 相关榜单（QED-Tracker 侧执行）
 
 找资料权威性榜单（教材权威性排序）与找书找得率榜单（渠道命中率统计）为执行任务，
-已登记 REQ-020（请求：QED-Tracker）；产出回填阶段 1 选书规则与 QED-Tracker 来源评估矩阵，
-根仓库不建界面、不重复登记数据。
+REQ-020 已于 2026-09-14 以 Achieved 关闭（见 [completed.md](../trackers/completed.md)）；
+产出回填阶段 1 选书规则与 QED-Tracker 来源评估矩阵，根仓库不建界面、不重复登记数据。
 
 ## 7. 论文链路（领域级探索与领域/课程沉淀）
 

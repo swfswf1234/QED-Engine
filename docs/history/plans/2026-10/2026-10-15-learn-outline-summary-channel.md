@@ -1,4 +1,12 @@
 # 学习中心·知识点摘要写入通道（learn-outline-summary-channel）
+<!-- HIST-SUMMARY
+任务ID：REQ-114
+主题：学习中心·知识点摘要写入通道
+结论：Achieved
+关闭日期：2026-10-15
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Achieved（行 S1~S4 逐条达成并留证；默认测试假库＋内存库双实现覆盖，真机 8900 冒烟含写回读一致与 422 守卫不脏数据）

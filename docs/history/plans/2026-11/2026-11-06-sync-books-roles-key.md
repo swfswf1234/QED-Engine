@@ -1,4 +1,12 @@
 # 8900 书目同步补 roles 键・AF 种类分流的前置（sync-books-roles-key）
+<!-- HIST-SUMMARY
+任务ID：REQ-157
+主题：8900 书目同步补 roles 键・AF 种类分流的前置
+结论：Achieved
+关闭日期：2026-11-14
+承接文档：api-contracts.md
+-->
+
 
 状态：Completed
 任务类型：B

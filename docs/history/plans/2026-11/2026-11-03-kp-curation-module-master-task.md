@@ -1,4 +1,12 @@
 # 知识点梳理模块总任务・链路断点定档与逐段承载（kp-curation-module-master-task）
+<!-- HIST-SUMMARY
+任务ID：REQ-151
+主题：知识点梳理模块总任务・链路断点定档与逐段承载
+结论：Achieved
+关闭日期：2026-11-10
+承接文档：knowledge-point-exploration-ui.md
+-->
+
 
 状态：Completed
 任务类型：A

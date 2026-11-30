@@ -1,4 +1,12 @@
 # REQ-032 meta/ JSON 退役计划
+<!-- HIST-SUMMARY
+任务ID：REQ-032
+主题：REQ-032 meta/ JSON 退役计划
+结论：Archived
+关闭日期：2026-09-11
+承接文档：—
+-->
+
 
 状态：Closed（Partial）
 最后更新：2026-09-11

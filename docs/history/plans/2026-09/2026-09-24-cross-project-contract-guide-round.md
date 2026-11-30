@@ -1,4 +1,12 @@
 # 跨项目契约总指引轮滚动记录（运行矩阵·契约演进·错误透传·归属指引）（cross-project-contract-guide-round）
+<!-- HIST-SUMMARY
+任务ID：ARCH-030
+主题：跨项目契约总指引轮滚动记录
+结论：Achieved
+关闭日期：2026-09-24
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 任务类型：B

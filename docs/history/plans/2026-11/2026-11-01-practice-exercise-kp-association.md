@@ -1,4 +1,12 @@
 # 课后练习与梳理习题打通・习题—知识点归档与答案配对（practice-exercise-kp-association）
+<!-- HIST-SUMMARY
+任务ID：REQ-146
+主题：课后练习与梳理习题打通・习题—知识点归档与答案配对
+结论：Not Applicable
+关闭日期：2026-11-22
+承接文档：frontend/learning-practice-ui.md
+-->
+
 
 状态：Completed
 关闭结果：Not Applicable（2026-11-22 用户裁决「需求已被取代、无实际执行」：本行设计的那条消费链

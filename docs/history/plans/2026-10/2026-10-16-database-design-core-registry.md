@@ -1,4 +1,12 @@
 # 数据库设计总纲升为三项目数据库总正本（共享四表与根私有七表逐列定义＋建表语句）（database-design-core-registry）
+<!-- HIST-SUMMARY
+任务ID：REQ-122
+主题：数据库设计总纲升为三项目数据库总正本
+结论：Achieved
+关闭日期：2026-10-17
+承接文档：database-design.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（行 S1~S6 逐条达成并留证，W1~W6 与 W10 全部完成；本轮纯文档＋契约守护，零代码零库内改动；门禁＝契约 89 passed＋ruff 净＋全量 805 passed（另 5 枚失败归属并行窗口新增用例，见「过程与证据」节末条）；W7 对方回执与 W9 两族逐列晋升按判例不阻塞关闭，分别由本壳 W7 条目与 `cross-project-contracts.md` §4 承接跟踪）

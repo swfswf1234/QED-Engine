@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）习题切分四条缺陷修复・图片 URL 与解答边界（af-exercise-split-and-image-url-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-179
+主题：（请求：Axiom-Flow）习题切分四条缺陷修复・图片 URL 与解答边界（af-exercise-split-and-image-url-request）
+结论：Achieved
+关闭日期：2026-11-22
+承接文档：kp-review-ui.md
+-->
+
 
 状态：Achieved（2026-11-24 关闭，Retain 归档）
 任务类型：B

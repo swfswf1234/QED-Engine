@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ARCH-013
+主题：2026-08-docs-data-boundary-round
+结论：Achieved
+关闭日期：2026-08-16
+承接文档：backend-domain-split.md
+-->
+
 ﻿# 2026-08 文档与数据边界整理轮（docs-data-boundary-round）
 
 状态：Accepted

@@ -36,7 +36,7 @@
 
 ## 关联
 
-- 前序：[ADR 0025](0025-database-design-master-doc-and-ddl-ownership.md)、[ADR 0035](0035-unified-sixteen-table-database-design.md)、[ADR 0037](0037-adr-consolidation-global-identity-and-archive.md)、[ADR 0040](0040-standards-boundary-guides-and-subproject-git.md)、[ADR 0041](0041-task-ledger-and-service-goals-fact-boundary.md)
-- 正本：[文档治理规范](../standards/doc-governance.md)、[代码规范](../standards/code-standards.md)、[三项目四服务总体架构](../architecture/four-service-architecture.md)、[代码与设计映射表](../architecture/code-map.md)
+- 前序：[ADR 0025](../../../adr/0025-database-design-master-doc-and-ddl-ownership.md)、[ADR 0035](../../../adr/0035-unified-sixteen-table-database-design.md)、[ADR 0037](../../../adr/0037-adr-consolidation-global-identity-and-archive.md)、[ADR 0040](../../../adr/0040-standards-boundary-guides-and-subproject-git.md)、[ADR 0041](../../../adr/0041-task-ledger-and-service-goals-fact-boundary.md)
+- 正本：[文档治理规范](../../../standards/doc-governance.md)、[代码规范](../../../standards/code-standards.md)、[三项目四服务总体架构](../../../architecture/four-service-architecture.md)、[代码与设计映射表](../../../architecture/code-map.md)
 - 守护：`tests/contract/test_architecture_documents.py`、`tests/contract/test_code_document_mapping.py`、`tests/contract/test_api_endpoint_inventory.py`、`tests/contract/test_design_documents.py`
-- 承载：[REQ-050 文档优化长期任务](../plans/2026-09-29-ordinary-tasks-round.md)、[REQ-046 API 接口文档对齐计划](../plans/2026-11-26-req046-api-documentation-alignment.md)
+- 承载：[REQ-050 文档优化长期任务](../../../plans/2026-09-29-ordinary-tasks-round.md)、[REQ-046 API 接口文档对齐计划](../../plans/2026-11/2026-11-26-req046-api-documentation-alignment.md)

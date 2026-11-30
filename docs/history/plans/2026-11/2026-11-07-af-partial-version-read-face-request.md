@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）部分解析版本读面可见与补页跑通（af-partial-version-read-face-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-160
+主题：（请求：Axiom-Flow）部分解析版本读面可见与补页跑通（af-partial-version-read-face-request）
+结论：Achieved
+关闭日期：2026-11-14
+承接文档：parsing-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

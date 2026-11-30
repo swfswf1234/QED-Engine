@@ -44,7 +44,7 @@ VALID_IMPLEMENTATION_STATUSES = {
     "Completed",
 }
 VALID_CONFIRM_STATUSES = {"暂定", "已确认"}
-PATH_REFERENCE = re.compile(r"`((?:src|tests|scripts)/[^`]+)`")
+PATH_REFERENCE = re.compile(r"`((?:src|tests|scripts|web-ui/src|Axiom-Flow/src|QED-Tracker/src)/[^`]+)`")
 
 
 def _field(content: str, name: str) -> str:

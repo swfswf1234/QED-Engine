@@ -1,4 +1,12 @@
 # 书级三态着色与整本完成判据・工作区派生读数（kp-book-stage-coloring-af-derived-read）
+<!-- HIST-SUMMARY
+任务ID：REQ-156
+主题：书级三态着色与整本完成判据・工作区派生读数
+结论：Achieved
+关闭日期：2026-11-06
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-06 用户令收尾；S1~S5 逐条达成，其中 S3 的「根侧零改码」子句经用户令文放行——

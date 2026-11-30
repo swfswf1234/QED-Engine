@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-29
+最后更新：2026-11-30
 确认状态：已确认
 关联代码：根 `.env.example`、`backend/qed_engine/config.py`、`backend/qed_engine/cli.py`
 关联测试：`tests/test_config.py`、`tests/test_api.py`、`tests/test_cli.py`（见[配置中心 API 契约](../architecture/api-contracts.md)）
@@ -61,8 +61,8 @@
 | `QED_MODEL` | 文字槽位身份 | `qwen-plus` | 注册表身份名（见 [llm-gateway.md](llm-gateway.md)）；api 来源解析厂商模型，local 来源由控制台 `manifest.active` 覆盖 |
 | `QED_OCR_MODEL` | 图像槽位身份 | `qwen-vl-plus` | 同上；deepseek 无视觉（`/config/models` 显示「（无视觉）」）；映射：Axiom-Flow 读 `AXIOM_VISION_MODEL` |
 | `QED_EMBEDDING_MODEL` | 向量槽位身份 | `text-embedding-v4` | 三项目检索与知识库共用（RAG 轮启用） |
-| `AXIOM_API_KEY` | Axiom-Flow 旧变量（别名） | 空 | Axiom-Flow 侧保留兼容，由其执行侧按自身门禁决定退役 |
-| `DASHSCOPE_API_KEY` | QED-Tracker 旧变量（别名） | 空 | QED-Tracker 侧保留兼容，由其执行侧按自身门禁决定退役 |
+| `AXIOM_API_KEY` | Axiom-Flow 旧变量（已退役） | — | 2026-11-30 实读 `Axiom-Flow/src/axiom_flow/config.py` 已无别名回退，不再读取；仅历史残留，不配置 |
+| `DASHSCOPE_API_KEY` | QED-Tracker 旧变量（已退役） | — | 统一收敛到根 `.env` 的 `API_KEY`，不再作为别名回退；仅历史残留，不配置 |
 
 **身份语义（值不分 api/local + 槽位级运行态）**：三个槽位变量值为**模型身份名**
 （注册表身份目录见 [llm-gateway.md](llm-gateway.md)），不区分 api/local 两套；身份 → api 引用 /
@@ -163,6 +163,6 @@ scripts/
 
 ## 执行与验证
 
-- 修改 `.env.example` 或本表后，人工核对变量名一致（脚本 `check-env-consistency` 或人工对照）。
+- 修改 `.env.example` 或本表后，人工逐项核对变量名一致（原「脚本 `check-env-consistency`」为残留假指针，仓库无此脚本，已删除）。
 - 配置中心变更后：`pytest tests -q` 全绿、`ruff check src tests` 无错误、8900 端口五接口 200。
 - 密钥与模型真实可用性以各服务实际调用为准。

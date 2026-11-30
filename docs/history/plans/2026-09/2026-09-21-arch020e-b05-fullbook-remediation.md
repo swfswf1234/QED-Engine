@@ -1,4 +1,12 @@
 # PLAN-048：b05 全本解析止血与根治轮（b05-fullbook-remediation）
+<!-- HIST-SUMMARY
+任务ID：PLAN-048
+主题：PLAN-048：b05 全本解析止血与根治轮
+结论：Achieved
+关闭日期：2026-09-22
+承接文档：llm-gateway.md
+-->
+
 
 状态：Completed（W1~W6 全部 Done；W4 经用户裁决**部分验收**收口 2026-09-22）
 任务类型：支线实施/取证计划（挂 ARCH-020-E）

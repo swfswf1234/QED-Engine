@@ -1,4 +1,12 @@
 # 计划：QED-Engine 配置中心（最小版）
+<!-- HIST-SUMMARY
+任务ID：—
+主题：计划：QED-Engine 配置中心
+结论：Archived
+关闭日期：2026-08-04
+承接文档：—
+-->
+
 
 状态：Current
 最后更新：2026-08-04

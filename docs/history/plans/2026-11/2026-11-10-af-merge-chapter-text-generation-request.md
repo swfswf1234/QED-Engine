@@ -1,4 +1,12 @@
 # （请求：Axiom-Flow）课程级章总结与导读生成腿（af-merge-chapter-text-generation-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-163
+主题：（请求：Axiom-Flow）课程级章总结与导读生成腿（af-merge-chapter-text-generation-request）
+结论：Not Applicable
+关闭日期：2026-11-14
+承接文档：cross-project-contracts.md
+-->
+
 
 状态：Completed
 任务类型：A

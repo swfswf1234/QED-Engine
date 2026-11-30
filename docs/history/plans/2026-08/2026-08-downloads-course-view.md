@@ -1,4 +1,12 @@
 # 2026-08 文档下载管理课程分页计划（downloads-course-view）
+<!-- HIST-SUMMARY
+任务ID：REQ-006
+主题：2026-08 文档下载管理课程分页计划
+结论：Achieved
+关闭日期：2026-08-07
+承接文档：服务契约
+-->
+
 
 状态：Accepted
 任务类型：B

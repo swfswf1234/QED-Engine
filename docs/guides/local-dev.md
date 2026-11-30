@@ -3,6 +3,9 @@
 状态：Current
 最后更新：2026-11-30
 
+> 本轮同步（2026-11-30）：修正 shell 完整性级别为「随会话策略变化」并接入「被拒→报原文→单次提权」硬触发链；
+> 辨析 `browser-cdp` 技能与 `dsh-cdp` 插件；其余机器事实（UUID/版本/路径/端口）未变。
+
 ## 目的与边界
 
 本文档标注 QED-Engine 项目本地开发环境的机器标识、依赖版本和构建约定，供开发者快速确认环境一致性。
@@ -99,20 +102,26 @@ server——跳过构建 = 改动不生效。前端改动也可经生命周期�
 
 ### shell 写入权限的真实边界
 
-DSH 的 shell 进程运行在 **Low 完整性级别**（`S-1-16-4096`），而工作区根目录带 Low 完整性标签，
-其下**新建**对象继承该标签、可写；**既有**目录（`.qoder/`、`tmp/`、`docs/`、`web-ui/`、
-`scripts/`、`logs/`）是 Medium 级别，Low 级令牌**一律拒绝写入**（`Access is denied`）。
-宿主的 `read`/`write`/`edit`/`glob`/`grep` 不经该令牌，对同样路径正常。
+**改仓库文件一律优先宿主 `read`/`write`/`edit`/`glob`/`grep`**——它们不经 shell 令牌，
+有字面量定位与 diff 可审的优点，与完整性级别无关。
 
-**判据：shell 报 Access denied 不是权限配置错误，是这条链路的固有边界**——改用宿主文件工具，
-不要原样重试或提权探测。需要 shell 落盘时用 `%TEMP%`（可写），不要用 `tmp/`。
+shell 的完整性级别**随会话策略变化，不是固定事实**：Low 会话（`S-1-16-4096`）下既有目录
+（`.qoder/`、`tmp/`、`docs/`、`web-ui/`、`scripts/`、`logs/`）为 Medium 标签，shell 写入报
+`Access is denied`；danger-full-access 会话实测为 Medium（`S-1-16-8192`），可直接 `Remove-Item`。
+**先用 `whoami /groups` 现查，不按记忆假设**（2026-11-22 实测修正，旧版「固定 Low」口径已作废）。
+
+**判据：被拒 = 如实报告原文 → 单次提权或交回用户，中间不插其他动作；禁止先跑 ACL 技能**
+（ACL 只解决权限标签/ACL 配置问题；策略性沙箱拒绝不是 ACL 问题）。不做「先试一次看能否过」的探测，
+同一操作失败两次即停。判据正文以技能 `dsh-tooling-conventions` 第 4 节为准；需要 shell 落盘时
+用 `%TEMP%`（实测可写），不要用 `tmp/`。
 
 ### 备份类写入的既定通路（2026-11-29 W39.6A 实测确立）
 
 `dataset/**`（含 `dataset/backups/`）被权限层与项目规则双重拦截，这是**策略性沙箱拒绝，不是 ACL
 问题**。停机备份等确需写入 dataset 的操作，既定通路是**单次 `danger-full-access` 提权**执行备份
 命令（`justification` 写明做什么 + 边界 + 为什么必须越界），**不走 ACL 推导**——2026-11-29 实测
-ACL 技能修复后 `WinError 5` 依旧复现，白耗两轮往返。判据同步见技能 `dsh-tooling-conventions` 第 4 节。
+ACL 技能修复后 `WinError 5` 依旧复现，白耗两轮往返；该判据已并入上方「被拒 → 报原文 → 单次提权」
+硬触发链，技能 `dsh-tooling-conventions` 第 4 节为正文。
 
 ### shell 与解释器事实
 
@@ -148,6 +157,10 @@ conda run -n QED_env python scripts\check_dsh_skills.py
 该技能被 DSH **静默丢弃**——不报错，只是目录里没有它。校验脚本会拦截这种无效条目。
 
 ### 浏览器控制（2026-11-22 实测）
+
+> 名称辨析：下表是 **profile 中已安装的浏览器插件**（2026-11-22 实测）；当前技能目录中的
+> `browser-cdp` 是**技能名**（提供本 CDP 路线的操作手法），不是第四套插件。插件清单与路由以
+> 实测为准，技能名变化不改下表的插件事实。
 
 本机 profile 装有三套浏览器插件，路线与代价不同，**默认走 `dsh-cdp`**：
 

@@ -1,3 +1,11 @@
+<!-- HIST-SUMMARY
+任务ID：ARCH-012
+主题：2026-08-backend-domain-refactor
+结论：Achieved
+关闭日期：2026-08-16
+承接文档：后端三域拆分设计
+-->
+
 ﻿# 2026-08 后端三域拆分轮（backend-domain-refactor）
 
 状态：Accepted

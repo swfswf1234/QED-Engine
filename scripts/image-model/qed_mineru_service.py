@@ -4,6 +4,8 @@
 执行启停；健康探测：GET http://127.0.0.1:5002/health（QED_OCR_MODEL_URL 可覆盖）。
 由 services/llm/model_manager.py 调用（资源互斥编排），也可手动执行。
 退出码：0 成功/幂等；1 运行失败；2 参数错误（argparse）。
+设计关联（DesignRef）：docs/design/local-model-management.md
+实现状态：Current
 """
 
 from __future__ import annotations

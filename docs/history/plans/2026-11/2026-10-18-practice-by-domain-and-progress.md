@@ -1,4 +1,12 @@
 # 学习中心·课后练习面按领域与实际学习进度重组轮（practice-by-domain-and-progress）
+<!-- HIST-SUMMARY
+任务ID：REQ-130
+主题：学习中心·课后练习面按领域与实际学习进度重组轮
+结论：Partial
+关闭日期：2026-11-22
+承接文档：learning-practice-ui.md
+-->
+
 
 状态：In Progress
 任务类型：B

@@ -1,4 +1,12 @@
 # 领域探索阶段修正与第二轮主线收尾（arch019-stage-fixes-closeout）
+<!-- HIST-SUMMARY
+任务ID：PLAN-041
+主题：领域探索阶段修正与第二轮主线收尾
+结论：Achieved
+关闭日期：2026-09-11
+承接文档：downloads-flow.md
+-->
+
 
 状态：Achieved
 任务类型：B

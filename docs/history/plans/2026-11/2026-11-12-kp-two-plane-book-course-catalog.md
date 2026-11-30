@@ -1,4 +1,12 @@
 # 知识点双平面·书目层与课程层标准脉络（kp-two-plane-book-course-catalog）
+<!-- HIST-SUMMARY
+任务ID：REQ-165
+主题：知识点双平面·书目层与课程层标准脉络
+结论：Achieved
+关闭日期：2026-11-14
+承接文档：database-design.md
+-->
+
 
 状态：Completed
 任务类型：B

@@ -1,4 +1,12 @@
 # 架构文档 Mermaid 图设计计划
+<!-- HIST-SUMMARY
+任务ID：PLAN-029
+主题：架构文档 Mermaid 图设计计划
+结论：Archived
+关闭日期：2026-08-31
+承接文档：—
+-->
+
 
 状态：Accepted
 最后更新：2026-08-31

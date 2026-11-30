@@ -1,4 +1,12 @@
 # 合并梳理弹窗放大与引导式提示词（kp-merge-modal-and-guided-prompt）
+<!-- HIST-SUMMARY
+任务ID：REQ-166
+主题：合并梳理弹窗放大与引导式提示词
+结论：Achieved
+关闭日期：2026-11-14
+承接文档：kp-review-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

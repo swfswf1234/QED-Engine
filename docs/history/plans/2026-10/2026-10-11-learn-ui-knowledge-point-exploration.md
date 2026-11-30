@@ -1,4 +1,12 @@
 # 学习中心·知识点探索界面设计稿（knowledge-point-exploration-ui）
+<!-- HIST-SUMMARY
+任务ID：REQ-104
+主题：学习中心·知识点探索界面设计稿
+结论：Achieved
+关闭日期：2026-10-15
+承接文档：—
+-->
+
 
 状态：Completed
 关闭结果：Achieved（行 S1~S5 逐条达成并留证；设计本体 2026-10-15 晋升 design/knowledge-point-exploration-ui.md，人工验收批通过）

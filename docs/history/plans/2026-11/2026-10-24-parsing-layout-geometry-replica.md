@@ -1,4 +1,12 @@
 # 文档解析管理·版式模式改判为几何复刻（parsing-layout-geometry-replica）
+<!-- HIST-SUMMARY
+任务ID：REQ-140
+主题：文档解析管理·版式模式改判为几何复刻
+结论：Not Applicable
+关闭日期：2026-11-14
+承接文档：parsing-ui.md
+-->
+
 
 状态：Completed
 任务类型：B

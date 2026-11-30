@@ -1,4 +1,12 @@
 # 2026-08 下载管理界面重构轮计划（downloads-manage-redesign）
+<!-- HIST-SUMMARY
+任务ID：ARCH-015
+主题：2026-08 下载管理界面重构轮计划
+结论：Achieved
+关闭日期：2026-08-20
+承接文档：下载管理界面重构设计
+-->
+
 
 状态：In Progress
 任务类型：B

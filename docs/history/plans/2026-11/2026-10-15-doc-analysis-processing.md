@@ -1,4 +1,12 @@
 # 文档分析处理模块设计稿（解析产物→目录/知识点/学习链路/习题讲解·待晋升·细节移交 Axiom-Flow）（doc-analysis-processing）
+<!-- HIST-SUMMARY
+任务ID：REQ-116
+主题：文档分析处理模块设计稿
+结论：Not Applicable
+关闭日期：2026-11-06
+承接文档：前端总设计 §4/§5
+-->
+
 
 状态：Completed
 任务类型：A

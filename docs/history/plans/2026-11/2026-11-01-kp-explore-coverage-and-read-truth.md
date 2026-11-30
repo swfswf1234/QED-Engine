@@ -1,4 +1,12 @@
 # 知识探索全局可信・整理度上屏与读量如实（kp-explore-coverage-and-read-truth）
+<!-- HIST-SUMMARY
+任务ID：REQ-147
+主题：知识探索全局可信・整理度上屏与读量如实
+结论：Achieved
+关闭日期：2026-11-03
+承接文档：frontend/knowledge-point-exploration-ui.md
+-->
+
 
 状态：Completed
 关闭结果：Achieved（2026-11-03 用户人工验收通过，原文＝「我基本同意验收，大体上没有什么问题（知识探索）」；S1~S5 逐条达成，8900 重启后现网复采 `kp_total`／`kp_confirmed`／`truncated` 三键全部就位，读数见「过程与证据」）

@@ -1,4 +1,12 @@
 # 解析界面工作台重设计轮（parsing-workbench-redesign）
+<!-- HIST-SUMMARY
+任务ID：ARCH-020-WB
+主题：解析界面工作台重设计轮
+结论：Partial
+关闭日期：2026-09-20
+承接文档：design/parsing-ui.md
+-->
+
 
 状态：Closed（2026-09-20 关闭归档）
 任务类型：B

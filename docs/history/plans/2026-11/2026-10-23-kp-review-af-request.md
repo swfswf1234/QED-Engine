@@ -1,4 +1,12 @@
 # 知识点梳理模块 Axiom-Flow 承接请求（分析模块条文·写者与端点三面，归知识点梳理段）（kp-review-af-request）
+<!-- HIST-SUMMARY
+任务ID：REQ-139
+主题：知识点梳理模块 Axiom-Flow 承接请求
+结论：Partial
+关闭日期：2026-11-14
+承接文档：—
+-->
+
 
 状态：Completed
 任务类型：A

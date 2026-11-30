@@ -1,4 +1,12 @@
 # 文档知识生产线集群总纲（解析产物→语义成品→三面消费·范围整合与归属裁定·待审评审件）（doc-knowledge-cluster-master-outline）
+<!-- HIST-SUMMARY
+任务ID：REQ-131
+主题：文档知识生产线集群总纲
+结论：Not Applicable
+关闭日期：2026-10-20
+承接文档：前端总设计 §4/§5
+-->
+
 
 状态：Accepted
 任务类型：A
