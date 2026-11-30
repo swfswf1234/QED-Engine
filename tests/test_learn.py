@@ -1552,3 +1552,82 @@ def test_skipped_rows_do_not_stop_the_gate_cursor(monkeypatch):
     prog = client.get(f"/api/v1/learn/courses/{course_id}/progress").json()
     assert prog["skipped"] == 1 and prog["mastered"] == 0
     assert prog["current_unit_id"] == f"kp:{pending}"
+
+
+def test_all_course_tree_read_faces_ignore_course_plane_when_book_plane_empty(monkeypatch):
+    """REQ-201 S2：`_course_tree` 的其余读面（清单派生／进度／掌握／选题池）同守单读源。
+
+    `/knowledge-points` 已有专属用例；本用例把同一场景（课程层有章与点、书目层为空）压到其余
+    四个读面，逐个断言**零课程层混入**——任一面私自回落都会让 S2「全部调用点零混入」失效。
+    """
+    knowledge_store = InMemoryKnowledgeStore()
+    client = _sync_client(
+        monkeypatch, knowledge_store=knowledge_store, practice_store=InMemoryPracticeStore()
+    )
+    client.post("/api/v1/learn/courses/sync")
+    course_id = _courses_by_id(client)[STUDY_COURSE]["learn_course_id"]
+
+    course_tree = [
+        {"name": "课程层章", "page_start": 1, "page_end": 5,
+         "children": [{"name": "课程层点", "page_start": 2, "page_end": 3}]},
+    ]
+    knowledge_store.upsert_outline(STUDY_COURSE, "mathanalysis-b05", course_tree)
+    course_chapter = next(
+        row for row in knowledge_store.points.values()
+        if row["node_kind"] == "outline" and row["name"] == "课程层章"
+    )
+    course_point = knowledge_store.add_point(
+        course_id=STUDY_COURSE, name="课程层点", parent_kp_id=course_chapter["kp_id"],
+    )
+    # 落一道挂在该课程层知识点上的题：若选题池回落课程层，它就会被放行
+    client.app.state.practice_store.add_questions(
+        course_id=STUDY_COURSE,
+        items=[{
+            "stem": "课程层点上的题", "kp_id": course_point["kp_id"],
+            "question_type": "short", "expected_answer": "答案",
+            "answer_back": "题解正文", "answer_source": "same_page",
+            "book_ref": "mathanalysis-b05",
+        }],
+    )
+
+    # ① 课程清单派生（`_course_out` → `_derived` → `_progress_out`）
+    listed = _courses_by_id(client)[STUDY_COURSE]
+    assert listed["unit_count"] == 0, "清单派生的 unit_count 不得计入课程层行"
+    assert listed["derived"]["total"] == 0
+    assert [book["total"] for book in listed["derived"]["books"]] == [0] * len(
+        listed["derived"]["books"]
+    ), "每本教材的计数都不得来自课程层行"
+
+    # ② 进度读面
+    prog = client.get(f"/api/v1/learn/courses/{course_id}/progress").json()
+    assert (prog["total"], prog["done"], prog["percent"]) == (0, 0, 0.0)
+    assert prog["current_unit_id"] is None and prog["next_unit_id"] is None
+
+    # ③ 掌握读面
+    mastery_body = client.get(f"/api/v1/learn/courses/{course_id}/mastery").json()
+    assert mastery_body["items"] == []
+    assert mastery_body["summary"] == {"total": 0, "mastered": 0, "learning": 0, "new": 0}
+    assert not mastery_body["next_step"]["unit_id"], "空序列时不给下一步落点"
+
+    # ④ 练习选题池（`_practice_pool` → `_course_tree`）：课程层知识点不算「已学」，题目被挡
+    plan = client.get("/api/v1/learn/practice/plan", params={"domain": "math-advanced"})
+    assert plan.status_code == 200, plan.text
+    assert plan.json()["items"] == [], "书目层为空时课程层知识点不得成为选题放行依据"
+    assert plan.json()["gate"]["questions_gated"] == 1
+
+    # ⑤ 写面同守：进度写入前先 `_tree_or_404`，课程层知识点不在序列里＝404
+    assert client.post(
+        f"/api/v1/learn/courses/{course_id}/progress",
+        json={"kp_id": course_point["kp_id"], "status": "done"},
+    ).status_code == 404
+
+    # 写入书目层后同一批读面恢复投影
+    outline = client.put(
+        f"/api/v1/learn/courses/{STUDY_COURSE}/outline",
+        json={"book_ref": "mathanalysis-b05", "tree": DEFAULT_OUTLINE},
+    ).json()["outline"]
+    chapter_b = _outline_row(outline, "第一章 实数")
+    _confirm_point(client, "书目层点", parent=chapter_b["kp_id"])
+    assert _courses_by_id(client)[STUDY_COURSE]["derived"]["total"] == 1
+    assert client.get(f"/api/v1/learn/courses/{course_id}/progress").json()["total"] == 1
+    assert len(client.get(f"/api/v1/learn/courses/{course_id}/mastery").json()["items"]) == 1

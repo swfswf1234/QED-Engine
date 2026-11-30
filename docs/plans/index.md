@@ -38,6 +38,7 @@ QED-Engine 端有明确结束目标的普通任务、修复任务与跨项目支
 任务类别、唯一父任务、长期单表与执行槽口径见[任务生命周期](../standards/task-lifecycle.md)「任务实体与功能归属」；本索引不复述。
 
 ## 已归档计划（2026-11）
+- [学习序列单读源：撤销书目层回落课程层（req201-kp-plane-single-read-source）](../history/plans/2026-11/2026-11-29-req201-kp-plane-single-read-source.md)（REQ-201，**Achieved** 2026-12-01 关闭：`_course_tree` 只读书目层、书目层空即空序列不回落课程层；新增 `test_all_course_tree_read_faces_ignore_course_plane_when_book_plane_empty` 覆盖其余四个读面与一个写面并先证守护力；`api-contracts`／`learning-course-ui` 单读源口径零残留；全量 1069 passed／契约 141 passed／ruff 全绿／前端 vitest 14 passed；8903 真机两本书目层空＝灰卡不可进、点击不导航）
 - [trackers/goals 事实源收敛（req199-tracker-goals-convergence）](../history/plans/2026-11/2026-11-28-req199-tracker-goals-convergence.md)（REQ-199，**Achieved** 2026-11-28 关闭：todo／completed／project-status／goals 各归唯一事实源，roadmap 内容迁移后退役，project-status 压缩为 28 行总体阶段入口；ADR 0041 与防膨胀守护在册；契约 121 passed、全量 1046 passed）
 - [goals 文档标准与四服务目标稿（goals-document-contract-and-service-goals）](../history/plans/2026-11/2026-11-26-goals-document-contract-and-service-goals.md)（REQ-191，**Achieved** 2026-11-28 关闭：ADR 0034 转正，goals 契约迁入 design，standards 形成 7＋index，四稿与索引按五层收敛且无任务事实；用户审核先于转正）
 - [v1.1 指南文档梳理与台账/goals 提案（v11-guide-documentation-survey）](../history/plans/2026-11/2026-11-25-v11-guide-documentation-survey.md)（REQ-183，**Achieved** 2026-11-28 关闭：四服务现状、五项 v1.1 冲突、completed 274 行全量统计、todo／goals 最小结构与 Q1～Q13 裁决成文；后续稳定改造由 REQ-184／191／199 分别承接）

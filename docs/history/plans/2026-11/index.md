@@ -7,6 +7,7 @@
 
 | 任务ID | 主题 | 结论 | 关闭日期 | 承接文档 | 文件 |
 | --- | --- | --- | --- | --- | --- |
+| REQ-201 | 学习序列单读源：撤销书目层回落课程层 | Achieved | 2026-12-01 | api-contracts.md、learning-course-ui.md | [2026-11-29-req201-kp-plane-single-read-source.md](2026-11-29-req201-kp-plane-single-read-source.md) |
 | ARCH-027 | 学习设计轮·主链路 | Partial | 2026-11-25 | api-contracts.md | [2026-09-22-learning-design-mainline.md](2026-09-22-learning-design-mainline.md) |
 | REQ-182 | QED-Tracker 持续优化滚动记录 | Achieved | 2026-11-25 | downloads-flow.md | [2026-09-22-tracker-v1-continuous-optimization.md](2026-09-22-tracker-v1-continuous-optimization.md) |
 | ARCH-027-M4 | 学习设计轮 M4·知识探索 | Not Applicable | 2026-11-14 | frontend-architecture.md | [2026-09-23-knowledge-exploration.md](2026-09-23-knowledge-exploration.md) |
