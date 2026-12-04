@@ -14,9 +14,9 @@ function renderApp() {
 }
 
 describe('App 路由骨架（Phase 0 冒烟）', () => {
-  it('默认路由渲染主界面占位', () => {
+  it('默认路由渲染主界面首页', () => {
     renderApp();
-    expect(screen.getByRole('heading', { name: /QED-Engine 学习中心/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /从公理到证明/ })).toBeInTheDocument();
   });
 
   it('#/admin 渲染控制台占位（后台入口跳转）', async () => {
@@ -59,10 +59,10 @@ describe('App 路由骨架（Phase 0 冒烟）', () => {
     expect(container.querySelector('h2')?.textContent).toContain('学习中心·知识探索');
   });
 
-  it('#/practice 渲染课后练习核心屏（REQ-130 §A1：大标题与书架清单同为 level 4）', () => {
+  it('#/practice 渲染课后练习核心屏（统一版式：大标题为 level 1）', () => {
     window.location.hash = '#/practice';
     const { container } = renderApp();
-    expect(container.querySelector('h4')?.textContent).toContain('学习中心·课后练习');
+    expect(container.querySelector('h1')?.textContent).toContain('学习中心·课后练习');
   });
 
   it('#/knowledge?course={courseId} 渲染同页课程层级视图（大标题与星图视图一致）', () => {

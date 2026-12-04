@@ -1,0 +1,233 @@
+/*
+ * 工作台四栏版式（原型 web-ui/prototype/ui-round/index-v2.html `#view-workbench` 确认值）
+ * token 全部来自 ../design/tokens.css
+ * 栏宽口径：导轨 52px / 目录 210px / 正文 minmax(0,1fr) / 批注 260px
+ */
+
+.wb-main {
+  max-width: 1680px;
+  width: 96%;
+  margin: 0 auto;
+  padding: 18px 0 32px;
+}
+
+/* ---------- 标题行 ---------- */
+
+.wb-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+}
+
+.wb-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.wb-head .ant-btn {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-2);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.wb-head .ant-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.wb-head-tag {
+  margin-left: auto;
+}
+
+.wb-drawer-bar {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.wb-alert {
+  margin: 10px 0;
+}
+
+/* ---------- 四栏网格 ---------- */
+
+.wb-grid {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 8px;
+}
+
+.wb-pane {
+  background: var(--paper-w);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-pane-head {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+  flex: 0 0 auto;
+}
+
+/* ---------- 目录：两级行 ---------- */
+
+.wb-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-toc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wb-toc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  padding-right: 6px;
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.wb-toc-row:hover {
+  background: rgba(20, 20, 20, 0.04);
+  color: var(--ink);
+}
+
+/* 当前条目：橙左条 + 橙字（原型口径：工作台当前文本用橙） */
+.wb-toc-row.is-on {
+  border-left-color: var(--signal);
+  background: var(--signal-s);
+  color: var(--signal);
+  font-weight: 700;
+}
+
+.wb-toc-row.is-chapter {
+  color: var(--ink);
+}
+
+.wb-toc-mk {
+  flex: 0 0 auto;
+  width: 12px;
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.wb-toc-mk.is-done {
+  color: var(--live);
+}
+
+.wb-toc-row.is-on .wb-toc-mk {
+  color: var(--signal);
+}
+
+.wb-toc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-toc-done {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--live);
+}
+
+/* ---------- 正文栏 ---------- */
+
+.wb-body {
+  flex: 1;
+  min-width: 560px;
+  height: calc(100dvh - 60px);
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-w);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.wb-body-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wb-body-tag {
+  margin-left: auto;
+}
+
+.wb-body-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wb-body-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.wb-body-pending {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* 推进三枚固定在正文栏底部居中（不在滚动容器内） */
+.wb-advance {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+/* ---------- 批注栏 ---------- */
+
+.wb-note {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------- 窄屏：正文始终优先 ---------- */
+
+@media (max-width: 1000px) {
+  .wb-body {
+    min-width: 0;
+  }
+}

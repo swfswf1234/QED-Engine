@@ -327,11 +327,12 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
 
   it('页头落点＝导航右上角使用手册／刷新／返回（与其他面同序）、课程名右侧「返回书架」（C22＋C29 改判）', async () => {
     await readyScreen();
-    const header = document.querySelector('.ant-layout-header') as HTMLElement;
+    const header = document.querySelector('.qed-header') as HTMLElement;
     const navButtons = [...header.querySelectorAll('button')].map((node) => node.textContent);
-    // C29：返回挪到右上角末位，导航最左不再有按钮（AppHeader 的 leading 槽已作废删除）
+    // C29：返回挪到右上角末位，导航最左不再有按钮（leading 槽已作废删除）
     expect(navButtons).toEqual(['使用手册', '刷新', '返回']);
-    for (const node of header.querySelectorAll('button')) expect(node).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+    // 统一暖白页头：动作钮不再写死白字（白字配暖白底会看不见）
+    for (const node of header.querySelectorAll('button')) expect(node).not.toHaveStyle({ color: 'rgb(255, 255, 255)' });
     const heading = screen.getByTestId('workbench-heading');
     expect((heading.querySelector('[data-testid="workbench-title"]') as HTMLElement).textContent).toBe('数学分析');
     expect([...heading.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['返回书架']);
@@ -473,7 +474,8 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     hub.kpRows.p3 = { status: 'pending', note: '这一条的一句记录' };
     await readyScreen();
     await pickPoint('p3');
-    expect(screen.getByText('批注')).toBeInTheDocument();
+    // 栏头按原型用等宽标签（ANNOTATION / ≤4），语义仍＝批注栏
+    expect(screen.getByText('ANNOTATION / ≤4')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('本章学习导读')).toBeInTheDocument());
     const text = screen.getByTestId('annotation-pane').textContent ?? '';
     const marks = ['本章总结', '本章学习导读', '知识点总结', '记录'].map((label) => text.indexOf(label));
@@ -563,8 +565,9 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     const footer = screen.getByTestId('body-advance');
     expect(scroll.contains(footer)).toBe(false);
     expect(footer.contains(screen.getByTestId('advance-bar'))).toBe(true);
-    expect(footer.getAttribute('style') ?? '').toContain('justify-content: center');
-    expect(scroll.getAttribute('style') ?? '').toContain('overflow-y: auto');
+    // 居中与滚动口径已从内联 style 迁到 workbench.css 的类
+    expect(footer).toHaveClass('wb-advance');
+    expect(scroll).toHaveClass('wb-body-scroll');
   });
 
   it('正文末尾三枚＝上一条／下一条／已掌握并下一条，写 kp_id 终态位并回显左栏「已学」（C25）', async () => {
@@ -644,7 +647,7 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     renderPage('/learn/c/ma');
     expect(await screen.findByText('工作台数据不可达')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /刷\s*新/ })).toBeInTheDocument();
-    expect(screen.getByText('目录')).toBeInTheDocument();
+    expect(screen.getByText('TOC / 2 LEVEL')).toBeInTheDocument();
   });
 
   it('8900 不可达时三栏各自降级、页头「刷新」可重试，不白屏', async () => {
@@ -653,8 +656,8 @@ describe('学习工作台 v1.0（章＋知识点逐步学习·右栏三段走主
     renderPage();
     expect(await screen.findByText('工作台数据不可达')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /刷\s*新/ })).toBeInTheDocument();
-    expect(screen.getByText('目录')).toBeInTheDocument();
-    expect(screen.getByText('批注')).toBeInTheDocument();
+    expect(screen.getByText('TOC / 2 LEVEL')).toBeInTheDocument();
+    expect(screen.getByText('ANNOTATION / ≤4')).toBeInTheDocument();
   });
 
   it('断点回归：进场落在第一个没记过的条（门游标读时派生）', async () => {

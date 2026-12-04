@@ -21,7 +21,7 @@ import {
   LeftOutlined, QuestionCircleOutlined, ReloadOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import AppHeader from '../components/AppHeader';
+import QedHeader from '../components/QedHeader';
 import HelpModal from '../components/HelpModal';
 import MarkdownView from '../components/MarkdownView';
 import { ApiError } from '../api/client';
@@ -29,9 +29,10 @@ import {
   getPracticePlan, getQuestionSolution, getStarMap,
   type PracticePlanItem, type QuestionSolution, type StarMapDomain,
 } from '../api/learn';
-import { headerButtonStyle } from '../theme';
+import '../design/tokens.css';
+import './practice.css';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 /** 单次取回的计划题数上限（服务端封顶 500）：一屏一题不必分页，取满一趟即可推进 */
 const PLAN_REQUEST_ITEMS = 500;
@@ -287,43 +288,37 @@ export default function Practice() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
-      <AppHeader
+    <div className="qed-paper practice">
+      <QedHeader
+        status="PRACTICE / ONE PER SCREEN"
         actions={
-          <Space>
-            <Button icon={<QuestionCircleOutlined />} style={headerButtonStyle} onClick={() => setHelpOpen(true)}>
-              使用手册
-            </Button>
-            <Button icon={<ReloadOutlined />} style={headerButtonStyle} loading={syncing} onClick={refresh}>
-              刷新
-            </Button>
-            <Button icon={<LeftOutlined />} style={headerButtonStyle} onClick={() => navigate('/')}>
-              返回
-            </Button>
-          </Space>
+          <>
+            <Button icon={<QuestionCircleOutlined />} onClick={() => setHelpOpen(true)}>使用手册</Button>
+            <Button icon={<ReloadOutlined />} loading={syncing} onClick={refresh}>刷新</Button>
+            <Button icon={<LeftOutlined />} onClick={() => navigate('/')}>返回</Button>
+          </>
         }
       />
-      <div style={{ padding: '16px 24px', maxWidth: 1280 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <Title level={4} style={{ margin: 0 }}>学习中心·课后练习</Title>
-          <Space size={8}>
-            <Text type="secondary">领域</Text>
+      <main className="practice-main">
+        <div className="practice-title-row">
+          <h1 className="practice-title">学习中心·课后练习</h1>
+          <div className="practice-domain">
+            <span className="qed-mono">DOMAIN</span>
             <Select
               aria-label="领域"
               value={domain || undefined}
               onChange={selectDomain}
-              style={{ width: 200 }}
               options={domains.map((row) => ({ value: row.domain_id, label: row.name }))}
             />
-          </Space>
+          </div>
         </div>
-        <Text type="secondary">
-          课后练习跟着您的学习进度走：学到哪儿，就练到哪儿；这一领域的基础课随时可练。
-        </Text>
+        <p className="practice-hint">
+          题目出自当前研读章节，基础课程常驻；解答随题附上，可随时展开对照。
+        </p>
 
         {failure === 'catalog' && (
           <Alert
-            style={{ margin: '12px 0' }}
+            className="practice-alert"
             type="error"
             showIcon
             message="课程目录不可达"
@@ -331,8 +326,8 @@ export default function Practice() {
           />
         )}
 
-        <div style={{ marginTop: 12 }}>{renderQuestion()}</div>
-      </div>
+        <div className="practice-body">{renderQuestion()}</div>
+      </main>
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} page="practice" />
     </div>
   );

@@ -1,0 +1,301 @@
+/*
+ * 书架版式（原型 web-ui/prototype/ui-round/index-v2.html `#view-shelf` 确认值）
+ * token 全部来自 ../design/tokens.css
+ */
+
+.shelf-main {
+  max-width: 1280px;
+  width: 94%;
+  margin: 0 auto;
+  padding: 26px 0 40px;
+}
+
+/* ---------- 标题行：标题 + 领域段选 ---------- */
+
+.shelf-title-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.shelf-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.shelf-domain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shelf-domain .ant-select {
+  min-width: 200px;
+  font-size: 12px;
+}
+
+.shelf-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.shelf-alert {
+  margin: 14px 0;
+}
+
+.shelf-spin {
+  padding: 60px 0;
+  text-align: center;
+}
+
+.shelf-empty {
+  margin-top: 32px;
+  padding: 48px 0;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* ---------- 课程行 ---------- */
+
+.shelf-courses {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.shelf-course-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.shelf-course-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.shelf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+.shelf-badge .qed-sq {
+  width: 6px;
+  height: 6px;
+}
+
+.shelf-badge.is-live .qed-sq {
+  background: var(--live);
+}
+
+.shelf-badge.is-signal .qed-sq {
+  background: var(--signal);
+}
+
+.shelf-badge.is-mute .qed-sq {
+  background: var(--line);
+}
+
+.shelf-course-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ---------- 教材卡 ---------- */
+
+.shelf-books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.shelf-book {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+  background: var(--paper-w);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  transition:
+    transform var(--t-base) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-base) var(--ease);
+}
+
+.shelf-book:not(.is-grey):hover {
+  transform: translateY(-3px);
+  border-color: var(--signal);
+  box-shadow: 0 10px 24px rgba(20, 20, 20, 0.07);
+}
+
+/* 未完成教材＝灰卡不可进、不显示梳理进度（用户口径） */
+.shelf-book.is-grey {
+  background: var(--paper-d);
+  border-color: var(--line);
+}
+
+.shelf-book.is-grey .shelf-book-title,
+.shelf-book.is-grey .shelf-book-desc {
+  color: var(--ink-3);
+}
+
+.shelf-book-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.shelf-book-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+}
+
+.shelf-book-pos {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+.shelf-book-desc {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  min-height: 40px;
+}
+
+.shelf-book-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shelf-book-bar {
+  flex: 1;
+  height: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.shelf-book-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width var(--t-base) var(--ease);
+}
+
+.shelf-book-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  flex: 0 0 auto;
+}
+
+.shelf-book-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* 卡内按钮：主操作墨黑实底，次操作细线 */
+.shelf-book-actions .ant-btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-w);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.shelf-book-actions .ant-btn-primary:hover:not(:disabled) {
+  background: var(--signal);
+  border-color: var(--signal);
+}
+
+.shelf-book-actions .ant-btn-default {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-2);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.shelf-book-actions .ant-btn-default:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.shelf-book-actions .ant-btn:disabled {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+
+.shelf-book-note {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ---------- 已忽略区 ---------- */
+
+.shelf-dismissed {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shelf-dismissed .ant-btn {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-2);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.shelf-dismissed .ant-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.shelf-powered {
+  margin-top: 32px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  text-align: right;
+  padding: 6px 0;
+}
+
+.shelf-powered::after {
+  content: '—';
+  margin-left: 8px;
+  color: var(--ink);
+}

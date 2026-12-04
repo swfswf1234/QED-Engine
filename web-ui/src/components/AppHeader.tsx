@@ -40,13 +40,11 @@ export default function AppHeader({ actions }: AppHeaderProps) {
   );
 }
 
-/** 「后台管理」入口按钮（主界面动作用） */
+/** 「后台管理」入口按钮（主界面动作用；颜色交给所在页头的主题，不写死白字白边） */
 export function AdminEntryButton() {
   return (
     <Link to="/admin">
-      <Button type="primary" ghost style={{ color: '#ffffff', borderColor: '#ffffff' }}>
-        后台管理
-      </Button>
+      <Button>后台管理</Button>
     </Link>
   );
 }

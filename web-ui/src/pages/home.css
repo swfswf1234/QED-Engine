@@ -1,0 +1,219 @@
+/*
+ * 主界面 Home 版式（原型 web-ui/prototype/ui-round/index-v2.html 确认值）
+ * token 全部来自 ../design/tokens.css，本文件只写版式与图元
+ */
+
+/* ---------- 页头已迁至 ../design/tokens.css（.qed-header），本文件只写首页版式 ---------- */
+
+/* ---------- 主体：左竖栏 + 右内容 ---------- */
+
+.home-main {
+  max-width: 1280px;
+  width: 94%;
+  margin: 0 auto;
+  padding: 26px 0 40px;
+}
+
+.home-split {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  border-left: 1px solid var(--line);
+}
+
+.qed-rail {
+  padding: 22px 20px 22px 24px;
+  border-right: 1px solid var(--line);
+}
+
+.qed-rail-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+}
+
+.qed-rail-num {
+  font-family: var(--font-narrow);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  margin: 10px 0 4px;
+}
+
+.qed-rail-step {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ink-2);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qed-rail-step .qed-sq {
+  width: 6px;
+  height: 6px;
+  background: var(--line);
+}
+
+.qed-rail-step.is-on {
+  color: var(--signal);
+  font-weight: 700;
+}
+
+.qed-rail-step.is-on .qed-sq {
+  background: var(--signal);
+}
+
+.home-content {
+  padding: 22px 28px;
+  min-width: 0;
+}
+
+.home-hero-title {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 32px;
+  letter-spacing: -0.01em;
+  margin: 6px 0 10px;
+  line-height: 1.2;
+}
+
+.home-hero-desc {
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 620px;
+  margin: 0;
+}
+
+.home-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 22px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+}
+
+.home-sep {
+  color: var(--line);
+}
+
+/* ---------- 三入口卡 ---------- */
+
+.home-ents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.qed-ent {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 16px 18px 18px;
+  background: var(--paper-w);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--t-base) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-base) var(--ease);
+}
+
+.qed-ent:hover {
+  transform: translateY(-3px);
+  border-color: var(--signal);
+  box-shadow: 0 10px 24px rgba(20, 20, 20, 0.07);
+}
+
+.qed-ent:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.qed-ent-sq {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.qed-ent-id {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+}
+
+.qed-ent-mark {
+  display: block;
+  font-family: var(--font-narrow);
+  font-size: 34px;
+  font-weight: 800;
+  margin: 14px 0 8px;
+  line-height: 1;
+}
+
+.qed-ent-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.qed-ent-desc {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-2);
+  min-height: 36px;
+  margin-top: 4px;
+}
+
+.home-powered {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  text-align: right;
+  padding: 6px 0;
+}
+
+.home-powered::after {
+  content: '—';
+  margin-left: 8px;
+  color: var(--ink);
+}
+
+/* ---------- 窄屏：三卡改单列，竖栏收成顶部条 ---------- */
+
+@media (max-width: 900px) {
+  .home-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qed-rail {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding: 16px 20px;
+  }
+
+  .qed-rail-num {
+    font-size: 32px;
+  }
+
+  .home-ents {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-sys {
+    display: none;
+  }
+}

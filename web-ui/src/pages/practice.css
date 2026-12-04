@@ -1,0 +1,101 @@
+/*
+ * 课后练习版式（原型 web-ui/prototype/ui-round/index-v2.html `#view-practice` 确认值）
+ * token 全部来自 ../design/tokens.css
+ * 口径：浅色纸卡 + 一屏一题 + 同屏内联解答（绝不用弹窗）
+ */
+
+.practice-main {
+  max-width: 1080px;
+  width: 94%;
+  margin: 0 auto;
+  padding: 26px 0 40px;
+}
+
+.practice-title-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.practice-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.practice-domain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-domain .ant-select {
+  min-width: 200px;
+  font-size: 12px;
+}
+
+.practice-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.practice-alert {
+  margin: 14px 0;
+}
+
+.practice-body {
+  margin-top: 18px;
+}
+
+/* 题卡：浅色纸卡（AntD Card 覆成暖白） */
+.practice-body .ant-card {
+  background: var(--paper-w);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.practice-body .ant-card-head {
+  border-bottom-color: var(--line);
+  font-size: 13px;
+}
+
+/* 题面正文 */
+.practice-body .ant-card-body {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+
+/* 解答同屏内联展开区 */
+.practice-body .ant-card + .ant-card {
+  margin-top: 14px;
+}
+
+.practice-body .ant-btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-w);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.practice-body .ant-btn-primary:hover:not(:disabled) {
+  background: var(--signal);
+  border-color: var(--signal);
+}
+
+.practice-body .ant-btn-default {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-2);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.practice-body .ant-btn-default:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}

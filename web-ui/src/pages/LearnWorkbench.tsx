@@ -1,25 +1,20 @@
 /**
- * 学习中心 · 课程学习单屏（`#/learn/c/:courseId`，REQ-117 v2）
- * 设计关联：docs/design/frontend/learning-course-ui.md §4~§7（课程学习面形态正本；总纲见 frontend-overview.md §5）
- * - 左＝章 → 知识点两级（节层不显形，C15）：点知识点读那一条，点零知识点的章行走整章阅读；
- *   栏内只列名称与自己的「已学」标记，不显示处理进度类说明（C23），行左缘两档对齐（C24）
- * - 中＝选中那一条的连续正文流（无页码口径、无续取按钮，滚动即续）；标题之下只排书页内容，
- *   不写任何说明话术，缺页窗即空白（§10）
- * - 右＝批注四段闭集（本章总结／本章学习导读／知识点总结／记录，§6）：只读段缺位整段不渲染、零生成入口，
- *   记录＝kp 行 learner_note（唯一可写段）
- * - 推进三枚固定在中栏卡片底部居中（上一条／下一条／已掌握并下一条），不在正文滚动容器内
- * - 返回两级（C22＋C29 改判）＝导航右上角「返回」回根页面（与书架／知识探索／练习三面同位同序）、课程正式名称右侧「返回书架」
- * - 标题只写课程正式名称，不显示进度；窄屏按断点收栏：≥1400 三栏／1000~1400 右栏改侧滑／<1000 左右两栏都改侧滑，正文始终优先
- * - 数据一律经 8900：目录读共享表最新、正文读数据根（只读），运行时不依赖解析服务；
- *   服务离线时逐栏降级，不白屏；页头「刷新」＝按共享表重取目录／序列／进度（零写入）
+ * 学习中心 · 课程学习单屏（`#/learn/c/:courseId`）
+ * 设计关联：docs/design/frontend/learning-course-ui.md（形态口径以设计正本为准）
+ * 口径正本：docs/plans/2026-12-04-req192-learning-center-four-screens-redesign.md
+ * 版式（原型确认）：页头统一 + 四栏（章导轨 / 两级目录 / 正文 / 批注）
+ * - 左＝章 → 知识点两级（节层不显形）：点知识点读那一条，点零知识点的章行走整章阅读；
+ *   栏内只列名称与自己的「已学」标记，行左缘两档对齐
+ * - 中＝选中那一条的连续正文流（无页码口径、无续取按钮，滚动即续）；标题之下只排书页内容
+ * - 右＝批注四段闭集（本章总结／本章学习导读／知识点总结／记录）：只读段缺位整段不渲染
+ * - 推进三枚固定在中栏底部居中（上一条／下一条／已掌握并下一条），不在正文滚动容器内
+ * - 数据一律经 8900；服务离线时逐栏降级，不白屏
  */
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Alert, Button, Card, Drawer, Layout, Space, Spin, Typography,
-} from 'antd';
+import { Alert, Button, Drawer, Spin } from 'antd';
 import { LeftOutlined, QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import AppHeader from '../components/AppHeader';
+import QedHeader from '../components/QedHeader';
 import HelpModal from '../components/HelpModal';
 import BlockList from '../components/parsing/BlockList';
 import { blocksOf, imageSizeOf } from '../components/parsing/CompareView';
@@ -36,24 +31,19 @@ import { cutBody } from '../stores/kpReview';
 import {
   POINT_KEY_PREFIX, flowPages, isCovered, pointsOfChapter, useLearnWorkbenchStore, withinBook,
 } from '../stores/learnWorkbench';
-import { headerButtonStyle } from '../theme';
-
-const { Title, Text } = Typography;
+import '../design/tokens.css';
+import './workbench.css';
 
 /** 滚动续取判定：距底不足这些像素就取下一批 */
 const SCROLL_AHEAD_PX = 80;
 
-/** 目录知识点行相对章行的缩进量（DEFECT-016：两档左缘的单一常量来源） */
+/** 目录知识点行相对章行的缩进量（两档左缘的单一常量来源） */
 export const OUTLINE_INDENT_PX = 14;
 
 /** 目录行左缘基准（章行） */
 const OUTLINE_EDGE_PX = 8;
 
-/**
- * 目录行的左对齐出口：antd `Button` 内容容器是 `inline-flex; justify-content:center`，
- * 只写 `textAlign:'left'` 对 flex 主轴无效（真机实测同档章行文本左缘随名称长度漂移），
- * 故必须同时给 `justifyContent:'flex-start'`；缩进改由本函数的左内边距表达，不再靠外层容器 margin。
- */
+/** 目录行的左对齐出口：缩进由左内边距表达，不靠外层容器 margin */
 export function outlineRowStyle(level: 'chapter' | 'point'): React.CSSProperties {
   return {
     textAlign: 'left',
@@ -63,28 +53,15 @@ export function outlineRowStyle(level: 'chapter' | 'point'): React.CSSProperties
   };
 }
 
-/** 一栏的定宽／弹宽样式（梳理屏复用同一套栏宽口径，REQ-141 F1「零新布局层」） */
+/** 一栏的定宽／弹宽样式（梳理屏复用同一套栏宽口径） */
 export const paneStyle = (width: number | string): React.CSSProperties => ({
   width,
   flex: typeof width === 'string' ? 1 : undefined,
   minWidth: typeof width === 'string' ? 560 : undefined,
-  height: 'calc(100dvh - 56px)',
+  height: 'calc(100dvh - 60px)',
   overflowY: 'auto',
   padding: 12,
 });
-
-const canvasStyle: React.CSSProperties = { width: '100%', padding: 0 };
-
-/**
- * 中栏卡片＝定高＋卡片内部滚动（§7）：栏宽口径仍走 `paneStyle`，此处只把「整卡滚动」
- * 换成「正文流滚动」，推进三枚才不会随正文长短浮动。
- */
-const bodyCardStyle: React.CSSProperties = {
-  ...paneStyle('1px'),
-  display: 'flex',
-  flexDirection: 'column',
-  overflowY: 'hidden',
-};
 
 export type WorkbenchMode = 'three' | 'side' | 'single';
 
@@ -94,7 +71,7 @@ export function workbenchModeFor(width: number): WorkbenchMode {
   return width >= 1000 ? 'side' : 'single';
 }
 
-/** 页头标题＝课程正式名称（名称只在共享 `qed_course`，R5 引用不复制；读不到课程行为空串） */
+/** 页头标题＝课程正式名称（名称只在共享 `qed_course`，读不到课程行为空串） */
 export function workbenchTitleOf(course: LearnCourse | null): string {
   return course?.name ?? '';
 }
@@ -110,7 +87,7 @@ interface TreeChapter {
 /**
  * 章行优先取推进投影（服务端按目录深度 1 给出，带章级注解成品位）；
  * 学习课程没登记时回落目录行，保证章节名与整章阅读仍可读。
- * `bookId`＝当前这本（T4）：回落行也按归本位过滤，别本的章不进左栏。
+ * `bookId`＝当前这本：回落行也按归本位过滤，别本的章不进左栏。
  */
 export function treeOf(
   chapters: readonly PointChapter[],
@@ -127,7 +104,7 @@ export function treeOf(
   return rows.map((row) => ({ ...row, points: pointsOfChapter(units, row.unitId) }));
 }
 
-/** 视口宽（断点函数的读数来源；梳理屏同用，故与 Pane 一起导出） */
+/** 视口宽（断点函数的读数来源） */
 export function useViewportWidth(): number {
   const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
@@ -148,15 +125,16 @@ interface PaneProps {
   children: React.ReactNode;
 }
 
-/** 一栏的两种形态：宽屏＝页面内定宽卡片，窄屏＝点标题栏按钮唤出的侧滑面板 */
+/** 一栏的两种形态：宽屏＝页面内定宽栏，窄屏＝点标题栏按钮唤出的侧滑面板 */
 export function Pane({
   inline, open, onClose, placement, title, width, children,
 }: PaneProps) {
   if (inline) {
     return (
-      <Card size="small" title={title} style={paneStyle(width)}>
+      <section className="wb-pane" style={paneStyle(width)} aria-label={title}>
+        <div className="wb-pane-head">{title}</div>
         {children}
-      </Card>
+      </section>
     );
   }
   return (
@@ -166,9 +144,9 @@ export function Pane({
       placement={placement}
       title={title}
       width={Math.min(420, Math.max(300, window.innerWidth * 0.82))}
-      styles={{ body: { padding: 12, overflowY: 'auto' } }}
+      styles={{ body: { padding: 12, overflowY: 'auto', background: '#f2f1ec' } }}
     >
-      <Card size="small" style={canvasStyle}>{children}</Card>
+      {children}
     </Drawer>
   );
 }
@@ -199,7 +177,7 @@ export default function LearnWorkbench() {
   const loadMorePages = useLearnWorkbenchStore((s) => s.loadMorePages);
   const selectBlock = useLearnWorkbenchStore((s) => s.selectBlock);
 
-  // 阅读面只借解析面的字号/字体偏好：页眉页脚与页码恒不渲染（与梳理屏同口径，§5.2 第 6 款）
+  // 阅读面只借解析面的字号/字体偏好：页眉页脚与页码恒不渲染
   const typography = useMemo(() => ({ ...loadTypographyPrefs(), showFurniture: false }), []);
   const [helpOpen, setHelpOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -209,7 +187,7 @@ export default function LearnWorkbench() {
   const inlineAnnotation = mode === 'three';
 
   useEffect(() => {
-    // ?book= 由书架清单的教材卡带入（REQ-117 W8）：进场直接落在那一本，无参则取首本可读
+    // ?book= 由书架的教材卡带入：进场直接落在那一本，无参则取首本可读
     if (courseId) void fetchCourse(courseId, searchParams.get('book') ?? undefined);
   }, [courseId, searchParams, fetchCourse]);
 
@@ -236,7 +214,7 @@ export default function LearnWorkbench() {
     return new Map(flowPages(parsed).map((group) => [group.page, group.blocks]));
   }, [pages, pageNumbers, cut, tail]);
 
-  /** 页图像素尺寸（数据根 `image_size`）：图块按 bbox 占页宽比例出图，不铺满栏宽 */
+  /** 页图像素尺寸：图块按 bbox 占页宽比例出图，不铺满栏宽 */
   const pageSizeByPage = useMemo(() => {
     const out = new Map<number, { w: number; h: number }>();
     for (const pageNo of pageNumbers) {
@@ -257,65 +235,57 @@ export default function LearnWorkbench() {
   };
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <AppHeader
+    <div className="qed-paper wb">
+      <QedHeader
+        status="READ / UNIT 01"
         actions={
-          <Space>
-            <Button icon={<QuestionCircleOutlined />} style={headerButtonStyle} onClick={() => setHelpOpen(true)}>
-              使用手册
-            </Button>
-            <Button icon={<ReloadOutlined />} style={headerButtonStyle} loading={loading} onClick={() => void refresh()}>
-              刷新
-            </Button>
-            <Button icon={<LeftOutlined />} style={headerButtonStyle} onClick={() => navigate('/')}>
-              返回
-            </Button>
-          </Space>
+          <>
+            <Button icon={<QuestionCircleOutlined />} onClick={() => setHelpOpen(true)}>使用手册</Button>
+            <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void refresh()}>刷新</Button>
+            <Button icon={<LeftOutlined />} onClick={() => navigate('/')}>返回</Button>
+          </>
         }
       />
-      <Layout.Content style={{ background: '#f5f7fa' }}>
-        <div data-testid="workbench-heading" style={{ padding: '12px 16px 0' }}>
-          <Space align="center" size={10}>
-            <Title level={4} style={{ margin: 0 }}>
-              <span data-testid="workbench-title">{title}</span>
-            </Title>
-            <Button icon={<LeftOutlined />} onClick={() => navigate('/learn')}>
-              返回书架
-            </Button>
-          </Space>
+
+      <main className="wb-main">
+        <div className="wb-head" data-testid="workbench-heading">
+          <h1 className="wb-title"><span data-testid="workbench-title">{title}</span></h1>
+          <Button icon={<LeftOutlined />} onClick={() => navigate('/learn')}>返回书架</Button>
         </div>
+
         {(!inlineOutline || !inlineAnnotation) && (
-          <Space size={8} style={{ padding: '8px 16px 0' }}>
+          <div className="wb-drawer-bar">
             {!inlineOutline && <Button size="small" onClick={() => setOutlineOpen(true)}>打开目录</Button>}
             {!inlineAnnotation && <Button size="small" onClick={() => setAnnotationOpen(true)}>打开批注</Button>}
-          </Space>
+          </div>
         )}
+
         {error && (
           <Alert
-            style={{ margin: '12px 16px' }}
+            className="wb-alert"
             type="warning"
             showIcon
             message="工作台数据不可达"
             description="暂未能读到本课的学习数据。其他界面不受影响，稍后点右上「刷新」即可。"
           />
         )}
-        <div style={{ display: 'flex', gap: 12, padding: 16, alignItems: 'flex-start' }}>
+
+        <div className="wb-grid">
           <Pane
             inline={inlineOutline}
             open={outlineOpen}
             onClose={() => setOutlineOpen(false)}
             placement="left"
-            title="目录"
+            title="TOC / 2 LEVEL"
             width={300}
           >
-            <div data-testid="outline-tree">
+            <div data-testid="outline-tree" className="wb-toc">
               {loading && <Spin size="small" />}
               {tree.map((chapter) => (
-                <div key={chapter.kpId} style={{ marginBottom: 6 }}>
-                  <Button
-                    type={selected?.kind === 'chapter' && selected.kpId === chapter.kpId ? 'primary' : 'text'}
-                    size="small"
-                    block
+                <div key={chapter.kpId} className="wb-toc-group">
+                  <button
+                    type="button"
+                    className={`wb-toc-row is-chapter${selected?.kind === 'chapter' && selected.kpId === chapter.kpId ? ' is-on' : ''}`}
                     data-outline-name={chapter.name}
                     data-outline-level="chapter"
                     style={outlineRowStyle('chapter')}
@@ -324,14 +294,14 @@ export default function LearnWorkbench() {
                       if (!inlineOutline) setOutlineOpen(false);
                     }}
                   >
-                    {chapter.name}
-                  </Button>
+                    <span className="wb-toc-mk" aria-hidden="true">◆</span>
+                    <span className="wb-toc-name">{chapter.name}</span>
+                  </button>
                   {chapter.points.map((point) => (
-                    <Button
+                    <button
                       key={point.unit_id}
-                      type={selected?.kind === 'point' && selected.kpId === point.kp_id ? 'primary' : 'text'}
-                      size="small"
-                      block
+                      type="button"
+                      className={`wb-toc-row is-point${selected?.kind === 'point' && selected.kpId === point.kp_id ? ' is-on' : ''}`}
                       data-outline-name={point.title}
                       data-outline-level="point"
                       style={outlineRowStyle('point')}
@@ -340,88 +310,83 @@ export default function LearnWorkbench() {
                         if (!inlineOutline) setOutlineOpen(false);
                       }}
                     >
-                      {point.title}
-                      {isCovered(point) && (
-                        <Text type="success" style={{ marginLeft: 6, fontSize: 12 }}>已学</Text>
-                      )}
-                    </Button>
+                      <span className={`wb-toc-mk${isCovered(point) ? ' is-done' : ''}`} aria-hidden="true">
+                        {isCovered(point) ? '✓' : '○'}
+                      </span>
+                      <span className="wb-toc-name">{point.title}</span>
+                      {isCovered(point) && <span className="wb-toc-done">已学</span>}
+                    </button>
                   ))}
                 </div>
               ))}
             </div>
           </Pane>
 
-          <Card
-            size="small"
-            data-testid="body-pane"
-            title={<span data-testid="body-title">{bodyLabel}</span>}
-            style={bodyCardStyle}
-            styles={{ body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } }}
-          >
-            <div data-testid="body-scroll" onScroll={onBodyScroll} style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: 4 }}>
-              <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                {pageNumbers.map((pageNo) => {
-                  const entry = pages[pageNo];
-                  if (!entry) return null;
-                  if (entry.loading) return <Spin key={pageNo} size="small" />;
-                  if (!entry.parsed) {
-                    return (
-                      <Text key={pageNo} type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                        {`第 ${pageNo} 页：正文还没准备好`}
-                      </Text>
-                    );
-                  }
-                  const blocks = flowByPage.get(pageNo);
-                  if (!blocks || blocks.length === 0) return null;
-                  return (
-                    <BlockList
-                      key={pageNo}
-                      bookId={bookId ?? ''}
-                      pageNo={pageNo}
-                      blocks={blocks}
-                      edits={{}}
-                      renderMode="layout"
-                      imageSize={pageSizeByPage.get(pageNo) ?? null}
-                      pageImageUrl={entry.data?.image_url ?? null}
-                      typography={typography}
-                      selectedIndex={selectedBlock?.page === pageNo ? selectedBlock.index : -1}
-                      editMode={false}
-                      onSelect={(index) => selectBlock(index < 0 ? null : {
-                        page: pageNo,
-                        index,
-                        snippet: blockText(blocks[index] ?? { type: 'paragraph', bbox: [0, 0, 0, 0] }),
-                      })}
-                      onSubmit={async () => false}
-                    />
-                  );
-                })}
-              </Space>
+          <article className="wb-body" data-testid="body-pane">
+            <div className="wb-body-top">
+              <span className="wb-body-title" data-testid="body-title">{bodyLabel}</span>
+              <span className="qed-tag wb-body-tag">READING / NO PAGE NO.</span>
             </div>
-            <div data-testid="body-advance" style={{ display: 'flex', justifyContent: 'center', borderTop: '1px solid #f0f0f0', paddingTop: 10 }}>
+            <div className="wb-body-scroll" data-testid="body-scroll" onScroll={onBodyScroll}>
+              {pageNumbers.map((pageNo) => {
+                const entry = pages[pageNo];
+                if (!entry) return null;
+                if (entry.loading) return <Spin key={pageNo} size="small" />;
+                if (!entry.parsed) {
+                  return (
+                    <p key={pageNo} className="wb-body-pending">
+                      {`第 ${pageNo} 页：正文还没准备好`}
+                    </p>
+                  );
+                }
+                const blocks = flowByPage.get(pageNo);
+                if (!blocks || blocks.length === 0) return null;
+                return (
+                  <BlockList
+                    key={pageNo}
+                    bookId={bookId ?? ''}
+                    pageNo={pageNo}
+                    blocks={blocks}
+                    edits={{}}
+                    renderMode="layout"
+                    imageSize={pageSizeByPage.get(pageNo) ?? null}
+                    pageImageUrl={entry.data?.image_url ?? null}
+                    typography={typography}
+                    selectedIndex={selectedBlock?.page === pageNo ? selectedBlock.index : -1}
+                    editMode={false}
+                    onSelect={(index) => selectBlock(index < 0 ? null : {
+                      page: pageNo,
+                      index,
+                      snippet: blockText(blocks[index] ?? { type: 'paragraph', bbox: [0, 0, 0, 0] }),
+                    })}
+                    onSubmit={async () => false}
+                  />
+                );
+              })}
+            </div>
+            <div className="wb-advance" data-testid="body-advance">
               <AdvancePane />
             </div>
-          </Card>
+          </article>
 
           <Pane
             inline={inlineAnnotation}
             open={annotationOpen}
             onClose={() => setAnnotationOpen(false)}
             placement="right"
-            title="批注"
+            title="ANNOTATION / ≤4"
             width={340}
           >
-            <div data-testid="annotation-pane">
-              <Space direction="vertical" size={14} style={{ width: '100%' }}>
-                <ChapterNotePane />
-                <AnnotationPane />
-                <AnnotationForm />
-              </Space>
+            <div data-testid="annotation-pane" className="wb-note">
+              <ChapterNotePane />
+              <AnnotationPane />
+              <AnnotationForm />
             </div>
           </Pane>
         </div>
-      </Layout.Content>
+      </main>
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} page="course" />
-    </Layout>
+    </div>
   );
 }

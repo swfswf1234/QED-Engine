@@ -83,18 +83,22 @@ describe('使用手册四册形态守护', () => {
     expect(HELP_PAGES.center.blocks[1].steps?.some((step) => step.includes('已掌握并下一条'))).toBe(true);
   });
 
-  // REQ-147 W3（S4）：手册要教「怎么看整理度」，也不替界面说不实的话、不写后台进度话术
-  it('知识探索册含整理度读法（亮／暗＋悬停计数），正文不出现「已确认／候选／陆续整理」诸类话术', () => {
+  // 知识探索册按图谱版式重写：教「横向深度 × 方向泳道 × 悬停卡」的读法，
+  // 不写后台话术（已确认／候选／陆续），不残留旧星图话术（星图／光晕／竖虚线／滚轮缩放）
+  it('知识探索册按课程图谱口径，正文不出现后台话术与旧星图读法', () => {
     const blocks = HELP_PAGES.knowledge.blocks;
     const text = JSON.stringify(blocks);
-    for (const token of ['已确认', '候选', '待选', '复习', '解析', '同步', '入库', '陆续']) {
-      expect(text, `知识探索册出现不实或后台口径「${token}」`).not.toContain(token);
+    for (const token of ['已确认', '候选', '待选', '复习', '解析', '同步', '入库', '陆续',
+                         '星图', '光晕', '星空', '竖虚线', '光点', '滚轮缩放']) {
+      expect(text, `知识探索册出现不实或旧版式话术「${token}」`).not.toContain(token);
     }
     const overview = blocks[0].paragraphs ?? [];
-    expect(overview.some((p) => p.includes('暗'))).toBe(true);
+    expect(overview.some((p) => p.includes('从左到右'))).toBe(true);
+    expect(overview.some((p) => p.includes('学习方向'))).toBe(true);
     const steps = blocks[1].steps ?? [];
-    expect(steps.some((s) => s.includes('已整理知识点'))).toBe(true);
-    expect(steps.some((s) => s.includes('暗'))).toBe(true);
+    expect(steps.some((s) => s.includes('实线'))).toBe(true);
+    expect(steps.some((s) => s.includes('虚线'))).toBe(true);
+    expect(steps.some((s) => s.includes('章名'))).toBe(true);
   });
 
   // REQ-130 §A／R8：核心屏改单题流，旧四区（今日面板／题源工作区／已梳习题／错题本）的话术不许留在册上
@@ -131,8 +135,8 @@ describe('使用手册四册形态守护', () => {
     const entries = HELP_PAGES.center.entries ?? [];
     expect(entries.map((entry) => entry.name)).toEqual(['知识探索', '课程学习', '课后练习']);
     expect(entries.map((entry) => entry.page)).toEqual(['knowledge', 'course', 'practice']);
-    expect(entries[0].desc).toContain('知识星图');
-    expect(entries[1].desc).toContain('对比多种教材');
-    expect(entries[2].desc).toContain('检验您的学习进度');
+    expect(entries[0].desc).toContain('课程图谱');
+    expect(entries[1].desc).toContain('章节与知识点');
+    expect(entries[2].desc).toContain('研读进度');
   });
 });

@@ -146,14 +146,16 @@ describe('学习中心·课后练习 核心屏（一屏一题）', { timeout: 20
     route({ plan: TWO_ITEMS });
   });
 
-  it('页头三枚＝使用手册／刷新／返回（蓝底白字），大标题无图标', async () => {
+  it('页头三枚＝使用手册／刷新／返回（统一暖白页头），大标题无图标', async () => {
     renderPage();
     const manual = await screen.findByRole('button', { name: /使用手册/ });
     expect(screen.getByRole('button', { name: /刷\s*新/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /返\s*回/ })).toBeInTheDocument();
-    expect(manual.getAttribute('style')).toContain('rgb(255, 255, 255)');
+    // 统一暖白页头：按钮不再写死白字（白字配暖白底会看不见）
+    expect(manual.getAttribute('style') ?? '').not.toContain('rgb(255, 255, 255)');
+    expect(document.querySelector('.qed-header')).not.toBeNull();
     const title = await screen.findByRole('heading', { name: /学习中心·课后练习/ });
-    expect(title.tagName).toBe('H4');
+    expect(title.tagName).toBe('H1');
     expect(title.querySelector('span.anticon')).toBeNull();
   });
 
