@@ -12,6 +12,7 @@ database 端点只读启动快照）。
 
 import logging
 import sys
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +28,7 @@ from qed_engine.config import Settings
 from qed_engine.services.llm import call_log as llm_call_log
 from qed_engine.services.retrieval import RetrievalService, SecureHttpsFetcher
 from qed_engine.services.service_manager import configure as configure_services
+from qed_engine.services.taxonomy import TaxonomyIndex
 
 logger = logging.getLogger("qed_engine")
 
@@ -152,7 +154,14 @@ def create_app(
         allow_headers=["*"],
     )
 
-    app.state.retrieval_service = RetrievalService(SecureHttpsFetcher())
+    # 共享检索：代理由配置中心 QED_HTTP_PROXY 决定（空=直连并保留公网 IP 校验；
+    # 非空=经代理出网，由代理解析目标）。2026-12-02 REQ-175 第一步。
+    # 本地分类表索引（D4，2026-12-12 用户授权进生产）：只读 dataset/raw/reference-taxonomies/，
+    # 目录缺失时索引为空，检索照常走网络腿（不因数据根未就位而启动失败）。
+    taxonomy_index = TaxonomyIndex.load(Path(resolved.data_root_path) / "raw" / "reference-taxonomies")
+    app.state.retrieval_service = RetrievalService(
+        SecureHttpsFetcher(proxy=resolved.qed_http_proxy), taxonomy=taxonomy_index
+    )
     app.include_router(create_retrieval_router(app.state.retrieval_service))
     app.include_router(control_router)
     app.include_router(tracker_router)

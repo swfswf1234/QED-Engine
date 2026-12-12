@@ -12,6 +12,7 @@
 """
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -73,6 +74,10 @@ class Settings(BaseSettings):
     # 统一数据根（ARCH-019：与 QED-Tracker 共用 QED_DATA_ROOT；raw/{domain_id}/ 下
     # domains.json / courses.json 为共享布局。相对路径锚定仓库根，避免 CWD 漂移）
     qed_data_root: str = "dataset"
+    # 共享检索出网代理（2026-12-02 REQ-175 第一步）：空=直连（保持既有公网校验行为不变）；
+    # 非空=经该 HTTP 代理出网（如 http://127.0.0.1:7897）。仅作用于检索服务的固定来源白名单，
+    # 不接受请求侧传入代理；TLS 校验在两种模式下均不关闭。
+    qed_http_proxy: str = ""
     # 统一数据库（MySQL 8 qed 库，ADR 0003；QED_DB_* 为三项目唯一事实源）
     qed_db_host: str = "127.0.0.1"
     qed_db_port: int = 3306
@@ -118,4 +123,26 @@ class Settings(BaseSettings):
                 f"QED_LOCAL_RUNTIME 非法取值：{self.qed_local_runtime!r}"
                 "（仅支持 lmstudio / llamacpp / docker）"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_http_proxy(self) -> "Settings":
+        """QED_HTTP_PROXY 只接受 http/https 代理地址；空值=直连。
+
+        2026-12-02（REQ-175 第一步）：代理是「经代理出网」的显式开关，不做自动探测。
+        拒绝带用户信息的地址（凭据只走代理自身配置，不进配置中心明文），
+        拒绝非 http(s) 方案，避免把配置错误读成「网络故障」。
+        """
+        value = self.qed_http_proxy.strip()
+        if not value:
+            return self
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"}:
+            raise ValueError(f"QED_HTTP_PROXY 仅支持 http/https 代理：{value!r}")
+        if not parsed.hostname:
+            raise ValueError(f"QED_HTTP_PROXY 缺少主机名：{value!r}")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("QED_HTTP_PROXY 不接受用户信息（凭据请配置在代理自身）")
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+            raise ValueError(f"QED_HTTP_PROXY 只接受 scheme://host:port：{value!r}")
         return self

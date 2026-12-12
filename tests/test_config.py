@@ -233,3 +233,40 @@ def test_ocr_model_url_default_and_override(monkeypatch):
     monkeypatch.setenv("QED_OCR_MODEL_URL", "http://127.0.0.1:9999")
     settings = Settings(_env_file=None)
     assert settings.qed_ocr_model_url == "http://127.0.0.1:9999"
+
+
+def test_http_proxy_default_empty_and_override(monkeypatch):
+    """QED_HTTP_PROXY（2026-12-02 REQ-175）：默认空=直连，可覆盖为代理地址。"""
+    monkeypatch.delenv("QED_HTTP_PROXY", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.qed_http_proxy == ""
+    monkeypatch.setenv("QED_HTTP_PROXY", "http://127.0.0.1:7897")
+    settings = Settings(_env_file=None)
+    assert settings.qed_http_proxy == "http://127.0.0.1:7897"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "socks5://127.0.0.1:7897",
+        "127.0.0.1:7897",
+        "http://",
+        "http://user:pass@127.0.0.1:7897",
+        "http://127.0.0.1:7897/some/path",
+        "http://127.0.0.1:7897?x=1",
+    ],
+)
+def test_http_proxy_rejects_unsupported_forms(value: str) -> None:
+    """QED_HTTP_PROXY 只接受 scheme://host:port；拒绝用户信息、路径、查询与非 http(s) 方案。"""
+    with pytest.raises(ValidationError, match="QED_HTTP_PROXY"):
+        Settings(_env_file=None, qed_http_proxy=value)
+
+
+def test_http_proxy_accepts_https_and_trailing_slash() -> None:
+    """https 代理与结尾斜杠是合法写法。"""
+    assert Settings(_env_file=None, qed_http_proxy="https://proxy.local:8443").qed_http_proxy == (
+        "https://proxy.local:8443"
+    )
+    assert Settings(_env_file=None, qed_http_proxy="http://127.0.0.1:7897/").qed_http_proxy == (
+        "http://127.0.0.1:7897/"
+    )

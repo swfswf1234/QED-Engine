@@ -7,7 +7,9 @@
 
 import asyncio
 import hashlib
+import importlib
 import json
+from pathlib import Path
 from time import monotonic
 
 import httpcore
@@ -23,7 +25,9 @@ from qed_engine.services.retrieval import (
     SecureHttpsFetcher,
     SourceJob,
     _PinnedNetworkBackend,
+    parse_composite_term,
 )
+from qed_engine.services.taxonomy import TaxonomyIndex
 
 
 def _wiki_body(
@@ -102,20 +106,19 @@ def test_wikipedia_missing_or_unusable_pages_return_explicit_status(body: bytes,
     assert reason in result.results[0].reasons[0]
 
 
-def test_stanford_alias_is_used_only_for_matching_domain() -> None:
-    html = b"""<html><head><title>Turing Machine (Stanford Encyclopedia of Philosophy)</title>
-    <meta name="citation_revision" content="2022-09-05"></head><body><nav><p>Navigation</p></nav>
-    <div id="article"><h1>Turing Machine</h1><p>A Turing machine is an abstract machine.</p>
-    <p>Later paragraph.</p></div></body></html>"""
+def test_disabled_sources_are_never_dispatched() -> None:
+    """2026-12-10 用户拍板停用四源（mathworld/planetmath/nlab/stanford-turing-machine）：
+    即使术语命中 STANFORD_ALIASES 且领域匹配，也不得派发；解析器保留（见下一用例）。"""
+    disabled = {"mathworld", "planetmath", "nlab", "stanford-turing-machine"}
 
     def respond(job: SourceJob) -> FetchResult:
         if job.source_id == "wikipedia-zh":
             return FetchResult(200, json.dumps({"query": {"pages": [{"title": "图灵机", "missing": True}]}}).encode())
-        return FetchResult(200, html)
+        return FetchResult(404, b"")
 
-    service = RetrievalService(_FakeFetcher(respond))
-    matched = _run(
-        service.retrieve(
+    fetcher = _FakeFetcher(respond)
+    result = _run(
+        RetrievalService(fetcher).retrieve(
             DefinitionRequest(
                 terms=["图灵机"],
                 domain="计算机科学",
@@ -123,8 +126,28 @@ def test_stanford_alias_is_used_only_for_matching_domain() -> None:
             )
         )
     )
-    evidence = matched.results[0].evidence[0]
-    assert evidence.source_id == "stanford-turing-machine"
+    assert all(job.source_id not in disabled for job, _ in fetcher.calls)
+    assert all(e.source_id not in disabled for e in result.results[0].evidence)
+    # 只允许维基腿出现（missing_page 会沿中文候选重试，故只断言集合）。
+    assert {job.source_id for job, _ in fetcher.calls} == {"wikipedia-zh"}
+
+
+def test_stanford_parser_remains_usable_after_dispatch_disabled() -> None:
+    """停用只关派发入口：_parse_stanford 解析能力保留，直接调用仍产出完整证据字段。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    html = b"""<html><head><title>Turing Machine (Stanford Encyclopedia of Philosophy)</title>
+    <meta name="citation_revision" content="2022-09-05"></head><body><nav><p>Navigation</p></nav>
+    <div id="article"><h1>Turing Machine</h1><p>A Turing machine is an abstract machine.</p>
+    <p>Later paragraph.</p></div></body></html>"""
+    job = SourceJob(
+        source_id="stanford-turing-machine",
+        term="图灵机",
+        language="en",
+        url=mod.STANFORD_URL,
+        parser="stanford",
+        authority_code="A2",
+    )
+    evidence = mod._parse_stanford(job, html, "2026-12-10T00:00:00Z")
     assert evidence.institution == "Stanford University"
     assert evidence.excerpt == "A Turing machine is an abstract machine."
     assert evidence.language == "en"
@@ -132,32 +155,20 @@ def test_stanford_alias_is_used_only_for_matching_domain() -> None:
     assert evidence.revision == "2022-09-05"
     assert evidence.license == "unknown"
 
-    other_fetcher = _FakeFetcher(respond)
-    other = _run(
-        RetrievalService(other_fetcher).retrieve(
-            DefinitionRequest(
-                terms=["图灵机"],
-                domain="历史学",
-                language="zh",
-            )
-        )
-    )
-    assert all(job.source_id != "stanford-turing-machine" for job, _ in other_fetcher.calls)
-    assert all(e.source_id != "stanford-turing-machine" for e in other.results[0].evidence)
-
 
 def test_partial_and_unavailable_distinguish_evidence_from_source_failure() -> None:
+    # 四源停用后唯一可制造 partial 的路径是跨语交叉腿：中文腿出证 + 英文腿失败。
     def partial(job: SourceJob) -> FetchResult:
-        if job.source_id.startswith("wikipedia"):
-            return FetchResult(200, _wiki_body())
+        if job.source_id == "wikipedia-zh":
+            return FetchResult(200, _wiki_body(title="数学", extract="数学是研究数量、结构、变化与空间等概念的一门学科。", lang="zh"))
         return FetchResult(503, b"unavailable")
 
     result = _run(
         RetrievalService(_FakeFetcher(partial)).retrieve(
             DefinitionRequest(
-                terms=["Turing machine"],
-                domain="computer science",
-                language="en",
+                terms=["数学"],
+                domain="数学",
+                language="zh",
             )
         )
     )
@@ -177,8 +188,10 @@ def test_partial_and_unavailable_distinguish_evidence_from_source_failure() -> N
 def test_batch_keeps_missing_terms_and_aggregates_status() -> None:
     def respond(job: SourceJob) -> FetchResult:
         if job.term == "Known":
-            return FetchResult(200, _wiki_body(title="Known", extract="Known definition."))
-        return FetchResult(200, json.dumps({"query": {"pages": [{"title": job.term, "missing": True}]}}).encode())
+            return FetchResult(200, _wiki_body(title="Known", extract="Known is a term with a definition sentence."))
+        if job.parser == "wikipedia":
+            return FetchResult(200, json.dumps({"query": {"pages": [{"title": job.term, "missing": True}]}}).encode())
+        return FetchResult(404, b"")
 
     result = _run(
         RetrievalService(_FakeFetcher(respond)).retrieve(
@@ -198,34 +211,48 @@ def test_positive_and_negative_cache_use_separate_keys_and_ttl(monkeypatch) -> N
     fetcher = _FakeFetcher(lambda job: FetchResult(200, _wiki_body()))
     service = RetrievalService(fetcher, positive_ttl=10, negative_ttl=5)
 
-    first = _run(service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en")))
-    second = _run(service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en")))
+    # 固定 limit=1 让本用例只验证缓存语义；并行腿下首查调用数不再恒为 1，
+    # 改为捕获首查后的调用数，只断言缓存命中不新增调用
+    first = _run(
+        service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en", limit=1))
+    )
+    calls_after_first = len(fetcher.calls)
+    second = _run(
+        service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en", limit=1))
+    )
     assert first.cache_hit is False
     assert second.cache_hit is True
-    assert len(fetcher.calls) == 1
+    assert len(fetcher.calls) == calls_after_first
 
     _run(service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en", limit=2)))
-    assert len(fetcher.calls) == 2
+    assert len(fetcher.calls) > calls_after_first
 
     now[0] += 11
-    expired = _run(service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en")))
+    expired = _run(
+        service.retrieve(DefinitionRequest(terms=["Turing machine"], domain="history", language="en", limit=1))
+    )
     assert expired.cache_hit is False
-    assert len(fetcher.calls) == 3
 
     missing = _FakeFetcher(
-        lambda job: FetchResult(
-            200,
-            json.dumps({"query": {"pages": [{"title": job.term, "missing": True}]}}).encode(),
+        lambda job: (
+            FetchResult(
+                200,
+                json.dumps({"query": {"pages": [{"title": job.term, "missing": True}]}}).encode(),
+            )
+            if job.parser == "wikipedia"
+            else FetchResult(404, b"")
         )
     )
     negative = RetrievalService(missing, negative_ttl=5)
     _run(negative.retrieve(DefinitionRequest(terms=["Unknown"])))
+    calls_after_first = len(missing.calls)
+    assert calls_after_first > 0
     cached_negative = _run(negative.retrieve(DefinitionRequest(terms=["Unknown"])))
     assert cached_negative.cache_hit is True
-    assert len(missing.calls) == 1
+    assert len(missing.calls) == calls_after_first
     now[0] += 6
     assert _run(negative.retrieve(DefinitionRequest(terms=["Unknown"]))).cache_hit is False
-    assert len(missing.calls) == 2
+    assert len(missing.calls) > calls_after_first
 
 
 def test_attempt_budget_and_concurrency_are_enforced() -> None:
@@ -257,8 +284,10 @@ def test_attempt_budget_and_concurrency_are_enforced() -> None:
             )
         )
     )
-    assert fetcher.calls == 8
-    assert peak <= 2
+    # 每词至多 max_attempts 次（4 源），8 词不超过 8×4
+    assert fetcher.calls <= 8 * service._max_attempts
+    assert fetcher.calls >= 8
+    assert peak <= service._max_concurrency
     assert len(result.results) == 8
 
 
@@ -282,15 +311,19 @@ def test_global_deadline_marks_unfinished_sources() -> None:
 
 
 def test_excerpt_budget_recomputes_hash_after_trimming() -> None:
+    """整批 token 预算耗尽时：先到的证据保留并重算 hash，后到的被标记丢弃。"""
     fetcher = _FakeFetcher(lambda job: FetchResult(200, _wiki_body(title=job.term, extract="x" * 1000)))
-    service = RetrievalService(fetcher, max_excerpt_chars=100, max_batch_chars=150)
+    service = RetrievalService(fetcher, max_excerpt_chars=100, max_batch_tokens=1)
     result = _run(service.retrieve(DefinitionRequest(terms=["One", "Two"])))
 
-    excerpts = [item.evidence[0].excerpt for item in result.results]
-    assert [len(value) for value in excerpts] == [100, 50]
-    for item in result.results:
-        evidence = item.evidence[0]
-        assert evidence.content_sha256 == hashlib.sha256(evidence.excerpt.encode()).hexdigest()
+    first, second = result.results
+    assert first.evidence, "预算内的首条证据应保留"
+    evidence = first.evidence[0]
+    assert len(evidence.excerpt) <= 100
+    assert evidence.content_sha256 == hashlib.sha256(evidence.excerpt.encode()).hexdigest()
+    assert second.evidence == []
+    assert "batch_excerpt_budget_exhausted" in second.reasons
+    assert second.status == "unavailable"
 
 
 def test_route_validates_request_and_returns_contract_without_production_app() -> None:
@@ -309,7 +342,9 @@ def test_route_validates_request_and_returns_contract_without_production_app() -
             == 422
         )
         assert client.post("/api/v1/retrieval/definitions", json={"terms": ["x"], "language": "fr"}).status_code == 422
-        assert client.post("/api/v1/retrieval/definitions", json={"terms": ["x"], "limit": 4}).status_code == 422
+        # 2026-12-12 用户定案：组合词「领域（范围）」放宽到 4 条（领域 2 + 范围 2）
+        assert client.post("/api/v1/retrieval/definitions", json={"terms": ["x"], "limit": 4}).status_code == 200
+        assert client.post("/api/v1/retrieval/definitions", json={"terms": ["x"], "limit": 5}).status_code == 422
         assert client.post("/api/v1/retrieval/definitions", json={"terms": ["x" * 121]}).status_code == 422
         assert (
             client.post("/api/v1/retrieval/definitions", json={"terms": [str(i) for i in range(9)]}).status_code == 422
@@ -530,3 +565,489 @@ def test_secure_fetcher_does_not_follow_redirect_and_rejects_oversized_body() ->
                 )
             )
         assert response.closed is True
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-02 渠道定稿 v3：多源、腿序、代理与新证据字段
+# ---------------------------------------------------------------------------
+
+
+def test_new_evidence_fields_are_present_with_defaults() -> None:
+    """证据新增 granularity/via_proxy/evidence_role/term_normalized/authority_code。"""
+    fetcher = _FakeFetcher(lambda job: FetchResult(200, _wiki_body()))
+    result = _run(RetrievalService(fetcher).retrieve(DefinitionRequest(terms=["Turing machine"], language="en")))
+
+    evidence = result.results[0].evidence[0]
+    assert evidence.granularity == "self"
+    assert evidence.via_proxy is False
+    assert evidence.evidence_role == "external"
+    assert evidence.term_normalized == "Turing machine"
+    assert evidence.authority_code == "A4"
+
+
+def test_default_limit_is_three_and_ordering_prefers_chinese_authority() -> None:
+    """默认 limit=3；中文请求时中文维基排在英文源之前（中文权威优先）。"""
+    wiki_zh = _wiki_body(title="极限", extract="极限是数学分析中的基本概念，指变量无限趋近的某个确定值。", lang="zh")
+
+    def respond(job: SourceJob) -> FetchResult:
+        if job.parser == "wikipedia":
+            return FetchResult(200, wiki_zh)
+        return FetchResult(404, b"")
+
+    result = _run(RetrievalService(_FakeFetcher(respond)).retrieve(DefinitionRequest(terms=["极限"])))
+    assert result.results[0].evidence[0].source_id == "wikipedia-zh"
+    assert result.results[0].evidence[0].language == "zh"
+
+
+def test_planetmath_homepage_fallback_is_rejected_by_title_match() -> None:
+    """PlanetMath 不存在的条目返回 200 + 首页（title=PlanetMath.org），解析器必须判 title_mismatch。
+    2026-12-10 起派发已停用，解析器保留，故改为直调解析器验证。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    homepage = b"""<html><head><title>PlanetMath.org</title></head><body>
+    <p>PlanetMath is a virtual community which aims to help make mathematical knowledge more accessible.</p>
+    </body></html>"""
+    job = SourceJob(
+        source_id="planetmath",
+        term="convergence",
+        language="en",
+        url="https://planetmath.org/convergence",
+        parser="planetmath",
+        authority_code="A3",
+    )
+    with pytest.raises(mod.SourceParseError) as excinfo:
+        mod._parse_planetmath(job, homepage, "2026-12-10T00:00:00Z")
+    assert excinfo.value.reason == "title_mismatch"
+
+
+def test_nlab_uses_heading_anchor_not_first_paragraph() -> None:
+    """nLab 正文不在首个 <p>（侧栏导航），解析器必须锚定 Idea/Definition 标题。
+    2026-12-10 起派发已停用，解析器保留，故改为直调解析器验证。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    html = b"""<html><head><title>matrix in nLab</title></head><body>
+    <div id="Content">
+      <p>nLab matrix Skip the Navigation Links | Home Page | All Pages | Latest Revisions</p>
+      <p>algebra , higher algebra , homological algebra</p>
+      <h2>Idea</h2>
+      <p>For natural numbers n and m and a set X , an n by m matrix of elements of X is a function from the Cartesian product to X .</p>
+    </div></body></html>"""
+    job = SourceJob(
+        source_id="nlab",
+        term="matrix",
+        language="en",
+        url="https://ncatlab.org/nlab/show/matrix",
+        parser="nlab",
+        authority_code="A2",
+    )
+    evidence = mod._parse_nlab(job, html, "2026-12-10T00:00:00Z", "matrix")
+    assert evidence.locator == "#Idea"
+    assert "nLab matrix Skip the Navigation" not in evidence.excerpt
+
+
+def test_mathworld_empty_shell_follows_see_link() -> None:
+    """MathWorld 空壳条目（200 但正文空）解析器必须沿 See 段报出兜底 slug（服务层据此换候选重试）。
+    2026-12-10 起派发已停用，解析器保留，故改为直调解析器验证。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    shell = b"""<html><head><title>Mean Value Theorem -- from Wolfram MathWorld</title></head><body>
+    <!-- Begin Content --><!-- End Content -->
+    <h2>See</h2><p><a href="/Mean-ValueTheorem.html">Mean-Value Theorem</a></p>
+    </body></html>"""
+    real = b"""<html><head><title>Mean-Value Theorem -- from Wolfram MathWorld</title></head><body>
+    <!-- Begin Content -->
+    <p>The mean value theorem states that if f is continuous on the closed interval and differentiable on the open interval, then there exists a point where the derivative equals the average rate of change.</p>
+    <!-- End Content --></body></html>"""
+    job = SourceJob(
+        source_id="mathworld",
+        term="mean value theorem",
+        language="en",
+        url="https://mathworld.wolfram.com/MeanValueTheorem.html",
+        parser="mathworld",
+        authority_code="A3",
+    )
+    with pytest.raises(mod.SourceParseError) as excinfo:
+        mod._parse_mathworld(job, shell, "2026-12-10T00:00:00Z", "Mean Value Theorem")
+    assert "see=" in excinfo.value.reason
+    evidence = mod._parse_mathworld(job, real, "2026-12-10T00:00:00Z", "Mean-ValueTheorem")
+    assert "Mean-ValueTheorem" in evidence.url
+
+
+def test_proxy_mode_bypasses_public_dns_pinning_and_marks_via_proxy() -> None:
+    """代理模式：不建公网 IP 校验连接池，证据 via_proxy=True。"""
+
+    async def scenario() -> None:
+        fetcher = SecureHttpsFetcher(proxy="http://127.0.0.1:7897")
+        assert fetcher.via_proxy is True
+        await fetcher.aclose()
+
+    _run(scenario())
+
+    async def direct() -> None:
+        fetcher = SecureHttpsFetcher()
+        assert fetcher.via_proxy is False
+        await fetcher.aclose()
+
+    _run(direct())
+
+
+def test_not_found_is_no_evidence_not_unavailable() -> None:
+    """404 是「源没有这个条目」的正常结果，应归为 no_evidence 而非 unavailable。"""
+    result = _run(
+        RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b""))).retrieve(
+            DefinitionRequest(terms=["nonexistent term"])
+        )
+    )
+    assert result.results[0].status == "no_evidence"
+    assert result.status == "no_evidence"
+
+
+def test_source_failure_still_marks_unavailable() -> None:
+    """连接失败才是 unavailable。"""
+    result = _run(
+        RetrievalService(_FakeFetcher(lambda job: FetchError("transport_failed"))).retrieve(
+            DefinitionRequest(terms=["anything"])
+        )
+    )
+    assert result.results[0].status == "unavailable"
+
+
+def test_fetcher_rejects_hosts_outside_whitelist() -> None:
+    """新增来源仍在精确主机白名单内；任意主机一律 invalid_url。"""
+    fetcher, _, calls = _secure_fetcher(_FakeResponse(200, b"{}"))
+    for url in (
+        "https://evil.example.org/x",
+        "https://mathworld.wolfram.com.evil.org/Foo.html",
+        "https://planetmath.org.evil.org/foo",
+    ):
+        with pytest.raises(FetchError, match="invalid_url"):
+            _run(fetcher.fetch(SourceJob("mathworld", "X", "en", url, "mathworld"), timeout=1.0))
+    assert calls == []
+
+
+def test_fetcher_accepts_new_source_hosts() -> None:
+    """三个新来源主机与其路径前缀均被接受。"""
+    for parser, url in (
+        ("mathworld", "https://mathworld.wolfram.com/Limit.html"),
+        ("planetmath", "https://planetmath.org/limit"),
+        ("nlab", "https://ncatlab.org/nlab/show/limit"),
+    ):
+        fetcher, _, calls = _secure_fetcher(_FakeResponse(200, b"{}"))
+        result = _run(fetcher.fetch(SourceJob(parser, "limit", "en", url, parser), timeout=1.0))
+        assert result.status_code == 200
+        assert len(calls) == 1
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-10 REQ-211：Round 2 跨语交叉、预算分层与并行取证
+# 评估文档建议落地（用户裁决 2026-12-10）：
+#   - 跨语 wiki 取证仅对 5 个登记术语启用（高等数学明确不登记：enwiki 无对应主条目，
+#     enwiki-intro.json 实测 missing=True、extract 0 字符），未登记中文词保持单源；
+#   - 每源超时分层：wiki 单腿 8s、mathworld 14s（Round-1 实测 en-wiki 5.4–6.3s、
+#     zh-wiki 5–12s、mathworld 10.7–12.4s，旧 4.0s 英文权威腿预算必然超时）；
+#   - 腿预算与整批 deadline 分离，多腿并行、共享同一尝试预算；
+#   - 置信度只经证据排序（LEG_ORDER 合并）与 reasons 标记表达（W4，不改评分）：
+#     单源 → single_source_evidence；摘录过薄 → <source>:weak_body_evidence。
+# ---------------------------------------------------------------------------
+
+# 弱正文阈值校准（2026-12-10，tmp/calibrate_stub_threshold.py 实测）：
+# zhwiki intro 马哲 55 / 高数 74 字符，真 zh 正文 258–567 字符，en intro 824–2945 字符；
+# 150 字符落在两组之间且两侧约 2 倍余量。
+_WEAK_BODY_THRESHOLD = 150
+_ZH_HEALTHY_EXTRACT = "数学是研究数量、结构、变化以及空间等概念的基础学科。" * 6  # 156 字符
+_EN_HEALTHY_EXTRACT = (
+    "Mathematics is the abstract science of number, quantity and space, "
+    "developing the systematic use of symbols and deductive reasoning "
+    "to model patterns and structures."
+)  # 约 165 字符
+
+
+def test_zh_to_en_wiki_terms_registration() -> None:
+    """跨语 wiki 登记表：用户确认的 5 个术语；高等数学明确不登记。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    table = getattr(mod, "ZH_TO_EN_WIKI_TERMS", None)
+    assert table is not None, "缺少 ZH_TO_EN_WIKI_TERMS 跨语 wiki 登记表"
+    assert table == {
+        "数学": "Mathematics",
+        "物理学": "Physics",
+        "天文学": "Astronomy",
+        "哲学": "Philosophy",
+        "马克思主义哲学": "Marxist philosophy",
+    }
+    # enwiki "Advanced mathematics" 实测 missing=True、extract 0 字符 → 高等数学保持单源
+    assert "高等数学" not in table
+
+
+def test_registered_zh_term_dispatches_en_wiki_cross_leg() -> None:
+    """登记术语（数学）：zh-wiki 主证 + en-wiki 跨腿取证；不派发数学站点。"""
+    assert len(_ZH_HEALTHY_EXTRACT) >= _WEAK_BODY_THRESHOLD
+    assert len(_EN_HEALTHY_EXTRACT) >= _WEAK_BODY_THRESHOLD
+
+    def respond(job: SourceJob) -> FetchResult:
+        if job.source_id == "wikipedia-zh":
+            return FetchResult(200, _wiki_body(title="数学", extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+        if job.source_id == "wikipedia-en":
+            return FetchResult(200, _wiki_body(title="Mathematics", extract=_EN_HEALTHY_EXTRACT, lang="en"))
+        return FetchResult(404, b"")
+
+    fetcher = _FakeFetcher(respond)
+    result = _run(
+        RetrievalService(fetcher).retrieve(
+            DefinitionRequest(terms=["数学"], language="zh", limit=3)
+        )
+    )
+    item = result.results[0]
+    # 两条 wiki 腿各贡献一条证据；LEG_ORDER 合并保证 zh-authority 在前
+    assert [e.source_id for e in item.evidence] == ["wikipedia-zh", "wikipedia-en"]
+    # en 腿 job 的 candidates 指向登记标题 Mathematics，URL 落在 en.wikipedia.org
+    en_jobs = [job for job, _ in fetcher.calls if job.language == "en"]
+    assert en_jobs, "登记术语应派发 en-wiki 跨腿 job"
+    assert all(job.candidates == ("Mathematics",) for job in en_jobs)
+    assert any("en.wikipedia.org" in job.url and "Mathematics" in job.url for job, _ in fetcher.calls)
+    # 数学未登记 ZH_TO_EN_TERMS → 不得派发 mathworld/planetmath/nlab
+    assert not any(job.source_id in ("mathworld", "planetmath", "nlab") for job, _ in fetcher.calls)
+    # 双源证据 → 无 single_source 标记；两条摘录均 ≥ 阈值 → 无 weak_body 标记
+    assert not any("single_source" in reason for reason in item.reasons)
+    assert not any("weak_body" in reason for reason in item.reasons)
+    assert item.status == "ok"
+
+
+def test_unregistered_zh_term_stays_single_source_and_marked() -> None:
+    """未登记术语（高等数学）：仅取 zh-wiki；reasons 追加 single_source_evidence。"""
+    fetcher = _FakeFetcher(
+        lambda job: (
+            FetchResult(200, _wiki_body(title="高等数学", extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+            if job.source_id == "wikipedia-zh"
+            else FetchResult(404, b"")
+        )
+    )
+    result = _run(
+        RetrievalService(fetcher).retrieve(
+            DefinitionRequest(terms=["高等数学"], language="zh", limit=3)
+        )
+    )
+    item = result.results[0]
+    assert [e.source_id for e in item.evidence] == ["wikipedia-zh"]
+    assert all(job.source_id == "wikipedia-zh" for job, _ in fetcher.calls)
+    # 单源证据 → 显式标记（W4：置信度只经排序与 reasons 表达，不改评分）
+    assert any("single_source_evidence" in reason for reason in item.reasons)
+    # 健康摘录（≥150 字符）→ 不得有 weak_body 标记
+    assert not any("weak_body" in reason for reason in item.reasons)
+
+
+def test_budget_tiers_cover_measured_latencies() -> None:
+    """每源超时分层覆盖实测延迟；腿预算 ≥ 其 job 层级和；整批预算独立。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    tiers = getattr(mod, "SOURCE_TIMEOUT_TIERS", None)
+    assert tiers is not None, "缺少 SOURCE_TIMEOUT_TIERS 每源超时分层"
+    # 用户定案：wiki 单腿 8s；mathworld 14s（实测 10.7–12.4s）
+    assert tiers["wikipedia"] == 8.0
+    assert tiers["mathworld"] == 14.0
+    budgets = mod.LEG_BUDGETS
+    assert budgets[mod.LEG_ZH_AUTHORITY] >= 8.0
+    assert budgets[mod.LEG_EN_AUTHORITY] >= 8.0 + 14.0 + 14.0  # wiki-en + mathworld + planetmath 串行和
+    assert budgets[mod.LEG_ZH_SUPPLEMENT] >= 8.0
+    assert budgets[mod.LEG_EN_SUPPLEMENT] >= 14.0 + 14.0  # nlab + stanford 串行和
+    # 整批 deadline 与单腿预算分离（S2 冻结验收：整批不再因预算不足整体不可用）
+    service = RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b"")), cache_size=0)
+    assert service._deadline_seconds >= 48.0
+
+
+def test_legs_run_in_parallel() -> None:
+    """多腿并行取证：互等门控——串行执行下 zh 腿等 en 腿启动必然超时。"""
+    zh_started = asyncio.Event()
+    en_started = asyncio.Event()
+    called: list[str] = []
+
+    class GateFetcher:
+        async def fetch(self, job: SourceJob, *, timeout: float) -> FetchResult:
+            called.append(job.source_id)
+            if job.language == "zh":
+                zh_started.set()
+                await asyncio.wait_for(en_started.wait(), timeout=3.0)
+            else:
+                en_started.set()
+                await asyncio.wait_for(zh_started.wait(), timeout=3.0)
+            if job.source_id == "wikipedia-zh":
+                return FetchResult(200, _wiki_body(title="极限", extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+            return FetchResult(404, b"")
+
+    service = RetrievalService(GateFetcher(), cache_size=0)
+    try:
+        # 「数学」登记于 ZH_TO_EN_WIKI_TERMS：跨语交叉腿派发 wikipedia-en，
+        # 与 wikipedia-zh 同属两条权威腿，互等门控可证并行。
+        result = _run(
+            service.retrieve(
+                DefinitionRequest(terms=["数学"], domain="数学", language="zh", limit=3)
+            )
+        )
+    except TimeoutError:
+        pytest.fail("腿未并行：串行执行下互等门控超时（zh 腿等待 en 腿启动）")
+    # 两条腿都实际启动：zh-wiki 出证 + en-wiki 交叉腿启动（404 仅证明腿启动）
+    assert "wikipedia-zh" in called
+    assert "wikipedia-en" in called
+    assert result.results[0].evidence
+    assert result.results[0].evidence[0].source_id == "wikipedia-zh"
+
+
+def test_shared_attempt_budget_caps_parallel_legs() -> None:
+    """共享尝试预算：并行腿共用同一预算，总请求 ≤ max_attempts（防每腿快照回退）。"""
+    fetcher = _FakeFetcher(lambda job: FetchResult(404, b""))
+    service = RetrievalService(fetcher, max_attempts=4, cache_size=0)
+    result = _run(
+        service.retrieve(
+            DefinitionRequest(terms=["极限"], domain="数学", language="zh", limit=3)
+        )
+    )
+    assert 1 <= len(fetcher.calls) <= 4
+    assert result.results[0].status == "no_evidence"
+
+
+def test_weak_body_marker_flags_thin_extracts_only() -> None:
+    """弱正文标记：摘录低于弱正文阈值得标记；健康正文不得；单源标记恒在。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    threshold = getattr(mod, "WEAK_BODY_EXTRACT_CHARS", None)
+    assert threshold is not None, "缺少 WEAK_BODY_EXTRACT_CHARS 弱正文阈值"
+    assert threshold == _WEAK_BODY_THRESHOLD  # 校准值 150（见节首注释）
+
+    stub = "马克思主义哲学是指马克思主义体系中关于世界观和方法学的重要组成部分。"  # 34 字符 < 150
+    healthy = "高等数学是数学分析的入门基础。" * 15  # 225 字符 ≥ 150
+    assert len(stub) < threshold <= len(healthy)
+
+    def service_for(extract: str) -> RetrievalService:
+        return RetrievalService(
+            _FakeFetcher(
+                lambda job: (
+                    FetchResult(200, _wiki_body(title="高等数学", extract=extract, lang="zh"))
+                    if job.source_id == "wikipedia-zh"
+                    else FetchResult(404, b"")
+                )
+            ),
+            cache_size=0,
+        )
+
+    thin = _run(
+        service_for(stub).retrieve(DefinitionRequest(terms=["高等数学"], language="zh", limit=3))
+    )
+    thin_item = thin.results[0]
+    assert [e.source_id for e in thin_item.evidence] == ["wikipedia-zh"]
+    assert any("wikipedia-zh:weak_body_evidence" in reason for reason in thin_item.reasons)
+    assert any("single_source_evidence" in reason for reason in thin_item.reasons)
+
+    full = _run(
+        service_for(healthy).retrieve(DefinitionRequest(terms=["高等数学"], language="zh", limit=3))
+    )
+    full_item = full.results[0]
+    assert [e.source_id for e in full_item.evidence] == ["wikipedia-zh"]
+    assert not any("weak_body" in reason for reason in full_item.reasons)
+    assert any("single_source_evidence" in reason for reason in full_item.reasons)
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-12（REQ-213）：D4 本地分类表证据 + D5 组合词解析
+# ---------------------------------------------------------------------------
+
+_TAXONOMY_ROOT = Path(__file__).resolve().parents[1] / "dataset" / "raw" / "reference-taxonomies"
+
+
+def _taxonomy_index():
+    if not _TAXONOMY_ROOT.is_dir():
+        pytest.skip("本地分类表目录不存在（dataset 数据根未就位）")
+    return TaxonomyIndex.load(_TAXONOMY_ROOT)
+
+
+def test_parse_composite_term_splits_domain_and_scope() -> None:
+    assert parse_composite_term("数学（高等数学）") == ("数学", "高等数学")
+    assert parse_composite_term("数学(高等数学)") == ("数学", "高等数学")
+    assert parse_composite_term("数学") == ("数学", "")
+    assert parse_composite_term("马克思主义哲学") == ("马克思主义哲学", "")
+    # 嵌套括号不当作组合词（不猜）
+    assert parse_composite_term("数学（高等（数学））") == ("数学（高等（数学））", "")
+
+
+def test_limit_ceiling_allows_four_for_composite_terms() -> None:
+    """用户定案：组合词放宽到 4 条（领域 2 + 范围 2），普通词仍默认 3。"""
+    assert DefinitionRequest(terms=["数学（高等数学）"], limit=4).limit == 4
+    assert DefinitionRequest(terms=["数学"]).limit == 3
+    with pytest.raises(ValueError):
+        DefinitionRequest(terms=["数学"], limit=5)
+
+
+def test_local_taxonomy_evidence_is_used_for_domain_queries() -> None:
+    """D4：领域查询追加本地分类表结构证据，来源为 local-<表名>，locator 带 #domain。"""
+    index = _taxonomy_index()
+    fetcher = _FakeFetcher(
+        lambda job: FetchResult(200, _wiki_body(title=job.term, extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+    )
+    service = RetrievalService(fetcher, cache_size=0, taxonomy=index)
+    result = _run(service.retrieve(DefinitionRequest(terms=["数学"], language="zh")))
+
+    item = result.results[0]
+    local = [e for e in item.evidence if e.source_type == "local_taxonomy"]
+    assert local, "领域查询应带本地分类表证据"
+    evidence = local[0]
+    assert evidence.source_id.startswith("local-")
+    assert evidence.url.startswith("local://reference-taxonomies/")
+    assert evidence.locator.endswith("#domain")
+    assert "下级条目：" in evidence.excerpt
+    assert any("local_source:" in reason for reason in item.reasons)
+
+
+def test_local_taxonomy_absent_leaves_retrieval_unchanged() -> None:
+    """未注入索引（如数据根未就位）时行为不变：只出网络证据。"""
+    fetcher = _FakeFetcher(
+        lambda job: FetchResult(200, _wiki_body(title="数学", extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+    )
+    result = _run(RetrievalService(fetcher, cache_size=0).retrieve(DefinitionRequest(terms=["数学"])))
+    assert all(e.source_type != "local_taxonomy" for e in result.results[0].evidence)
+
+
+def test_composite_term_retrieves_both_parts() -> None:
+    """D5：数学（高等数学）两段都查——数学证据 + 高等数学证据。"""
+    index = _taxonomy_index()
+
+    def respond(job: SourceJob) -> FetchResult:
+        if job.source_id != "wikipedia-zh":
+            return FetchResult(404, b"")
+        title = "高等数学" if job.term == "高等数学" else "数学"
+        return FetchResult(200, _wiki_body(title=title, extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+
+    fetcher = _FakeFetcher(respond)
+    service = RetrievalService(fetcher, cache_size=0, taxonomy=index)
+    result = _run(
+        service.retrieve(DefinitionRequest(terms=["数学（高等数学）"], language="zh", limit=4))
+    )
+    item = result.results[0]
+    assert item.term == "数学（高等数学）"
+    assert any("composite_term" in reason for reason in item.reasons)
+    # 两段都实际检索过
+    fetched_terms = {job.term for job, _ in fetcher.calls}
+    assert {"数学", "高等数学"} <= fetched_terms
+    # 数学在本地表中，高等数学不在 → 记录该事实
+    assert any("scope_not_in_local_taxonomy" in reason for reason in item.reasons)
+    assert len(item.evidence) <= 4
+
+
+def test_composite_scope_that_is_a_local_direction_emits_local_evidence() -> None:
+    """D5 前半：范围是本地划分的方向时，给本地证据说明「这是本地的划分」。"""
+    index = _taxonomy_index()
+    fetcher = _FakeFetcher(
+        lambda job: FetchResult(200, _wiki_body(title=job.term, extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+    )
+    service = RetrievalService(fetcher, cache_size=0, taxonomy=index)
+    result = _run(
+        service.retrieve(DefinitionRequest(terms=["数学（代数学）"], language="zh", limit=4))
+    )
+    item = result.results[0]
+    assert any("scope_is_local_direction:代数学" in reason for reason in item.reasons)
+    direction = [e for e in item.evidence if e.locator.endswith("#direction")]
+    assert direction, "本地方向应产出 #direction 证据"
+    assert "本地划分" in direction[0].excerpt
+    assert "11021" in direction[0].excerpt
+
+
+def test_excerpt_caps_follow_language_ratio() -> None:
+    """用户 1:4 口径：中文 1000 字、英文 4000 字；显式传值时统一生效。"""
+    service = RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b"")))
+    assert service._excerpt_cap("zh") == 1000
+    assert service._excerpt_cap("en") == 4000
+    override = RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b"")), max_excerpt_chars=777)
+    assert override._excerpt_cap("zh") == 777
+    assert override._excerpt_cap("en") == 777

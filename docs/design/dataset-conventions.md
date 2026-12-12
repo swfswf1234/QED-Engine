@@ -61,13 +61,16 @@
 ```text
 <QED_DATA_ROOT>/                      # 默认 <workspace>/dataset（git 忽略）
 ├── raw/                              # 原始文件区（写入方 QED-Tracker）
-│   └── <domain_id>/                  # 领域层：math-advanced（随体系扩展）
-│       ├── <course_id>/              # 课程层：math_analysis / linear_algebra …
-│       │   ├── <语义slug>_<sha256前8>.pdf
-│       │   └── tutorials.json        # 课程知识正本（REQ-078 例外）
-│       ├── domains.json              # 领域知识正本（REQ-078 例外）
-│       └── _general/                 # 领域级通用桶：无法归属课程的文件
-│           └── papers/<year>/<arxiv_id>_<sha8>.pdf   # 发现论文物理落位（REQ-101/102）
+│   ├── <domain_id>/                  # 领域层：math-advanced（随体系扩展）
+│   │   ├── <course_id>/              # 课程层：math_analysis / linear_algebra …
+│   │   │   ├── <语义slug>_<sha256前8>.pdf
+│   │   │   └── tutorials.json        # 课程知识正本（REQ-078 例外）
+│   │   ├── domains.json              # 领域知识正本（REQ-078 例外）
+│   │   └── _general/                 # 领域级通用桶：无法归属课程的文件
+│   │       └── papers/<year>/<arxiv_id>_<sha8>.pdf   # 发现论文物理落位（REQ-101/102）
+│   └── reference-taxonomies/         # 参考分类整表区（写入方 根侧 agent；REQ-210 来源裁决线，2026-12-10 拍板）
+│       └── <source>/<语义标识>_<sha256前8>.<ext>   # arxiv / msc-2020 / acm-ccs-2012 / cip …；provenance 在 plans/ 壳，不入 DB
+│           # 同一 source 目录并列两类：原始整表（.html/.ttl/.xml/.xlsx）与派生可检索 MD（.md）
 ├── tmp/                              # 临时区（终态不保留；用户资产仅 exploration 例外）
 │   ├── qed-tracker/downloads/        # 下载暂存（.part/.download），任务结束必须清理
 │   └── exploration/<对象名>探索.txt   # 探索发起文档（用户手写参考，不参与自动清理）
@@ -118,6 +121,7 @@
 | `raw/{domain_id}/domains.json`、`raw/{domain_id}/courses.json`（中间态） | QED-Tracker（探索管线） | QED-Tracker（重导入） | 领域知识正本（REQ-078 例外）；`courses.json` 为中间态（领域完成时反写 domains.json 后删除）；状态事实源在 DB |
 | `raw/<domain>/_general/papers/<year>/` | QED-Tracker（论文 recommend/adopt 书本化链） | Axiom-Flow（解析输入）、根侧书目消费面 | 发现论文 PDF 落位；元数据在 `qt_books` kind=paper（refs=落位 domain/course，逻辑分组见上节） |
 | `raw/{domain_id}/{course_id}/tutorials.json` | QED-Tracker（探索管线） | QED-Tracker（重导入） | 课程知识正本（REQ-078 例外）；状态事实源在 DB |
+| `raw/reference-taxonomies/<source>/` | 根侧 agent（检索参考分类整表下载，REQ-210 来源裁决线；派生 MD 整理同属根侧） | 根侧检索（本地检索，待接入） | 参考分类整表（arXiv / MSC 2020 / ACM CCS / CIP 等），保持来源完整性与校验信息；provenance（URL/许可/下载记录）在 plans/ 壳，不入 DB、不落 dataset JSON 岛。**同一 source 目录并列两类文件**：原始整表（`.html`/`.ttl`/`.xml`/`.xlsx`）与**派生可检索 MD**（`.md`，由原始整表确定性转换而来，标题行 `<code> <name>` 为检索锚点）；两者都按 `<语义标识>_<sha256前8>.<ext>` 命名，不建 `derived/` 子层 |
 | `parsed/<domain>/<course>/<book_id>/` | Axiom-Flow | QED-Engine 前端 | 整理后数据资料（页图、Markdown、blocks.json、manifest）；解析任务与页状态在 `af_*` 四表；产物布局见下表 |
 | `tmp/qed-tracker/downloads/` | QED-Tracker 自用 | — | 下载中间产物，任务结束清理 |
 | `tmp/exploration/` | 用户手工维护 | QED-Tracker（LLM 探索输入，经 ref_doc_path） | 探索发起文档（`<对象名>探索.txt`），用户资产不自动清理 |

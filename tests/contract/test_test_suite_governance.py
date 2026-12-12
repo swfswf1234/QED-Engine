@@ -77,6 +77,8 @@ def test_root_test_files_are_the_config_center_suite():
         "test_qed_web_service.py",
         "test_retrieval.py",
         "test_self_restart.py",
+        "test_taxonomy.py",
+        "test_token_budget.py",
         "test_tracker_client.py",
         "test_web.py",
     }
