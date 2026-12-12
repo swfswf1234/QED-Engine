@@ -88,19 +88,26 @@ export default function Knowledge() {
       />
       <main className="kn-body">
         <div className="kn-head">
-          <Title level={2} className="kn-title">学习中心·知识探索</Title>
+          <div className="kn-title-row">
+            <Title level={2} className="kn-title">学习中心·知识探索</Title>
+            {/* 领域下拉只属领域层：课程层不配置，但占位由弹性空白承担，排版与书架一致 */}
+            <div className="kn-domain">
+              {!courseId && (
+                <>
+                  <span className="qed-mono">DOMAIN</span>
+                  <Select
+                    aria-label="领域"
+                    className="kn-domain-select"
+                    value={domain?.domain_id}
+                    placeholder="暂无领域"
+                    onChange={selectDomain}
+                    options={domains.map((d) => ({ value: d.domain_id, label: d.name }))}
+                  />
+                </>
+              )}
+            </div>
+          </div>
           <Breadcrumb aria-label="面包屑" className="kn-breadcrumb" items={breadcrumbItems} />
-          {/* 领域下拉只属领域层：课程层只显课程名，换领域先经面包屑回退 */}
-          {!courseId && (
-            <Select
-              aria-label="领域"
-              className="kn-domain-select"
-              value={domain?.domain_id}
-              placeholder="暂无领域"
-              onChange={selectDomain}
-              options={domains.map((d) => ({ value: d.domain_id, label: d.name }))}
-            />
-          )}
         </div>
 
         {!courseId && error && (

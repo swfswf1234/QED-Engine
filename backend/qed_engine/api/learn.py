@@ -388,14 +388,13 @@ def _book_stage(stats: dict[str, Any]) -> str:
     """书级四态（REQ-167 W3，与 AF 同口径）：none 未开始／curating 梳理中／machine 机器
     梳理完成／done 人工确认完成。
 
-    目录页集合缺席时保守取 curating（宁可黄、不造假绿）；浅绿＝空总结与未定位清零且
-    确认未满，深绿＝再叠加确认满。
+    目录页集合缺席时 unlocated 不判（见 `book_stats_from_rows`）；此时仍按空总结清零
+    判定机器梳理完成，避免整理完毕的书因旧数据未落 toc_pages 而永远停在灰卡。
+    浅绿＝空总结与未定位清零且确认未满，深绿＝再叠加确认满。
     """
     total = int(stats.get("rows") or 0)
     if total == 0:
         return "none"
-    if not stats.get("toc_pages"):
-        return "curating"
     if stats.get("blank_summaries") or stats.get("unlocated_rows"):
         return "curating"
     return "done" if int(stats.get("endorsed_rows") or 0) >= total else "machine"
@@ -609,6 +608,9 @@ def _course_out(
     每门课重打一趟书目腿）；省略即自取。
     """
     course_id = str(course["learn_course_id"])
+    if book_rows is None:
+        book_rows = _tracker_book_rows(request)
+    course = {**course, "resources": _resources_with_volume(course.get("resources"), book_rows)}
     catalog = _catalog_index_safe(request).get(course_id) or {}
     units, _chapters, rows = _course_tree(request, store, course)
     return {
@@ -653,8 +655,32 @@ def create_course(request: Request, body: CourseCreateBody) -> dict[str, Any]:
 
 
 def _book_label(row: dict[str, Any]) -> str:
-    """教材显示名：解析侧 `display_title`（含分册）优先，回落 `title`，再回落 book_id。"""
-    return str(row.get("display_title") or row.get("title") or row.get("book_id") or "")
+    """教材显示名：解析侧 `display_title`（含分册）优先，回落 `title` + `part`（同名多卷可辨），再回落 book_id。"""
+    display = str(row.get("display_title") or "").strip()
+    if display:
+        return display
+    title = str(row.get("title") or "").strip()
+    part = str(row.get("part") or "").strip()
+    if title and part:
+        return f"{title} {part}"
+    return title or str(row.get("book_id") or "")
+
+
+def _resources_with_volume(resources: list[dict[str, Any]] | None, book_rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """书架卡片名补齐卷号：资源标签是历史落库值，8901 书库行 `part` 是权威卷标识。"""
+    parts = {
+        str(row.get("book_id") or ""): str(row.get("part") or "").strip()
+        for row in (book_rows or [])
+    }
+    out: list[dict[str, Any]] = []
+    for res in resources or []:
+        item = dict(res)
+        label = str(item.get("label") or "")
+        part = parts.get(str(item.get("ref_id") or ""), "")
+        if part and part not in label:
+            item["label"] = f"{label} {part}" if label else part
+        out.append(item)
+    return out
 
 
 def _knowledge_meta(request: Request) -> dict[str, dict[str, Any]]:

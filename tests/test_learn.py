@@ -743,6 +743,40 @@ def test_derived_status_and_books_count_knowledge_points(monkeypatch):
     assert "mathanalysis-b09" not in books
 
 
+def test_organized_book_is_enterable_when_toc_page_set_is_absent(monkeypatch):
+    """梳理完成但章行没落目录页集合时仍须 machine，书架不该永灰卡。"""
+    client = _sync_client(monkeypatch, knowledge_store=InMemoryKnowledgeStore())
+    client.post("/api/v1/learn/courses/sync")
+    store = client.app.state.knowledge_store
+    monkeypatch.setattr(store, "book_knowledge_stats", lambda course_id, ref_id: {
+        "rows": 45, "endorsed_rows": 0, "blank_summaries": 0,
+        "unlocated_rows": 0, "toc_pages": [],
+    })
+    course = _courses_by_id(client)[STUDY_COURSE]
+    books = {b["ref_id"]: b for b in course["derived"]["books"]}
+    assert books["mathanalysis-b05"]["stage"] == "machine"
+
+
+def test_book_label_carries_volume_from_tracker_rows(monkeypatch):
+    """同名多卷：tracker 的 part 补进书架卡片名，已有尾缀不重复拼。"""
+    books = [
+        {"book_id": "mathanalysis-b05", "title": "微积分学教程", "display_title": "",
+         "part": "Vol.1", "course_id": "math_analysis", "knowledge_id": "k-ma",
+         "active_job_id": "job-05", "page_count": 317},
+    ]
+    qt_books = [
+        {"book_id": "mathanalysis-b05", "title": "微积分学教程", "part": "Vol.1",
+         "roles": ["textbook"]},
+    ]
+    client = _sync_client(monkeypatch, books=books, qt_books=qt_books,
+                          knowledge_store=InMemoryKnowledgeStore())
+    client.post("/api/v1/learn/courses/sync")
+    course = _courses_by_id(client)[STUDY_COURSE]
+    assert course["resources"][0]["label"] == "微积分学教程 Vol.1"
+    books_out = {b["ref_id"]: b for b in course["derived"]["books"]}
+    assert books_out["mathanalysis-b05"]["label"] == "微积分学教程 Vol.1"
+
+
 # ---------- W1：learn 域存储懒挂载（消 503；判例 DEFECT-009） ----------
 
 

@@ -211,6 +211,22 @@ describe('学习中心·知识探索 Knowledge（单页两级视图）', { timeo
     expect(screen.queryByRole('button', { name: /返回主界面|刷新星图|返回知识探索/ })).not.toBeInTheDocument();
   });
 
+  it('头部排版：标题与 DOMAIN 同一行（与书架一致），面包屑在其下方', async () => {
+    routeEndpoints();
+    renderPage();
+    await screen.findByText('学习中心·知识探索');
+    const head = document.querySelector('.kn-head') as HTMLElement;
+    const titleRow = head.querySelector('.kn-title-row') as HTMLElement;
+    expect(titleRow).not.toBeNull();
+    // 标题与领域框在同一 flex 行内
+    expect(titleRow.contains(screen.getByRole('heading', { name: '学习中心·知识探索' }))).toBe(true);
+    expect(titleRow.contains(screen.getByRole('combobox', { name: '领域' }))).toBe(true);
+    // 面包屑独占下一行，不与标题/领域框同行
+    const crumb = head.querySelector('.kn-breadcrumb') as HTMLElement;
+    expect(crumb).not.toBeNull();
+    expect(titleRow.contains(crumb)).toBe(false);
+  });
+
   it('切换领域 → 课程节点换为该领域课程', async () => {
     routeEndpoints();
     renderPage();
@@ -280,11 +296,16 @@ describe('学习中心·知识探索 Knowledge（单页两级视图）', { timeo
     expect(document.querySelectorAll('.kc-field svg path')).toHaveLength(0);
   });
 
-  it('课程层不挂领域下拉（五审裁决）：只显课程名行，换领域只经面包屑回领域层', async () => {
+  it('课程层不挂领域下拉但排版对齐：标题仍在同一行容器，面包屑在其下方', async () => {
     routeEndpoints();
     renderPage('/knowledge?course=ma');
     await screen.findByTestId('kc-field');
     expect(screen.queryByRole('combobox', { name: '领域' })).not.toBeInTheDocument();
+    const head = document.querySelector('.kn-head') as HTMLElement;
+    const titleRow = head.querySelector('.kn-title-row') as HTMLElement;
+    expect(titleRow).not.toBeNull();
+    expect(titleRow.contains(screen.getByText('学习中心·知识探索'))).toBe(true);
+    expect(head.querySelector('.kn-breadcrumb')).not.toBeNull();
     const user = userEvent.setup();
     await user.click(screen.getByRole('link', { name: '知识探索' }));
     expect(await screen.findByRole('combobox', { name: '领域' })).toBeInTheDocument();

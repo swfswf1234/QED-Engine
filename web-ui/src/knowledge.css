@@ -25,10 +25,25 @@
   padding: 20px 28px 40px;
 }
 
+/* 头部块照书架 .shelf-title-row 的裸排布：不加底色块与外框，避免边框紧贴文字 */
 .kn-head {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--kg-line);
-  background: var(--kg-paper-w);
+  /* 无 border / background：与书架标题块一致，仅作布局容器 */
+}
+
+/* 标题行：与书架 .shelf-title-row 同构——标题与 DOMAIN 同一行，课程层不显 DOMAIN 但排版对齐 */
+.kn-title-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.kn-domain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* 课程层无 DOMAIN 时仍占等高，保证标题纵向位置与领域层一致 */
+  min-height: 32px;
 }
 
 .kn-title.ant-typography {
@@ -39,7 +54,7 @@
 }
 
 .kn-breadcrumb {
-  margin-top: 6px;
+  margin-top: 8px;
   font-family: var(--kg-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
@@ -55,8 +70,7 @@
 }
 
 .kn-domain-select {
-  margin-top: 12px;
-  min-width: 220px;
+  min-width: 200px;
   font-family: var(--kg-mono);
   font-size: 12px;
 }
