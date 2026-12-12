@@ -49,8 +49,10 @@
 - 不跨项目读取：`tmp/<project>/` 只由写入方自用。
 - **解析中间产物不入 tmp**：Axiom-Flow 瞬态文件为产物目录同目录隐藏临时文件与 ingest
   暂存子目录，用完即清（实况见 dataset 目录约定；`tmp/axiom-flow/` 系已删除的虚构约定）。
-- **用户资产不进 tmp**：长期参考材料归 `raw/<domain>/_general/` 或数据根之外；唯一例外是
-  `tmp/exploration/`（用户手工维护的探索发起文档，不参与自动清理）。
+- **用户资产不进 tmp**：长期参考材料归 `raw/<domain>/_general/` 或数据根之外；例外有二：
+  `tmp/exploration/`（用户手工维护的探索发起文档，不参与自动清理）与
+  `tmp/local_source/`（REQ-190 探索阶段未确认资源的索引与抽取文本固定保留，ADR 0044）。
+  后者只承载**未确认**资产，确认后才提升进 `dataset/raw/`；不被 `tmp/` 整目录清理覆盖。
 
 ### 仓库根运行时产物与备份面（ADR 0019）
 

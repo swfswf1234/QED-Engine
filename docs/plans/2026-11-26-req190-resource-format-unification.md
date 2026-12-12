@@ -2,7 +2,7 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-11-27
+最后更新：2026-12-02
 关联 ADR：ADR 0014、0018、0024、0032、0036（Accepted）
 关联设计：docs/goals/8901-qed-tracker.md、docs/design/dataset-conventions.md、docs/design/downloads-flow.md、docs/standards/storage-conventions.md
 关联 Tracker：`docs/trackers/todo.md` REQ-190
@@ -34,9 +34,9 @@
 
 | 条目 | 内容 | 状态 |
 | --- | --- | --- |
-| W1 | **demo 门（首条，ADR 0039）**：在临时目录用文本 PDF、扫描 PDF、DjVu 和一种原生文本格式跑通格式识别、OCR 需求分类、保留/转换、打开验证、哈希与溯源登记；到门请用户验收后再扩展 | 未开始 |
-| W2 | 现有格式清单与能力矩阵：扩展名/魔数、可用解析器、是否需要 OCR、保留或转换建议、样本覆盖与失败原因 | 进行中（只读清点完成，能力矩阵待补） |
-| W3 | 转换流水线设计：暂存、原子落盘、PDF 完整性/页数/文本层验证、哈希去重、原件保护、失败回执和转换溯源 | 未开始 |
+| W1 | **demo 门（首条，ADR 0039）**：在临时目录用文本 PDF、扫描 PDF、DjVu 和一种原生文本格式跑通格式识别、OCR 需求分类、保留/转换、打开验证、哈希与溯源登记；到门请用户验收后再扩展 | 本轮完成（到门待用户验收；见 2026-12-02 执行批） |
+| W2 | 现有格式清单与能力矩阵：扩展名/魔数、可用解析器、是否需要 OCR、保留或转换建议、样本覆盖与失败原因 | **执行批（本轮 W7）**：复用 W1 全量实测分类，清单固化见 `tmp/tool/curriculum/import-manifest.json` |
+| W3 | 转换流水线设计：暂存、原子落盘、PDF 完整性/页数/文本层验证、哈希去重、原件保护、失败回执和转换溯源 | **执行批（本轮 W7）**：34 本复用已有 Markdown、1 本复用已有扫描 PDF、128 本 PDF 原样复制；不重抽、不改原件 |
 | W4 | 双文档类型契约：目录与元数据如何表达源格式、统一格式、OCR 需求和处理状态，8900/8903 如何展示，8902 如何消费 | 未开始 |
 | W5 | 形成 QED-Tracker 与 Axiom-Flow 跨项目请求，由对应仓库评审计划、实施代码并返回逐条回执 | 未开始 |
 | W6 | 真实资料批量转换方案：样本授权、写前快照、备份/回滚、分批执行和人工复核；属 D 类数据操作，单独取得用户授权 | 未开始 |
@@ -53,6 +53,67 @@
 - **2026-11-26**：定向治理门禁 32 passed、1 failed；全量文档契约 92 passed、2 failed。失败均为并行归档移动造成的存量 Markdown 断链，以及 `test_retrieval.py` 未入根测试白名单；本轮 7 个文件独立检查 235 条本地链接、缺失 0，`git diff --check` 无输出。
 
 - **2026-11-27 任务身份迁移（[ADR 0036](../adr/0036-five-task-categories-and-local-cross-project-closeout.md)）**：当前指针中的 FEAT-007 已迁移为 REQ-198 核心任务；REQ-190 保持稳定 ID 与核心任务身份。仅同步当前身份，2026-11-27 前过程记录保留旧编号，成功标准不改。
+
+- **2026-12-02 W1 demo 前置实测（用户授权装 DjVuLibre、拿代数目录测试；只读原件、产物落 `%TEMP%`）**：
+  - 安装：SourceForge 官方 `DjVuLibre-3.5.29_DjView-4.12_Setup.exe`（23.6MB，NotSigned）静默装到 `C:\Program Files (x86)\DjVuLibre`（`/DIR` 被忽略）；`djvutxt`/`ddjvu`/`djvups`/`djvutoxml`/`bzz` 等齐全。conda-forge 无包、pip `bzz` 构建卡住、PyPI 仅 `python-djvulibre` sdist（需 libdjvu 开发库编译）⇒ 走命令行软件而非 Python 绑定。
+  - **全量 37 份 DjVu 文本层抽取**：总耗时 **13.772 秒**，成功 36（97.3%），总 2834 万字符；单文件 0.02–0.88 秒。中文路径正常；1 份含 Latin `ö` 文件名 rc=10、ASCII 副本重试成功。异常：Rudin《Functional Analysis》443 页**无 TXT chunk（纯扫描、0 字符，需 OCR 回落）**；Sweedler / Apostol 各含零星版权页字符缺失（0.62% / 0.08%）。**修正假设：文本层非 100% 正确**，必须保留 OCR 回落与人工确认。
+  - PDF 形态：`ddjvu -format=pdf` 出图像 PDF（190 页/9.7MB/15s）但无文本层；`djvups` PS 同样图像。PoC：PyMuPDF `insert_text(render_mode=3)` 把 `djvutxt` 文本按页回嵌 → 可搜索 PDF 成功。
+  - 链路调研（只读、带文件:行号证据在 QED-Tracker `docs/knowledge/local-resource-inventory.md` 与本壳「方案讨论」节）：8900 `api/tracker.py:489-491` 后缀 `.pdf` 门槛、8901 `api/main.py:1503-1511` `%PDF-` 魔数门槛 ⇒ DjVu 双重被拒；8902 `ingest/importer.py:92-115` 只 `pymupdf.open`、无文本层直提路径；前端 `CompareView.tsx:80-203` 三态分流；`af_books`/`af_pages` 读写面明确。REQ-190 W1~W6 现状不变，本批是 W1 的输入证据，不冒充 W1 已过门。
+  - 边界：未改代码/表/契约、未动真实数据根、未执行子项目 git；测试产物仅 `%TEMP%`（`all_djvu_summary.json` 等）。
+
+- **2026-12-02 执行批（用户授权「先立 ADR 扩 tmp 例外位并同步契约测试…授权做好 W1 demo 门，完成全部 37 份 djvu 文档解析，验证后就属于阶段性完成」）**：
+  - **授权原话与范围**：用户裁决 Q1~Q4 后明确：① 立 ADR 扩 `tmp/local_source/` 例外位并同步契约测试；② 把计划完整写入 REQ-190（索引路径＋全部文本＋解析结果都放 `tmp/local_source/`）；③ 先走临时链路，授权完成 W1 demo 门与全部 37 份 DjVu 解析、验证后阶段性完成；④ 子项目改码与 dataset 整合留待用户后续前置任务完成后再做。本批**只做根仓文档 + `tmp/local_source/` 资产池**，未改任何子项目代码、未写运行库、未执行子项目 git。
+  - **混合格式查验**：全库 `D:\My Tale\书籍与教材` 下 DjVu 仅 `数学资料/` 37 份（glob 全库复核）。逐页覆盖率（阈值 50 字符/页，10/50/200/500 四档敏感性）：**纯文本 36、纯扫描 1（Rudin Functional Analysis）、混合 0**。分类在四档阈值下稳定（`cov@10−cov@200>0.05` 者为 0）。证据 `%TEMP%\dsh-PK2vUq\djvu_classify\summary.json`。
+  - **ADR 与契约同步**：新增 [ADR 0044](../adr/0044-local-source-exploration-exception.md)（Accepted，探索资产池 `tmp/local_source/` 固定保留例外，不取代 0019 其余规则）；同步 `.gitignore`（`!/tmp/local_source/`）、[存储规范](../standards/storage-conventions.md)「用户资产不进 tmp」例外、`tests/contract/test_storage_conventions_governance.py::test_local_source_exception_is_declared_once`；ADR index 登记 0044、下一编号 0045。定向契约 19 passed。
+  - **W1 demo 门产物（`tmp/local_source/`，ADR 0044 例外位）**：`README.md`（边界/结构）、`index.md`（37 行总索引：名称/分类/页数/覆盖率/字符数/产物/原始目录）、`manifest.json`（37 条逐件机器清单，含 sha256、转换 rc、产物路径）、`texts/`（36 份 Markdown，按 `\x0c` 逐页切分，29,391,455 字节）、`pdfs/`（1 份扫描件图像 PDF，443 页/24.6MB）。生成耗时 42.3 秒。
+  - **验证结果**：37/37 产物齐全、页数与 source 吻合、索引 37 行；Pólya 含 Latin `ö` 文件名经 ASCII 副本重试成功；Rudin 扫描件 `ddjvu -format=pdf` rc=0、443 页。**到 demo 门暂停待用户验收**（ADR 0039）；本批为**阶段性完成**，不等于 REQ-190 整行关闭——W2~W6 与子项目改码/数据集整合仍待后续。
+  - **边界复核**：全程只读用户原始资料根；未移动/删除/改写原件；未写 `dataset/` 与运行库；未触发模型/公网检索（仅安装工具时下载官方包）；未执行子项目 git。
+
+- **2026-12-10 W2/W3 转执行批（REQ-196 W7 承接）**：用户裁定 W1 产物进入正式落盘批——34 份纯文本 DjVu 复用已抽取 Markdown（不重新抽）、1 份扫描件复用已有图像 PDF、128 份 PDF 原样复制；本批转换只覆盖 DjVu，其他格式预留扩展位。清单 `tmp/tool/curriculum/import-manifest.json` 已生成并核对（163/163 ready、missing 0）。落点 `dataset/raw/math-research/<course_id>/<slug>_<sha8>.<ext>`，Markdown 与 PDF 同级。REQ-190 的 W4/W5/W6 不随本批推进，仍按自身判据独立关闭。用户同日补充**格式分流总规则**：本批转换只处理 DjVu，PDF 原样复制；后续若接入其他格式，可解析格式统一转 `.md`，类扫描件格式统一转 PDF。
+
+## 方案讨论（2026-12-02，用户已裁决 Q1~Q4；非成功标准）
+
+用户 2026-12-02 对 Q1~Q4 的明确裁决：
+- **Q1**：djvu 分纯文本/扫描件两类（已查验：**36 纯文本、1 纯扫描、0 混合**，见下「混合格式查验」）。纯文本走 `djvutxt` 抽文本、统一成 Markdown 展示，**不存 djvu 原件**；扫描/混合件转 PDF 后套现有图像识别链路。
+- **Q2**：展示用纯文本富文本态或转换后 PDF；块标注不在解析阶段做（不划算），延后到知识点梳理侧由小预算本地模型统一分析。
+- **Q3**：用户确认在仓库根 `tmp/local_source/` 固定保留探索资产池；`dataset/raw` 只存**确认后的解析结果**（探索阶段未确认，不能入 raw）。
+- **Q4**：富文本直显可行。
+
+流程图：[req190-djvu-flow.png](req190-djvu-flow.png)
+
+### 混合格式查验（2026-12-02，逐页覆盖率）
+对 37 份 `.djvu` 逐页分析（`djvutxt` 输出按 `\x0c` 切页 + `djvused -e n` 核对页数；阈值 50 非空白字符/页；四档阈值 10/50/200/500 敏感性分析）：
+- **纯文本 36 份**（覆盖率 0.89~1.00；低于 1 的个别页为版权页/空白页，非混合）；
+- **纯扫描 1 份**：Walter Rudin《Functional Analysis》443 页，无 TXT chunk、0 字符；
+- **混合 0 份**：`cov@10 − cov@200 > 0.05` 的疑似混合文件数为 0，分类在四档阈值下稳定。
+- 结论：本机样本中**不存在纯文本+扫描混合格式**，但链路设计仍保留混合分支（0.1<cov<0.9 → 转 PDF），以覆盖未来资料。逐件数据：`%TEMP%\dsh-PK2vUq\djvu_classify\summary.json`。
+
+### 细化链路（用户裁决后）
+1. **入口/分流**：探索资产 `tmp/local_source/` → 魔数识别（`AT&TFORM`）→ `djvutxt` 试抽 → 逐页覆盖率分档 → 三路判定的确定性规则（≥0.9 纯文本 / ≤0.1 扫描 / 中间混合）。
+2. **路线 A（纯文本 36 份）**：`djvutxt` 抽文本 → 按 `\x0c` 切页 → **Markdown**（纯文本统一格式）；ingest 一次完成 `af_pages(status=parsed, source=native)` + `active_job_id`，不建 parse-job；前端富文本直显；块标注延后到梳理侧。**不存 djvu 原件、不生成中间 PDF**。
+3. **路线 B（扫描/混合 1 份+预留）**：`ddjvu -format=pdf`（可选文本回嵌）→ PDF 落正式 `dataset/raw/...` → 既有 ingest 150DPI 页图 → MinerU parse-job → blocks+md；前端走既有页图对照态。
+4. **存储边界**：`tmp/local_source/` = 探索/未确认资产（用户裁决固定保留）；`dataset/raw/` = 确认后的正式结果（不可变、`<slug>_<sha8>`、DB 元数据事实源）。该例外已由 [ADR 0044](../adr/0044-local-source-exploration-exception.md)（Accepted）显式扩出，并同步 `.gitignore`、存储规范与契约测试（本批完成，定向契约 19 passed）。
+5. **标注延后**：解析阶段只保证「文本可读 + 切页 + Markdown」，块类型（标题/正文/页眉页脚）交由知识点梳理侧的小预算本地模型统一分析，不在 ingest 阶段耗时。
+6. **前端**：`CompareView` 第四态富文本直显（用户 Q4 确认）；扫描件继续页图+bbox；块编辑沿用十枚闭集。
+
+### 风险与后续（本批状态）
+- **tmp/local_source 合规**：已解决——ADR 0044 Accepted + 规范/`.gitignore`/契约同步（第 4 条）。
+- 纯文本非 100%：1/37 无文本层、2/37 零星噪声；路线 A 仍需 OCR 回落兜底与人工抽查（后续正式接入时处理）。
+- 文件名 Latin 字符（ö）需 ASCII 临时副本：本批已用该方式成功抽取 Pólya 卷 II；中文路径正常。
+- **后续（用户明确留待）**：`af_books` 加列属架构大修改 + ALTER 窗口；跨项目改码（8900/8901/8902/8903）需逐仓委派（ADR 0043）、子项目 git 绝对禁止；dataset 整合待用户前置任务完成后再做。本批不触碰。
+
+---
+
+## 方案讨论存档（2026-12-02 初版，已被上面裁决版取代；供追溯）
+
+> 本节是探索结论，不冻结判据；正式方案须经用户裁决后落 ADR / 各仓设计，并按 ADR 0043 明确委派才改子项目代码。
+
+1. **上传分流（对应 Q1）**：不采用「djvu 直接当 raw 文档长期存」也不采用「上传即转 PDF 覆盖原件」；推荐**源格式分流**——djvu 原件落 `raw/<domain>/<course>/<slug>_<sha8>.djvu`（不可变）、DB 记 `source_format=djvu / needs_ocr=false`，解析时直接 `djvutxt` 抽文本，**不生成中间 PDF**。理由：djvu 的终点是 blocks/markdown 而非 PDF；PDF 是图像类中间载体，对有文本层的 djvu 是纯损耗（丢文本层、15s/本）。
+2. **入库即解析（对应 Q2）**：djvu 在 ingest 内一次完成「djvutxt 抽文本 → 按 `\x0c` 切页 → blocks(标题/段落，bbox 可缺) + markdown → 写 `af_pages(status=parsed, source=native)` → 置 `active_job_id`」，不调 MinerU、不建 parse-job，耗时从分钟级降到秒级。左栏展示可从 djvu 渲染的页图（与现有 `PageImagePane` 兼容），或纯文本富文本态；块标注先用轻量启发式/小预算本地模型，不对 2834 万字符全量 LLM 标注。
+3. **旁路资产池（对应 Q3）**：用户提议的根仓 `tmp/local_source/`「固定保留」与 [存储规范](../standards/storage-conventions.md) `:45-53`（tmp 终态不保留、用户资产不进 tmp）、`.gitignore:52`（`/tmp/*` 整目录可清）、ADR 0019 冲突。**合规替代**：`dataset/raw/<domain>/_general/local_source/`（白名单内、既有通用桶，无需新 ADR）；若坚持仓库根固定位，须先立 ADR 扩例外并改契约测试。清单 md 为候选基准，逐件经 8901 `/books/{id}/register` 原地登记 + 入库即解析；批量真实操作属 D 类另取授权。
+4. **双类型解析（对应 Q4）**：解析管理按 `pipeline_kind` 分流——`image`（PDF/扫描 → MinerU → bbox 块 → 页图对照）与 `richtext`（DjVu/原生文本 → 文本层直提 → 无 bbox 流式块 → 富文本直显）。`CompareView` 增第四态；块类型沿用十枚闭集（h→heading、p→paragraph 等映射），`typography.ts` 对无 bbox 块走流式兜底。分类三元组 `source_format / needs_ocr / pipeline_kind` 落 DB（af_books）与目录约定；architecture 变更属大修改需先立 ADR。
+5. **风险**：R1 文本层非 100%（1/37 无文本层、2/37 噪声）⇒ 保留 OCR 回落与人工确认；R2 文件名 Latin 字符需 ASCII 临时名；R3 `tmp/local_source/` 合规冲突；R4 `af_books` 加列属大修改 + ALTER 窗口；R5 跨项目改码需逐仓委派并在承载壳记授权（ADR 0043），子项目 git 绝对禁止。
+6. **未决（待裁决）**：① 资产池落点选 `dataset/raw/.../_general/` 还是坚持 `tmp/local_source/` 并立 ADR；② 块标注用启发式还是小预算本地模型；③ 是否统一把 djvu 转可搜索 PDF（文本回嵌）还是只保留原件+blocks；④ 何时授权 W1 demo 门与各子项目改码。
 
 ## 验证与验收
 

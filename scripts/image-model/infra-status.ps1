@@ -29,7 +29,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "`n==> keepalive 会话："
-$keepalive = Join-Path $PSScriptRoot ".keepalive.pid"
+$keepalive = Join-Path $PSScriptRoot "..\..\tmp\image-model-keepalive.pid"
 if (Test-Path $keepalive) {
     $kp = Get-Content $keepalive
     if (Get-Process -Id $kp -ErrorAction SilentlyContinue) {

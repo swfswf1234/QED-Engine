@@ -118,6 +118,19 @@ def test_standard_declares_adr_0018_rules():
     assert ADR_0018.exists()
 
 
+def test_local_source_exception_is_declared_once():
+    """ADR 0044 探索资产池例外：标准正文与 .gitignore 各登记一次，且不扩散到 dataset 设计。"""
+    standard = _standard()
+    assert "tmp/local_source/" in standard
+    assert "0044" in standard, "标准须引用 ADR 0044"
+    gitignore = GITIGNORE.read_text(encoding="utf-8")
+    assert "!/tmp/local_source/" in gitignore
+    assert "0044" in gitignore
+    assert (ROOT / "docs" / "adr" / "0044-local-source-exploration-exception.md").exists()
+    # 例外不扩散：dataset 设计正文不得把 local_source 写成数据根正式区
+    assert "tmp/local_source/" not in _dataset_design()
+
+
 def test_design_has_no_phantom_tmp_axiom_flow_bucket():
     """虚构约定不复活：dataset 设计正文不得再出现 tmp/axiom-flow 声明。"""
     assert "tmp/axiom-flow" not in _dataset_design()

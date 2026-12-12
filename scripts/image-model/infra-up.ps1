@@ -40,7 +40,8 @@ wsl -e docker exec mineru-api nvidia-smi -L
 
 # WSL 2.6.x 行为：最后一个 wsl 客户端退出后 ~30s VM 会被挂起（即使 vmIdleTimeout 已禁用），
 # 导致容器冻结、端口不通。保持一个常驻 wsl 客户端（keepalive）防挂起；down 时回收。
-$keepalive = Join-Path $PSScriptRoot ".keepalive.pid"
+# 运行时产物统一落仓库 tmp/（存储规范：仓库根 *.pid 只允许 logs/ 或 tmp/）
+$keepalive = Join-Path $PSScriptRoot "..\..\tmp\image-model-keepalive.pid"
 if (-not (Test-Path $keepalive) -or -not (Get-Process -Id (Get-Content $keepalive) -ErrorAction SilentlyContinue)) {
     $p = Start-Process wsl -ArgumentList '-e', 'sleep', '2147483' -WindowStyle Hidden -PassThru
     $p.Id | Out-File $keepalive -Encoding ascii

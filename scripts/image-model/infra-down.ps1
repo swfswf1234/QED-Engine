@@ -16,7 +16,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 # 回收 keepalive 会话（wsl 客户端断开后 VM 将按配置休眠，释放资源）
-$keepalive = Join-Path $PSScriptRoot ".keepalive.pid"
+$keepalive = Join-Path $PSScriptRoot "..\..\tmp\image-model-keepalive.pid"
 if (Test-Path $keepalive) {
     $pid_ = Get-Content $keepalive
     Stop-Process -Id $pid_ -ErrorAction SilentlyContinue
