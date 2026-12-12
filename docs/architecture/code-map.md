@@ -26,10 +26,10 @@
 | `backend/qed_engine/api/tracker.py` | 数据域·QED-Tracker 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | catalogs/tasks/三表/论文面契约归 8900，内部经 tracker_client.py 适配 8901。 |
 | `backend/qed_engine/api/explore.py` | 数据域·探索会话路由 | Current | `docs/design/downloads-flow.md` | `tests/test_explore_sessions.py` | /explore-sessions 五端点会话契约。 |
 | `backend/qed_engine/api/domain_explore.py` | 数据域·领域探索五态门面路由 | Current | `docs/design/downloads-flow.md` | `tests/test_domain_explore.py` | 五端点委托 8901 原生任务链：task_id 登记、courses.json 课程桥接、explore_pending 合成与离线降级。 |
-| `backend/qed_engine/api/axiom.py` | 数据域·Axiom-Flow 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 书目、页、manifest、解析任务、解析树、块编辑与知识点梳理均经 axiom_client 适配 8902；/books/{id}/file 由 8900 按数据根相对路径守卫读取。梳理透传保留上游状态码与正文，连接失败映射 503。 |
+| `backend/qed_engine/api/axiom.py` | 数据域·Axiom-Flow 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 书目、页、manifest、解析任务、解析树、块编辑与知识点梳理均经 axiom_client 适配 8902；/books/{id}/file 由 8900 按数据根相对路径守卫读取。梳理透传保留上游状态码与正文，连接失败映射 503。页级结构意图声明（PUT …/pages/{no}/structure）一比一透传：请求体不套形状模型、状态码与正文原样回，形状正本在 8902。 |
 | `backend/qed_engine/api/learn.py` | 学习域路由（8900 自有，非透传） | Current | `docs/architecture/api-contracts.md` | `tests/test_learn.py`、`tests/test_learn_knowledge.py`、`tests/test_learn_practice.py`、`tests/test_learn_practice_plan.py` | 课程注册、知识点树与长文、学习进度、注解生成、掌握门、练习复习与合并梳理端点；业务规则由 services/learn 承载。文件读取只接受数据根内相对路径并做越界检查。 |
 | `backend/qed_engine/clients/tracker_client.py` | QED-Tracker 服务客户端 | Current | `docs/design/cross-project-contracts.md` | `tests/test_tracker_client.py` | 8901 HTTP 客户端：资源/任务/三表，transport 可注入。 |
-| `backend/qed_engine/clients/axiom_client.py` | Axiom-Flow 服务客户端 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 8902 HTTP 客户端：books/单本详情(get_book)/ingest_book/pages/manifest/parse-jobs（含列表 list_parse_jobs）/sync/edit（engine/id/progress 对象按 8902 v2 契约；edit_block verdict 可选支持部分修正），transport 可注入；/review 门面内部转 /edit。梳理面走 `kp_relay`（一比一镜像原语：返回 (状态码, 字节, content-type)，4xx/5xx 不抛异常、只在连接失败抛 AxiomError，路径由调用方按 8902 原样拼）。 |
+| `backend/qed_engine/clients/axiom_client.py` | Axiom-Flow 服务客户端 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 8902 HTTP 客户端：books/单本详情(get_book)/ingest_book/pages/manifest/parse-jobs（含列表 list_parse_jobs）/sync/edit（engine/id/progress 对象按 8902 v2 契约；edit_block verdict 可选支持部分修正），transport 可注入；/review 门面内部转 /edit。梳理面走 `kp_relay`（一比一镜像原语：返回 (状态码, 字节, content-type)，4xx/5xx 不抛异常、只在连接失败抛 AxiomError，路径由调用方按 8902 原样拼）；页级结构意图声明走 `put_structure`（kp_relay 同源透传纪律）。 |
 
 ### 服务层·控制域
 
@@ -37,7 +37,10 @@
 | --- | --- | --- | --- | --- | --- |
 | `backend/qed_engine/services/service_manager.py` | 服务控制能力层 | Current | `docs/design/service-hosting.md` | `tests/test_api.py`、`tests/test_self_restart.py`、`tests/test_log_viewer.py` | 注册表、HTTP 探测、Popen 启动、优雅停止与自身重启；unit_log_path 解析生命周期脚本实际写入的日志路径。 |
 | `backend/qed_engine/services/log_viewer.py` | 服务日志查看能力 | Current | `docs/architecture/api-contracts.md` | `tests/test_log_viewer.py` | 白名单 tail/keyword；未知服务 LogError→404；路径经 `service_manager.unit_log_path`（不按命名猜测），文件缺失返回空行。 |
-| `backend/qed_engine/services/retrieval.py` | 共享可信术语定义检索 | Current | `docs/architecture/api-contracts.md` | `tests/test_retrieval.py` | 固定 Wikipedia/Stanford 来源、有界可取消 HTTPS、证据聚合、正负缓存与摘录预算；不调用模型、不写数据库。 |
+| `backend/qed_engine/services/retrieval.py` | 共享可信术语定义检索 | Current | `docs/architecture/api-contracts.md` | `tests/test_retrieval.py` | 固定五源（中文维基/MathWorld/PlanetMath/nLab/Stanford 专题）按腿分层取证、有界可取消 HTTPS（直连公网校验 + 可选代理两条路径）、结构判据成句、证据聚合、正负缓存与摘录预算；组合词「领域（范围）」两段检索（上限 4 条）并追加本地分类表结构证据；摘录先按语言字符上限（中 1000 / 英 4000）再按 token 收口；不调用模型、不写数据库。 |
+| `backend/qed_engine/services/taxonomy.py` | 本地参考分类表索引 | Current | `docs/architecture/api-contracts.md` | `tests/test_taxonomy.py` | 只读 `dataset/raw/reference-taxonomies/`（MSC 2020 / GB/T 13745 / ACM CCS / MOE / arXiv，NSFC 停用）；领域精确→前缀→子串匹配、层级过滤、下级条目与上级链渲染；`direction_match` 判定「范围是否为本地方向」。导引原文与书籍库不算本地证据。 |
+| `backend/qed_engine/services/token_budget.py` | token 估算口径 | Current | `docs/architecture/api-contracts.md` | `tests/test_token_budget.py` | CJK 1.0/字、英文词 1.3、标点 0.25；中英文长度等价口径的唯一实现。 |
+| `backend/qed_engine/services/excerpt_selector.py` | 摘录段落功能筛选 | Current | `docs/architecture/api-contracts.md` | `tests/test_token_budget.py` | 段落分类 DEFINITION/SCOPE/METHOD 保留、HISTORY/APPLICATION 剔除；判定序为定义>历史>方法>应用>范围（三次实测误判修正）；按 token 预算在段边界收口，不硬切句子。 |
 | `backend/qed_engine/services/monitor.py` | 组件监控探测 | Current | `docs/architecture/api-contracts.md` | `tests/test_monitor.py` | GPU + 槽位泛化探测（probe_slot：text 探 `QED_MODEL_URL` / vision 探 `QED_OCR_MODEL_URL`（5002）；qwen/mineru 经 probe_slot 泛化探测）；尽力报告不抛 5xx。 |
 
 ### 服务层·数据域
@@ -91,7 +94,9 @@
 | `tests/test_api.py` | 配置中心 API 契约测试 | Current | `docs/architecture/api-contracts.md` | — | 密钥值不泄露。 |
 | `tests/test_web.py` | 8903 前端契约测试 | Current | `docs/architecture/frontend-architecture.md` | — | serve_web.py + web-ui/src 源码契约。 |
 | `tests/test_log_viewer.py` | 日志查看契约测试 | Current | `docs/architecture/api-contracts.md` | — | 白名单/tail/keyword/越权/编码容错。 |
-| `tests/test_retrieval.py` | 共享定义检索契约测试 | Current | `docs/architecture/api-contracts.md` | — | 请求边界、来源证据、缺词聚合、缓存、预算、可取消超时与安全 HTTPS 传输。 |
+| `tests/test_retrieval.py` | 共享定义检索契约测试 | Current | `docs/architecture/api-contracts.md` | — | 请求边界、五源证据、腿序与中文优先、缺词聚合、缓存、预算、可取消超时、代理/直连两条传输路径与主机白名单；组合词两段检索与 4 条上限、本地区分表证据注入与缺席降级、摘录字符上限的语言比例。 |
+| `tests/test_taxonomy.py` | 本地分类表索引契约测试 | Current | `docs/architecture/api-contracts.md` | — | 只索引 `reference-taxonomies/`、领域匹配序、层级过滤、结构证据不臆造简介、噪声类目排除、方向判定（代数学命中 / 高等数学不命中）、子树有界。 |
+| `tests/test_token_budget.py` | token 口径与摘录筛选契约测试 | Current | `docs/architecture/api-contracts.md` | — | token 权重、语言判别、段落分类优先级、历史/应用剔除、段边界收口与空输入。 |
 | `tests/test_monitor.py` | 组件监控契约测试 | Current | `docs/architecture/api-contracts.md` | — | GPU / 文字模型（QED_MODEL_URL）/ MinerU（5002）各分支。 |
 | `tests/test_self_restart.py` | 自身重启契约测试 | Current | `docs/architecture/api-contracts.md` | — | 延迟 spawn/失败语义。 |
 | `tests/test_explore_sessions.py` | 探索会话契约测试 | Current | `docs/design/downloads-flow.md` | — | 五端点/状态机/apply 双链路/TTL。 |
@@ -172,6 +177,7 @@
 | 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `web-ui/src/App.tsx` | 应用路由与布局入口 | Current | `docs/design/frontend/frontend-overview.md` | `web-ui/src/App.test.tsx` | 按哈希路由组装页面 |
+| `web-ui/src/design/admin-tokens.test.ts` | 契约测试：admin-tokens | Current | `docs/design/frontend/admin-console.md` | `—` | 页面区 token 守护（页脊/页顶 2026-12-07 回退 HEAD，仅留页面区） |
 | `web-ui/src/main.tsx` | React 挂载入口 | Current | `docs/design/frontend/frontend-overview.md` | `—` | 挂载根应用与全局样式 |
 | `web-ui/src/theme.ts` | 前端主题常量 | Current | `docs/design/frontend/frontend-overview.md` | `—` | AntD 主题与视觉基线 |
 | `web-ui/src/vite-env.d.ts` | Vite 类型声明 | Current | `docs/design/frontend/frontend-overview.md` | `—` | 前端构建环境类型 |
@@ -183,7 +189,8 @@
 | --- | --- | --- | --- | --- | --- |
 | `web-ui/src/components/AdminLayout.test.tsx` | 契约测试：AdminLayout | Current | `docs/design/frontend/admin-console.md` | `—` | 资源探索、确认与展示组件 |
 | `web-ui/src/components/AdminLayout.tsx` | 共享组件：AdminLayout | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/components/AdminLayout.test.tsx` | 资源探索、确认与展示组件 |
-| `web-ui/src/components/AppHeader.tsx` | 共享组件：AppHeader | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/AppHeader.test.tsx` | 契约测试：AppHeader | Current | `docs/design/frontend/admin-console.md` | `—` | HEAD 原版顶栏：深蓝渐变 +「从公理到证明」单形态 |
+| `web-ui/src/components/AppHeader.tsx` | 共享组件：AppHeader | Current | `docs/design/frontend/frontend-overview.md` | `web-ui/src/components/AppHeader.test.tsx` | 2026-12-07 回退 HEAD 单形态；顶栏深蓝渐变由内联 headerGradient 提供 |
 | `web-ui/src/components/CourseConfirmModal.tsx` | 共享组件：CourseConfirmModal | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
 | `web-ui/src/components/CourseKnowledgeConfirmModal.tsx` | 共享组件：CourseKnowledgeConfirmModal | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `—` | 资源探索、确认与展示组件 |
 | `web-ui/src/components/DomainCard.test.tsx` | 契约测试：DomainCard | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
@@ -223,7 +230,8 @@
 | `web-ui/src/components/StarMapGraph.tsx` | 共享组件：StarMapGraph | Current | `docs/design/frontend/knowledge-point-exploration-ui.md` | `web-ui/src/components/StarMapGraph.test.ts` | 资源探索、确认与展示组件 |
 | `web-ui/src/components/starMapLayout.test.ts` | 契约测试：starMapLayout | Current | `docs/design/frontend/downloads-ui.md` | `—` | 资源探索、确认与展示组件 |
 | `web-ui/src/components/starMapLayout.ts` | 共享组件：starMapLayout | Current | `docs/design/frontend/downloads-ui.md` | `web-ui/src/components/starMapLayout.test.ts` | 资源探索、确认与展示组件 |
-| `web-ui/src/components/StatusBadge.tsx` | 共享组件：StatusBadge | Current | `docs/design/frontend/frontend-overview.md` | `—` | 资源探索、确认与展示组件 |
+| `web-ui/src/components/StatusBadge.test.tsx` | 契约测试：StatusBadge | Current | `docs/design/frontend/admin-console.md` | `—` | 离线灰 #94a3b8（REQ-193 v3）与在线绿的状态色守护 |
+| `web-ui/src/components/StatusBadge.tsx` | 共享组件：StatusBadge | Current | `docs/design/frontend/admin-console.md` | `web-ui/src/components/StatusBadge.test.tsx` | 服务状态点；离线态 REQ-193 裁决改灰，不再用红 |
 
 
 ### 前端·仪表盘
