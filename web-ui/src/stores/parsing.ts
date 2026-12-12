@@ -12,7 +12,7 @@ import {
   ingestBook as apiIngestBook, listBooks, listPageStates, listParseJobs, putBlockEdit, putStructure as apiPutStructure, syncBooks,
 } from '../api/axiom';
 import { ApiError } from '../api/client';
-import type { BlockEdit, BlockEditInput, BookMeta, PageData, ParseJob, ParsingTreeNode, ParsingTreeSources, StructureRequest } from '../api/axiom';
+import type { BlockEdit, BlockEditInput, BookMeta, PageData, ParseJob, ParsingTreeNode, ParsingTreeSources, RegionRecord, StructureRequest } from '../api/axiom';
 import {
   loadTypographyPrefs,
   type TypographyPrefs,
@@ -26,11 +26,13 @@ export type ScrollMode = 'single' | 'continuous';
 export type RenderMode = 'stream' | 'layout';
 /** 编辑口径：左=框图几何（拉伸/移动/新框/删/合），右=内容替换（parsing-ui §5/§10） */
 export type EditPane = 'box' | 'content';
-/** 框图本地预览草稿（删除/合并/新框不落库，REQ-099 R2 承接后接通） */
+/** 框图本地预览草稿（REQ-181 起经 PUT structure 落库；`redeclared`＝按框重标过的块下标，用于成对撤稿） */
 export interface RegionDraft {
   added: BBox[];
   deleted: number[];
   merged: number[][];
+  /** 「按框重标」生成的 added 新框对应的旧块下标（restore 时成对撤出；普通 add 不入此列） */
+  redeclared?: number[];
 }
 
 /** 单页加载态（连续滚动模式多页缓存） */
@@ -83,6 +85,8 @@ export interface ParsingStore {
   editPane: EditPane;
   boxSelection: number[];
   regionDraft: RegionDraft;
+  /** 已声明结构意图的会话内回执（REQ-181 W3 降级形态：GET 读回端点落地前以 PUT 响应持有；键＝页码） */
+  declaredRegions: Record<number, RegionRecord[]>;
   /** 画框模式（§4.6 框图修改「新增」开关）：开启时空白拖拽才画新框 */
   drawMode: boolean;
   typography: TypographyPrefs;
@@ -119,6 +123,8 @@ export interface ParsingStore {
   addRegionDraft: (bbox: BBox) => void;
   deleteRegion: (blockIndex: number) => void;
   restoreDeletedRegion: (blockIndex: number) => void;
+  /** 按框重标（REQ-181 裁决①）：有 bbox 的块 → delete 旧块草稿 + 同几何 add 新框草稿 */
+  redeclareRegion: (blockIndex: number, bbox: BBox) => void;
   mergeSelectedBlocks: () => void;
   resetRegionDraft: () => void;
   ingestBook: (bookId: string) => Promise<void>;
@@ -205,6 +211,7 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
     editPane: 'box',
     boxSelection: [],
     regionDraft: { added: [], deleted: [], merged: [] },
+    declaredRegions: {},
     drawMode: false,
     typography: loadTypographyPrefs(),
     scrollMode: 'single',
@@ -260,6 +267,7 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
         selectedBlock: -1,
         boxSelection: [],
         regionDraft: { added: [], deleted: [], merged: [] },
+        declaredRegions: {},
         drawMode: false,
         activeJob: null,
         lastFullJob: null,
@@ -288,7 +296,15 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
       if (!compareBookId) return;
       const entry = pages[pageNo];
       if (entry?.loading) return;
+      const prevPageNo = get().comparePageNo; // 先取旧页码：下方 set 已换页，再读 get() 就错位了
       set({ comparePageNo: pageNo, selectedBlock: -1, boxSelection: [], drawMode: false, regionDraft: { added: [], deleted: [], merged: [] } });
+      // REQ-181：声明回执按页隔离——离开旧页即清其声明（会话内降级口径，GET 端点落地前不跨页保留）
+      set((s) => {
+        if (s.declaredRegions[prevPageNo] === undefined) return {};
+        const declared = { ...s.declaredRegions };
+        delete declared[prevPageNo];
+        return { declaredRegions: declared };
+      });
       await fetchPage(compareBookId, pageNo);
       if (get().compareBookId === compareBookId) {
         const list = await getPageEdits(compareBookId, pageNo).catch(() => null);
@@ -344,8 +360,27 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
       selectedBlock: s.selectedBlock === blockIndex ? -1 : s.selectedBlock,
     })),
     restoreDeletedRegion: (blockIndex) => set((s) => ({
-      regionDraft: { ...s.regionDraft, deleted: s.regionDraft.deleted.filter((i) => i !== blockIndex) },
+      regionDraft: {
+        ...s.regionDraft,
+        deleted: s.regionDraft.deleted.filter((i) => i !== blockIndex),
+        // 恢复＝同时撤出「按框重标」放在同位的新框（REQ-181 裁决①：重标＝delete+add 成对意图）
+        added: s.regionDraft.redeclared?.includes(blockIndex)
+          ? s.regionDraft.added.filter((_, i) => i !== (s.regionDraft.redeclared ?? []).indexOf(blockIndex))
+          : s.regionDraft.added,
+        redeclared: (s.regionDraft.redeclared ?? []).filter((i) => i !== blockIndex),
+      },
     })),
+    redeclareRegion: (blockIndex, bbox) => set((s) => {
+      if (s.regionDraft.redeclared?.includes(blockIndex)) return {}; // 同框重复重标不重复入草稿
+      return {
+        regionDraft: {
+          ...s.regionDraft,
+          deleted: Array.from(new Set([...s.regionDraft.deleted, blockIndex])),
+          added: [...s.regionDraft.added, bbox],
+          redeclared: [...(s.regionDraft.redeclared ?? []), blockIndex],
+        },
+      };
+    }),
     mergeSelectedBlocks: () => set((s) => (s.boxSelection.length >= 2
       ? {
         regionDraft: { ...s.regionDraft, merged: [...s.regionDraft.merged, [...s.boxSelection]] },
@@ -449,14 +484,18 @@ export const useParsingStore = create<ParsingStore>((set, get) => {
         deletes: draft.deleted.map((block_index) => ({ block_index })),
         merges: draft.merged.map((group) => ({ targets: group.map((block_index) => ({ block_index })) })),
       };
-      const [, err] = await apiPutStructure(bookId, pageNo, body)
-        .then((rows) => [rows, null] as const)
+      const [rows, err] = await apiPutStructure(bookId, pageNo, body)
+        .then((r) => [r, null] as const)
         .catch((e) => [null, e] as const);
-      if (err) {
+      if (err || !rows) {
         set({ jobError: `结构意图提交失败：${errText(err)}` });
         return false;
       }
-      set({ regionDraft: { added: [], deleted: [], merged: [] } }); // 落库成功即撤草稿，避免重复声明叠加
+      // REQ-181 W3 降级形态：GET 读回端点落地前，声明回执会话内按页持有（切页/解析完成即清）
+      set({
+        regionDraft: { added: [], deleted: [], merged: [] }, // 落库成功即撤草稿，避免重复声明叠加
+        declaredRegions: { ...get().declaredRegions, [pageNo]: rows },
+      });
       return true;
     },
 

@@ -50,6 +50,8 @@ export interface PageImagePaneProps {
   onDeleteRegion?: (blockIndex: number) => void;
   /** 右键菜单「恢复」→ 撤出删除草稿 */
   onRestoreRegion?: (blockIndex: number) => void;
+  /** 右键菜单「按框重标」（REQ-181 裁决①）→ delete 旧块 + 同几何 add 新框的结构意图组合 */
+  onRedeclareRegion?: (blockIndex: number, bbox: BBox) => void;
 }
 
 // 位移判定用**屏像素**（cx/cy 为按下时 client 坐标）：页图按栏宽自适应后 1 屏 px ≠ 1 自然 px，
@@ -66,7 +68,7 @@ const movedByClient = (e: MouseEvent, d: NonNullable<Drag>, min: number) =>
 export default function PageImagePane({
   bookId, pageNo, blocks, onImageSize, selectedIndex, hoveredIndex, onSelect, onHover,
   boxEdit = false, drawMode = false, regionDraft, onBoxCommit, onNewBox, onMultiSelect,
-  onDeleteRegion, onRestoreRegion,
+  onDeleteRegion, onRestoreRegion, onRedeclareRegion,
 }: PageImagePaneProps) {
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [live, setLive] = useState<BBox | null>(null); // 在途拖拽预览
@@ -298,12 +300,13 @@ export default function PageImagePane({
           </div>
         );
         if (!boxEdit) return <div key={idx}>{box}</div>;
-        // 右键菜单（§4.6 框图修改）：修改=选中出 8 手柄 / 删除 / 恢复（草稿已删框）
+        // 右键菜单（§4.6 框图修改 + REQ-181 裁决①）：修改=选中出 8 手柄 / 删除 / 按框重标 / 恢复（草稿已删框）
         const items: MenuProps['items'] = deleted
           ? [{ key: 'restore', label: '恢复' }]
           : [
             { key: 'edit', label: '修改' },
             { key: 'delete', label: '删除' },
+            { key: 'redeclare', label: '按框重标' },
           ];
         return (
           <Dropdown
@@ -321,6 +324,7 @@ export default function PageImagePane({
                 if (key === 'edit') onSelect(idx);
                 else if (key === 'delete') onDeleteRegion?.(idx);
                 else if (key === 'restore') onRestoreRegion?.(idx);
+                else if (key === 'redeclare') onRedeclareRegion?.(idx, effectiveBbox(blocks[idx]));
               },
             }}
           >

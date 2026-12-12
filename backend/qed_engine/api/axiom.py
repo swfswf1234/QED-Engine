@@ -8,6 +8,8 @@ GET /books/{id}/pages（逐页状态清单透传，未完成页集合的数据�
 GET /books/{id}/pages/{no}（8900 补写 page_no、重写 image_url 为 8900 代理绝对地址）、
 GET /books/{id}/manifest、POST /parse-jobs（engine 字段）、GET /parse-jobs（列表，book_id/status 过滤透传）、
 GET /parse-jobs/{id}、
+PUT /books/{id}/pages/{no}/structure（页级结构意图全量声明，REQ-181：人工框 add／删块 delete／
+并块 merge，缺席即撤销、跨版本存活，ADR 0010；状态码与正文一比一透传，形状正本在 8902）、
 POST /books/sync（聚合 8901 verified 书籍，按 BookSyncItem 形状转发 8902 upsert）、
 PUT/GET /books/{id}/pages/{no}/blocks/{index}/review（8900 对前端保持 /review 门面与
 BlockReview 响应形状，内部转 8902 /edit + 页级 /edits 过滤）、
@@ -340,6 +342,24 @@ def get_page_edits(book_id: str, page_no: int, request: Request) -> list:
     """页级块编辑记录列表（EditRecord[]，编辑态独立刷新）。"""
     return _call(request, _axiom(request).get_page_edits, book_id, page_no)
 
+
+@router.put("/books/{book_id}/pages/{page_no}/structure")
+def put_structure(book_id: str, page_no: int, request: Request, payload: dict) -> Response:
+    """页级结构意图全量声明（REQ-181 W2）：人工框 add / 删块 delete / 并块 merge 一次说清。
+
+    全量声明、缺席即撤销、跨版本存活（ADR 0010）：三选一定位（block_index / region_id / bbox）、
+    几何锚翻译、每页上限 16 的取值判据**正本全在 8902**，本层只搬状态码与正文——未知键原样交
+    上游判 422（pydantic 会静默丢键，把「拼错字段」变成「清空声明」），无生效版本 404 与
+    超限 400 的中文 detail 原样透传给 8903 显示。不调模型：画框先于解析。
+    """
+    try:
+        status_code, content, media_type = _axiom(request).put_structure(book_id, page_no, payload)
+    except AxiomError as exc:
+        raise HTTPException(
+            status_code=_UPSTREAM_UNAVAILABLE,
+            detail=f"Axiom-Flow 服务不可达：{exc}",
+        ) from exc
+    return Response(content=content, status_code=status_code, media_type=media_type)
 
 # --- 解析任务 ---
 

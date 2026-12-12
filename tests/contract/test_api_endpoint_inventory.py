@@ -139,7 +139,7 @@ def test_contract_app_router_assembly_matches_production_entry() -> None:
 def test_runtime_routes_and_openapi_are_identical() -> None:
     app = _contract_app()
     assert _app_endpoints(app) == _openapi_endpoints(app)
-    assert len(_app_endpoints(app)) == 142
+    assert len(_app_endpoints(app)) == 143
 
 
 def _doc_endpoints() -> set[tuple[str, str]]:

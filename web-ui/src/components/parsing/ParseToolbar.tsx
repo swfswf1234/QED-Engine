@@ -12,7 +12,7 @@
  * 无「返回列表」（单屏无列表态）；无 engine 选择（服务端默认引擎）。
  * 键盘 ←/→ 翻页由页面容器处理（弹层/输入聚焦时禁用）。
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { App, Button, InputNumber, Segmented, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { editKey, useParsingStore } from '../../stores/parsing';
@@ -89,8 +89,8 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
     : 0;
   const draftDirty = regionDraft.added.length + regionDraft.deleted.length + regionDraft.merged.length > 0;
 
-  /** 动作确认弹窗（§4.6：全动作前置确认，风险写在正文） */
-  const ask = (title: string, content: string, run: () => void | Promise<void>) =>
+  /** 动作确认弹窗（§4.6：全动作前置确认，风险写在正文；REQ-181 确认门文案含 ReactNode 分段警示） */
+  const ask = (title: string, content: ReactNode, run: () => void | Promise<void>) =>
     modal.confirm({ title, content, okText: '确认', cancelText: '取消', onOk: run });
 
   const jump = (v: number | null) => {
@@ -116,13 +116,23 @@ export default function ParseToolbar({ book, pageNo, blockCount }: ParseToolbarP
   };
 
   const parsePageLabel = pageParsed ? '重新解析本页' : '解析本页';
-  const onParsePage = () => ask(
-    parsePageLabel,
-    pageParsed
-      ? `将覆盖第 ${pageNo} 页现有解析结果，确认？`
-      : `识别第 ${pageNo} 页并生成块，确认？`,
-    () => withStructure(() => createParseJob([pageNo])),
-  );
+  const onParsePage = () => {
+    // REQ-181 确认门分流：草稿非空 = 页级全有全无重析（N 框定整页产物），必须先让管理员知情
+    const frameCount = regionDraft.added.length;
+    const intentCount = regionDraft.deleted.length + regionDraft.merged.length;
+    const content = draftDirty ? (
+      <>
+        <p>本页将按 {frameCount} 个确认框重新识别，未框区域将不再成块；无内容框不出块（计空框）。</p>
+        {intentCount > 0 && <p>另有 {intentCount} 个删除或并块意图：本次解析仍按确认框执行，意图行由服务端在重解析后重新锚定显示。</p>}
+        <p>确认后先提交框图声明（每页上限 16 框），再提交解析任务。</p>
+      </>
+    ) : pageParsed ? (
+      `将覆盖第 ${pageNo} 页现有解析结果，确认？`
+    ) : (
+      `识别第 ${pageNo} 页并生成块，确认？`
+    );
+    ask(parsePageLabel, content, () => withStructure(() => createParseJob([pageNo])));
+  };
 
   const onParseAll = () => ask(
     '重新全部解析',

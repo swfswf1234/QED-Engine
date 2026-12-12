@@ -41,6 +41,7 @@ const reset = () =>
     editPane: 'box',
     boxSelection: [],
     regionDraft: { added: [], deleted: [], merged: [] },
+    declaredRegions: {},
     drawMode: false,
     typography: { ...DEFAULT_TYPOGRAPHY },
     edits: {},
@@ -215,6 +216,67 @@ describe('submitStructure（解析前把 regionDraft 提交到 PUT structure）'
   });
 });
 
+describe('declaredRegions 会话内读视图（REQ-181 W3：PUT 响应持有，GET 端点落地前的降级形态）', () => {
+  const rows = [
+    { region_id: 'rgn-a', op: 'add', page_no: 1, bbox: [10, 20, 30, 40], anchor_bbox: null, members: [], kind: 'add', note: '' },
+    { region_id: 'rgn-b', op: 'delete', page_no: 1, bbox: null, anchor_bbox: [1, 2, 3, 4], members: [], kind: 'delete', note: '' },
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+    reset();
+    vi.mocked(apiPutStructure).mockClear();
+  });
+
+  it('submitStructure 成功后按页持有声明回执（含 op=bbox/members 完整形状）', async () => {
+    vi.mocked(apiPutStructure).mockResolvedValueOnce(rows as never);
+    const st = useParsingStore.getState();
+    st.addRegionDraft([10, 20, 30, 40]);
+    st.deleteRegion(0);
+    const ok = await useParsingStore.getState().submitStructure();
+    expect(ok).toBe(true);
+    expect(useParsingStore.getState().declaredRegions[1]).toEqual(rows);
+  });
+
+  it('声明失败不持有回执；切页清空当前页声明（会话内降级口径，不跨页泄漏）', async () => {
+    vi.mocked(apiPutStructure).mockRejectedValueOnce(new Error('x'));
+    useParsingStore.getState().addRegionDraft([0, 0, 5, 5]);
+    await useParsingStore.getState().submitStructure();
+    expect(useParsingStore.getState().declaredRegions).toEqual({});
+    vi.mocked(apiPutStructure).mockResolvedValueOnce(rows as never);
+    useParsingStore.getState().addRegionDraft([10, 20, 30, 40]);
+    await useParsingStore.getState().submitStructure();
+    await useParsingStore.getState().loadPage(2);
+    expect(useParsingStore.getState().declaredRegions[1]).toBeUndefined();
+  });
+});
+
+describe('按框重标（REQ-181 裁决①：delete 旧块 + 同位 add 新框的结构意图组合）', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reset();
+  });
+
+  it('redeclareRegion：有 bbox 的块 → 进 deleted 草稿 + 同几何进 added 草稿', () => {
+    const st = useParsingStore.getState();
+    st.redeclareRegion(0, [100, 100, 300, 200]);
+    const draft = useParsingStore.getState().regionDraft;
+    expect(draft.deleted).toEqual([0]);
+    expect(draft.added).toEqual([[100, 100, 300, 200]]);
+  });
+
+  it('同框重复重标不重复入 added；恢复删除时撤出同位新框', () => {
+    const st = useParsingStore.getState();
+    st.redeclareRegion(0, [100, 100, 300, 200]);
+    st.redeclareRegion(0, [100, 100, 300, 200]);
+    expect(useParsingStore.getState().regionDraft.added).toEqual([[100, 100, 300, 200]]);
+    st.restoreDeletedRegion(0);
+    const draft = useParsingStore.getState().regionDraft;
+    expect(draft.deleted).toEqual([]);
+    expect(draft.added).toEqual([]);
+  });
+});
+
 describe('画框模式与右键删除（REQ-098 W8：drawMode / deleteRegion）', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -327,6 +389,77 @@ describe('fetchTree 降级来源（DEFECT-015 S3：两种空态可区分）', ()
     const s = useParsingStore.getState();
     expect(s.tree.map((n) => n.title)).toEqual(['数学']);
     expect(s.treeSources?.axiom_flow).toBe('offline');
+  });
+});
+
+/**
+ * REQ-181 S2 端到端判据（store 层全链）：画 N 框 → submitStructure（先发 PUT structure，
+ * 载荷逐键断言）→ createParseJob(pages=[本页]) → 解析完成回读页数据 → 出 N 块且每块 bbox
+ * 与声明框一致。GET 读回端点落地前，声明回执以 PUT 响应在会话内持有（declaredRegions）。
+ */
+describe('REQ-181 S2 端到端判据：画 N 框→解析→出 N 块且 bbox 一致', () => {
+  const FRAMES: [number, number, number, number][] = [
+    [585, 445, 860, 690],
+    [585, 695, 1030, 800],
+  ];
+  const declaredRows = FRAMES.map((bbox, i) => ({
+    region_id: `rgn-${i}`, op: 'add', page_no: 1, bbox,
+    anchor_bbox: null, members: [], kind: 'add', note: '',
+  }));
+  /** 解析完成后 8902 区域驱动回读：每框恰一块、bbox 与框逐值相等 */
+  const parsedPage = {
+    page_no: 1,
+    image_url: '/api/v1/books/b1/pages/1/image',
+    markdown: '',
+    blocks: {
+      page: 1, image_size: [1699, 2399], source: 'mineru',
+      blocks: FRAMES.map((bbox, i) => ({ index: i, order: i, type: 'paragraph', text: `框${i}文字`, bbox })),
+    },
+    edits: [],
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    reset();
+    vi.clearAllMocks();
+    const axiom = await import('../api/axiom');
+    vi.mocked(axiom.putStructure).mockResolvedValue(declaredRows as never);
+    vi.mocked(axiom.createParseJob).mockResolvedValue({ id: 'j1', book_id: 'b1', pages: [1], status: 'queued', progress: { parsed: 0, total: 1 } } as never);
+    vi.mocked(axiom.getParseJob).mockResolvedValue({ id: 'j1', book_id: 'b1', pages: [1], status: 'completed', progress: { parsed: 1, total: 1 }, failed_pages: [] } as never);
+    vi.mocked(axiom.getBookPage).mockResolvedValue(parsedPage as never);
+    vi.mocked(axiom.getBook).mockResolvedValue({ book_id: 'b1', page_count: 10, pages_done: 1 } as never);
+  });
+
+  it('画 2 框 → 提交声明（载荷=StructureRequest 且几何逐值一致）→ 单页解析 → 出 2 块且 bbox 一致', async () => {
+    const st = useParsingStore.getState();
+    st.addRegionDraft(FRAMES[0]);
+    st.addRegionDraft(FRAMES[1]);
+    // 解析入口先提交结构声明（ParseToolbar.withStructure 的调用序）
+    expect(await useParsingStore.getState().submitStructure()).toBe(true);
+    expect(vi.mocked((await import('../api/axiom')).putStructure)).toHaveBeenCalledWith('b1', 1, {
+      adds: FRAMES,
+      deletes: [],
+      merges: [],
+    });
+    // 声明回执已按页持有（降级形态：GET 端点落地前的会话内读视图）
+    expect(useParsingStore.getState().declaredRegions[1]).toEqual(declaredRows);
+    // 声明成功后提交单页解析并等待终态
+    await useParsingStore.getState().createParseJob([1]);
+    // pollJob 是 void 异步链（轮询→终态→回读页数据），mock 全部微任务即达：冲刷两轮确保收尾
+    await new Promise((r) => { setTimeout(r, 0); });
+    await new Promise((r) => { setTimeout(r, 0); });
+    // 轮询至终态后自动回读当前页：出 2 块且每块 bbox 与声明框逐值一致
+    const page = useParsingStore.getState().pages[1];
+    expect(page?.parsed).toBe(true);
+    const pageBlocks = page?.data?.blocks;
+    expect(pageBlocks).toBeTruthy();
+    const blocks = 'blocks' in pageBlocks! ? pageBlocks.blocks : [];
+    expect(blocks).toHaveLength(2);
+    for (let i = 0; i < FRAMES.length; i += 1) {
+      expect(blocks[i].bbox).toEqual(FRAMES[i]);
+    }
+    // 草稿已随声明成功撤除，不会重复叠加
+    expect(useParsingStore.getState().regionDraft).toEqual({ added: [], deleted: [], merged: [] });
   });
 });
 

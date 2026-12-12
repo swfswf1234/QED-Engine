@@ -56,6 +56,7 @@ function renderPane(extra: Record<string, unknown> = {}) {
       onMultiSelect={vi.fn()}
       onDeleteRegion={vi.fn()}
       onRestoreRegion={vi.fn()}
+      onRedeclareRegion={vi.fn()}
       {...extra}
     />,
   );
@@ -179,6 +180,14 @@ describe('框编辑交互（口径=框图修改）', () => {
     const del = await screen.findByText('删除');
     fireEvent.click(del);
     expect(onDeleteRegion).toHaveBeenCalledWith(1);
+  });
+
+  it('右键框图 → 「按框重标」→ onRedeclareRegion(idx, 生效bbox)（REQ-181 裁决①：重标=delete+add 组合，父级翻译成结构意图）', async () => {
+    const onRedeclareRegion = vi.fn();
+    renderPane({ onRedeclareRegion, selectedIndex: -1 });
+    fireEvent.contextMenu(screen.getByLabelText('bbox 2'));
+    fireEvent.click(await screen.findByText('按框重标'));
+    expect(onRedeclareRegion).toHaveBeenCalledWith(1, [400, 300, 600, 400]);
   });
 
   it('右键框图 → 菜单点「修改」= 选中该框（出 8 手柄）', async () => {

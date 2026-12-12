@@ -9,6 +9,7 @@
 - POST /api/v1/books/sync               批量同步已验证书目（BookSyncItem 裸数组，file_path 为数据根相对路径）
 - PUT  /api/v1/books/{id}/pages/{no}/blocks/{index}/edit   块编辑（upsert af_block_edits，含 verdict/note/corrected_*）
 - GET  /api/v1/books/{id}/pages/{no}/edits                页级编辑记录列表
+- PUT  /api/v1/books/{id}/pages/{no}/structure             页级结构意图全量声明（REQ-181：add/delete/merge，kp_relay 同源一比一透传）
 - POST /api/v1/parse-jobs               提交解析任务（book_id、pages、engine；响应主键 id、progress 为对象）
 - GET  /api/v1/parse-jobs/{id}          任务状态与进度（queued/running/completed/failed）
 - ④ 知识点梳理（af_kp）十条腿经 kp_relay 一比一透传（kp-jobs / books/{id}/kp-jobs/{batch} /
@@ -152,6 +153,20 @@ class AxiomClient:
     def get_page_edits(self, book_id: str, page_no: int) -> list:
         """页级块编辑记录列表（EditRecord[]；8902 无单块 GET 端点，单块回显由调用方过滤）。"""
         return self._request("GET", f"{API_PREFIX}/books/{book_id}/pages/{page_no}/edits")
+
+    def put_structure(self, book_id: str, page_no: int, body: dict) -> tuple[int, bytes, str]:
+        """页级结构意图全量声明（REQ-181 W2）：PUT …/pages/{no}/structure 一比一透传原语。
+
+        形状正本在 8902（三选一定位、全量声明缺席即撤销、每页上限 16），本层不校验请求体——
+        未知键必须原样交 8902 判 422，套形状模型会把「拼错字段」静默变成「清空声明」。与
+        `kp_relay` 同一纪律：只在连接失败抛 AxiomError，4xx/5xx 不抛，把 (状态码, 正文字节,
+        content-type) 原样交回调用方（422 明细是 pydantic 错误清单、404 是中文 detail，都不转写）。
+        """
+        return self.kp_relay(
+            "PUT",
+            f"{API_PREFIX}/books/{book_id}/pages/{page_no}/structure",
+            body,
+        )
 
     # --- 解析任务 ---
 

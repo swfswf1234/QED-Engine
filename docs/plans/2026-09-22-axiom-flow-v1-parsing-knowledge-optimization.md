@@ -37,13 +37,13 @@
 
 ### 方向 1：解析与知识库优化
 
-核心任务行＝REQ-197；当前在载普通任务＝[REQ-181 壳](2026-11-25-req099-structure-passthrough-debt.md)（承接 REQ-099 的 structure 透传与 PLAN-018 R1~R6 逐条回执，登记在普通任务轮）。REQ-099 已于 2026-11-25 按 Partial 关闭，S1/S2 欠账由 REQ-181 承接；REQ-142 已于 2026-11-07 关闭，真机读数并入 REQ-159。
+核心任务行＝REQ-197；REQ-181（structure 透传与 PLAN-018 逐条回执）已于 2026-12-01 按 Achieved 关闭，壳归档 [history/plans/2026-11](../history/plans/2026-11/2026-11-25-req099-structure-passthrough-debt.md)。REQ-099 已于 2026-11-25 按 Partial 关闭，S1/S2 欠账由 REQ-181 承接并已回收；REQ-142 已于 2026-11-07 关闭，真机读数并入 REQ-159。
 `af_*` 逐列形状正本自 2026-10-21 起在对方 PLAN-024；REQ-134／REQ-136 均已收口，逐条对照见 [completed.md](../trackers/completed.md)，不再作为在载任务。
 上游 [REQ-136 综合请求](../history/plans/2026-10/2026-10-21-af-family-rebuild-consolidated-request.md) 已于 2026-10-24 以 `Achieved` 收口（逐列对照见 completed.md 该行）。
 
 | 条目 | 现象/动机 | 方案要点 | 责任侧 | 状态 |
 | --- | --- | --- | --- | --- |
-| REQ-181 structure 透传与逐条回执 | REQ-099 已于 2026-11-25 按 Partial 关闭，S1/S2 的 8900 structure 透传、前端 regions 合并与 PLAN-018 R1~R6 回执欠账由 REQ-181 承接 | 按 [REQ-181 壳](2026-11-25-req099-structure-passthrough-debt.md) 实施并逐条取证；跨项目动作由 AF 仓库会话执行，根侧只登记需求与回执 | 根 8900＋8903／AF 回执 | 待开始（REQ-181） |
+| REQ-181 structure 透传与逐条回执 | REQ-099 已于 2026-11-25 按 Partial 关闭，S1/S2 的 8900 structure 透传、前端 regions 合并与 PLAN-018 R1~R6 回执欠账由 REQ-181 承接 | 按 [REQ-181 归档壳](../history/plans/2026-11/2026-11-25-req099-structure-passthrough-debt.md) 实施并逐条取证；跨项目动作由 AF 仓库会话执行，根侧只登记需求与回执 | 根 8900＋8903／AF 回执 | **已收口**（`Achieved`，2026-12-01）：透传端点＋契约双向等值、前端读视图合并、真机双框→2 块 bbox 一致；全量 1072 passed／契约 141 passed／ruff 全绿 |
 | REQ-136 `af_` 表族重构综合请求（原 REQ-123／129／133／135 四枚并入） | 对 Axiom-Flow 的 `af_*` 修改请求若分四枚发函会互相推翻——档 B 整族重建一旦采纳，书级三列语义、双列权威归属与保留期都要在同一个新形状里重定；用户 2026-10-21 裁决整合为一枚综合请求、只开一个回执窗口 | 承载壳＝[综合请求汇](../history/plans/2026-10/2026-10-21-af-family-rebuild-consolidated-request.md)，逐列形状正本＝[AF PLAN-024](../../Axiom-Flow/docs/history/plans/2026-10/2026-10-21-af-table-family-rebuild.md)（2026-10-21 起；[REQ-134 设计稿](../history/plans/2026-10/2026-10-21-af-table-architecture-design.md)同日退为指针）；R1 两库读数与文档自陈更正、R2 档 B 采否四件必答、R3 逐列形状与净新增两表准入、R4 书级三列自洽与分叉归一随重建同窗、R5 `af_parse_jobs` 保留窗与被生效指针引用行不裁剪的不变量 | 根发函／AF 执行 | **已回执并收口**（`Achieved`，2026-10-24）：对方 2026-10-23 自关 PLAN-024＝采**档 B 整族重建并已执行**（2026-10-22 落库、`af_*` 定档四张、head `20261022_0001`），R3 净新增形状经其改判、R4 复位归零经其裁决⑳ 裁撤；根侧六处总纲随步＋两库只读探针复算，逐条对照见 [completed.md](../trackers/completed.md) REQ-136 行 |
 
 ### 方向 2：知识点梳理后端部分开发（2026-11-06 迁出本轮，留档）

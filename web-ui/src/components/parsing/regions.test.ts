@@ -25,6 +25,13 @@ describe('clampBbox（夹紧 + 最小尺寸防退化，parsing-ui §10）', () =
   it('贴边过小→回推另一端，仍夹紧在界内', () => {
     expect(clampBbox([795, 1120, 797, 1121], BOUNDS)).toEqual([792, 1115, 800, 1123]);
   });
+
+  it('输出恒为整数像素（8902 BBox 是 int 四元组，带小数会被判 422）', () => {
+    expect(clampBbox([100.51, 200.23, 300.77, 400.12], BOUNDS)).toEqual([101, 200, 301, 400]);
+    for (const v of clampBbox([12.4, 34.6, 56.4, 78.6], BOUNDS)) {
+      expect(Number.isInteger(v)).toBe(true);
+    }
+  });
 });
 
 describe('applyResize（8 手柄拉伸：锚定对边，位移进对应轴）', () => {

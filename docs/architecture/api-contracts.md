@@ -16,7 +16,7 @@
 数据域语义 API、服务托管与监控诊断。**密钥绝不下发**——子项目不经过中心获取 key，而是直读
 根 `.env`，中心只回答"用哪个模型、是否已配置"。
 
-8900 是 `.env` 的唯一只读语义代理。接口按类型分为**六类**（共 142 端点，清单与状态见
+8900 是 `.env` 的唯一只读语义代理。接口按类型分为**六类**（共 143 端点，清单与状态见
 「端点总表」，逐端点语义见对应分节）：
 
 | 类型 | 范围 | 端点数 |
@@ -24,7 +24,7 @@
 | ① 服务管理类 | 健康检查、服务注册表、启停托管、8900 自身重启 | 6 |
 | ② 配置语义类 | 模型路由表、供应商配置状态、统一数据库快照 | 3 |
 | ③ 数据透传·QED-Tracker | 目录/任务/教程/书籍/领域课程 + 探索会话与领域探索门面（8900 自有） | 46 |
-| ④ 数据透传·Axiom-Flow | 书目/单本详情/PDF 流/页/逐页状态/manifest/块编辑与判定/ingest/parse-jobs/parsing-tree ＋ 知识点梳理透传十条 | 28 |
+| ④ 数据透传·Axiom-Flow | 书目/单本详情/PDF 流/页/逐页状态/manifest/块编辑与判定/结构意图声明/ingest/parse-jobs/parsing-tree ＋ 知识点梳理透传十条 | 29 |
 | ⑤ 监控诊断、LLM 网关与共享检索 | 日志/GPU/槽位探针与启停/选择 + LLM 调用族 + MySQL 即时探测 + 可信术语定义取证 | 20 |
 | ⑥ 学习域（8900 自有） | 课程学习（`qe_learning` 单表继承）+ 知识点主表与星图（`qed_knowledge_point`）+ 练习与复习（`qe_question`/`qe_attempt`） | 39 |
 
@@ -137,6 +137,7 @@
 | POST | /api/v1/books/{book_id}/ingest | ④ | 在用 |
 | PUT | /api/v1/books/{book_id}/pages/{page_no}/blocks/{block_index}/edit | ④ | 在用 |
 | GET | /api/v1/books/{book_id}/pages/{page_no}/edits | ④ | 在用 |
+| PUT | /api/v1/books/{book_id}/pages/{page_no}/structure | ④ | 在用 |
 | PUT | /api/v1/books/{book_id}/pages/{page_no}/blocks/{block_index}/review | ④ | 过渡 |
 | GET | /api/v1/books/{book_id}/pages/{page_no}/blocks/{block_index}/review | ④ | 过渡 |
 | POST | /api/v1/parse-jobs | ④ | 在用 |
@@ -761,6 +762,7 @@ create/register 缺必填字段由 8900 校验直接 422，不请求 8901。
 | `POST /books/{book_id}/ingest` | ingest 透传（8902 渲染页图，元数据落 af_books，不调模型）→ `{book_id,page_count,sha256,ingest_status}`（工作台/列表「书页入库」按钮硬依赖）；大书页图渲染分钟级 → 超时分层 8903 300s / 8900→8902 单请求 300s（通用约定的同步例外） | AxiomClient.ingest_book |
 | `PUT /books/{book_id}/pages/{page_no}/blocks/{block_index}/edit` | **块编辑门面（本契约消费面一律走 `/edit`）**：`{verdict?, note?, corrected_text?, corrected_bbox?, corrected_type?}` 字段全可选（verdict 枚举 ok/bad、`corrected_type` 受 8902 `BlockType` 十枚闭集，非法皆 422 且不打上游），透传 8902 EditRecord 原样返回；`corrected_type`＝人工块类型改判，由 8902 在**读侧**叠加到块序列（8900 与 8903 都不自建类型合并腿） | AxiomClient.edit_block |
 | `GET /books/{book_id}/pages/{page_no}/edits` | 页级块编辑记录列表（EditRecord[]，进入页时合并回显） | AxiomClient.get_page_edits |
+| `PUT /books/{book_id}/pages/{page_no}/structure` | **页结构意图全量声明**：`{adds:[[x0,y0,x1,y1]…], deletes:[locator…], merges:[{targets:[locator…]}…]}`，三选一定位（block_index/region_id/bbox 恰好给一项）；**全量声明、缺席即撤销、幂等、跨版本存活**（页级作用域，`job_id` 恒 `''`）；8902 受理时把下标换算成可见读面版本的几何锚；响应 `RegionRecord[]`（region_id/op/bbox/anchor_bbox/members/kind/note）原样透传；判定序正本在 8902——无生效版本 404、意图取值违规 400（超每页 16 框/定位违规/越界 bbox）、请求体未知键 422 全部原样回给 8903；8900 **不套请求体形状模型**（pydantic 会静默丢未知键，把「拼错字段」变成「清空声明」）；不调模型（画框先于解析）。带 `add` 框的页解析改走区域驱动：逐框裁剪提交、一框至多一块、框间空隙不成块（PP-21） | AxiomClient.put_structure |
 | `PUT /books/{book_id}/pages/{page_no}/blocks/{block_index}/review` | 块判定写入（verdict 枚举 ok/bad；422 校验）；**过渡门面**（状态=过渡），内部转 8902 `PUT …/edit`；替代与处置见「退役与过渡」 | AxiomClient.edit_block |
 | `GET /books/{book_id}/pages/{page_no}/blocks/{block_index}/review` | 块判定回显；**过渡门面**（状态=过渡），内部走 8902 页级 `GET …/edits` 过滤 block_index，无记录 → 8900 合成 404 | AxiomClient.get_page_edits |
 | `POST /parse-jobs` | 提交解析任务（202；pages 缺省全书；`engine` 缺省 mineru） | AxiomClient.create_parse_job |
@@ -829,25 +831,50 @@ Axiom-Flow / QED-Tracker 复用的可信术语定义取证。实现于 `services
 密钥；未知字段、空术语、超过 8 词、单词超过 120 字符或 `limit` 越界均返回 422。
 
 ```json
-{"terms": ["图灵机", "Turing machine"], "domain": "计算机科学", "language": "zh", "limit": 1}
+{"terms": ["图灵机", "Turing machine"], "domain": "计算机科学", "language": "zh", "limit": 3}
 ```
 
-- `language ∈ {zh,en}`，默认 `zh`；`limit` 为每词证据上限，默认 1，范围 1～3。
-- 首批来源为 Wikipedia 官方 MediaWiki API（精确标题、API 内重定向、导言与修订号）和
-  Stanford Encyclopedia of Philosophy 的固定图灵机页；后者仅接受固定别名与匹配领域，
-  英文证据不伪装成中文原文。来源覆盖失败按词返回原因，不隐藏缺词。
+- `language ∈ {zh,en}`，默认 `zh`；`limit` 为每词证据上限，默认 **3**，范围 1～**4**
+  （4 只用于组合词「领域（范围）」：领域 2 条 + 范围 2 条，2026-12-12 用户定案）。
+- 来源按「腿」分层取证（2026-12-02 渠道定稿 v3）：**中文权威（中文维基）→ 英文权威
+  （MathWorld、PlanetMath）→ 中文补充（术语在线，当前需登录故空置）→ 英文补充（nLab、
+  SEP 专题）**；同词命中多条时按此序取前 `limit` 条，即中文权威优先。中文术语经服务端
+  登记表映射为英文检索词后才查英文源，未登记不派英文源（不猜不模糊）。
+- 各源抽取判据不同且均已实测：中文维基用 MediaWiki API（`redirects=1` 防简繁重定向说明页、
+  `variant=zh-cn` 转简体、`pageprops.disambiguation` 判消歧）；MathWorld 取
+  `Begin/End Content` 或 `div.entry-content`，公式图片 `alt` 内联回文本，空壳条目沿 See 段
+  取真条目；PlanetMath 用无分隔 slug，**不存在的条目会返回 200 + 首页**，故必须标题严格匹配；
+  nLab 正文不在首个 `<p>`（侧栏导航），锚定 `Idea/Definition` 章节标题。
+- 定义成句用**结构判据**（长度 + 空洞数 + 系动词），不用线索词白名单。
 - 顶层 `status` 与词级 `status` 均为 `ok/partial/no_evidence/unavailable`：`ok` 表示本次
-  实际尝试来源均成功且有证据；`partial` 表示已有证据但存在失败或缺词；`no_evidence` 表示
-  请求成功但无证据；`unavailable` 表示无证据且网络或解析失败。状态不宣称绝对正确或全来源覆盖。
+  实际尝试来源均成功且有证据；`partial` 表示已有证据但存在失败；`no_evidence` 表示请求成功
+  但无证据（含 404、源确无该条目、标题不匹配）；`unavailable` 表示无证据且网络或解析失败。
+  状态不宣称绝对正确或全来源覆盖。
 - 每条证据含 `source_id/title/url/institution/source_type/excerpt/locator/language/fetched_at/
-  revision/content_sha256/license/matched_term`。摘录为原文短引，hash 对实际返回摘录计算；
-  许可不明为 `unknown`，不合成统一定义或可信度小数。
-- 安全与预算：HTTPS 443、精确主机/路径白名单、DNS 全公网校验后固定 IP 连接（保留原域名
-  Host/SNI 与证书校验）、不跟随 HTTP 重定向、拒绝压缩传输；每批总 deadline 10s、最多 8 次
-  HTTP 尝试、并发 2、单响应与解码后正文各不超过 1MiB、单摘录 1200 字符、整批 16000 字符。
-  出网失败如实降级，不使用系统代理，不关闭 TLS。
+  revision/content_sha256/license/matched_term`，另有 `granularity`（默认 `self`）、
+  `via_proxy`（本次是否经代理取得）、`evidence_role`（`external`；教材正文腿预留 `textbook`）、
+  `term_normalized`（源站实际命中的规范术语）、`authority_code`（A1–A4）。摘录为原文短引、
+  不翻译，hash 对实际返回摘录计算；许可不明为 `unknown`，不合成统一定义或可信度小数。
+- 安全与预算：HTTPS 443、精确主机/路径白名单、不跟随 HTTP 重定向、拒绝压缩传输。**直连模式**
+  （`QED_HTTP_PROXY` 为空）仍做 DNS 全公网校验后固定 IP 连接，保留原域名 Host/SNI 与证书校验；
+  **代理模式**（`QED_HTTP_PROXY` 非空，如 `http://127.0.0.1:7897`）由代理解析目标、不再做本机
+  公网 IP 校验，TLS 仍对原域名校验、不关闭。每批总 deadline **12s**、每词最多 12 次 HTTP 尝试、
+  并发 4、单响应与解码后正文各不超过 1MiB。摘录长度按语言分档（中文约 **1000** 字、英文约
+  **4000** 字，1:4），再按**段落功能**筛出定义/范围/方法并剔除历史/应用，最后按 **token**
+  （单条约 1000）收口；整批预算按 token 计（6000）。代理只由配置中心决定，请求侧不能传代理。
+  出网失败如实降级。
+- **组合词「领域（范围）」**（2026-12-12 用户定案）：`X（Y）` 表示「领域 X 下的范围/方向 Y」，
+  两段都检索。先判 Y 是否为本地区分表中 X 的下级方向——是则给本地证据说明「这是本地的划分」；
+  不是（如「高等数学」在本地表中无条目）则按独立词条取 Y 的范围证据。证据上限放宽到 4 条。
+- **本地证据边界**（2026-12-12 用户裁决）：只有 `dataset/raw/reference-taxonomies/` 内的
+  MSC 2020 / GB/T 13745—2009 / ACM CCS 2012 / MOE 学科目录 / arXiv 分类表算本地证据，
+  `source_id` 形如 `local-<表名>`、`url` 用 `local://reference-taxonomies/...`、`locator` 为
+  条目代码（`#domain` / `#direction` 标用途），`excerpt` 为原表代码+名称+简介+下级条目原文，
+  不改写不总结。馆藏导引原文与书籍库（`qt_books`）**不算证据**，用于书籍案例算违规。
+  本地表缺失（数据根未就位）时索引为空，检索只走网络腿，不因缺表失败。
 - 进程内 LRU 缓存最多 1000 项，正结果 24h、负结果 5min；缓存键含术语、领域、语言、limit
-  与来源策略版本。响应顶层含 `elapsed_ms/cache_hit`，词级含 `reasons/cache_hit`。
+  与来源策略版本（当前 `w3-2026-12-12`）。响应顶层含 `elapsed_ms/cache_hit`，词级含
+  `reasons/cache_hit`。
 
 ### GET /api/v1/logs/{service}
 

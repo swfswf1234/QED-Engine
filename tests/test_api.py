@@ -2234,6 +2234,87 @@ def test_axiom_edit_facade_rejects_block_type_outside_closed_set(monkeypatch):
     assert seen == []
 
 
+# --- ④ 结构透传面（页级结构意图，REQ-181 W2）---
+
+
+def test_axiom_structure_put_passthrough(monkeypatch):
+    """PUT …/structure 逐字透传：方法＋路径＋请求体原样（三选一定位/几何锚翻译归 8902），RegionRecord[] 原样回。"""
+
+    region_rows = [
+        {
+            "region_id": "mathanalysis-b05:3:add:abc123",
+            "op": "add",
+            "page_no": 3,
+            "bbox": [72, 900, 600, 1010],
+            "anchor_bbox": None,
+            "members": [],
+            "kind": "add",
+            "note": "",
+        },
+        {
+            "region_id": "mathanalysis-b05:3:merge:def456",
+            "op": "merge",
+            "page_no": 3,
+            "bbox": None,
+            "anchor_bbox": [10, 20, 300, 200],
+            "members": [[10, 20, 120, 200], [130, 20, 300, 200]],
+            "kind": "merge",
+            "note": "",
+        },
+    ]
+    payload = {
+        "adds": [[72, 900, 600, 1010]],
+        "deletes": [{"block_index": 1}],
+        "merges": [{"targets": [{"block_index": 0}, {"bbox": [600, 96, 1100, 210]}]}],
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "PUT"
+        assert request.url.path == "/api/v1/books/01-rudin/pages/3/structure"
+        assert json.loads(request.content) == payload
+        return httpx.Response(200, json=region_rows)
+
+    client = _client(monkeypatch, axiom=_axiom_client(handler))
+    response = client.put("/api/v1/books/01-rudin/pages/3/structure", json=payload)
+    assert response.status_code == 200
+    assert response.json() == region_rows
+
+
+def test_axiom_structure_put_keeps_unknown_keys_for_upstream(monkeypatch):
+    """8900 门前不套形状模型：未知键原样交 8902 判 422——pydantic 默认静默丢键，会把「拼错字段」变成「清空声明」。"""
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            422,
+            json={"detail": [{"type": "extra_forbidden", "loc": ["body", "delettes"], "msg": "Extra inputs are not permitted"}]},
+        )
+
+    client = _client(monkeypatch, axiom=_axiom_client(handler))
+    response = client.put(
+        "/api/v1/books/01-rudin/pages/3/structure",
+        json={"adds": [], "delettes": [], "merges": []},
+    )
+    assert seen == [{"adds": [], "delettes": [], "merges": []}]
+    assert response.status_code == 422
+
+
+def test_axiom_structure_put_no_active_version_maps_404(monkeypatch):
+    """无生效解析版本 → 8902 404 文案原样透传（ADR 0010 决定 7 fail-closed，写侧判在落库前）。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            404,
+            json={"detail": "无生效解析版本，拒绝结构操作：01-rudin（legacy 根视图无从锚定块，先激活版本）"},
+        )
+
+    client = _client(monkeypatch, axiom=_axiom_client(handler))
+    response = client.put("/api/v1/books/01-rudin/pages/3/structure", json={"adds": []})
+    assert response.status_code == 404
+    assert "无生效解析版本" in response.json()["detail"]
+
+
 # --- ④ 知识点梳理透传面（af_kp 一比一镜像，REQ-141 W2／第三令职责边界） ---
 
 

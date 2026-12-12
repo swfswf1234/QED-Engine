@@ -192,6 +192,51 @@ describe('ParseToolbar 四行重排（§8 蓝图 D4）', () => {
     expect(posted).toBe(false);
   });
 
+  it('REQ-181 确认门：草稿非空→弹窗文案按框图重析分流（N 个框/未框不再成块），确认后先 structure 后 parse-jobs', async () => {
+    const capture: { body?: unknown } = {};
+    let structureSeen = false;
+    mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+      const m = (init?.method ?? 'GET').toUpperCase();
+      if (m === 'PUT' && url.includes('/structure')) {
+        structureSeen = true;
+        return Promise.resolve(json([
+          { region_id: 'rgn-a', op: 'add', page_no: 1, bbox: [1, 2, 3, 4], anchor_bbox: null, members: [], kind: 'add', note: '' },
+        ]));
+      }
+      if (m === 'POST' && url.includes('/parse-jobs')) {
+        capture.body = JSON.parse(String(init?.body));
+        return Promise.resolve(json({ id: 'j1', status: 'queued', progress: { parsed: 0, total: 1 } }));
+      }
+      if (url.includes('/parse-jobs/j1')) return Promise.resolve(json({ id: 'j1', status: 'completed', progress: { parsed: 1, total: 1 } }));
+      if (/\/books\/b1(\?|$)/.test(url)) return Promise.resolve(json(mkBook()));
+      if (url.includes('/pages/1')) return Promise.resolve(json({ page_no: 1, blocks: [] }));
+      return Promise.reject(new TypeError(`no route: ${m} ${url}`));
+    });
+    useParsingStore.setState({
+      regionDraft: { added: [[1, 2, 3, 4]], deleted: [0], merged: [] },
+    });
+    mount();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '解析本页' }));
+    // 确认门文案：点出框数与「未框不再成块」警示（页级全有全无必须让管理员知情）
+    // JSX 插值会把整句拆成多个文本节点，按单节点内的稳定子串匹配
+    expect(await screen.findByText(/个确认框重新识别/)).toBeInTheDocument();
+    expect(screen.getByText(/未框区域将不再成块/)).toBeInTheDocument();
+    expect(screen.getByText(/个删除或并块意图/)).toBeInTheDocument();
+    await clickConfirm(user);
+    await waitFor(() => expect(structureSeen).toBe(true));
+    await waitFor(() => expect(capture.body).toEqual({ book_id: 'b1', pages: [1] }));
+  });
+
+  it('REQ-181 确认门：草稿为空→维持原泛化文案（不引入框数噪音）', async () => {
+    mockJobRoutes({});
+    mount();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '解析本页' }));
+    expect(await screen.findByText(/识别第 1 页并生成块/)).toBeInTheDocument();
+    expect(screen.queryByText(/未框区域将不再成块/)).toBeNull();
+  });
+
   it('已解析页→文案「重新解析本页」且确认文案含覆盖警示', async () => {
     useParsingStore.setState({ pages: mkPages(true) });
     mount();

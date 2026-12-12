@@ -13,8 +13,12 @@ export const HANDLES: readonly HandleId[] = ['nw', 'n', 'ne', 'e', 'se', 's', 's
 
 export const MIN_BOX = 8;
 
-/** 坐标取整到 2 位小数（消除 client→natural 换算浮点尾差，落库值干净） */
-const r2 = (v: number): number => Math.round(v * 100) / 100;
+/**
+ * 坐标取整为整数像素。8902 的 `BBox` 是 `tuple[int,int,int,int]`（schemas.py），带小数的 bbox
+ * 会被上游判 422（真机画框提交实测）；页图坐标系本就是整像素，小数只是 client→natural
+ * 换算的浮点尾差，故在出口统一取整。
+ */
+const r2 = (v: number): number => Math.round(v);
 
 /** 归一（x0<x1、y0<y1）→ 夹紧到图内 → 最小尺寸（先扩右下，贴界则回推左上） */
 export function clampBbox(bbox: BBox, bounds: Bounds, minSize = MIN_BOX): BBox {

@@ -94,6 +94,7 @@ function PagePair(props: PagePairProps) {
   const toggleBoxSelect = useParsingStore((s) => s.toggleBoxSelect);
   const deleteRegion = useParsingStore((s) => s.deleteRegion);
   const restoreDeletedRegion = useParsingStore((s) => s.restoreDeletedRegion);
+  const redeclareRegion = useParsingStore((s) => s.redeclareRegion);
 
   const blocks = entry?.data ? blocksOf(entry.data) : [];
   const parsed = Boolean(entry?.parsed) && blocks.length > 0;
@@ -134,6 +135,7 @@ function PagePair(props: PagePairProps) {
             onMultiSelect={toggleBoxSelect}
             onDeleteRegion={deleteRegion}
             onRestoreRegion={restoreDeletedRegion}
+            onRedeclareRegion={redeclareRegion}
             onSelect={onSelect}
             onHover={onHover}
             onImageSize={onImageSize}
