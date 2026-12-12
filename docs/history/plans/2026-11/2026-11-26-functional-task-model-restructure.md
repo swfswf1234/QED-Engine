@@ -1,12 +1,20 @@
 # 功能任务模型重构与 8900 目标边界对齐
+<!-- HIST-SUMMARY
+任务ID：REQ-184
+主题：功能任务模型重构与 8900 目标边界对齐
+结论：Achieved
+关闭日期：2026-12-01
+承接文档：task-lifecycle.md、docs/goals/8900-qed-management.md
+-->
 
-状态：In Progress
+状态：Completed
+关闭结果：Achieved
 任务类型：B
-最后更新：2026-11-28
+最后更新：2026-12-01
 关联 ADR：`docs/history/adr/v1.1/0032-functional-task-model.md`（Accepted，部分改判）、`docs/adr/0033-management-components-model-spend-and-rag-boundary.md`（Accepted）、`docs/adr/0035-unified-sixteen-table-database-design.md`（Accepted）、`docs/adr/0036-five-task-categories-and-local-cross-project-closeout.md`（Accepted）
 关联设计：`docs/goals/8900-qed-management.md`、`docs/goals/index.md`、`docs/standards/task-lifecycle.md`
-关联 Tracker：`docs/trackers/todo.md` REQ-184（父任务：REQ-050）
-归档判定：Retain
+关联 Tracker：`docs/trackers/completed.md` REQ-184（2026-12-01 Achieved 关闭；父任务：REQ-050）
+归档判定：Retain（2026-12-01 关闭后归档 `history/plans/2026-11/`，迁移映射、红绿证据与旧新 ID 别名保留供历史审计）
 
 ## 目标与成功标准
 
@@ -65,7 +73,7 @@
 | W6 | 首轮按确认映射迁移活跃任务与计划元数据；逐行比对原 S 列，确认零改写后退役五枚 ARCH 轮次载体 | 已实施（21 条 S 列零差异，五枚退役记录复核通过） |
 | W7 | 首轮同步 plans/index、project-status、trackers/index、doc-governance 与 goals 任务指针，消解活跃 ARCH 引用；roadmap 已于 2026-11-28 由 REQ-199 退役，能力指针归 goals | 已实施（导航与当前指针已同步，定向契约通过） |
 | W8 | 跑文档契约、根全量 pytest/ruff 和定向治理测试，做旧新 ID 全覆盖复核与独立审查；不涉及前端时不跑浏览器门 | 已完成（独立审查四项已修；定向 31 passed，全量三项失败已归因） |
-| W9 | 按已确认样板整理总架构与四份服务架构，保留文件位置；晋升 database-design 为全部表设计正本并同步决策、子项目数据库文档与契约守护 | 进行中（正文已实施；独立复核 0 Critical／5 Important／3 Minor，根侧问题已修；语义契约 23 passed、治理定向 61 passed；根全量 1030 passed/2 failed、Tracker 9 passed、AF 56 passed/1 failed，待修复复审） |
+| W9 | 按已确认样板整理总架构与四份服务架构，保留文件位置；晋升 database-design 为全部表设计正本并同步决策、子项目数据库文档与契约守护 | 已完成（正文已实施；独立复核 0 Critical／5 Important／3 Minor，根侧五项 Important 与语义守护已修；AF `overview.md` 现为批准五节体，子项目遗留按边界移交不阻塞根侧收口） |
 | W10 | 按 ADR 0036 落实五类任务、长期单表、活跃去 FEAT、跨项目本地收口与当前任务改名；S 列保值并完成红绿契约 | 已实施（46 passed；十项变异全部命中；S 列零差异） |
 
 ### W10 当前任务身份配置（2026-11-27 确认）
@@ -378,6 +386,15 @@
   `docs/architecture/overview.md` 在核验期间由六节旧骨架继续变为四节旧骨架，且整文件仍有未提交
   差异，根契约因此要求批准后的五节失败；不在并行修改未稳定时覆盖该文件，W9 与 REQ-184 的 S5
   继续保持未达成。
+
+- **2026-12-01**：用户明确「直接收尾」，按 qed-closeout 执行 REQ-184 关闭（Achieved，壳 Retain 归档）。
+  - **S1 达成**：ADR 0032 经用户确认后由 ADR 0036（Accepted）部分改判为五类；三类功能分组、父任务归属与长期属性规则成文于 `task-lifecycle.md`，W1/W3/W10 均有用户确认与迁移记录。
+  - **S2 达成**：`docs/goals/8900-qed-management.md`（已确认）覆盖元数据库/后续向量组件、本地＋免费＋确认支出模型策略、Axiom-Flow 梳理与后续 RAG 问答两段边界。
+  - **S3 达成**：先红 `8 failed/18 passed`（W4）→ 绿；最终 todo ID 列无活跃 `ARCH`/`FEAT`（三处字面命中均为冻结 S 列中的历史别名，非活跃身份）；21 条 S 列逐字保值复核 `mismatches=0`。
+  - **S4 达成**：旧新映射、导航、ADR 指针、goals、skills 与计划镜像同步完毕；todo→计划壳双向复算 `plan_title_mismatches=0`、链接无死链。
+  - **S5 达成**：2026-12-01 收口前实跑——`pytest tests -q` **1069 passed**（0 failed）；`pytest tests/contract -q` **141 passed**；`ruff check backend tests` **All checks passed!**；工作树仅 `?? tmp/`（工具层临时产物），**零子项目代码改动、零 DDL、零 git 写操作**。
+  - 历史遗留失败（归档断链、`test_retrieval.py` 白名单、顺序相关学习用例）与 AF `overview.md` 四节 vs 五节冲突均已消解；AF `overview.md` 现为批准五节体，Tracker 调用账 17 列兜底漂移等对方侧遗留按边界移交、不作根侧关闭前置。本任务无前端代码变更，不声称浏览器门。
+  - 关闭取值 Achieved：S1~S5 全部达成；壳归档判定 Retain（保留迁移映射、红绿证据与旧新 ID 别名，供历史审计）。
 
 ## 验证与验收
 

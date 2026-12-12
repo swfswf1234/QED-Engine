@@ -37,4 +37,4 @@ ADR 0025 已将根仓库 `docs/architecture/database-design.md` 定为三项目�
 - 标准：[文档治理规范](../standards/doc-governance.md)、
   [跨项目协作规范](../standards/cross-project-collaboration.md)
 - 守护：`tests/contract/test_architecture_documents.py`
-- 承载：[功能任务模型重构计划](../plans/2026-11-26-functional-task-model-restructure.md)（REQ-184 W9）
+- 承载：[功能任务模型重构计划](../history/plans/2026-11/2026-11-26-functional-task-model-restructure.md)（REQ-184 W9）

@@ -77,4 +77,4 @@ v1.1 框架交付后，用户明确要求轮次不再绑定任务，取消以 `A
   [文档治理规范](../standards/doc-governance.md）
 - 守护：`tests/contract/test_tracker_governance.py`、`tests/contract/test_plan_governance.py`、
   `tests/contract/test_doc_test_id_alignment.py`
-- 承载：[功能任务模型重构计划](../../../plans/2026-11-26-functional-task-model-restructure.md)（REQ-184）
+- 承载：[功能任务模型重构计划](../../plans/2026-11/2026-11-26-functional-task-model-restructure.md)（REQ-184）

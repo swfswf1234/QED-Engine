@@ -7,6 +7,7 @@
 
 | 任务ID | 主题 | 结论 | 关闭日期 | 承接文档 | 文件 |
 | --- | --- | --- | --- | --- | --- |
+| REQ-181 | REQ-099 欠账回收·structure 透传与逐条回执 | Achieved | 2026-12-01 | api-contracts.md、parsing-ui.md | [2026-11-25-req099-structure-passthrough-debt.md](2026-11-25-req099-structure-passthrough-debt.md) |
 | REQ-201 | 学习序列单读源：撤销书目层回落课程层 | Achieved | 2026-12-01 | api-contracts.md、learning-course-ui.md | [2026-11-29-req201-kp-plane-single-read-source.md](2026-11-29-req201-kp-plane-single-read-source.md) |
 | ARCH-027 | 学习设计轮·主链路 | Partial | 2026-11-25 | api-contracts.md | [2026-09-22-learning-design-mainline.md](2026-09-22-learning-design-mainline.md) |
 | REQ-182 | QED-Tracker 持续优化滚动记录 | Achieved | 2026-11-25 | downloads-flow.md | [2026-09-22-tracker-v1-continuous-optimization.md](2026-09-22-tracker-v1-continuous-optimization.md) |
@@ -60,3 +61,5 @@
 | REQ-050 | 文档优化（ordinary-tasks-round）历史批次归档 | Achieved | 2026-11-30 | 文档优化（ordinary-tasks-round） | [2026-11-30-ordinary-tasks-round-history-batches.md](2026-11-30-ordinary-tasks-round-history-batches.md) |
 | REQ-200 | 机器隐藏位：合并梳理不再写 rejected | Achieved | 2026-12-01 | database-design.md | [2026-11-29-req200-machine-hidden-bit.md](2026-11-29-req200-machine-hidden-bit.md) |
 | REQ-046 | API 接口文档对齐与优化 | Achieved | 2026-12-01 | api-contracts.md | [2026-11-26-req046-api-documentation-alignment.md](2026-11-26-req046-api-documentation-alignment.md) |
+| REQ-184 | 功能任务模型重构与 8900 目标边界对齐 | Achieved | 2026-12-01 | task-lifecycle.md、docs/goals/8900-qed-management.md | [2026-11-26-functional-task-model-restructure.md](2026-11-26-functional-task-model-restructure.md) |
+| REQ-050 | 文档优化轮已完成批次过程归档承接册 | Historical | 2026-12-09 | docs/plans/2026-09-29-ordinary-tasks-round.md | [2026-09-29-ordinary-tasks-round-process-archive.md](2026-09-29-ordinary-tasks-round-process-archive.md) |

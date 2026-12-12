@@ -66,10 +66,20 @@ FEATURE_TO_REQ_MIGRATION = {
     "FEAT-007": "REQ-198",
 }
 SUCCESS_CRITERIA_BASELINE = {
+    # 冻结基线：任务改名/身份迁移只改身份，S 列必须逐字一致。
+    # 例外＝用户明确裁决改判任务范围。在册例外：
+    # REQ-195（2026-12-03 用户裁决把核心任务重写为「检索/梳理/翻译/解析四能力管理」）——
+    # 原 S3「可信检索、翻译或分析至少一条真实流程」拆为新 S3（四路各有承载与成文契约）+
+    # 新 S4（检索与翻译两路各一条真实流程），原 S4 demo 门顺延为 S5；裁决记录见承载壳
+    # docs/plans/2026-11-25-v11-management-console-model-round.md「过程与证据」节。
+    # REQ-176（2026-12-11 用户裁决只评估 Qwen4-35B-A3B 单模型并基于该模型优化）——
+    # S2「两模型逐项」改为「Qwen4 逐项」（GSQ IQ3_S 与 9B Q8 已按 2026-12-05 选型裁决退役）；
+    # 裁决记录见承载壳 docs/plans/2026-11-17-experiment-tracker-prompts-and-retrieval.md
+    # 「过程与证据」节。
     "REQ-192": "41b0ef7f7fda68b0d7667b3e4d48cdf70bb29fc91dae6d8d184656fb1851aad4",
     "REQ-193": "553d9539a2c075c4bd03317e51a43955d370467c1f58063577f97478980f019e",
     "REQ-194": "220d5d51ba59a9bc1f6fad6adb5f3f743c19aa5b94edffda2089fb6c7e1cdf92",
-    "REQ-195": "a70b6ee41f3752847f9811b4cf0c95f02d5e0d8f4cc9ecbadb709719f4830a0d",
+    "REQ-195": "5e5390f5fcbb5fec4119bda90e7ba4afdd738bd1e3584cab8947210ba88c49cd",
     "REQ-196": "c62d8a6ff26ca7430204125bd7223c89c987a5dd07cd5729ded7832ee2dab1bf",
     "REQ-190": "1bd9da7af82e8384e8702f5e2982872ea8274c979b5abb23c18b73758baa7b2c",
     "REQ-197": "399a6b74d82a3465a3c1a74bd407ac21896d329c4a0b0d8bee17131d42beb3b3",
@@ -78,7 +88,7 @@ SUCCESS_CRITERIA_BASELINE = {
     "REQ-181": "36c88e1d33432b486c2ec4068ba6e9fbdaa5138f61f1a61a6d048b8ad72724c8",
     "REQ-174": "a4eeb32c2869066664c088350ba4eeb77e322352a9160658a57ad4e1192ab80e",
     "REQ-175": "3735c47a501f183e794baca1014927de8455dfa70dc65d0ad7dd853b20be8ae7",
-    "REQ-176": "31e2839b9d43a6bcc26f11b659a2dc53d2a3ca2126a6c0e39b1ab3a38a524bb0",
+    "REQ-176": "6ff55940d644191d5ecc46f3c741c56e3a0d1cb5872e0b111299a1bf0e79ce71",
     "REQ-183": "cf3cc309ec8c3e2d06221148fbd345562028b70af68a5c569295b795554ceced",
     "REQ-184": "2d8cb4a2ce325603f978586b4aaea6684f1371b0a4d9847e55fe90c575a0f57b",
     "REQ-191": "ff400b4d60d538970324a5131e347d858b9bb63a0a6c2b2ec932824cf0dcadf2",
@@ -268,6 +278,10 @@ def test_current_task_rename_preserves_success_criteria_hashes():
 
 def test_todo_plan_rows_exactly_mirror_active_plan_bodies():
     standing = {"ai-agent-knowledge-inbox.md", "design-bugfix-log.md"}
+    # 长期探索/调优记录（非一次性计划，定位声明见文档头部）：REQ-174 Qwen4 调优
+    # （2026-12-05 用户裁决，挂 REQ-194 承载）。豁免 todo 镜像，仍受 plan 治理校验
+    # （test_plan_governance 按命名规则仍会校验其元数据与 section）。
+    standing.add("2026-12-05-qwen4-deployment-tuning.md")
     plan_rows = {}
     for row in _todo_rows():
         link = PLAN_LINK.fullmatch(row["任务描述"])

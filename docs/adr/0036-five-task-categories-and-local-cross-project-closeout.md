@@ -74,4 +74,4 @@ ADR 0032 建立了“主任务、子任务、缺陷修复”三类实体，并�
   [跨项目协作规范](../standards/cross-project-collaboration.md)
 - 守护：`tests/contract/test_tracker_governance.py`、`tests/contract/test_plan_governance.py`、
   `tests/contract/test_cross_project_collaboration.py`
-- 承载：[功能任务模型重构计划](../plans/2026-11-26-functional-task-model-restructure.md)（REQ-184）
+- 承载：[功能任务模型重构计划](../history/plans/2026-11/2026-11-26-functional-task-model-restructure.md)（REQ-184）

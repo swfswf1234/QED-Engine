@@ -43,3 +43,4 @@
 | REQ-137 | v1.0 根私有表族定档为三张与库内重建 | Achieved | 2026-10-22 | database-design.md | [2026-10-21-v1-root-table-family-freeze.md](2026-10-21-v1-root-table-family-freeze.md) |
 | — | 学习中心 · 知识梳理星图 UI 设计 | Archived | 2026-10-07 | frontend-architecture.md | [learning-star-map.md](learning-star-map.md) |
 | — | 学习中心 · 三栏学习工作台 UI 设计 | Archived | 2026-10-09 | — | [learning-workbench-ui.md](learning-workbench-ui.md) |
+| REQ-069 | 设计类小修与 bug 修复台账 2026-09～10 分册（BUGFIX-001～038） | Historical | 2026-12-09 | docs/plans/design-bugfix-log.md | [design-bugfix-log-2026-09-10.md](design-bugfix-log-2026-09-10.md) |

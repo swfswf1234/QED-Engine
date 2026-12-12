@@ -46,4 +46,4 @@
 - 设计指针：[四服务架构](../architecture/four-service-architecture.md)、
   [LLM 网关](../design/llm-gateway.md)、
   [Axiom-Flow 服务目标](../goals/8902-axiom-flow.md)
-- 承载：[功能任务模型重构计划](../plans/2026-11-26-functional-task-model-restructure.md)（REQ-184）
+- 承载：[功能任务模型重构计划](../history/plans/2026-11/2026-11-26-functional-task-model-restructure.md)（REQ-184）
