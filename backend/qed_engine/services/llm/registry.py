@@ -34,15 +34,38 @@ ROOT = Path(__file__).resolve().parents[4]
 MANIFEST_ROOT = ROOT / "model"
 
 SLOTS = ("text", "vision", "embedding")
+# 可写进 manifest.runtime 的本地渠道（= 有 runtime 适配器的形态）。strata 暂不在列：
+# 它已登记为文字槽位的待上线渠道（见 SLOT_CHANNELS），但适配器与生命周期脚本未落地，
+# 允许写入会让 operate_model 取不到 runtime。上线时在此补 "strata" + runtimes/ 适配器。
 LOCAL_RUNTIMES = ("lmstudio", "llamacpp", "docker")
 SOURCES = ("api", "local")
 
-# 渠道选项展示顺序（控制台下拉）：默认 / LM Studio / Docker / llama.cpp
-CHANNEL_CHOICES = (
-    ("lmstudio", "LM Studio"),
-    ("docker", "Docker"),
-    ("llamacpp", "llama.cpp"),
-)
+# 渠道显示名（控制台下拉文案唯一来源）
+CHANNEL_LABELS = {
+    "llamacpp": "llama.cpp",
+    "lmstudio": "LM Studio",
+    "strata": "strata",
+    "docker": "Docker",
+}
+# 槽位 → 渠道下拉顺序（2026-12-07 用户裁决：文字槽位取消 Docker 选项、新增 strata；
+# 图像槽位取消 llama.cpp 与 LM Studio 选项，只留 Docker）。未列出的渠道不出现，
+# 列表中的渠道是否可选仍由「该 runtime 在本槽位有身份引用」派生（无引用 = 待上线置灰）。
+SLOT_CHANNELS = {
+    "text": ("llamacpp", "lmstudio", "strata"),
+    "vision": ("docker",),
+}
+# strata 上线三件套（缺一不可，全部落地才把 "strata" 加进 LOCAL_RUNTIMES）：
+#   ① 生命周期脚本 scripts/text-model/qed_strata_service.py（start/stop/restart/status，
+#      调 `strata launch --model-path <GGUF 目录> --context 64k --no-tui`）；
+#   ② runtime 适配器 runtimes/strata.py（ScriptRuntime 子类，健康端点复用 /v1/models）；
+#   ③ 身份表补 local["strata"]（同一份 Qwen4 GGUF，与本轮登记的渠道对齐）。
+# 现状：渠道已登记为 pending，前端置灰、不可选、不会写 manifest.runtime。
+STRATA_ONLINE_CHECKLIST = ("qed_strata_service.py", "runtimes/strata.py", 'IDENTITIES["qwen4-35b-a3b-64k"].local["strata"]')
+
+# 旧身份名 → 现身份名（2026-12-08 REQ-207 双档改名：64K 身份 qwen4-35b-a3b → qwen4-35b-a3b-64k，
+# 下拉与显示直接用带档位后缀的身份名）。旧 `.env` 身份变量与 manifest.active 兼容映射，
+# 避免 configured_identity 对未知旧名静默回退槽位默认（qwen-plus）造成「改个名模型就换」。
+LEGACY_IDENTITY_ALIASES = {"qwen4-35b-a3b": "qwen4-35b-a3b-64k"}
 # 槽位 → 默认本地渠道（text 用 settings.qed_local_runtime；vision 固定 docker）
 SLOT_FIXED_RUNTIME = {"vision": "docker"}
 
@@ -70,6 +93,27 @@ class Identity:
     api: tuple[str, str] | None = None  # api 引用（provider, model）
     local: dict[str, str] | None = None  # 本地引用（runtime → 模型标识）
     params: dict[str, dict] = field(default_factory=dict)  # runtime → 加载参数（ARCH-033）
+    label: str = ""  # 控制台模型下拉显示文案（空 = 与 name 相同；2026-12-07 加，供「（64K）」这类档位标注）
+
+    @property
+    def display_label(self) -> str:
+        """模型下拉的显示文案：显式 label 优先，否则回退身份名。"""
+        return self.label or self.name
+
+
+# Qwen4 llamacpp 参数公共底座（2026-12-06 W3/W4 真机定稿；64K/128K 双档仅 ctx/ncmoe 不同，
+# REQ-207 2026-12-08 用户裁决）。ctk/ctv q8_0 是显存预算成立的前提；MTP 受 #33673 约束
+# 必须配合 parallel 1（单 slot）。
+_QWEN4_LLAMACPP_BASE = {
+    "ngl": -1, "fa": True,
+    "lazy_mode": "off",
+    "override_tensor": "per_layer_token_embd=CPU",
+    "ctk": "q8_0", "ctv": "q8_0",
+    "load_mode": "none", "ub": 2048,
+    "ple": "model/qwen/qwen4-35b-a3b/engram_Qwen4-35B-A3B-engram-IQ4_NL.gguf_file",
+    "parallel": 1, "threads": 24,
+    "mtp": True, "mtp_depth": 2,
+}
 
 
 # 身份目录（首版静态表；新增部署形态=补 local 引用，新增模型=补条目）
@@ -84,30 +128,43 @@ IDENTITIES: dict[str, Identity] = {
             api=("qwen", "deepseek-v4-flash-0731"),
         ),
         Identity(
-            "qwen3.8-27b",
-            "text",
-            "Qwen3.8 27B，本机 LM Studio 已下载",
-            local={"lmstudio": "qwen3.8-27b",
-                   "llamacpp": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q3_K_XL.gguf"},
-            # 27B@16384 预估 16.10 GiB 超 4080 16GB——R5 改判 8192（双渠道同约束）
-            params={"lmstudio": {"context": 8192, "gpu": "max"},
-                    "llamacpp": {"ctx": 8192, "ngl": -1, "fa": True}},
-        ),
-        Identity(
             "qwen3.5-9b",
             "text",
-            "Qwen3.5 9B，轻量本地模型",
-            local={"lmstudio": "qwen/qwen3.5-9b",
-                   "llamacpp": "lmstudio-community/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf"},
+            "Qwen3.5 9B Q8模型，简单部署",
+            # 2026-12-06 用户裁决：llama.cpp 渠道只保留 Qwen4-35B-A3B，9B 仅走 LM Studio
+            local={"lmstudio": "qwen/qwen3.5-9b"},
             # 9B@40960 实占 12879 MiB（4080 16GB，2026-10-01 逐档实测见 REQ-100 壳）：
-            # 16384 档容不下长文 + 思考链，定档 40960（llamacpp 渠道同档，未真机复测）
-            params={"lmstudio": {"context": 40960, "gpu": "max"},
-                    "llamacpp": {"ctx": 40960, "ngl": -1, "fa": True}},
+            # 16384 档容不下长文 + 思考链，定档 40960
+            params={"lmstudio": {"context": 40960, "gpu": "max"}},
+        ),
+        Identity(
+            "qwen4-35b-a3b-64k",
+            "text",
+            "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）",
+            # 2026-12-08 用户裁决（REQ-207）：64K 身份由 qwen4-35b-a3b 改名 qwen4-35b-a3b-64k
+            # ——下拉/显示直接用带档位后缀的身份名（原长 label 在窄下拉里被截断成两档难分），
+            # 不再声明 label，display_label 回退身份名；备注仍为能力描述
+            local={"llamacpp": "model/qwen/qwen4-35b-a3b/UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"},
+            # Qwen4 调优定稿（2026-12-06 真机扫描，4080 16GB / DDR4 29 GB/s 平台）：
+            # W3 专家分层 ncmoe 24 + lazy_mode off + override_tensor per_layer_token_embd=CPU
+            #   → engram 常驻 RAM，冷页 6.5 t/s → 59.8 t/s；显存 13143 MiB
+            # W4 单 slot MTP 投机解码（#33673：depth≥2 仅多 slot 崩溃）→ 再 +36%
+            # ctk/ctv q8_0 是 13.1 GB 预算成立的前提（缺则 64K KV 涨 ~2.4 GB 并解码崩溃）
+            params={"llamacpp": {**_QWEN4_LLAMACPP_BASE, "ctx": 65536, "ncmoe": 24}},
+        ),
+        Identity(
+            "qwen4-35b-a3b-128k",
+            "text",
+            "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（128K 长上下文档）",
+            # 2026-12-08 用户裁决（REQ-207）：Qwen4 双档部署，同一 GGUF，仅 ctx/ncmoe 不同
+            # （128K 档 ncmoe 28 定稿，13520 MiB / 64.2 t/s 实测）；显示名=身份名，不声明 label
+            local={"llamacpp": "model/qwen/qwen4-35b-a3b/UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"},
+            params={"llamacpp": {**_QWEN4_LLAMACPP_BASE, "ctx": 131072, "ncmoe": 28}},
         ),
         Identity(
             "qwen-vl-plus", "vision", "通义千问 VL Plus，云端视觉模型", api=("qwen", "qwen-vl-plus")
         ),
-        Identity("mineru", "vision", "MinerU 文档解析模型，本机 Docker 已部署", local={"docker": "mineru"}),
+        Identity("mineru", "vision", "MinerU 文档解析模型，支持Docker部署", local={"docker": "mineru"}),
         Identity(
             "text-embedding-v4",
             "embedding",
@@ -120,7 +177,10 @@ IDENTITIES: dict[str, Identity] = {
 # 槽位默认身份（.env 未配置且无运行态时的兜底）
 SLOT_DEFAULTS = {"text": "qwen-plus", "vision": "qwen-vl-plus", "embedding": "text-embedding-v4"}
 # 身份缺本地引用时的槽位回退身份（解析时告警一次；api 缺引用回退 QED_API_PROVIDER 厂商默认）
-SLOT_LOCAL_FALLBACKS = {"text": "qwen3.8-27b", "vision": "mineru"}
+# 2026-12-06：text 回退身份由退役的 qwen3.8-27b 改为 qwen4-35b-a3b（本地唯一默认文字模型）。
+# 2026-12-08（REQ-207）：Qwen4 扩为 64K/128K 双档身份并改名（qwen4-35b-a3b → qwen4-35b-a3b-64k），
+# 默认/回退仍指 64K 档（显存余量最大）。
+SLOT_LOCAL_FALLBACKS = {"text": "qwen4-35b-a3b-64k", "vision": "mineru"}
 
 
 @dataclass
@@ -177,11 +237,18 @@ def manifest_runtime(slot: str, manifest_root: Path | None = None) -> str:
 
 
 def configured_identity(settings: Settings, slot: str, manifest_root: Path | None = None) -> str:
-    """生效身份：manifest.active（运行态）> .env 身份变量 > 槽位默认；未知身份回退槽位默认。"""
-    active = manifest_active(slot, manifest_root)
+    """生效身份：manifest.active（运行态）> .env 身份变量 > 槽位默认；未知身份回退槽位默认。
+
+    manifest/.env 取值先过 `LEGACY_IDENTITY_ALIASES` 兼容映射（2026-12-08 双档改名），
+    旧名 qwen4-35b-a3b 不会因改名而静默跳到槽位默认的 api 身份。
+    """
+    def _canon(name: str) -> str:
+        return LEGACY_IDENTITY_ALIASES.get(name, name)
+
+    active = _canon(manifest_active(slot, manifest_root))
     if active in IDENTITIES and IDENTITIES[active].slot == slot:
         return active
-    env_value = str(getattr(settings, SLOT_ENV_FIELDS[slot], "") or "")
+    env_value = _canon(str(getattr(settings, SLOT_ENV_FIELDS[slot], "") or ""))
     if env_value in IDENTITIES and IDENTITIES[env_value].slot == slot:
         return env_value
     return SLOT_DEFAULTS[slot]
@@ -191,6 +258,11 @@ def configured_source(settings: Settings, slot: str, manifest_root: Path | None 
     """生效来源：manifest.source（运行态）> 全局 QED_API_SELECT 默认（非 local 视为 api）。
 
     槽位无本地候选（embedding）时固定 api——全局默认 local 不适用该槽位（否则解析必失败）。
+
+    2026-12-06 用户裁决后 API 模式「先空着」：控制台不再提供 API 选项
+    （`slot_source_options` 对有本地候选的槽位只回「本地部署」），`.env` 默认
+    `QED_API_SELECT=local`，因此本函数在正常配置下恒返回 local；api 代码路径保留不删，
+    便于将来恢复。判定逻辑本身不动，避免既有调用链与调用账口径失效。
     """
     source = manifest_source(slot, manifest_root)
     if not source:
@@ -259,24 +331,38 @@ def slot_identities(slot: str) -> list[Identity]:
 
 
 def slot_source_options(slot: str) -> list[dict]:
-    """槽位来源下拉选项：本地部署（无本地候选的槽位 = 待上线置灰）/ API 调用。"""
-    has_local = slot in SLOT_MANIFEST_DIRS
-    return [
-        {"value": "local", "label": "本地部署", "status": "available" if has_local else "pending"},
-        {"value": "api", "label": "API 调用", "status": "available"},
-    ]
+    """槽位来源下拉选项。
+
+    2026-12-06 用户裁决（不再使用 API 模式）后只剩一项：
+    - 有本地候选的槽位（text / vision）→ 只有「本地部署」，不可再切 API；
+    - 无本地候选的槽位（embedding）→ 只有「API 调用」（占位，暂空着）。
+    保留列表形状（而非删字段）让控制台 Select 与 store 契约不变。
+    """
+    if slot in SLOT_MANIFEST_DIRS:
+        return [{"value": "local", "label": "本地部署", "status": "available"}]
+    return [{"value": "api", "label": "API 调用", "status": "pending"}]
 
 
 def slot_channel_options(slot: str) -> list[dict]:
-    """槽位渠道下拉选项（从注册表派生）：该 runtime 有身份引用 = available，否则 pending。"""
-    if slot not in SLOT_MANIFEST_DIRS:
+    """槽位渠道下拉选项（从注册表派生）：该 runtime 有身份引用 = available，否则 pending。
+
+    2026-12-07 用户裁决后每槽位的渠道集合由 `SLOT_CHANNELS` 决定（文字：llama.cpp /
+    LM Studio / strata；图像：只有 Docker），不再对所有槽位铺全部 `CHANNEL_CHOICES`：
+    - 文字槽位取消 Docker 选项（Docker 只服务图像槽位）；
+    - 图像槽位取消 llama.cpp 与 LM Studio 选项（从未有图像身份引用，纯噪声）；
+    - 文字槽位新增 strata，暂为 pending——注册表还没有任何身份声明 `local["strata"]`，
+      补上引用即自动转为 available，前端与端点无需改动。
+    """
+    allowed = SLOT_CHANNELS.get(slot)
+    if not allowed:
         return []
     identities = slot_identities(slot)
     has_local = any(i.local for i in identities)
     options = [{"value": "default", "label": "默认", "status": "available" if has_local else "pending"}]
-    for value, label in CHANNEL_CHOICES:
+    for value in allowed:
         available = any((i.local or {}).get(value) for i in identities)
-        options.append({"value": value, "label": label, "status": "available" if available else "pending"})
+        options.append({"value": value, "label": CHANNEL_LABELS.get(value, value),
+                        "status": "available" if available else "pending"})
     return options
 
 
@@ -343,6 +429,14 @@ def local_binding(settings: Settings, slot: str,
     与渠道无关：启停与探测（model_manager/runtimes）也消费本函数——api 来源下 stop
     仍需知道本地绑定才能释放显存。runtime 选择：manifest.runtime > 槽位默认
     （text 用 QED_LOCAL_RUNTIME，vision 固定 docker）；embedding 无本地候选恒 None。
+
+    回退链（2026-12-06 用户裁决后收窄）：生效身份在该 runtime 无引用时，依次尝试
+    ① 槽位回退身份（`SLOT_LOCAL_FALLBACKS`）；② **该 runtime 下唯一有引用的身份**。
+    第 ② 段是本轮新增：文字槽位 llama.cpp 渠道只挂 Qwen4 双档（64K 回退身份必命中第①段）、
+    LM Studio 渠道只挂 9B，故各 runtime 的第②段仍唯一确定模型（2026-12-08 双档化后核对），
+    即使 `.env`/manifest 身份是另一渠道的模型（如 QED_MODEL=qwen3.5-9b 但 runtime=llamacpp），
+    也应绑定到该 runtime 的唯一候选，而不是判定「无可用本地模型」——后者会让 8900 托管
+    启停直接失效。多个候选时不猜（返回 None），保持原严格口径。
     """
     if slot not in SLOT_MANIFEST_DIRS:
         return None
@@ -353,10 +447,18 @@ def local_binding(settings: Settings, slot: str,
     if local_ref is None:
         fb = SLOT_LOCAL_FALLBACKS.get(slot)
         local_ref = (IDENTITIES[fb].local or {}).get(runtime) if fb else None
-        if local_ref is None:
-            return None
-        notes.append(f"身份 {ident_name} 在 runtime {runtime} 无本地引用，回退槽位默认 {fb}")
-        ident_name = fb
+        if local_ref is not None:
+            notes.append(f"身份 {ident_name} 在 runtime {runtime} 无本地引用，回退槽位默认 {fb}")
+            ident_name = fb
+    if local_ref is None:
+        candidates = [i for i in slot_identities(slot) if (i.local or {}).get(runtime)]
+        if len(candidates) == 1:
+            ident_name = candidates[0].name
+            local_ref = candidates[0].local[runtime]
+            notes.append(f"身份在 runtime {runtime} 无本地引用，"
+                         f"绑定该 runtime 唯一候选 {ident_name}")
+    if local_ref is None:
+        return None
     return runtime, local_ref, ident_name, notes
 
 

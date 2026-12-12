@@ -1,12 +1,17 @@
-# 本地文字模型筛选与参数实测参考（local-model-selection-benchmark）
+﻿# 本地文字模型筛选与参数实测参考（local-model-selection-benchmark）
 
-状态：In Progress
+状态：Achieved（2026-12-06 收尾，用户裁决）
 任务类型：C
-最后更新：2026-11-27
-关联 ADR：待实验结论形成后提交选型决定；治理依据 ADR 0022、ADR 0036
-关联设计：[本地模型管理](../design/local-model-management.md)、[LLM 网关](../design/llm-gateway.md)
+最后更新：2026-12-06
+关联 ADR：无（选型结论暂以本计划与 [Qwen4 调优探索计划](../../../plans/2026-12-05-qwen4-deployment-tuning.md) 为承载，未 ADR 化——2026-12-05 用户裁决）；治理依据 ADR 0022、ADR 0036
+关联设计：[本地模型管理](../../../design/local-model-management.md)、[LLM 网关](../../../design/llm-gateway.md)
 关联 Tracker：`docs/trackers/todo.md` REQ-174（父任务：REQ-194）
 归档判定：Retain（保留样本、参数、实测与选型依据）
+
+> **收尾声明（2026-12-06 用户裁决）**：本计划承载的三款实测（9B Q8 / 27B UD-Q3_K_XL / GSQ IQ3_S）
+> 与选型过程已全部落档，**REQ-174 阶段性告一段落**。选型结论＝Qwen4-35B-A3B 为本地文字模型默认
+> （llamacpp 渠道），9B 与 GSQ 退役；后续调优（W3/W4/W5 已完成）归
+> [Qwen4 调优探索计划](../../../plans/2026-12-05-qwen4-deployment-tuning.md) 持续承载，不在本计划继续。
 
 ## 选型结论（2026-11-17 实测）
 
@@ -58,15 +63,193 @@ GSQ仅用4008输出完成；这支持GSQ的位置类效率优势，但不能外�
   不能用24/24 HTTP200声称95%可接受。后续固定候选后，用代表性的真实章节、习题、批次长度与桌面负载
   单独验证质量、deadline、显存、排队和取消；统计请求级成功，不把同一响应的120题当120次独立成功。
 
+## 双模型配置档（2026-12-03 实测；历史配置，已被 12-05 裁决取代）
+
+> **历史配置档（2026-12-03 定稿，已被 12-05 裁决取代）**：用户 2026-12-03 裁决 9B Q8 担 30K、
+> GSQ IQ3_S 担 24K。2026-12-05 用户裁决将文字模型默认定为 Qwen4-35B-A3B（24K 档），
+> 9B/GSQ 退役；本节保留作复现与回滚参考，不再作为生产配置。
+
+### 分工原则
+
+| 场景 | 用哪个 | 为什么 |
+| --- | --- | --- |
+| 输入+思考+输出可能超过 24K | **9B Q8** | 实测 30K 可加载且剩余 4 142 MiB；GSQ 30K 未测且显存无余量 |
+| 24K 以内、要质量（长文本理解、定义归纳） | **GSQ IQ3_S** | REQ-174 已证位置类任务用更少思考 token 完成；本机 27B 优先候选 |
+| 需要长思考（reasoning 预算大） | **9B Q8** | GSQ 的 medium 档在长 prompt 下不收敛（见下节），无法安全给思考预算 |
+
+**关键约束**：两模型**不可同时驻留**。9B 30K 占 10 520 MiB 增量、GSQ 24K 占约 12 000 MiB 增量，
+叠加必然超 16 376 MiB。切换必须串行卸载，切换成本见下。
+
+### 配置 A：9B Q8 / 30 720 上下文（长上下文档）
+
+| 参数 | 值 | 设置位置 |
+| --- | --- | --- |
+| 上下文 | `30720` | 加载命令 `-c 30720` |
+| GPU 卸载 | 全 GPU（`--gpu max`） | 加载命令 |
+| 并行 | `1`（`--parallel 1`） | 加载命令 |
+| KV 量化 | q8_0 | 模型默认配置 |
+| Flash Attention | 开 | 模型默认配置 |
+| 思考 | 按任务用 `reasoning_effort`（`none` 或 medium 均可用） | 请求体 |
+
+**加载命令**（照抄）：
+
+```
+lms load "qwen/qwen3.5-9b" -c 30720 --gpu max --parallel 1 -y
+```
+
+**实测读数（2026-12-03）**：加载 25.42s；加载后显存 12 234 MiB，**剩余 4 142 MiB**；
+4096-token 长输出 **61.04 TPS**（completion 2 164 / 35.45s）。与 24K 档 61.69 TPS 基本一致
+⇒ **上下文 24K→30K 不伤吞吐**。
+
+### 配置 B：GSQ IQ3_S / 24 576 上下文（质量档）
+
+逐项配置写在 per-model 配置文件
+`~/.lmstudio/.internal/user-concrete-model-default-config/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF/Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf.json`：
+
+| 参数键 | 值 |
+| --- | --- |
+| `llm.load.contextLength` | `24576` |
+| `llm.acceleration.offloadRatio` | `"max"` |
+| `llm.load.llama.kCacheQuantizationType` | `{checked: true, value: "q8_0"}` |
+| `llm.load.llama.vCacheQuantizationType` | `{checked: true, value: "q8_0"}` |
+| `llm.load.offloadKVCacheToGpu` | `true` |
+| `llm.load.useUnifiedKvCache` | `true` |
+| `llm.load.flashAttention` | `true` |
+| `llm.load.numParallelSessions` | `1` |
+| `llm.load.evalBatchSize` | `2048` |
+| `llm.load.physicalBatchSize` | `128` |
+| `llm.load.gpuStrictVramCap` | `false` |
+| `llm.load.contextCheckpoints` | `0` |
+
+**加载命令**（照抄，**不要加 `-c`／`--parallel`**，会覆盖配置文件）：
+
+```
+lms load qwen3.8-27b-gsq-rco -y
+```
+
+**实测读数（2026-12-03）**：加载后显存 13 685–13 777 MiB，剩余约 2 600–2 700 MiB；
+4096-token 长输出 **14.4–17.3 TPS**（多次运行波动，见下节）。
+
+### 参数取舍的实测依据
+
+| 改动 | 效果 | 结论 |
+| --- | --- | --- |
+| 加 `offloadRatio="max"` | 15.80 → 17.29 TPS（+9%） | **唯一有效的参数改进**，必设 |
+| `useUnifiedKvCache=true` + `flashAttention=true` | 四组对照 17.18–17.55 TPS | 差异很小，取最快组 |
+| KV 从 f16 降到 q8_0 | 仅省 289 MiB（理论 2.81 GiB） | 因为只有约 45% KV 在 GPU，省不到理论值 |
+| 上下文 8K→24K 扫描 | TPS 15.15–15.74（**几乎不变**） | **KV 是否在 GPU 不是吞吐瓶颈** |
+| `numParallelSessions` 4→1 | 必需（默认 4 会让 KV 需求翻倍） | 必设 |
+
+### 思考档位：GSQ 的 medium 档不可用（负面结论）
+
+GSQ 的聊天模板默认 `reasoning_effort=xhigh`，但实测该模型**只有开/关两态，没有真正的多档**：
+
+| 档位 | 短问题 reasoning tokens | 行为 |
+| --- | --- | --- |
+| `none` | 0 | 正常输出 |
+| `low` / `medium` / `high` | 27（三者完全相同） | 无差别 |
+
+**长 prompt 下 medium 完全失控**（真实 `domain@v9` prompt，2 966 字符）：
+
+| max_tokens | 耗时 | reasoning | 正文 | finish |
+| --- | --- | --- | --- | --- |
+| 512 | 30.67s | 512 | **0 字** | length |
+| 2 048 | 121.39s | 2 046 | **0 字** | length |
+| 4 096 | 243.36s | 4 082 | **0 字** | length |
+| 8 192 | 494.72s | 8 145 | **0 字** | length |
+
+⇒ reasoning 随预算**线性增长、永不收敛**，正文一个字都不输出。**生产上 GSQ 必须关思考
+（`reasoning_effort="none"`）**，否则给多少烧多少、必然 600s 撞墙。这与 REQ-174 记录的
+「GSQ 用 medium 达到 34.76 TPS」直接冲突——见下节。
+
+### 未解释的 2 倍差距（假设已逐条否证，待裁决）
+
+REQ-174 记录 GSQ 34.76–39.26 TPS，本轮实测 14.4–17.3 TPS。**同一测法下 9B 实测 61.04–61.69，
+高于记录的 52.56–54.59**，证明测法本身没问题。已排除的可能原因：
+
+| 假设 | 检验方式 | 结果 |
+| --- | --- | --- |
+| 模型文件被替换 | 查 GGUF 体积与 mtime | **否证**：10.9631 GiB，mtime 2026-09-17（早于 11-17 实测） |
+| LM Studio 运行时升级导致退化 | 切回记录的 `2.73.0` 重测 | **否证**：2.73.0 = 14.39 TPS，2.84.0 = 14.85 TPS，旧版更慢 |
+| 参数没配好 | 逐项 A/B 对照（上表） | **否证**：已取到最优组合 |
+| KV 不在 GPU 拖慢 | 上下文扫描 + KV 占用量测 | **否证**：TPS 与 KV 位置无关 |
+
+剩余未检验的可能：① 当时 GPU 状态更空、无其他进程干扰；② 原记录 TPS 算法不同（例如只算
+decode 阶段、剔除首 token 与预热）；③ 当时用的是不同的 GGUF 量化文件（体积相同不代表内容相同，
+无 hash 可查——**REQ-174 的原始证据目录 `tmp/lm-bench-1117/` 已丢失**）。
+**本轮不再追加实验**，差距作为已知未解释项交用户裁决。
+
+### 切换成本
+
+两模型不可共存，切换＝卸载 + 加载。实测：9B 30K 加载 25.42s、GSQ 24K 加载约 13s，
+卸载约 5s ⇒ **单次切换约 20–35s**。业务侧批量任务应一次跑完再换模型，不要按请求切换。
+
+## Qwen4-35B-A3B 配置档（2026-12-05 实测定稿；后续调优见探索计划）
+
+> 用户 2026-12-05 裁决：Qwen4-35B-A3B（unsloth UD-IQ4_XS）为本地文字模型默认，
+> 淘汰 9B Q8 与 GSQ IQ3_S；Tracker 侧默认 24 576 上下文。本节是拿到本文件就能复现的配置正本。
+
+### 部署事实
+
+| 项 | 值 |
+| --- | --- |
+| 模型文件 | `model/qwen/UD-IQ4_XS_...-0000X-of-00002.gguf` 两分片（19.11+10.73 GiB）+ `engram_...-IQ4_NL.gguf_file`（10.73 GiB） |
+| 文件校验 | 三文件 SHA-256 与声明尺寸精确匹配（`tmp/lm-bench-1204/hashes.json`） |
+| 推理引擎 | llama.cpp b12977（v1.1.1，CUDA 12.4 Windows 预编译），`tmp/lm-bench-1204/llamacpp/` |
+| 启停脚本 | `scripts/qwen4_server.py`（start/stop/status，端口 8905，PID/日志落 `tmp/lm-bench-1204/`） |
+| 资源占用 | 显存 ~4.5 GiB；进程 RSS ~17.2 GiB；加载 ~2 分钟 |
+| 平台上限 | DDR4 双通道实测 29 GB/s（memcpy 法）；MTP 未开（上游 bug #33673） |
+
+### 启动参数（照抄）
+
+```
+llama-server -m <分片1.gguf> --ple <engram-IQ4_NL.gguf_file> \
+  -fa on -ctk q8_0 -ctv q8_0 -c 24576 \
+  --cpu-moe --load-mode none -ub 2048 -ngl 999999 \
+  --no-mmproj --host 127.0.0.1 --port 8905 --threads 24 --no-webui -np 1
+```
+
+**禁用项**：`--n-cpu-moe N` 数字形式触发 GGML 断言崩溃（必须 `--cpu-moe`）；MTP/draft 相关
+参数未开（#33673）；`--no-mmap` 概念澄清＝`--load-mode none` 只作用于主模型分片，
+engram 经 `--ple` 不受影响（官方 mmap+lazy 对照 41.8 TPS 与 none 档 41.65 无差异）。
+
+### 请求侧义务
+
+- **必须 `reasoning_effort="off"`**：默认思考不收敛且 `reasoning_tokens` 恒报 0，
+  8192 token 可全烧思考正文为空。
+- **engram 冷页热身**：服务启动后首轮长输出约 320s（6 TPS），第二跑起 41–43 TPS；
+  批量任务先热身一轮。
+- **采样参数**（unsloth 推荐）：thinking 档 temp 1.0 / top-p 0.95 / top-k 20 / min-p 0；
+  非思考档 temp 0.7 / top-p 0.80 / top-k 20 / min-p 0 / presence-penalty 1.5。
+  温度 0/seed 42 为实验复现值，不是质量采样宣言。
+- **idle 边界**：服务空闲数分钟可触发 fastfail 崩溃（b12977 已知级问题，连续请求不受影响），
+  空置后需重启；跟踪 llama.cpp 后续版本修复。
+
+### 实测读数（2026-12-05）
+
+| 场景 | 读数 | 证据 |
+| --- | --- | --- |
+| 稳态解码 TPS（2048+ 输出，热身） | 41.06 / 41.53 / 41.65 / 41.8 / **42.93**（复现 5 次） | `idle-test.json`、`mmap-test.json`、`final2.json` |
+| 冷启动首轮（engram 冷页） | 6.05–6.63 TPS，约 320s | 同上 |
+| 业务链 B-domain（domain@v9 + 检索证据） | ok，132.2s，1043 token，7.89 TPS | `raw-q4/qwen4-B-domain.json` |
+| 业务链 B-courses（courses@v9 全链） | **ok，10 门课一次通过**，213.84s，1705 token，7.97 TPS | `raw-q4/qwen4-B-courses.json` |
+| 业务链双步墙钟 | 约 5.8 分钟 | 同上 |
+| 上下文实测 | 生产链输入 1 306–3 206 token；24 576 定档（生产 max_tokens≥16384） | 同上 |
+| 默认思考陷阱 | A 臂 8192 token 全烧 reasoning、正文 0 字 | `raw-q4/`（第一轮记录） |
+
 ## 目标与成功标准
 
-在 RTX 4080 16GB、Windows 桌面和 LM Studio 上，比较当前磁盘三款文字模型，给出有效可调参数、
-质量与耗时对照、最佳已测配置和剩余验证边界。验收判据正本见 todo 的 REQ-174 行。
+在 RTX 4080 16GB、Windows 桌面和本地推理栈上，比较候选文字模型（9B Q8、27B UD-Q3_K_XL、
+GSQ IQ3_S、Qwen4-35B-A3B IQ4_XS），给出有效可调参数、质量与耗时对照、最佳已测配置和
+剩余验证边界；最终选型决定（Qwen4-35B-A3B 为默认）已由 2026-12-05 用户裁决确认，
+后续调优与部署记录见 [Qwen4 调优探索计划](../../../plans/2026-12-05-qwen4-deployment-tuning.md)。
+验收判据正本见 todo 的 REQ-174 行。
 本行为 REQ-194 下的普通任务，属于独立 C 类实验；不改变父任务 REQ-194 或长期任务 REQ-100 的目标或冻结判据。
 
 ## 范围与非目标
 
-范围＝9B Q8_0、Unsloth 27B UD-Q3_K_XL、GSQ-RCO 27B IQ3_S 的受控加载、推理、必要调参及参考报告。
+范围＝9B Q8_0、Unsloth 27B UD-Q3_K_XL、GSQ-RCO 27B IQ3_S、Qwen4-35B-A3B UD-IQ4_XS 的
+受控加载、推理、必要调参及参考报告；11-17 至 12-03 集中前三款，12-04 起转向 Qwen4。
 沿用 AF 当前提示词，以合成数学材料测试，不读取 dataset 教材、不修改业务库、不导入 API 应用。
 不修改子仓代码，不永久更换 8900 默认模型、600 秒超时或注册表；不实施三线规划的服务保护与检索工具。
 本轮不是大型质量榜单，不以有限样本宣称普遍 95% 可靠或全局最优。
@@ -292,14 +475,101 @@ LM Studio 0.4.24+1；llama.cpp CUDA12 runtime 2.73.0；正式SDK 2.1.0；Windows
 | W2 | 三模型加载与同条件推理、输出审阅 | 已完成实验，质量缺口如实保留 |
 | W3 | 有收益的参数变体、长输入与资源边界 | 已完成预算内24次调用，不宣称全局最优 |
 | W4 | 参数参考、比较结论、超时建议与验证 | 已完成，文档契约94项及ruff通过；完整API门禁仍有既有阻断 |
-| W5 | 选型决定评审与后续 8900 落点 | 初筛经用户确认：GSQ优先、9B共同进入第二轮、UD备选；永久配置落点与ADR仍待定，不更换业务默认值 |
+| W5 | 选型决定评审与后续 8900 落点 | 2026-12-05 用户裁决：Qwen4-35B-A3B 为本地文字模型默认（llamacpp 渠道），9B/GSQ 退役；结论承载移至 [Qwen4 调优探索计划](../../../plans/2026-12-05-qwen4-deployment-tuning.md)，本计划保持归档口径（前三款实测记录），8900 注册切换另立 B 类任务 |
+| W6 | **双模型配置档定稿（2026-12-03 用户裁决）**：9B 担 30K、GSQ 担 24K，产出可直接照抄的配置正本与实测依据 | 已完成（见「双模型配置档」节），含 medium 档不可用负面结论与 2 倍差距否证清单；**已被 12-05 裁决取代**（GSQ/9B 退役） |
+| W7 | **Qwen4-35B-A3B 部署与调优（2026-12-04/05）**：UD-IQ4_XS + engram 下载部署、24K 定档、启停脚本、业务链两轮实测、内存带宽上限确认（DDR4 29 GB/s）、mmap 对照 | 部署定稿已完成；**后续调优（Engram 常驻/ncmoe 分层/MTP/看门狗）移至 [Qwen4 调优探索计划](../../../plans/2026-12-05-qwen4-deployment-tuning.md)** |
 
 ## 过程与证据
 
-- 2026-11-17 用户初筛裁决：GSQ IQ3_S优先，9B Q8共同进入第二轮，UD-Q3_K_XL仅备选；
-  GSQ的24576上下文接受为下一轮基线，不是95%稳定容量定档。“思考更少、成果更多”只作为待验证
+- **2026-12-05 选型确认 + 业务层真实任务实测（用户裁决：REQ-174 确认使用 Qwen4-35B-A3B，进入业务层面测试）**：
+  ① **24K 上下文档部署**＝`scripts/qwen4_server.py` 定稿（`--cpu-moe` + `--load-mode none` +
+  `-ub 2048` + `--ple` engram + `-np 1`，CTX 24576——生产 `DomainPipeline`/`CoursePipeline`
+  强制 max_tokens≥16384，8192 档装不下）。加载 ~2 分钟，显存 ~4.5 GiB + RAM ~17.2 GiB。
+  ② **服务稳定性定谳**＝夜间三次 0xc0000409（WER BEX64）均为空闲触发；今晨「进程消失」
+  复核为脚本包装层生命周期问题（父进程退出连带管道关闭），非模型缺陷。**idle-test 三连发
+  全程存活**（[idle-test.json](../../../../tmp/lm-bench-1204/idle-test.json)：冷 6.4 → 热 41.06 →
+  41.53 TPS），业务链全程存活；engram 冷页热身约 320s 为固定成本，热身后 41–43 TPS 稳定复现。
+  ③ **业务链两轮实测**（生产 `domain@v9 → courses@v9` 真实模板+校验器+修复重试，样本=高等数学/
+  本科-硕士，与 12-03 9B/GSQ 同表对照；证据 `tmp/lm-bench-1204/raw-q4/`）：
+  - 第一轮（默认思考）：Qwen4 默认开思考且 `reasoning_content` 不计入 `reasoning_tokens`
+    （usage 恒 0）——A 臂 8192 token 全烧 reasoning、正文 0 字（与 12-03 9B 同病），
+    B-domain 因证据充分收敛（591.58s，11.93 TPS，正文 1822 字）。
+  - 第二轮（`reasoning_effort=off`）：**B 臂全通**——B-domain 132.2s / 1043 token /
+    7.89 TPS，方向 6 个（main 4 + branch 2），无名称漂移；B-courses 213.84s / 1705 token /
+    7.97 TPS，**10 门课一次通过校验**（基础 4 / 主干 6，先修链正确），JSON 合法无转义问题，
+    是三款模型中**首个 courses@v9 一次通过**的（GSQ 两次 validate_failed）。
+  - A 臂单点缺陷：reason 值内出现未转义引号（`""高等数学"是…"`）导致 JSON 解析失败，
+    修复重试复现同样转义（repair 也带同缺陷）；属可修复的输出形状缺陷，不是能力缺陷。
+  ④ **TPS 口径澄清**＝业务链 7.9–12.1 TPS 是**含 thinking 关断+短输出（952–1705 token）+
+  per-request 墙钟**的读数；41–43 TPS 是 2048+ token 纯解码稳态。**有效墙钟**：
+  B-domain 132s + B-courses 214s ≈ 5.8 分钟完成双步链，对照 9B 同链约 26s+19s（含思考关断）。
+  ⑤ **真实上下文测算**＝生产链实测 prompt token：domain@v9 无证据 1306 / 带检索证据 1905 /
+  courses@v9 3206；`REF_TEXT_LIMIT=8000` 字符（≈4K token）是上游输入截断上限；
+  `max_tokens≥16384` 强制 + 输入 5K → **24K 上下文档确认为生产适配档**（与 12-03 双模型
+  配置档一致），30K 档（9B 分工）对 Qwen4 显存无余量（4.5 GiB 已占 + 4080 16 GiB 总量）。
+  ⑥ **对比结论（供 S4 评审）**＝质量：Qwen4 B 臂 courses 一次通过 10 门课，胜 GSQ（两次
+  validate_failed）与 9B（6-8 门但 B-domain 名称漂移「数学分析」）；速度：稳态解码 41–43 TPS
+  为 GSQ 2.5 倍、9B 的 70%；业务链墙钟 5.8 分钟 vs 9B 约 0.75 分钟 vs GSQ 约 5.3 分钟（且
+  GSQ courses 失败）。**风险**：A 臂引号转义缺陷需在 Tracker 修复链路中验证 repair 兜底
+  有效性；idle fastfail 需业务侧避免长时间空置（或升级 llama.cpp 修复版本）。
+  未改业务默认值，8900 注册表落点仍待 ADR 评审。
+
+- **2026-12-04/05 Qwen4-35B-A3B 部署实测（用户裁决：GSQ 出局、转向 Qwen4-35B-A3B UD-IQ4_XS）**：
+  ① **GSQ「KV 溢出」假说否证**＝用户提交的「27B 因 KV PCIe 溢出掉速、≤8K 可回 34–40」与
+  12-03 证据矛盾：74-token 短 prompt 稳态仍 17.31 TPS（KV 仅几 MB 零 PCIe）、8K→24K 扫描
+  溢出比例变化 TPS 恒定、8K 全 GPU 档实测 15.48。瓶颈为逐 token 全量权重读取带宽墙
+  （IQ3_S 11.77 GB ÷ 17.31 ≈ 4080 峰值带宽 43%）。GSQ 按「TPS 无法 30+ 且思考档缺陷」出局，
+  存档对照，不再投入调优。
+  ② **新模型部署**＝Qwen/Qwen4-35B-A3B（MoE 256 选 8+1，40 层仅 10 层全注意力，KV 头 2×256）
+  unsloth UD-IQ4_XS（29.84 GiB 两分片）+ engram-IQ4_NL（10.73 GiB，`--ple` 必需件），
+  落 `model/qwen/`（.gitignore `/model` 已覆盖），三文件 SHA-256 记 `tmp/lm-bench-1204/hashes.json`。
+  llama.cpp 支持 2026-12-03 才合入（PR #33626），LM Studio runtime 2.84.0 尚不支持，
+  经官方 CUDA 12.4 预编译 b12977（v1.1.1）承接，启停脚本 `scripts/qwen4_server.py`（端口 8905）。
+  ③ **瓶颈定谳（三轮诊断）**＝首测 6.63 TPS 远低于 30–40 预期；分层扫描全专家 CPU 2.89 /
+  部分 GPU 回收反降 2–4 / 全 GPU OOM 崩溃；三假设对照（mmap/none/ub）定位
+  **模型 17 GB mmap 工作集换页**为主因（`--load-mode none` + `-ub 2048` 后短输出 512 达 43.12）；
+  长输出冷启动仍 6–8 的残差由 diag3 定谳为 **engram/ngram 冷页换入**：同进程第二跑
+  **41.65 TPS**，去 engram 反降至 3.30（证明 engram 热态为正收益）。final2 复现
+  冷 6.05 → 热 **42.93 TPS**，业务批量任务须先热身一轮再计吞吐。
+  ④ **已知边界**＝服务空闲数分钟内可触发 ucrtbase 0xc0000409 fastfail 崩溃（WER BEX64），
+  连续请求模式下全程存活（crash-watch 15/15 探活通过），业务使用不受影响，重启即可恢复；
+  engram 冷页首跑约 5 分钟属预期行为；`--n-cpu-moe N` 数字形式触发 GGML 断言崩溃，
+  必须用 `--cpu-moe`；draft-MTP 有已知 CUDA bug（#33673）本轮未开。
+  ⑤ **结论与落点（待评审）**＝Qwen4-35B-A3B 热身稳态 42.93 TPS 达用户 30–40 预期，
+  为 GSQ（17.31）2.5 倍、9B Q8（61.69）的 70%；长上下文档待测（本轮 8K 探路档），
+  模型能力对照（REQ-174 S4 评审材料）与生产注册表落点另行评审，未改业务默认值。
+  证据：`tmp/lm-bench-1204/`（hashes.json、q4-bench-r1.json、sweep-ncmoe.json、
+  diag2.json、diag3.json、q4-bench-final.json、final2.json、crash-watch.log、
+  unsloth-readme.md、unsloth-qwen4-docs.html）。
+
+- 2026-11-17 用户初筛裁决：GSQ IQ3_S优先，9B Q8共同进入第二轮，UD-Q3_K_XL仅备选；  GSQ的24576上下文接受为下一轮基线，不是95%稳定容量定档。“思考更少、成果更多”只作为待验证
   假设。下一轮以Tracker现有prompt为准，分别验证共享检索与生成效果，不续用本轮24次预算；
   不改本行S判据、不切生产默认，永久配置及ADR另行评审。
+
+- **2026-12-03 双模型配置档定稿（用户裁决：9B 担 30K、GSQ 担 24K）**：本轮实测补三条硬读数，
+  全部落「双模型配置档」节，本节记取证过程与负面结论。
+  ① **9B Q8 30K 可行性**＝`lms load "qwen/qwen3.5-9b" -c 30720 --gpu max --parallel 1` 加载
+  25.42s 成功，加载后显存 12 234 MiB（增量 10 520 MiB）、**剩余 4 142 MiB**；同题 4096-token
+  长输出 **61.04 TPS**（completion 2 164／35.45s，finish=stop），与 24K 档 61.69 TPS 基本持平
+  ⇒ 上下文 24K→30K 不伤吞吐，9B 可稳定担 30K。脚本 `tmp/lm-bench-1203/_bench_30k.py`，
+  原始读数 `bench-30k.json`；实验后已恢复原加载态（qwen3.8-27b／8192／parallel 4）。
+  ② **GSQ medium 档不可用**（决定性负面结论）＝短问题上 `low`/`medium`/`high` 三档 reasoning
+  均为 27 token、行为完全相同，证明该模型只有开/关两态；真实 `domain@v9` prompt（2 966 字符）
+  下 reasoning 随 max_tokens **线性增长且永不收敛**（512→512／2048→2046／4096→4082／8192→8145），
+  正文恒为 0 字、finish 恒为 length，8192 档耗 494.72s。⇒ 生产上 GSQ 必须
+  `reasoning_effort="none"`，不能给思考预算。
+  ③ **2 倍差距的假设逐条否证**＝REQ-174 记录 34.76–39.26 TPS，本轮多次实测 14.39–17.31 TPS。
+  先证测法无问题（同法 9B 61.04–61.69 高于记录 52.56–54.59），再逐条排除：**模型文件未替换**
+  （IQ3_S 10.9631 GiB、mtime 2026-09-17，早于 11-17 实测）；**运行时升级非原因**（切回记录所用
+  `llama.cpp-win-x86_64-nvidia-cuda12-avx2@2.73.0` 重测得 **14.39 TPS**，当前 2.84.0 得 14.85 TPS，
+  旧版反而更慢——脚本 `_probe_runtime_regression.py`、读数 `runtime-regression.json`，实验后已
+  切回 2.84.0 并恢复加载态）；**参数未配好非原因**（offloadRatio=max 已把 15.80 提到 17.29，
+  unified/fa 四组对照 17.18–17.55 已是上限）；**KV 位置非原因**（上下文 8K→24K 扫描 TPS
+  15.15–15.74 几乎不变）。剩余未检验项＝当时 GPU 更空／原记录 TPS 算法不同／当时 GGUF 内容不同
+  （REQ-174 原始证据目录 `tmp/lm-bench-1117/` 已丢失，无 hash 可查）。**本轮不追加实验**，
+  差距作为已知未解释项交用户裁决，不写成已解释。
+  ④ **参数调优全景**（含唯一有效项与无效项）已并入配置档「参数取舍的实测依据」表；
+  最终 GSQ 配置写入 per-model 配置文件并重载验证（24K／parallel 1／13 685 MiB）。
 
 - 2026-11-17：当前 9B Q8_0 已加载（不是本会话加载），ctx=40960、parallel=4、vision=true、
   idle、queued=0、TTL=null；总显存 16376 MiB，used=12838 MiB，free=3211 MiB。
@@ -324,6 +594,11 @@ LM Studio 0.4.24+1；llama.cpp CUDA12 runtime 2.73.0；正式SDK 2.1.0；Windows
 
 ## 验证与验收
 
+2026-12-03：双模型配置档新增后，`pytest tests/contract -q` **142 passed**；配置档的每条读数都可
+追溯到 `tmp/lm-bench-1203/` 下的原始 JSON（`bench-30k.json`、`runtime-regression.json`、
+`steady-tps.json`、`context-sweep.json`、`offload-diag.json`、`tune-remaining.json`、
+`kv-on-gpu.json`）。两个实验脚本结束时均恢复实验前加载态并读回确认，未留下非原状实例。
+
 2026-11-17：QED_env下 `pytest tests/contract -q` 为 **94 passed**，`ruff check backend tests`
 为 **All checks passed!**，本轮受管文档diff无空白错误。独立审阅核对24份汇总及恢复快照，指出UD8K的
 “MTP关闭”无实际证据；已改为“请求关闭、实际未核实”，并收窄Unsloth选型结论。
@@ -343,3 +618,18 @@ LM Studio 0.4.24+1；llama.cpp CUDA12 runtime 2.73.0；正式SDK 2.1.0；Windows
 
 三模型与变体证据完成后提交结论评审，选型决定经 ADR 接受才进入 B 类 8900 配置实施。
 参考报告按 Retain 保留；未达到的质量或 95%代表性验证如实列出，不以研究工作量替代验收结果。
+
+### 关闭判定（2026-12-06）
+
+**用户原话**：「现在可以先确认REQ-174阶段性告一段落，可以收尾，特别是（本地文字模型筛选与参数实测参考（local-model-selection-benchmark））等可以收尾」。
+
+| 判据 | 达成情况 | 证据 |
+| --- | --- | --- |
+| S1 三款逐一受控加载并记录成功或失败与调整证据，单模型串行且恢复原加载态 | 达成 | 「实测结果与配置建议」节逐款读数；2026-12-03 实验脚本结束时恢复原加载态并读回 |
+| S2 同一冻结样本有输入哈希、输出审阅、token、TPS、耗时和资源证据，不以估算冒充实测 | 达成 | `tmp/lm-bench-1203/` 原始 JSON（bench-30k / runtime-regression / steady-tps / context-sweep / offload-diag / tune-remaining / kv-on-gpu） |
+| S3 专门文档列常用有效参数、模型比较、最佳已测配置、600s 适配判断与 95% 证据边界 | 达成 | 本计划「最佳已测参数与适用范围」「600秒与95%边界」两节 |
+| S4 选型结论与 8900 后续落点经评审，不静默更改业务默认值，文档契约门禁通过 | 达成 | 2026-12-05 用户裁决 Qwen4 为默认、9B/GSQ 退役；8900 注册切换已随 Qwen4 调优计划 W7 落地；门禁见「验证与验收」 |
+
+**移交**：后续调优（Engram 常驻 / ncmoe 分层 / MTP / 看门狗）归
+[Qwen4 调优探索计划](../../../plans/2026-12-05-qwen4-deployment-tuning.md)，已于 2026-12-06 完成 W3/W4/W5。
+本计划按 **Retain** 归档（保留三款实测与失败分母），不随 REQ-174 行关闭而删除。

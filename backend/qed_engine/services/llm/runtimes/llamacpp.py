@@ -26,7 +26,16 @@ YIELD_TIMEOUT_S = 15.0
 YIELD_POLL_INTERVAL_S = 1.0
 
 # registry 身份表参数键 → 脚本 CLI 旗标（脚本再映射 llama-server 原生参数）
-_PARAM_FLAGS = (("ctx", "--ctx"), ("ngl", "--ngl"), ("parallel", "--parallel"))
+_PARAM_FLAGS = (
+    ("ctx", "--ctx"), ("ngl", "--ngl"), ("parallel", "--parallel"),
+    # Qwen4 扩展（2026-12-05，Qwen4 调优计划 W7）：布尔/取值式旗标映射
+    ("load_mode", "--load-mode"), ("ub", "--ub"),
+    ("ple", "--ple"), ("threads", "--threads"),
+    # Qwen4 调优 W3/W4（2026-12-06）：专家分层 / engram 常驻 / KV 量化 / 投机解码
+    ("ncmoe", "--ncmoe"), ("lazy_mode", "--lazy-mode"),
+    ("override_tensor", "--override-tensor"),
+    ("ctk", "--ctk"), ("ctv", "--ctv"), ("mtp_depth", "--mtp-depth"),
+)
 
 
 def _health_url(settings: Settings) -> str:
@@ -49,6 +58,12 @@ class LlamaCppRuntime(ScriptRuntime):
                 args += [flag, str(params[key])]
         if params.get("fa"):
             args.append("--fa")
+        if params.get("cpu_moe"):
+            args.append("--cpu-moe")
+        if params.get("mtp"):
+            args.append("--mtp")
+        if params.get("no_mmproj"):
+            args.append("--no-mmproj")
         return args
 
     def start(self, settings: Settings, model: str = "",

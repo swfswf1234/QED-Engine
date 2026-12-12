@@ -527,7 +527,9 @@ def test_models_get_status_api_mode(monkeypatch):
     assert body["description"]
     channel_status = {c["value"]: c["status"] for c in body["channel_options"]}
     assert channel_status["lmstudio"] == "available"
-    assert channel_status["docker"] == "pending"
+    # 2026-12-07 用户裁决：文字槽位渠道为 llama.cpp / LM Studio / strata（待上线），Docker 已移除
+    assert channel_status["strata"] == "pending"
+    assert "docker" not in channel_status
 
 
 def test_models_get_status_local_mode(monkeypatch):
@@ -542,10 +544,10 @@ def test_models_get_status_local_mode(monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     assert body["channel"] == "lmstudio" and body["runtime"] == "lmstudio"
-    assert body["model"] == "qwen3.8-27b"
+    assert body["model"] == "qwen/qwen3.5-9b"
     assert body["ready"] is True
     assert body["source"] == "local"
-    assert set(o["value"] for o in body["options"]) == {"qwen3.8-27b", "qwen3.5-9b"}
+    assert set(o["value"] for o in body["options"]) == {"qwen3.5-9b"}
 
 
 def test_models_get_unknown_slot_404(monkeypatch):
@@ -556,7 +558,7 @@ def test_models_get_unknown_slot_404(monkeypatch):
 
 
 def test_models_get_embedding_source_local_pending(monkeypatch):
-    """GET /models/embedding：来源固定 api，本地部署待上线（status=pending）。"""
+    """GET /models/embedding：无本地候选 → 来源只有 api（本地部署不出现）。"""
     monkeypatch.setenv("QED_API_SELECT", "api")
     monkeypatch.setenv("API_KEY", "sk-test")
     client = _client(monkeypatch)
@@ -565,7 +567,7 @@ def test_models_get_embedding_source_local_pending(monkeypatch):
     body = resp.json()
     assert body["source"] == "api" and body["channel"] == "direct"
     sources = {o["value"]: o["status"] for o in body["source_options"]}
-    assert sources == {"local": "pending", "api": "available"}
+    assert sources == {"api": "pending"}, "API 模式已停用：embedding 只剩占位项"
 
 
 def test_models_select_writes_manifest(monkeypatch, tmp_path):
@@ -589,11 +591,11 @@ def test_models_select_writes_source_and_runtime(monkeypatch, tmp_path):
     client = _client(monkeypatch)
     resp = client.post(
         "/api/v1/models/text/select",
-        json={"source": "local", "runtime": "lmstudio", "model": "qwen3.8-27b"},
+        json={"source": "local", "runtime": "lmstudio", "model": "qwen3.5-9b"},
     )
     assert resp.status_code == 200
     data = json.loads((tmp_path / "qwen" / "manifest.json").read_text(encoding="utf-8"))
-    assert data == {"source": "local", "runtime": "lmstudio", "active": "qwen3.8-27b"}
+    assert data == {"source": "local", "runtime": "lmstudio", "active": "qwen3.5-9b"}
 
 
 def test_models_select_invalid_source_422(monkeypatch, tmp_path):

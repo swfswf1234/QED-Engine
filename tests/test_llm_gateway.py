@@ -101,7 +101,7 @@ def test_call_text_error_row_keeps_attribution(monkeypatch):
 
 
 def test_call_text_api_provider_fallback_routing(monkeypatch):
-    """api 模式：身份无 api 引用（qwen3.8-27b）→ 回退 QED_API_PROVIDER 厂商默认模型。"""
+    """api 模式：身份无 api 引用（qwen4-35b-a3b-64k）→ 回退 QED_API_PROVIDER 厂商默认模型。"""
     captured = {}
 
     def fake_chat(api_key, model, messages, **kw):
@@ -116,7 +116,7 @@ def test_call_text_api_provider_fallback_routing(monkeypatch):
     monkeypatch.setattr(gateway.call_log, "record_call", fake_record)
     result = gateway.call_text(
         _settings(qed_api_select="api", api_key="sk-x",
-                  qed_api_provider="deepseek", qed_model="qwen3.8-27b"),
+                  qed_api_provider="deepseek", qed_model="qwen4-35b-a3b-64k"),
         prompt="hi",
     )
     assert result["reply"] == "DeepSeek 回答"
@@ -150,11 +150,11 @@ def test_call_text_local_mode(monkeypatch):
     assert result["reply"] == "本地回答"
     assert captured["ensure_slot"] == "text"
     assert captured["base_url"] == "http://127.0.0.1:5001/v1"
-    assert captured["model"] == "qwen3.8-27b"  # 注册表本地引用（LM Studio 实际模型 id）
+    assert captured["model"] == "qwen/qwen3.5-9b"  # 注册表本地引用（LM Studio 实际模型 id）
     assert captured["api_key"] == "lm-secret"
     assert captured["record"]["mode"] == "local"
     assert captured["record"]["provider"] == "lmstudio"
-    assert captured["record"]["model"] == "qwen3.8-27b"
+    assert captured["record"]["model"] == "qwen/qwen3.5-9b"
 
 
 def test_call_text_local_unbound_inherits_loaded_model(monkeypatch):

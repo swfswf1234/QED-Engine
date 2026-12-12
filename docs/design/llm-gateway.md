@@ -165,33 +165,54 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 解析实现），本地侧由 runtime 适配器承载（见 [local-model-management.md](local-model-management.md)）；
 两端统一经注册表解析，不分 api/local 双表。
 
-**首版身份目录**：
+**身份目录**（本地文字身份 2026-12-06 收窄为两枚，2026-12-08 REQ-207 双档化后为三枚）：
 
 | 槽位 | 身份 | 备注（description，控制台一句话） | api 引用 | 本地引用（runtime: 标识） |
 | --- | --- | --- | --- | --- |
-| `text` | `qwen-plus` | 通义千问 Plus，云端通用文本模型 | qwen@dashscope | 无 |
-| `text` | `deepseek-v4-flash-0731` | DeepSeek V4 Flash（0731），DashScope 兼容模式托管 | qwen@dashscope | 无 |
-| `text` | `qwen3.8-27b` | Qwen3.8 27B，本机 LM Studio 已下载 | 无 | lmstudio: qwen3.8-27b |
-| `text` | `qwen3.5-9b` | Qwen3.5 9B，轻量本地模型 | 无 | lmstudio: qwen/qwen3.5-9b |
+| `text` | `qwen-plus` | 通义千问 Plus，云端通用文本模型 | qwen@dashscope | 无（API 停用后仅占位） |
+| `text` | `deepseek-v4-flash-0731` | DeepSeek V4 Flash（0731），DashScope 兼容模式托管 | qwen@dashscope | 无（API 停用后仅占位） |
+| `text` | `qwen4-35b-a3b-64k` | Qwen4-35B-A3B MoE，本机 llama.cpp b12977（默认文字模型，64K 档） | 无 | llamacpp: model/qwen/qwen4-35b-a3b/…-00001-of-00002.gguf |
+| `text` | `qwen4-35b-a3b-128k` | Qwen4-35B-A3B MoE，本机 llama.cpp b12977（128K 长上下文档，同一份 GGUF） | 无 | llamacpp: model/qwen/qwen4-35b-a3b/…-00001-of-00002.gguf |
+| `text` | `qwen3.5-9b` | Qwen3.5 9B，轻量本地模型（5001 lmstudio 后端，与 Qwen4 互斥） | 无 | lmstudio: qwen/qwen3.5-9b |
 | `vision` | `qwen-vl-plus` | 通义千问 VL Plus，云端视觉模型 | qwen@dashscope | 无 |
 | `vision` | `mineru` | MinerU 文档解析模型，本机 Docker 已部署 | 无 | docker: mineru |
 | `embedding` | `text-embedding-v4` | 通义文本向量模型 v4 | qwen@dashscope | 无（预留） |
+
+> **退役记录（2026-12-06）**：`qwen3.8-27b` 随 REQ-174 选型收尾移除；文字槽位本地回退身份
+> （`SLOT_LOCAL_FALLBACKS`）由 27B 改为 `qwen4-35b-a3b`。llama.cpp 渠道只保留 Qwen4、
+> LM Studio 渠道只保留 9B，共用 5001 互斥。
+> **双档部署（2026-12-08 REQ-207 用户裁决）**：Qwen4 扩为 64K/128K 两枚部署身份——同一份
+> GGUF、同一 llamacpp 渠道，仅加载参数不同（64K：ncmoe 24；128K：ncmoe 28；参数档案见
+> [local-model-management.md](local-model-management.md)「Qwen4 定稿参数」）。默认/回退仍指
+> 64K 档；strata 待上线三前置不变。**同日改名裁决**：64K 身份 `qwen4-35b-a3b` →
+> `qwen4-35b-a3b-64k`（双档均不声明 label，下拉/显示直接用带档位后缀的身份名——原长
+> label 在窄下拉里被截断成两档难分，用户实报）；旧名经 `LEGACY_IDENTITY_ALIASES` 兼容映射，
+> 残留 `.env`/manifest 值不会静默回退槽位默认。
 
 **来源与渠道（槽位级）**：
 
 - **来源（source）**：`api` | `local`。取值优先级 `manifest.source`（运行态，控制台选择）
   > 全局 `QED_API_SELECT`（默认）> 槽位默认 `api`。
-- **渠道（runtime，仅 local）**：`lmstudio` | `llamacpp` | `docker`。取值优先级
-  `manifest.runtime`（运行态）> 槽位默认 runtime（`text` = `QED_LOCAL_RUNTIME`，`vision` = `docker`，
-  `embedding` 无）。`api` 来源下渠道恒为「直连」（`direct`）。
-- **渠道选项**（控制台下拉，按槽位从注册表派生）：某 runtime 在槽位下有至少一个身份引用 =
-  `available`（登记可用）；否则 `pending`（待上线）。text：lmstudio 可用 / llamacpp·docker 待上线；
-  vision：docker 可用 / lmstudio·llamacpp 待上线；embedding：无本地候选（全待上线）。
-  **口径注记（2026-11-29 用户裁决）**：llamacpp 注册表虽已有身份引用（`registry.py` 中两个 text 身份
-  带 `llamacpp` 引用），但按用户裁决暂标**不可用/待上线**，控制台选项维持置灰，不作为可用渠道呈现；
-  注册表物性（有引用）与设计口径（暂不启用）分离，待用户后续放行再同步放开。
+  **2026-12-06 用户裁决：API 模式停用（「当前API已经无效可用先空着」）**——控制台来源下拉对
+  有本地候选的槽位（text / vision）只回「本地部署」一项，`.env` 默认 `QED_API_SELECT=local`；
+  api 代码路径与 api 身份保留不删，恢复时改 `slot_source_options` 与 `.env` 默认即可。
+- **渠道（runtime，仅 local）**：`lmstudio` | `llamacpp` | `docker`（可写入 `manifest.runtime`
+  的三种形态，= `registry.LOCAL_RUNTIMES`）。取值优先级 `manifest.runtime`（运行态）> 槽位默认
+  runtime（`text` = `QED_LOCAL_RUNTIME`，`vision` = `docker`，`embedding` 无）。`api` 来源下渠道
+  恒为「直连」（`direct`）。
+- **渠道选项**（控制台下拉，按槽位从注册表派生）：每槽位提供的渠道集合由 `SLOT_CHANNELS`
+  决定（文字 = llama.cpp / LM Studio / strata，图像 = 只有 Docker）；集合内某 runtime 在槽位下
+  有至少一个身份引用 = `available`（登记可用），否则 `pending`（待上线）。
+  **口径变更（2026-12-07 用户裁决）**：文字槽位**移除 Docker 选项**、**新增 strata 选项
+  （待上线）**；图像槽位**移除 llama.cpp 与 LM Studio 选项**（从未有图像身份引用）。控制台
+  文字渠道下拉因此为「默认 / llama.cpp / LM Studio / strata(待上线)」，图像为「默认 / Docker」。
+  strata 作为 Qwen4 的第二个本地渠道登记（同一身份、同一份 GGUF）；它**不在**
+  `LOCAL_RUNTIMES` 内，上线前置见 [local-model-management.md](local-model-management.md)
+  「槽位与 runtime」节的 strata 三件套。
 - **模型选项**（控制台下拉，按「来源 × 渠道」过滤）：`api` → 有 api 引用的身份；`local` →
-  有该 runtime 本地引用的身份。
+  有该 runtime 本地引用的身份。选项 `label` 取 `Identity.display_label`（有 `label` 用 label，
+  否则用身份名），`value` 恒为身份名——Qwen4 双档不声明 label，下拉显示即
+  `qwen4-35b-a3b-64k` / `qwen4-35b-a3b-128k`（2026-12-08 改名裁决：短名防窄下拉截断）。
 
 **解析规则**（`registry.resolve(settings)`，gateway / model_manager / 端点层统一消费）：
 
@@ -208,6 +229,27 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 - **插拔约定**：新增本地模型 = 注册表加身份条目（+ 对应 runtime 引用），不改 gateway/clients
   调用链；新增厂商 = api 引用加条目；未来 AGENT/MCP 统一配置以同一注册表为准，能力方向见
   [8900 服务目标](../goals/8900-qed-management.md)。
+
+## 请求侧熔断与调用可观测（W11/W17④，待审设计）
+
+> **设计状态：待审**——蓝图来自 [REQ-194 壳](../plans/2026-09-23-local-model-stability-round.md)
+> 监督器设计 §7 与「文字模型三项优化设计」节，2026-12-08 用户裁决沉淀至此，**未经评审不实施**；
+> W11 是 REQ-194 S7 判据正件，实施时按评审结论晋升并删除本声明。
+
+- **请求侧熔断（W11）**：网关按槽位对连续失败（连接失败/5xx）计数，**3 次开熔断（60s 内快挂
+  返回稳定 reason）**，窗口过放 1 次 half-open 试探（成功闭合、失败重开）；**open 事件供监督器
+  消费为 down 观测源**（加速防抖，不替代主动探测）。参照 DeepTutor 熔断形态改造。busy/客户端
+  取消/资源拒收**不计**服务损坏，不触发重启风暴；服务级连接/5xx 才按熔断分类。验收（S7）＝
+  `test_llm_gateway` 熔断单测（假客户端）+ 真机杀容器在飞观察。
+- **调用账可观测字段族（W17④ 候选 `meta.runtime_metrics`）**：trace、实际模型/量化/backend/
+  加载参数、每次 attempt 的 usage、queue/load/prefill/decode 耗时、TTFT、finish_reason 与 GPU
+  峰值；服务端测量与调用方 meta 分开，调用方不得覆盖实测值；上游不提供的字段写 null 并注明
+  来源，不以字符数估算冒充；completion_tokens 是否含 reasoning 按 backend 口径标明。
+  现有 meta 扩展槽先承载，不加表或 DDL。
+- **超时总 deadline 形态（W16/W17 结论）**：600s 是预算上限而非目标延迟；冻结「从受理起」的
+  总 deadline，排队/加载/生成/重试消耗同一剩余预算；取消传播需 backend 支持并实测，HTTP 断开
+  后确认 runtime 已不在生成才释放占用；全链由业务编排决定一次有区别的纠错重试，网关饥饿重试
+  计入同一 trace/预算；重复同 prompt/同响应 hash 只留失败证据不盲重试。
 
 ## 脚本布局
 
@@ -388,9 +430,9 @@ AF `AXIOM_KP_TIMEOUT`、8900 `_KP_SYNC_TIMEOUT`、前端三枚常量均 600s，�
 3. **资源监控（GPU 总览 + 两槽位卡）**：GPU 条 `/monitor/gpu` → 显卡型号 / 显存使用（used/total）/
    利用率 / 模型进程占用（进程名+显存）/ 系统内存使用；不可用降级显示原因。
    文字/图像两卡（`GET /models/{slot}` 取状态；向量槽位不出卡，见 [admin-console.md](frontend/admin-console.md) §3.3）五字段：**来源**（本地部署 / API 调用，下拉）→ **模型**（按来源 ×
-     渠道过滤的身份下拉，带一句话备注）→ **渠道**（本地时可选 默认 / LM Studio / Docker，
-     llama.cpp 待上线置灰；API 时显示「直连」）→ **可用**（探针判定 + 右侧「验证」按钮走
-     `POST /llm/test/{slot}` 真实调用）→ **备注**（当前模型一句话介绍）。
+     渠道过滤的身份下拉，带一句话备注）→ **渠道**（本地时按槽位渲染：文字 默认 / llama.cpp /
+     LM Studio / strata(待上线)，图像 默认 / Docker；API 时显示「直连」）→ **可用**（探针判定 +
+     右侧「验证」按钮走 `POST /llm/test/{slot}` 真实调用）→ **备注**（当前模型一句话介绍）。
    - 选择（来源/渠道/模型）经 `POST /models/{slot}/select` 写运行态 manifest；local 卡另有启停
      按钮（`POST /models/{slot}/{start|stop|restart}`，单活仲裁）；向量卡无本地候选（来源固定 api）。
 4. **模型调用记录检索页**（`#/admin/llm-calls`）：读 `GET /llm/calls` 检索展示与审核标注；

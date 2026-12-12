@@ -2,8 +2,9 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-29
+最后更新：2026-12-08
 确认状态：已确认
+
 关联代码：`backend/qed_engine/services/llm/model_manager.py`、`backend/qed_engine/services/llm/supervisor.py`、`backend/qed_engine/services/llm/runtimes/base.py`、`backend/qed_engine/services/llm/runtimes/lmstudio.py`、`backend/qed_engine/services/llm/runtimes/llamacpp.py`、`backend/qed_engine/services/llm/runtimes/docker.py`、`scripts/text-model/qed_qwen_service.py`、`scripts/image-model/qed_mineru_service.py`、`model/`（根模型文件目录）、`web-ui/src/stores/runtime.ts`（operateModel/selectModel/fetchSlots）、`web-ui/src/api/llm.ts`（operateModel/selectModel/getSlotStatus。注册表 `services/llm/registry.py` 主登记见 [llm-gateway.md](llm-gateway.md)、runtimes/ 四件适配器见本设计「槽位与 runtime」节与「关键组件文件」表；控制域路由注册与模型探针见 [api-contracts](../architecture/api-contracts.md)，不重复登记）
 关联测试：`tests/test_llm_model_manager.py`、`tests/test_llm_supervisor.py`、`tests/test_llm_endpoints.py`、`web-ui/src/pages/Console.test.tsx`
 关联 ADR：[ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)、[ADR 0005](../history/adr/v0.1/0005-control-center-service-hosting.md)、[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)
@@ -31,17 +32,22 @@
 
 | 槽位（slot） | 类别 | api 身份 | 本地渠道选项（默认 → 可选） | 探针 | 测试端点 |
 | --- | --- | --- | --- | --- | --- |
-| `text` | 文字 | qwen-plus | 默认（=全局 `QED_LOCAL_RUNTIME`）；**LM Studio 登记可用**；llama.cpp / Docker 待上线（llama.cpp 按 2026-11-29 用户裁决暂不启用，注册表已有引用但控制台维持置灰，见 [llm-gateway.md](llm-gateway.md)「渠道选项」） | `GET /monitor/text`（旧 `/monitor/qwen` 别名） | `POST /llm/test/text` |
-| `vision` | 图像 | qwen-vl-plus | 默认（=docker）；**Docker（MinerU）登记可用**；LM Studio / llama.cpp 待上线 | `GET /monitor/vision`（旧 `/monitor/mineru` 别名） | `POST /llm/test/vision` |
+| `text` | 文字 | qwen-plus | 默认（=全局 `QED_LOCAL_RUNTIME`）；**llama.cpp（Qwen4-35B-A3B，64K/128K 双档身份）与 LM Studio（9B）登记可用**；**strata 待上线**（2026-12-07 用户裁决：作为 Qwen4 的第二个本地渠道登记，同一身份同一份 GGUF，本轮只置灰；2026-12-08 确认暂不探索）；**Docker 选项已移除**（Docker 只服务图像槽位） | `GET /monitor/text`（旧 `/monitor/qwen` 别名） | `POST /llm/test/text` |
+| `vision` | 图像 | qwen-vl-plus | 默认（=docker）；**Docker（MinerU）登记可用**；**llama.cpp 与 LM Studio 选项已移除**（从未有图像身份引用，2026-12-07 用户裁决取消） | `GET /monitor/vision`（旧 `/monitor/mineru` 别名） | `POST /llm/test/vision` |
 | `embedding` | 向量 | text-embedding-v4 | 无本地候选（全待上线；**来源固定 api，全局 local 不影响**） | — | `POST /llm/test/embedding` |
 
 - **来源（source）**：`api` | `local`，槽位级运行态（`manifest.source`）> 全局 `QED_API_SELECT` 默认。
 - **渠道（runtime）**：仅 `local` 来源有意义，槽位级运行态（`manifest.runtime`）> 槽位默认
   runtime（`text` = `QED_LOCAL_RUNTIME`，`vision` = `docker`）。`api` 来源渠道显示「直连」。
-- **渠道选项**（控制台下拉，从注册表派生）：该 runtime 在槽位下有身份引用 = 登记可用，否则
-  待上线（置灰不可选）。新增部署形态 = 注册表加身份本地引用，渠道选项自动出现。
-  **现行例外（2026-11-29 用户裁决）**：llamacpp 虽已被注册表两个 text 身份引用（物性登记），仍按待上线置灰、
-  不作为可用渠道呈现；放开须由用户再次裁决并同步 [llm-gateway.md](llm-gateway.md)「渠道选项」。
+- **渠道选项**（控制台下拉，从注册表派生）：每个槽位提供哪些渠道由 `SLOT_CHANNELS` 决定
+  （文字：llama.cpp / LM Studio / strata；图像：只有 Docker），该 runtime 在槽位下有身份引用
+  = 登记可用，否则待上线（置灰不可选）。新增部署形态 = 注册表加身份本地引用，渠道选项自动
+  出现。**现行例外（2026-11-29 用户裁决，仍有效）**：llamacpp 的可用性按引用派生，不再单独
+  置灰；文字槽位的**默认渠道**仍由 `.env` 的 `QED_LOCAL_RUNTIME` 决定。
+- **strata 待上线的三个前置（缺一不可）**：① 生命周期脚本 `scripts/text-model/qed_strata_service.py`；
+  ② runtime 适配器 `runtimes/strata.py`；③ 身份表补 `local["strata"]`。三者齐备后才把
+  `strata` 加入 `LOCAL_RUNTIMES`（现不在列，`manifest.runtime` 写不进去，`operate_model`
+  也不会取不到适配器）。上线不改前端与槽位解析。
 
 - **runtime 同化接口**（`services/llm/runtimes/`）：三种部署形态各实现同一接口，`model_manager`
   只面向接口，不感知部署细节：
@@ -62,11 +68,11 @@ class LocalRuntime(Protocol):
   端点**，生命周期一律走 `lms` CLI；LM Studio 开启 API token 认证时探活请求经
   `QED_LMSTUDIO_TOKEN` 带 Bearer（密钥只存 .env）。
 - **llamacpp**：`scripts/text-model/qed_qwen_service.py`（llama-server 进程），二进制解析
-  PATH 优先 → `~/.lmstudio/extensions/backends/` 自带后端（CUDA 变体优先、版本数值最大）；
-  模型引用直指 `~/.lmstudio/models/**.gguf`（身份表相对引用，零额外安装）；加载参数由 8900 经
-  CLI 旗标注入（`--gguf/--ctx/--ngl/--fa/--parallel`，manifest `serve` 仅作脚本直跑兼容回退）；
+  `LLAMA_SERVER_PATH` → 仓库内置 `model/llamacpp-b12977/` → PATH → LM Studio 自带后端（CUDA 变体优先、版本数值最大），W9 修正见下「运行期解析顺序」；
+  模型引用为仓库相对 GGUF `model/qwen/<模型>/*.gguf`（身份表相对引用，零额外安装）；加载参数由 8900 经
+  CLI 旗标注入（`--gguf/--ctx/--ngl/--fa/--parallel` 与 Qwen4 调优批旗标，全表见下「llamacpp 参数键」；manifest `serve` 仅作脚本直跑兼容回退）；
   启动前常驻 LM Studio server 占用共用端口时自动 `lms unload --all` + `lms server stop` 让位。
-  脚本保留 CLI 入口（start/stop/restart/status）。
+  脚本保留 CLI 入口（start/stop/restart/status）；`_resolve_model_path` 未显式传 `--gguf` 时按 `manifest.active` 定位，目录不存在且身份名带档位后缀（`-64k`/`-128k`）时去 `-\d+k` 后缀回落规范目录 `model/qwen/qwen4-35b-a3b/`（2026-12-09；8900 路径显式传 `--gguf` 不受影响）。
 - **docker**：现 `scripts/image-model/qed_mineru_service.py`（infra-*.ps1 + compose）平移，
   脚本保留 CLI 入口。未来 llama.cpp 打包 docker 服务复用本 runtime（新增一份 compose）。
 
@@ -96,21 +102,84 @@ class LocalRuntime(Protocol):
 - **llamacpp 参数键**（8900 → 脚本旗标 → llama-server 原生参数）：`ctx`→`--ctx`→`--ctx-size`、
   `ngl`→`--ngl`→`--n-gpu-layers`、`fa`→`--fa`→`--flash-attn on`（**必须取值式**，裸旗标吞后续
   参数）、`parallel`→`--parallel`→`--parallel`；GGUF 同级 `mmproj-*.gguf` 存在时自动挂
-  `--mmproj`。
+  `--mmproj`。Qwen4 调优批（2026-12-06）新增：`ncmoe`→`--ncmoe`→`--n-cpu-moe`、
+  `lazy_mode`→`--lazy-mode`、`override_tensor`→`--override-tensor`、`ctk`/`ctv`→
+  `--cache-type-k/v`、`mtp`→`--mtp`、`mtp_depth`→`--mtp-depth`。
+- **后端三选一（W9，2026-12-06）**：脚本 `--backend default|llamacpp|lmstudio` 收敛为三种
+  可启动后端——`default` 跟随 `manifest.runtime`、`llamacpp`（Qwen4-35B-A3B）、`lmstudio`
+  （qwen3.5 9B）。三者共用 5001，启动前按「目标后端在位则放行、否则停另一端并等端口释放」
+  互斥让位（`_yield_port(keep=…)`）。
+- **运行时解析顺序（W9 修正）**：`LLAMA_SERVER_PATH` → **仓库内置 `model/llamacpp-b12977/`**
+  → PATH → LM Studio 自带后端。内置 b12977 必须优先：LM Studio 2.71.0 及更早的自带后端
+  不认识 `--ple`，回退过去会 `error: invalid argument: --ple` 启动即死（2026-12-06 真机复现的
+  「服务起不来」根因）。
 - **当前参数档案**（4080 16GB 显存约束，`lms load --estimate-only` 实测预估）：
 
 | 身份 | lmstudio | llamacpp |
 | --- | --- | --- |
-| qwen3.8-27b | `context: 8192, gpu: max`（16384 档预估 16.10 GiB 超卡，回落 8192） | `ctx: 8192, ngl: -1, fa: true`（同显存约束） |
-| qwen3.5-9b | `context: 40960, gpu: max`（40960 档实占 12879 MiB / 16376 MiB，逐档实测 16384→12095 / 24576→12351 / 32768→12615 MiB；思考链与长文上下文需 40960 档） | `ctx: 40960, ngl: -1, fa: true`（同档，llamacpp 渠道未真机复测） |
+| qwen3.5-9b | `context: 40960, gpu: max`（40960 档实占 12879 MiB / 16376 MiB，逐档实测 16384→12095 / 24576→12351 / 32768→12615 MiB；思考链与长文上下文需 40960 档） | **不适用**（2026-12-06 用户裁决：llama.cpp 渠道只保留 Qwen4，9B 仅走 LM Studio） |
+| qwen4-35b-a3b-64k（64K 档，默认/回退） | 不支持（runtime 2.84.0 早于 llama.cpp qwen4 合入 2026-12-03） | 见下「Qwen4 定稿参数」 |
+| qwen4-35b-a3b-128k（128K 长上下文档） | 不支持 | 见下「Qwen4 定稿参数」 |
+
+> **退役记录（2026-12-06）**：`qwen3.8-27b` 已随 REQ-174 选型收尾从注册表移除（原 `context: 8192`
+> 档）。本地文字身份只保留 `qwen4-35b-a3b`（llamacpp）与 `qwen3.5-9b`（lmstudio），二者共用 5001
+> 互斥；文字槽位本地回退身份由 27B 改为 Qwen4（`SLOT_LOCAL_FALLBACKS`）。
+
+- **Qwen4 双档定稿参数（2026-12-06 W3/W4 真机扫描定稿；2026-12-08 REQ-207 双档化确认）**：
+  公共参数底座 `_QWEN4_LLAMACPP_BASE`（registry）＝`ngl -1, fa, lazy_mode off,
+  override_tensor per_layer_token_embd=CPU, ctk/ctv q8_0, load_mode none, ub 2048,
+  ple <engram文件>, parallel 1, threads 24, mtp true, mtp_depth 2`；**双档仅 ctx/ncmoe 不同**：
+
+  | 档位（身份） | ctx | ncmoe | 实测读数（4080 16GB 预算 ≤14848 MiB） |
+  | --- | --- | --- | --- |
+  | 64K（`qwen4-35b-a3b-64k`，默认/回退） | 65536 | 24 | 13143 MiB / 59.8 t/s（W3 无 MTP 实测）；2026-12-08 补测 +MTP/2：13806 MiB / 稳态 62.4 t/s，两轮生成存活 |
+  | 128K（`qwen4-35b-a3b-128k`） | 131072 | 28 | 13520 MiB / 64.2 t/s（W3 128K 档 draft-mtp/2 实测） |
+
+  三处关键取舍：
+  ① `ncmoe` 是显存主变量（每层专家约 0.27 GB）——`ncmoe 12` 顶满 16 GB 解码即崩、
+     `ncmoe 20` 达 77.2 t/s 但 14805 MiB 贴上限，64K 档 24 为预算内最优（吞吐换稳定）；
+  ② `lazy_mode off` + `override_tensor per_layer_token_embd=CPU` 令 engram 常驻 RAM，
+     **消除冷页**（基线首跑 6.5 t/s → 59.8 t/s，冷页热身 320s 固定成本随之消失）；
+  ③ `ctk/ctv q8_0` 是预算前提（缺则 64K KV 涨约 2.4 GB 并解码崩溃），
+     `mtp` 单 slot 投机解码在 128K 档确认 +36%（#33673：depth≥2 仅多 slot 崩溃）。
+  脚本按档位自带 `ncmoe` 预设（`PROFILE_NCMOE`：64k→24、128k→28），显式 `--ncmoe` 可覆盖；
+  身份 params 直发 ctx/ncmoe 时优先于档位预设（两通道数值一致，无双档冲突，2026-12-08 核账）。
+  看门狗 `--watchdog` 每 30s 心跳、连续 3 次失败自动重启（W5：规避空闲 ucrtbase
+  0xc0000409 fastfail，兼作页缓存保温）。
+  **补测记录（2026-12-08，REQ-207 W1，证据 `tmp/lm-bench-1204/_w1_mtp_sweep.json`）**：
+  64K + MTP/2 档 ncmoe 22/26 两个方向均不可用——22 档 RAM 挤爆（load 96% / 可用 0.99 GiB，
+  首轮 1800s 超时）、26 档首启失败（RAM 桌面高压下 CUDA error，RAM 清闲后可启动但稳态
+  58.9 t/s 劣于 24 档）；**RAM 是 64K+MTP 组合的隐约束**（engram 11.5 GiB 常驻 + CPU 专家层
+  + 桌面负载叠加，ncmoe 越小 GPU 占用越大但 RAM 省得越多，该档受 RAM 反向制约），MTP 在
+  预算内档稳态增益有限（+4.3%）而非贴限档观察到的 +36%。**64K 维持 `ncmoe 24 + draft-mtp/2`
+  为定稿**（2026-12-08 用户裁决：当日桌面 RAM 波动过大，剩余矩阵不再实测，采信 12-06
+  定稿 + 12-08 局部读数）。
+
+- **停止即停守护（W10，2026-12-06 真机缺陷修复）**：看门狗与后端生命周期必须同生共死，
+  **链路固定为「start 末尾挂守护 → stop 开头摘守护」**，与调用方无关（8900 控制台经
+  `runtimes/base.py::run_script`、终端手工 CLI 走同一条链）。
+  `start` 成功后由 `_ensure_guard` 自动拉起**后台**守护（`DETACHED_PROCESS`，脱离父进程，
+  8900 的 run_script 退出不影响它；输出落 `logs/llama-server-<port>.watchdog.log`），
+  幂等——已在守则不重复挂；`--no-watchdog` 可关（排障/前台调试）。守护沿用本次启动的
+  后端/档位参数（`_serve_argv` 序列化回 CLI），自动重启不会掉回默认配置。
+  `stop` **先**写停止意图（`logs/llama-server-<port>.watchdog.json` 的 `stopped`）再终止守护，
+  最后才停后端——**人工停止优先于自动恢复**，标记置位后守护一律不重启并自行退出。
+  三态处置：`stop`（缺省）＝置停止意图 + 终止守护；`keep`（`restart` 用，配合维护窗口
+  `maintenance_until` 防守护把 stop 阶段判为失活而抢跑）；`detach`（后端让位用：摘守护但不置
+  停止意图，新后端才能被守护接管）。显式 `start` 清停止意图（重新启用）；看门狗发起的重启途中
+  若见停止标记则放弃启动。终止守护带 pid 复用防线（命令行须含本脚本名），终止失败也不影响
+  语义——守护下一个心跳即自行退出。
 
 - **真机读回判据**（参数是否生效以此为准，不信任请求侧）：lmstudio =
   `GET /api/v0/models` 目标模型 `loaded_context_length`；llamacpp = `GET /slots` 的 `n_ctx`
   （本机 llama-server 0.4.1-dev `/props` 无 ctx 字段）与进程命令行。
 - **端口互斥**（text 槽两渠道共用 `QED_MODEL_URL` 端口）：占用判别 = REST v0 `/api/v0/models`
-  有应答为 LM Studio、仅 `/v1/models` 有应答为 llama-server；llamacpp 启动前让位序列
-  `lms unload --all` → `lms server stop` → 轮询端口释放（单独 `server stop` 不终止 LM Studio
-  自带 worker，显存不释放）；lmstudio 启动前反向以脚本 stop 清 llama-server 占位。
+  有应答（含 401/403 鉴权拒绝——说明 server 在跑，只是未带 token）为 LM Studio、仅 `/v1/models`
+  有应答为 llama-server；llamacpp 启动前让位序列 `lms unload --all` → `lms server stop` →
+  轮询端口释放（单独 `server stop` 不终止 LM Studio 自带 worker，显存不释放）；lmstudio 启动前
+  反向以脚本 stop 清 llama-server 占位。**LM Studio 本机开启 API token 认证**：探活与
+  `lms` 之外的 REST 请求须带 `Authorization: Bearer $QED_LMSTUDIO_TOKEN`，缺头返回
+  `invalid_api_key`（脚本 `_lmstudio_get_json` 统一带头）。
 
 ## 统一操作入口：operate_model(slot, op)
 
@@ -163,10 +232,23 @@ def operate_model(slot: str, op: str) -> dict:
 
 槽位卡五字段，控制台渲染**文字/图像两卡**（向量卡按 ARCH-039 不出版面，其来源固定 API、验证入口保留在 store 动作层）；数据源 `GET /models/{slot}`（`GET /config/models` 保留为路由表）：
 
-1. **来源**：Select「本地部署 / API 调用」，选择即 `POST /models/{slot}/select {source}` 写运行态。
+1. **来源**：**2026-12-06 用户裁决后只剩「本地部署」一项**（API 模式停用「先空着」）——
+   `slot_source_options` 对有本地候选的槽位（text / vision）只回「本地部署」，单选时前端渲染
+   纯文本而非 Select；embedding 无本地候选，只回占位项「API 调用（待上线）」。api 代码路径与
+   注册表 api 身份**保留不删**，恢复时只改 `slot_source_options` 与 `.env` 默认。
 2. **模型**：Select 按「来源 × 渠道」过滤的注册表身份，选项带一句话备注；选择即写 `manifest.active`。
-3. **渠道**：来源 = 本地时 Select「默认 / LM Studio / Docker / llama.cpp(待上线置灰)」（登记可用
-   可选、待上线置灰）；来源 = API 时显示「直连」。
+   **本地文字身份三枚**：`qwen4-35b-a3b-64k`（llamacpp，64K 档）与 `qwen4-35b-a3b-128k`
+   （llamacpp，128K 档，REQ-207 2026-12-08）与 `qwen3.5-9b`（lmstudio）；
+   `qwen3.8-27b` 已于 2026-12-06 随选型收尾退役并从注册表移除。
+   下拉**显示文案与身份名解耦**：`Identity.label` 非空时用它，否则显示身份名。
+   **2026-12-08 改名裁决**：原 2026-12-07 长 label「Qwen4-35B-A3B IQ4_XS模型（64K）」在窄下拉里
+   被截断成两档难分（用户实报「只能看到 Qwen4-35B-A3B IQ4_XS模型」），故 Qwen4 双档均不声明
+   label，下拉/显示直接用 `qwen4-35b-a3b-64k` / `qwen4-35b-a3b-128k`；旧名
+   `qwen4-35b-a3b` 经 `LEGACY_IDENTITY_ALIASES` 兼容映射（`.env`/manifest 残留值不静默换模）。
+3. **渠道**：来源 = 本地时 Select 按 `SLOT_CHANNELS` 渲染——文字「默认 / llama.cpp / LM Studio /
+   strata(待上线)」，图像「默认(=Docker) / Docker」（登记可用可选、待上线置灰）；来源 = API 时
+   显示「直连」。llama.cpp 渠道只有 Qwen4、LM Studio 渠道只有 9B、strata 渠道待上线后同样
+   只承载 Qwen4。
 4. **可用**：探针自动判定（选中后刷新即显示 可用 / 不可用 / 未就绪）；右侧「验证」按钮 →
    `POST /llm/test/{slot}` 真实小调用，反馈成功/失败 + 原因。
 5. **备注**：当前身份 `description`（一句话介绍）。
@@ -297,6 +379,36 @@ false），每 30s 对 **local 来源槽位**分级探测并执行受控恢复�
 - **掉线诊断包**：翻转至非就绪时对 docker 渠道槽位采集 docker events（近 10min）、mineru-api 日志尾
   （2000 行）、容器内 GPU 可见性与 `docker inspect`（`State.OOMKilled`/`ExitCode`/`RestartCount`，
   W10 补强：「被外部杀」与「vLLM OOM」现场直接定谳），落运行日志（单段截断、内存有界），供掉线根因定谳取证。
+
+## 显存水位门与文字模型稳定性机制（W9/W18，待审设计）
+
+> **设计状态：待审**——本节蓝图来自 [REQ-194 壳](../plans/2026-09-23-local-model-stability-round.md)
+> 监督器设计与「文字模型三项优化设计」节，2026-12-08 用户裁决沉淀至此，**未经评审不实施**；
+> 实施时按评审结论晋升并删除本声明。W9 是 REQ-194 S6 判据正件，W18 复用 W9/W11。
+
+### 显存水位门（W9，S6 判据正件，未实施）
+
+- **落点**：`model_manager.operate_model` 启动路径单一入口；`monitor.probe_gpu` 查空闲显存。
+- **语义**：空闲显存 < 阈值（默认 12 GB，`.env` `QED_GPU_START_WATERMARK_GB` 可配）→ **拒绝启动并记事件**
+  （防「挤着起→秒死」循环）；探针失败一律按不达标处理（fail-closed，与 T2 GPU 可见性同语义）。
+- **已核实的局限（W18 分析，2026-11-11）**：启动门只保「能起」，不保「起后桌面余量」——
+  满载规划式应为 `模型峰值占用（权重+KV+计算缓冲+加载瞬态） + 其他进程占用上界 + 额外空闲 R ≤ GPU 可分配总量`；
+  **旧 12GB 启动门与新余量门如何合并待裁，不能静默改 S6 判据**。
+- 验收手段（S6）：注入探针单测 + 真机调高阈值演练。
+
+### 文字模型稳定性五项机制（W18，待评审、未实施）
+
+1. **以真实实例而非模型名准入**：调用前解析槽位绑定并固定到本次请求，盘点受管 runtimes 实际
+   已加载实例（含同模型第二实例），零实例才加载、恰一枚匹配才生成；多实例/未知实例/探测不明
+   拒收新任务。只有确认空闲且受管的实例才自动卸载；不杀 LM Studio UI 人工发起的生成。
+2. **生成/切换/恢复同一资源协调**：本地文字同时最多 1 个生成请求（首版候选：≤2 等待者、≤15s
+   有界队列，超额返回 busy）；普通 stop/restart/select 与 vision 启动不得抢占文字生成；
+   8900 重启后先与 runtime 对账，孤儿生成不接受新请求。
+3. **控制旁路**：核实 LM Studio JIT/自动卸载是否绕过受管参数；受管模式显式加载并读回确认；
+   子项目只调用 8900 不直连 5001；旁路被观测到时告警停单而非隐藏。
+4. **显存按峰值留白**：见水位门节规划式；目标已驻留时查 `当前空闲 ≥ 模型后续增量 + 其他进程预计增量 + R`。
+5. **满载降级**：低于余量门停收后续请求并告警，任务结束后再卸载；紧急中止只取消本服务任务并
+   标失败，不自动杀其他进程；不以加大页面文件或定时重启掩盖超配。
 
 ## 仪表盘与控制台双口径契约
 

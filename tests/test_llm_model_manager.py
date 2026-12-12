@@ -22,7 +22,7 @@ from qed_engine.services.llm.runtimes.base import RuntimeResult
 # 本模块的子进程用例需要真实执行，故在模块导入期（早于任何 fixture）留存原始函数。
 _REAL_SUBPROCESS_RUN = subprocess.run
 
-MODEL_27B = "qwen3.8-27b"
+MODEL_9B = "qwen/qwen3.5-9b"
 MODEL_MINERU = "mineru"
 
 
@@ -95,7 +95,7 @@ def test_local_text_starts_and_stops_running_vision(monkeypatch):
     model_manager.ensure_local_ready(_settings(), "text", log=logs.append)
     assert calls == [
         ("stop", "docker", ""),  # 空模型 = 该 runtime 全量释放
-        ("start", "lmstudio", MODEL_27B),
+        ("start", "lmstudio", MODEL_9B),
     ]
     assert "单活互斥" in logs[0]
 
@@ -118,7 +118,7 @@ def test_local_without_guard_skips_stop_other(monkeypatch):
     _recorder_rt(monkeypatch, runtimes.get_runtime("lmstudio"), False, "lmstudio", calls)
     _recorder_rt(monkeypatch, runtimes.get_runtime("docker"), True, "docker", calls)
     model_manager.ensure_local_ready(_settings(qed_resource_guard=False), "text")
-    assert calls == [("start", "lmstudio", MODEL_27B)]
+    assert calls == [("start", "lmstudio", MODEL_9B)]
 
 
 def test_local_binding_missing_logs_and_skips(monkeypatch):
@@ -206,7 +206,7 @@ def test_operate_model_start_text_via_alias(monkeypatch):
     calls: list = []
     _recorder_rt(monkeypatch, runtimes.get_runtime("lmstudio"), False, "lmstudio", calls)
     model_manager.operate_model("qwen", "start", settings=_settings())
-    assert calls == [("start", "lmstudio", MODEL_27B)]
+    assert calls == [("start", "lmstudio", MODEL_9B)]
 
 
 def test_operate_model_stop_text_unloads_lmstudio(monkeypatch):
@@ -214,7 +214,7 @@ def test_operate_model_stop_text_unloads_lmstudio(monkeypatch):
     calls: list = []
     _recorder_rt(monkeypatch, runtimes.get_runtime("lmstudio"), True, "lmstudio", calls)
     model_manager.operate_model("text", "stop", settings=_settings(qed_api_select="api"))
-    assert calls == [("stop", "lmstudio", MODEL_27B)]
+    assert calls == [("stop", "lmstudio", MODEL_9B)]
 
 
 def test_operate_model_stop_vision_runs_script():
@@ -261,13 +261,13 @@ def test_lmstudio_probe_states(monkeypatch):
     """probe：server 不可达 False；可达但目标未加载 False；已加载 True；不带模型仅查 server。"""
     monkeypatch.setattr(lm_mod, "_get_json", lambda url, timeout=2.0, token="": None)
     rt = lm_mod.LmStudioRuntime()
-    assert rt.probe(_settings(), MODEL_27B) is False
+    assert rt.probe(_settings(), MODEL_9B) is False
 
-    payload = {"data": [{"id": MODEL_27B}]}
+    payload = {"data": [{"id": MODEL_9B}]}
     monkeypatch.setattr(lm_mod, "_get_json", lambda url, timeout=2.0, token="": payload)
-    assert rt.probe(_settings(), MODEL_27B) is True
-    assert rt.probe(_settings(), MODEL_27B.upper()) is True  # 大小写不敏感
-    assert rt.probe(_settings(), "qwen/qwen3.5-9b") is False
+    assert rt.probe(_settings(), MODEL_9B) is True
+    assert rt.probe(_settings(), MODEL_9B.upper()) is True  # 大小写不敏感
+    assert rt.probe(_settings(), "qwen/qwen3.8-27b") is False  # 未加载的模型
     assert rt.probe(_settings()) is True  # 不带模型 = server 级在跑判定
 
 
@@ -275,7 +275,9 @@ def test_lmstudio_start_server_down_and_lms_missing(monkeypatch):
     """server 未起且 lms CLI 不在 PATH → 明确失败原因（不抛异常）。"""
     monkeypatch.setattr(lm_mod, "_get_json", lambda url, timeout=2.0, token="": None)
     monkeypatch.setattr(lm_mod, "_run_lms", lambda args, timeout=60.0: 127)
-    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_27B)
+    # 隔离真实端口：本机 5001 可能真有 llama-server 在跑，反向互斥探针会去清位
+    monkeypatch.setattr(lm_mod, "probe_http", lambda url: False)
+    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_9B)
     assert result.ok is False
     assert "lms" in result.detail
 
@@ -288,7 +290,7 @@ def test_lmstudio_start_unloads_others_then_loads(monkeypatch):
     payloads = [
         {"data": [{"id": "other-model", "state": "loaded"}]},
         {"data": [{"id": "other-model", "state": "loaded"}]},
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},
     ]
     monkeypatch.setattr(
         lm_mod, "_get_json", lambda url, timeout=2.0, token="": payloads.pop(0)
@@ -296,11 +298,11 @@ def test_lmstudio_start_unloads_others_then_loads(monkeypatch):
     monkeypatch.setattr(
         lm_mod, "_run_lms", lambda args, timeout=60.0: lms_calls.append(args) or 0,
     )
-    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_27B)
+    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_9B)
     assert result.ok is True
     assert lms_calls == [
         ["unload", "other-model"],
-        ["load", MODEL_27B, "--gpu", "max", "-y"],
+        ["load", MODEL_9B, "--gpu", "max", "-y"],
     ]
 
 
@@ -308,12 +310,12 @@ def test_lmstudio_start_load_failure_reports_rc(monkeypatch):
     """lms load 失败（rc≠0）→ 失败并带模型标识（W7 实测回填锚点）。"""
     monkeypatch.setattr(lm_mod, "_sleep", lambda _s: None)
     monkeypatch.setattr(
-        lm_mod, "_get_json", lambda url, timeout=2.0, token="": {"data": [{"id": MODEL_27B, "state": "not-loaded"}]}
+        lm_mod, "_get_json", lambda url, timeout=2.0, token="": {"data": [{"id": MODEL_9B, "state": "not-loaded"}]}
     )
     monkeypatch.setattr(lm_mod, "_run_lms", lambda args, timeout=60.0: 1)
-    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_27B)
+    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_9B)
     assert result.ok is False
-    assert MODEL_27B in result.detail
+    assert MODEL_9B in result.detail
 
 
 def test_lmstudio_stop_unloads_target_or_all(monkeypatch):
@@ -322,11 +324,11 @@ def test_lmstudio_stop_unloads_target_or_all(monkeypatch):
     monkeypatch.setattr(
         lm_mod, "_run_lms", lambda args, timeout=60.0: lms_calls.append(args) or 0,
     )
-    payload = {"data": [{"id": MODEL_27B, "state": "loaded"}, {"id": "other-model", "state": "loaded"}]}
+    payload = {"data": [{"id": MODEL_9B, "state": "loaded"}, {"id": "other-model", "state": "loaded"}]}
     monkeypatch.setattr(lm_mod, "_get_json", lambda url, timeout=2.0, token="": payload)
     rt = lm_mod.LmStudioRuntime()
-    rt.stop(_settings(), MODEL_27B)
-    assert lms_calls == [["unload", MODEL_27B]]
+    rt.stop(_settings(), MODEL_9B)
+    assert lms_calls == [["unload", MODEL_9B]]
     lms_calls.clear()
     rt.stop(_settings())
     assert lms_calls == [["unload", "--all"]]
@@ -343,7 +345,7 @@ def test_lmstudio_loaded_ids_uses_v0_state_filter(monkeypatch):
     """W7 实测：/api/v0/models 列出全量已下载模型（state 字段），仅 state=loaded 计入已加载。"""
     seen_urls: list[str] = []
     payload = {"data": [
-        {"id": MODEL_27B, "state": "not-loaded"},
+        {"id": MODEL_9B, "state": "not-loaded"},
         {"id": "qwen/qwen3.5-9b", "state": "loaded"},
     ]}
 
@@ -367,13 +369,13 @@ def test_lmstudio_token_threaded_to_requests(monkeypatch):
     seen: list[str] = []
     monkeypatch.setattr(
         lm_mod, "_get_json",
-        lambda url, timeout=2.0, token="": seen.append(token) or {"data": [{"id": MODEL_27B}]},
+        lambda url, timeout=2.0, token="": seen.append(token) or {"data": [{"id": MODEL_9B}]},
     )
     rt = lm_mod.LmStudioRuntime()
-    assert rt.probe(_settings(qed_lmstudio_token="lm-secret"), MODEL_27B) is True
+    assert rt.probe(_settings(qed_lmstudio_token="lm-secret"), MODEL_9B) is True
     assert seen == ["lm-secret"]
     seen.clear()
-    assert rt.probe(_settings(), MODEL_27B) is True
+    assert rt.probe(_settings(), MODEL_9B) is True
     assert seen == [""]
 
 
@@ -394,12 +396,37 @@ def test_runtime_registry_covers_configured_runtimes():
 
 
 def test_local_binding_precedence_matches_registry():
-    """model_manager 消费的槽位绑定与注册表一致（单活仲裁数据源唯一）。"""
+    """model_manager 消费的槽位绑定与注册表一致（单活仲裁数据源唯一）。
+
+    2026-12-06 用户裁决后 lmstudio 渠道只剩 qwen3.5 9B（27B 退役）。
+    """
     settings = _settings()
     binding = registry.local_binding(settings, "text")
     assert binding is not None
     runtime_key, model, identity, _notes = binding
-    assert (runtime_key, model, identity) == ("lmstudio", MODEL_27B, "qwen3.8-27b")
+    assert (runtime_key, model, identity) == ("lmstudio", MODEL_9B, "qwen3.5-9b")
+
+
+def test_llamacpp_extra_start_args_maps_qwen4_params():
+    """Qwen4 参数组 → 脚本旗标（cpu_moe/load_mode/ub/ple/threads/np/fa/no_mmproj）。"""
+    from qed_engine.services.llm.runtimes.llamacpp import LlamaCppRuntime
+
+    rt = LlamaCppRuntime(script=__import__("pathlib").Path("x"), label="t",
+                         health_url=lambda _s: "")
+    params = {"ctx": 24576, "ngl": -1, "fa": True, "cpu_moe": True,
+              "load_mode": "none", "ub": 2048,
+              "ple": "model/qwen/engram.gguf_file", "parallel": 1, "threads": 24}
+    args = rt.extra_start_args("model/qwen/q4.gguf", params)
+    def _val(flag):
+        return args[args.index(flag) + 1]
+    assert args[args.index("--gguf") + 1] == "model/qwen/q4.gguf"
+    assert _val("--ctx") == "24576"
+    assert "--fa" in args and "--cpu-moe" in args
+    assert _val("--load-mode") == "none"
+    assert _val("--ub") == "2048"
+    assert _val("--ple") == "model/qwen/engram.gguf_file"
+    assert _val("--threads") == "24"
+    assert _val("--parallel") == "1"
 
 
 # --- W12 operate_model 期望状态上报（ARCH-028 人工停止语义，用户裁决 2026-09-24） ---
@@ -451,18 +478,18 @@ def test_lmstudio_start_load_with_params(monkeypatch):
     lms_calls: list[list[str]] = []
     monkeypatch.setattr(lm_mod, "_sleep", lambda _s: None)
     payloads = [
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},  # _server_up
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},  # _server_up
         {"data": []},                                      # 单活清单（无其他）
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},  # 加载轮询
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},  # 加载轮询
     ]
     monkeypatch.setattr(lm_mod, "_get_json", lambda url, timeout=2.0, token="": payloads.pop(0))
     monkeypatch.setattr(
         lm_mod, "_run_lms", lambda args, timeout=60.0: lms_calls.append(args) or 0,
     )
     result = lm_mod.LmStudioRuntime().start(
-        _settings(), MODEL_27B, params={"context": 16384, "gpu": "max"})
+        _settings(), MODEL_9B, params={"context": 16384, "gpu": "max"})
     assert result.ok is True
-    assert ["load", MODEL_27B, "--gpu", "max", "-c", "16384", "-y"] in lms_calls
+    assert ["load", MODEL_9B, "--gpu", "max", "-c", "16384", "-y"] in lms_calls
 
 
 def test_lmstudio_start_parallel_ttl_params(monkeypatch):
@@ -470,18 +497,18 @@ def test_lmstudio_start_parallel_ttl_params(monkeypatch):
     lms_calls: list[list[str]] = []
     monkeypatch.setattr(lm_mod, "_sleep", lambda _s: None)
     payloads = [
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},
         {"data": []},
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},
     ]
     monkeypatch.setattr(lm_mod, "_get_json", lambda url, timeout=2.0, token="": payloads.pop(0))
     monkeypatch.setattr(
         lm_mod, "_run_lms", lambda args, timeout=60.0: lms_calls.append(args) or 0,
     )
     lm_mod.LmStudioRuntime().start(
-        _settings(), MODEL_27B,
+        _settings(), MODEL_9B,
         params={"context": 8192, "gpu": "0.8", "parallel": 2, "ttl": 600})
-    assert ["load", MODEL_27B, "--gpu", "0.8", "-c", "8192", "--parallel", "2", "--ttl", "600", "-y"] in lms_calls
+    assert ["load", MODEL_9B, "--gpu", "0.8", "-c", "8192", "--parallel", "2", "--ttl", "600", "-y"] in lms_calls
 
 
 def test_ensure_local_ready_passes_binding_params(monkeypatch):
@@ -498,7 +525,7 @@ def test_ensure_local_ready_passes_binding_params(monkeypatch):
         or RuntimeResult(True, "stub"),
     )
     model_manager.ensure_local_ready(_settings(qed_api_select="local"), "text")
-    assert seen == [{"model": MODEL_27B, "params": {"context": 8192, "gpu": "max"}}]
+    assert seen == [{"model": MODEL_9B, "params": {"context": 40960, "gpu": "max"}}]
 
 
 # ---------- llamacpp 真做与端口互斥（ARCH-033 W3/W4） ----------
@@ -570,9 +597,9 @@ def test_lmstudio_start_clears_llama_server_occupation(monkeypatch):
     monkeypatch.setattr(lm_mod, "_sleep", lambda _s: None)
     payloads = [
         None,                                                       # _server_up：v0 无应答
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},           # server start 后轮询
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},           # 单活清单
-        {"data": [{"id": MODEL_27B, "state": "loaded"}]},           # load 后轮询
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},           # server start 后轮询
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},           # 单活清单
+        {"data": [{"id": MODEL_9B, "state": "loaded"}]},           # load 后轮询
     ]
     monkeypatch.setattr(
         lm_mod, "_get_json",
@@ -583,12 +610,12 @@ def test_lmstudio_start_clears_llama_server_occupation(monkeypatch):
         lm_mod, "_run_lms",
         lambda args, timeout=60.0: lms_calls.append(args) or 0)
     cmds: list = []
-    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_27B, log=lambda _m: None,
+    result = lm_mod.LmStudioRuntime().start(_settings(), MODEL_9B, log=lambda _m: None,
                                             script_runner=_fake_script_runner(cmds))
     assert result.ok is True
     assert "qed_qwen_service.py" in cmds[0][1] and cmds[0][2] == "stop"
     assert ["server", "start"] in lms_calls
-    assert ["load", MODEL_27B, "--gpu", "max", "-y"] in lms_calls
+    assert ["load", MODEL_9B, "--gpu", "max", "-y"] in lms_calls
 
 
 # --- W7 operate_model 启动宽限上报（ARCH-028 增强批，壳监督器设计 §6） ---

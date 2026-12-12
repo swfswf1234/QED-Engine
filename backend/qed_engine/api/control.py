@@ -343,7 +343,7 @@ def model_status(name: str, request: Request) -> SlotStatus:
         source_options=llm_registry.slot_source_options(slot),
         channel_options=llm_registry.slot_channel_options(slot),
         options=[
-            {"value": i.name, "label": i.name, "description": i.description}
+            {"value": i.name, "label": i.display_label, "description": i.description}
             for i in model_options
         ],
         notes=resolved.notes, error=resolved.error,

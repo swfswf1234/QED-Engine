@@ -50,15 +50,24 @@ def test_identity_catalog_covers_all_slots():
 
 
 def test_slot_identities_carry_metadata():
-    """身份条目含 api 引用或本地引用与一句话备注（控制台下拉/备注数据源）。"""
-    qwen318 = registry.IDENTITIES["qwen3.8-27b"]
-    assert qwen318.local == {
-        "lmstudio": "qwen3.8-27b",
-        "llamacpp": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q3_K_XL.gguf",
-    }
-    assert qwen318.api is None
-    assert qwen318.description
+    """身份条目含 api 引用或本地引用与一句话备注（控制台下拉/备注数据源）。
+
+    2026-12-06 用户裁决：本地文字模型只保留 Qwen4-35B-A3B（llamacpp）与 qwen3.5 9B
+    （lmstudio）；qwen3.8-27b 已退役并从注册表移除。
+    """
+    qwen9b = registry.IDENTITIES["qwen3.5-9b"]
+    assert qwen9b.local == {"lmstudio": "qwen/qwen3.5-9b"}, "9B 只走 LM Studio 渠道"
+    assert qwen9b.api is None
+    assert qwen9b.description == "Qwen3.5 9B Q8模型，简单部署"
+    assert "qwen3.8-27b" not in registry.IDENTITIES, "27B 已退役，不应留在身份目录"
     assert registry.IDENTITIES["qwen-plus"].api == ("qwen", "qwen-plus")
+
+
+def test_local_model_remarks_match_console_copy():
+    """控制台备注口径（2026-12-07 用户裁决）：三条本地身份备注按用户给定文案展示。"""
+    assert registry.IDENTITIES["qwen4-35b-a3b-64k"].description == "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）"
+    assert registry.IDENTITIES["qwen3.5-9b"].description == "Qwen3.5 9B Q8模型，简单部署"
+    assert registry.IDENTITIES["mineru"].description == "MinerU 文档解析模型，支持Docker部署"
 
 
 def test_identity_deepseek_v4_flash_registered():
@@ -125,14 +134,14 @@ def test_set_manifest_active_rejects_unknown(tmp_path):
 def test_configured_identity_manifest_beats_env(tmp_path):
     """优先级：manifest.active（运行态）> .env 身份变量。"""
     _write_manifest(tmp_path, "qwen", {"active": "qwen3.5-9b"})
-    settings = _settings(qed_model="qwen3.8-27b")
+    settings = _settings(qed_model="qwen4-35b-a3b-64k")
     assert registry.configured_identity(settings, "text", tmp_path) == "qwen3.5-9b"
 
 
 def test_configured_identity_env_beats_default(tmp_path):
     """无运行态时 .env 身份变量生效。"""
-    settings = _settings(qed_model="qwen3.8-27b")
-    assert registry.configured_identity(settings, "text", tmp_path) == "qwen3.8-27b"
+    settings = _settings(qed_model="qwen4-35b-a3b-64k")
+    assert registry.configured_identity(settings, "text", tmp_path) == "qwen4-35b-a3b-64k"
 
 
 def test_configured_identity_unknown_falls_back_to_default(tmp_path):
@@ -160,9 +169,9 @@ def test_resolve_api_text_default(tmp_path):
 
 
 def test_resolve_api_local_identity_falls_back_with_note(tmp_path):
-    """api 来源选本地身份（qwen3.8-27b 无 api 引用）→ 回退厂商默认模型并告警；
+    """api 来源选本地身份（qwen4-35b-a3b-64k 无 api 引用）→ 回退厂商默认模型并告警；
     identity 同步回退到 api 身份 qwen-plus（控制台下拉选中值与 options 一致）。"""
-    results = registry.resolve(_settings(qed_model="qwen3.8-27b"), tmp_path)
+    results = registry.resolve(_settings(qed_model="qwen4-35b-a3b-64k"), tmp_path)
     text = results["text"]
     assert (text.identity, text.provider, text.model) == ("qwen-plus", "qwen", "qwen-plus")
     assert text.notes and "回退" in text.notes[0]
@@ -183,7 +192,7 @@ def test_resolve_api_fallback_prefers_env_identity(tmp_path):
 def test_resolve_api_provider_fallback_uses_global_provider(tmp_path):
     """身份无 api 引用且 QED_API_PROVIDER=deepseek → 回退 deepseek 默认模型与端点。"""
     results = registry.resolve(
-        _settings(qed_model="qwen3.8-27b", qed_api_provider="deepseek"), tmp_path)
+        _settings(qed_model="qwen4-35b-a3b-64k", qed_api_provider="deepseek"), tmp_path)
     text = results["text"]
     assert (text.provider, text.model) == ("deepseek", "deepseek-chat")
     assert text.base_url == "https://api.deepseek.com/v1"
@@ -202,13 +211,13 @@ def test_resolve_api_vision_and_embedding(tmp_path):
 
 
 def test_resolve_local_text_lmstudio(tmp_path):
-    """local 模式 + lmstudio runtime + 运行态选 qwen3.8-27b → provider=lmstudio，
+    """local 模式 + lmstudio runtime + 运行态选 qwen3.5-9b → provider=lmstudio，
     模型标识为 LM Studio 实际模型 id（REST v0/JIT 加载键），端点为 QED_MODEL_URL。"""
-    _write_manifest(tmp_path, "qwen", {"active": "qwen3.8-27b"})
+    _write_manifest(tmp_path, "qwen", {"active": "qwen3.5-9b"})
     results = registry.resolve(_settings(qed_api_select="local"), tmp_path)
     text = results["text"]
-    assert (text.channel, text.identity, text.provider) == ("local", "qwen3.8-27b", "lmstudio")
-    assert text.model == "qwen3.8-27b"
+    assert (text.channel, text.identity, text.provider) == ("local", "qwen3.5-9b", "lmstudio")
+    assert text.model == "qwen/qwen3.5-9b"
     assert text.base_url == "http://127.0.0.1:5001/v1"
     assert text.error == ""
 
@@ -224,10 +233,10 @@ def test_resolve_local_text_env_identity_no_runtime_state(tmp_path):
 def test_resolve_local_manifest_root_threaded_through(tmp_path):
     """BUGFIX-003 回归：resolve 注入的 manifest_root 必须贯穿到 _resolve_local/local_binding，
     运行态 active 优先于 .env 身份（W7 冒烟发现：原实现回读真实仓库 manifest 覆盖解析结果）。"""
-    _write_manifest(tmp_path, "qwen", {"active": "qwen3.8-27b"})
-    results = registry.resolve(_settings(qed_api_select="local", qed_model="qwen3.5-9b"), tmp_path)
+    _write_manifest(tmp_path, "qwen", {"active": "qwen3.5-9b"})
+    results = registry.resolve(_settings(qed_api_select="local", qed_model="qwen4-35b-a3b-64k"), tmp_path)
     text = results["text"]
-    assert (text.identity, text.model) == ("qwen3.8-27b", "qwen3.8-27b")
+    assert (text.identity, text.model) == ("qwen3.5-9b", "qwen/qwen3.5-9b")
 
 
 def test_resolve_local_text_llamacpp(tmp_path):
@@ -237,7 +246,8 @@ def test_resolve_local_text_llamacpp(tmp_path):
     text = results["text"]
     assert text.error == ""
     assert text.provider == "llamacpp"
-    assert text.model == "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q3_K_XL.gguf"
+    assert text.model == ("model/qwen/qwen4-35b-a3b/"
+                          "UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf")
     assert text.base_url == "http://127.0.0.1:5001/v1"
 
 
@@ -314,12 +324,12 @@ def test_resolve_local_text_inherits_loaded_model_when_runtime_unbound(tmp_path)
 def test_resolve_local_text_inheritance_also_covers_unregistered_identity(tmp_path):
     """J-A6b：运行态选了注册表里根本没有本地引用的身份（同 runtime 无一人有引用）同样继承，
     且不影响其他槽位解析（embedding 仍 api）。"""
-    _write_manifest(tmp_path, "qwen", {"active": "qwen3.8-27b", "source": "local",
+    _write_manifest(tmp_path, "qwen", {"active": "qwen4-35b-a3b-64k", "source": "local",
                                        "runtime": "docker"})
     results = registry.resolve(_settings(qed_api_select="local"), tmp_path)
     text = results["text"]
     assert text.error == "" and text.model == ""
-    assert text.identity == "qwen3.8-27b"
+    assert text.identity == "qwen4-35b-a3b-64k"
     assert results["embedding"].channel == "api"
 
 
@@ -367,11 +377,11 @@ def test_set_manifest_state_writes_and_merges(tmp_path):
     """select 写 source / runtime / active 并保留其他字段。"""
     _write_manifest(tmp_path, "qwen", {"serve": {"port": 5001}, "active": "qwen-plus"})
     registry.set_manifest_state("text", tmp_path, source="local", runtime="lmstudio",
-                                active="qwen3.8-27b")
+                                active="qwen3.5-9b")
     data = json.loads((tmp_path / "qwen" / "manifest.json").read_text(encoding="utf-8"))
     assert data == {
         "serve": {"port": 5001},
-        "active": "qwen3.8-27b",
+        "active": "qwen3.5-9b",
         "source": "local",
         "runtime": "lmstudio",
     }
@@ -399,32 +409,114 @@ def test_set_manifest_state_rejects_invalid(tmp_path):
         registry.set_manifest_state("embedding", tmp_path, source="local")
 
 
-def test_slot_source_options_local_pending_for_embedding():
-    """来源选项：text/vision 本地可用；embedding 无本地候选 → 本地部署待上线。"""
-    text = {o["value"]: o["status"] for o in registry.slot_source_options("text")}
-    assert text == {"local": "available", "api": "available"}
-    embedding = {o["value"]: o["status"] for o in registry.slot_source_options("embedding")}
-    assert embedding == {"local": "pending", "api": "available"}
+def test_slot_source_options_local_only_after_api_retirement():
+    """来源选项（2026-12-06 用户裁决：不再使用 API 模式）：
+    text/vision 只有「本地部署」一项；embedding 无本地候选 → 只有「API 调用」（占位待定）。"""
+    text = registry.slot_source_options("text")
+    assert [o["value"] for o in text] == ["local"], "API 调用选项应已移除"
+    assert text[0]["status"] == "available"
+    vision = registry.slot_source_options("vision")
+    assert [o["value"] for o in vision] == ["local"]
+    embedding = registry.slot_source_options("embedding")
+    assert [o["value"] for o in embedding] == ["api"]
+    assert embedding[0]["status"] == "pending"
 
 
 def test_slot_channel_options_derived_from_registry():
-    """渠道选项：text → lmstudio 可用、docker/llamacpp 待上线；vision → docker 可用；embedding 空。"""
-    text = {o["value"]: o["status"] for o in registry.slot_channel_options("text")}
+    """渠道选项按槽位收敛（2026-12-07 用户裁决）：文字取消 Docker、新增 strata（待上线）；图像只留 Docker。
+
+    - 文字：默认 / llama.cpp / LM Studio 可用，strata 待上线（注册表尚无 local["strata"] 引用），
+      **不再出现 Docker**（Docker 只服务图像槽位）；
+    - 图像：默认 / Docker 可用，**不再出现 llama.cpp 与 LM Studio**（从来没有图像身份引用）；
+    - embedding 无运行态渠道，恒空。
+    """
+    text_opts = registry.slot_channel_options("text")
+    text = {o["value"]: o["status"] for o in text_opts}
+    assert text["llamacpp"] == "available"
     assert text["lmstudio"] == "available"
-    assert text["docker"] == "pending"
-    assert text["llamacpp"] == "available"  # ARCH-033 W3：llamacpp 引用已入目录
+    assert text["strata"] == "pending", "strata 本轮只登记，待上线置灰"
     assert text["default"] == "available"
-    vision = {o["value"]: o["status"] for o in registry.slot_channel_options("vision")}
-    assert vision["docker"] == "available" and vision["lmstudio"] == "pending"
+    assert "docker" not in text, "文字槽位不再提供 Docker 选项"
+    assert [o["value"] for o in text_opts] == ["default", "llamacpp", "lmstudio", "strata"]
+    assert [o["label"] for o in text_opts] == ["默认", "llama.cpp", "LM Studio", "strata"]
+
+    vision_opts = registry.slot_channel_options("vision")
+    vision = {o["value"]: o["status"] for o in vision_opts}
+    assert vision["docker"] == "available"
+    assert "llamacpp" not in vision and "lmstudio" not in vision, "图像槽位不再提供这两个选项"
+    assert [o["value"] for o in vision_opts] == ["default", "docker"]
     assert registry.slot_channel_options("embedding") == []
 
 
+def test_text_model_option_label_carries_context_tier():
+    """2026-12-08 用户裁决（REQ-207 改名）：下拉/显示直接用带档位后缀的身份名。
+
+    原 2026-12-07 的长 label「Qwen4-35B-A3B IQ4_XS模型（64K）」在窄下拉里被截断成
+    两档难分（用户实报「只能看到 Qwen4-35B-A3B IQ4_XS模型」），故双档均不声明 label，
+    display_label 回退身份名 qwen4-35b-a3b-64k / qwen4-35b-a3b-128k。
+    """
+    ident = registry.IDENTITIES["qwen4-35b-a3b-64k"]
+    assert ident.label == ""
+    assert ident.display_label == "qwen4-35b-a3b-64k"
+    assert ident.description == "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）"
+    ident128 = registry.IDENTITIES["qwen4-35b-a3b-128k"]
+    assert ident128.label == ""
+    assert ident128.display_label == "qwen4-35b-a3b-128k"
+    assert registry.IDENTITIES["qwen3.5-9b"].display_label == "qwen3.5-9b"
+    assert registry.IDENTITIES["mineru"].display_label == "mineru"
+
+
+def test_legacy_identity_name_maps_to_64k(tmp_path):
+    """2026-12-08 改名兼容：旧名 qwen4-35b-a3b（.env/manifest 残留值）映射到 64K 身份，
+    不得静默回退槽位默认 qwen-plus。"""
+    settings = _settings(qed_model="qwen4-35b-a3b")
+    assert registry.configured_identity(settings, "text", tmp_path) == "qwen4-35b-a3b-64k"
+    _write_manifest(tmp_path, "qwen", {"active": "qwen4-35b-a3b", "source": "local"})
+    assert registry.configured_identity(settings, "text", tmp_path) == "qwen4-35b-a3b-64k"
+
+
+def test_strata_channel_is_registered_but_not_writable():
+    """strata 登记为文字槽位待上线渠道，但本轮**不可写入**运行态（三件套未齐）。
+
+    2026-12-07 用户裁决：strata 作为 Qwen4 的第二个本地渠道登记，同一身份同一份 GGUF；
+    本轮只登记为待上线，不写生命周期脚本、不接 runtime。契约：
+    ① 出现在文字槽位渠道下拉且为 pending；
+    ② 不在 LOCAL_RUNTIMES（manifest.runtime 写不进，operate_model 取不到适配器）；
+    ③ 身份表暂无 local["strata"] 引用（补上即自动转 available，无需改前端）；
+    ④ 上线清单三项在模块内可见，供后续任务对齐。
+    """
+    import pytest
+
+    text = {o["value"]: o["status"] for o in registry.slot_channel_options("text")}
+    assert text["strata"] == "pending", "本轮只登记，必须置灰"
+    assert "strata" not in registry.LOCAL_RUNTIMES, "适配器未落地前不得允许写入 runtime"
+    assert "strata" not in (registry.IDENTITIES["qwen4-35b-a3b-64k"].local or {}), \
+        "身份引用一补上渠道就会转 available，本轮不补"
+    assert registry.slot_model_options("text", "local", "strata") == []
+    with pytest.raises(ValueError, match="未知本地渠道"):
+        registry.set_manifest_state("text", runtime="strata")
+    assert len(registry.STRATA_ONLINE_CHECKLIST) == 3
+
+
+def test_vision_slot_offers_only_docker_channel():
+    """2026-12-07 用户裁决：图像槽位取消 llama.cpp 与 LM Studio 选项，只留 Docker。"""
+    values = [o["value"] for o in registry.slot_channel_options("vision")]
+    assert values == ["default", "docker"]
+    assert "llamacpp" not in values and "lmstudio" not in values
+
+
 def test_slot_model_options_filtered_by_source_and_runtime():
-    """模型下拉按来源 × 渠道过滤：api → api 身份；local → 该 runtime 本地身份。"""
+    """模型下拉按来源 × 渠道过滤：api → api 身份；local → 该 runtime 本地身份。
+
+    2026-12-08 用户裁决（REQ-207）：Qwen4 扩为 64K/128K 双档身份，llama.cpp 渠道
+    两档可选；本地文字身份＝Qwen4 两枚（llamacpp）+ qwen3.5-9b（lmstudio）。
+    """
     api_names = [i.name for i in registry.slot_model_options("text", "api")]
     assert api_names == ["qwen-plus", "deepseek-v4-flash-0731"]
-    local_names = [i.name for i in registry.slot_model_options("text", "local", "lmstudio")]
-    assert set(local_names) == {"qwen3.8-27b", "qwen3.5-9b"}
+    assert [i.name for i in registry.slot_model_options("text", "local", "llamacpp")] == [
+        "qwen4-35b-a3b-64k", "qwen4-35b-a3b-128k"]
+    assert [i.name for i in registry.slot_model_options("text", "local", "lmstudio")] == [
+        "qwen3.5-9b"]
     assert registry.slot_model_options("text", "local", "docker") == []
     assert [i.name for i in registry.slot_model_options("vision", "local", "docker")] == ["mineru"]
 
@@ -433,9 +525,15 @@ def test_slot_model_options_filtered_by_source_and_runtime():
 
 
 def test_local_text_identities_declare_lmstudio_params():
-    """text 本地两身份 lmstudio 参数：27B context=8192（R5 显存回落改判）、9B 40960（DEFECT-008 实测定档）；gpu=max。"""
-    assert registry.IDENTITIES["qwen3.8-27b"].params["lmstudio"] == {"context": 8192, "gpu": "max"}
+    """text 本地身份 lmstudio 参数：qwen3.5 9B context=40960（DEFECT-008 实测定档）、gpu=max。
+
+    2026-12-08 用户裁决后本地文字身份＝Qwen4 双档（llamacpp）与 qwen3.5-9b（lmstudio）；
+    qwen3.8-27b 已退役。Qwen4 双档均仅 llamacpp 渠道。
+    """
     assert registry.IDENTITIES["qwen3.5-9b"].params["lmstudio"] == {"context": 40960, "gpu": "max"}
+    assert "lmstudio" not in registry.IDENTITIES["qwen4-35b-a3b-64k"].params, \
+        "Qwen4 仅 llamacpp 渠道（LM Studio runtime 早于 llama.cpp qwen4 合入）"
+    assert "lmstudio" not in registry.IDENTITIES["qwen4-35b-a3b-128k"].params
 
 
 def test_identity_without_params_defaults_empty():
@@ -448,8 +546,9 @@ def test_binding_params_follows_bound_runtime_and_identity(tmp_path):
     """binding_params：按生效绑定（runtime × 身份）返回参数组；manifest 覆盖生效。"""
     s = _settings(qed_api_select="local", qed_model="qwen3.5-9b")
     assert registry.binding_params(s, "text", tmp_path) == {"context": 40960, "gpu": "max"}
-    _write_manifest(tmp_path, "qwen", {"active": "qwen3.8-27b", "source": "local", "runtime": "lmstudio"})
-    assert registry.binding_params(s, "text", tmp_path) == {"context": 8192, "gpu": "max"}
+    _write_manifest(tmp_path, "qwen", {"active": "qwen4-35b-a3b-64k", "source": "local",
+                                       "runtime": "llamacpp"})
+    assert registry.binding_params(s, "text", tmp_path)["ctx"] == 65536
 
 
 def test_binding_params_empty_for_api_only_and_unknown_binding(tmp_path):
@@ -460,17 +559,105 @@ def test_binding_params_empty_for_api_only_and_unknown_binding(tmp_path):
 
 
 def test_text_identities_carry_llamacpp_params():
-    """llamacpp 参数：27B ctx=8192（R5 显存回落改判，双渠道同一显存约束）、9B 40960（同档）；ngl -1 + fa。"""
-    assert registry.IDENTITIES["qwen3.8-27b"].params["llamacpp"]["ctx"] == 8192
-    assert registry.IDENTITIES["qwen3.5-9b"].params["llamacpp"]["ctx"] == 40960
-    for name in ("qwen3.8-27b", "qwen3.5-9b"):
-        lp = registry.IDENTITIES[name].params["llamacpp"]
-        assert lp["ngl"] == -1 and lp["fa"] is True
+    """llamacpp 参数：llama.cpp 渠道 = Qwen4 双档（64K/128K）；9B 仅 LM Studio。"""
+    assert registry.IDENTITIES["qwen4-35b-a3b-64k"].params["llamacpp"]["ctx"] == 65536
+    assert registry.IDENTITIES["qwen4-35b-a3b-128k"].params["llamacpp"]["ctx"] == 131072
+    assert "llamacpp" not in registry.IDENTITIES["qwen3.5-9b"].params, \
+        "9B 只走 LM Studio，llama.cpp 渠道只保留 Qwen4 双档"
+    lp = registry.IDENTITIES["qwen4-35b-a3b-64k"].params["llamacpp"]
+    assert lp["ngl"] == -1 and lp["fa"] is True
+    lp128 = registry.IDENTITIES["qwen4-35b-a3b-128k"].params["llamacpp"]
+    assert lp128["ngl"] == -1 and lp128["fa"] is True
+
+
+# ---------- Qwen4-35B-A3B 注册（2026-12-05，Qwen4 调优计划 W7） ----------
+
+
+def test_qwen4_identity_registered_with_llamacpp_params():
+    """qwen4-35b-a3b-64k 身份：仅 llamacpp 引用 + W3/W4 调优参数组（2026-12-06 真机扫描定稿；
+    2026-12-08 由 qwen4-35b-a3b 改名，显示名=身份名）。"""
+    ident = registry.IDENTITIES.get("qwen4-35b-a3b-64k")
+    assert ident is not None and ident.slot == "text"
+    assert ident.api is None
+    assert "qwen3.5-9b" in ident.local.get("llamacpp", "") or \
+        "Qwen4-35B" in ident.local.get("llamacpp", "")
+    lp = ident.params.get("llamacpp", {})
+    assert lp["ctx"] == 65536  # 64K 档：显存 13143 MiB（W3 扫描实测）
+    assert lp["ngl"] == -1 and lp["fa"] is True
+    # W3：专家分层 + engram 常驻（取代 cpu_moe 全留 CPU）
+    assert lp["ncmoe"] == 24
+    assert lp["lazy_mode"] == "off"
+    assert lp["override_tensor"] == "per_layer_token_embd=CPU"
+    assert lp["ctk"] == "q8_0" and lp["ctv"] == "q8_0"
+    assert lp["load_mode"] == "none"
+    assert lp["ub"] == 2048
+    assert lp["parallel"] == 1
+    # W4：单 slot MTP 投机解码
+    assert lp["mtp"] is True and lp["mtp_depth"] == 2
+    assert "engram" in lp.get("ple", "")
+
+
+def test_qwen4_128k_identity_registered_with_llamacpp_params():
+    """qwen4-35b-a3b-128k 身份（REQ-207，2026-12-08 用户裁决）：同一 GGUF，128K 参数档。
+
+    128K 档定稿读数（W3/W4 扫描）：ncmoe 28 + draft-mtp/2 → 13520 MiB / 64.2 t/s，
+    均在 14.5 GB 预算内；默认/回退仍指 64K 档（SLOT_LOCAL_FALLBACKS 不动）。
+    """
+    ident = registry.IDENTITIES.get("qwen4-35b-a3b-128k")
+    assert ident is not None and ident.slot == "text"
+    assert ident.api is None
+    assert ident.label == ""
+    assert ident.display_label == "qwen4-35b-a3b-128k"
+    assert ident.description == "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（128K 长上下文档）"
+    # 同一份 GGUF：两档身份 local 引用一致（部署形态同一份模型文件，仅加载参数不同）
+    assert ident.local == registry.IDENTITIES["qwen4-35b-a3b-64k"].local
+    lp = ident.params.get("llamacpp", {})
+    assert lp["ctx"] == 131072
+    assert lp["ncmoe"] == 28
+    # 公共底座与 64K 档一致（仅 ctx/ncmoe 不同）
+    lp64 = registry.IDENTITIES["qwen4-35b-a3b-64k"].params["llamacpp"]
+    differing = {k for k in set(lp) | set(lp64) if lp.get(k) != lp64.get(k)}
+    assert differing == {"ctx", "ncmoe"}, f"双档参数差异必须仅 ctx/ncmoe，实际 {differing}"
+    # strata 引用只在 64K 原名身份上核账（STRATA_ONLINE_CHECKLIST 引用不变）
+    assert "strata" not in (ident.local or {})
+
+
+def test_qwen4_default_and_fallback_stay_64k():
+    """REQ-207 用户裁决：默认/回退档位保持 64K 档（qwen4-35b-a3b-64k，原名身份改名而来）。"""
+    assert registry.SLOT_LOCAL_FALLBACKS["text"] == "qwen4-35b-a3b-64k"
+    assert registry.SLOT_DEFAULTS["text"] == "qwen-plus"
+
+
+def test_qwen4_binding_params_resolves_via_manifest(tmp_path):
+    """manifest runtime=llamacpp + active=qwen4-35b-a3b-64k → binding_params 返回完整参数组。"""
+    _write_manifest(tmp_path, "qwen", {"active": "qwen4-35b-a3b-64k", "source": "local",
+                                       "runtime": "llamacpp"})
+    s = _settings(qed_api_select="local")
+    bp = registry.binding_params(s, "text", tmp_path)
+    assert bp["ctx"] == 65536 and bp["ncmoe"] == 24 and bp["load_mode"] == "none"
+    assert bp["lazy_mode"] == "off" and bp["mtp"] is True
+    binding = registry.local_binding(s, "text", tmp_path)
+    assert binding is not None
+    _rt, model_ref, eff_ident, _notes = binding
+    assert eff_ident == "qwen4-35b-a3b-64k"
+    assert "Qwen4-35B" in model_ref
+
+
+def test_qwen4_local_binding_prefers_repo_model_dir(tmp_path):
+    """qwen4 本地引用解析到仓库 model/qwen/ 下分片 GGUF（local_binding 返回注册表引用）。"""
+    _write_manifest(tmp_path, "qwen", {"active": "qwen4-35b-a3b-64k", "source": "local",
+                                       "runtime": "llamacpp"})
+    s = _settings(qed_api_select="local")
+    binding = registry.local_binding(s, "text", tmp_path)
+    assert binding is not None
+    _rt, model_ref, _ident, _notes = binding
+    assert model_ref.startswith("model/qwen/") or "Qwen4-35B" in model_ref
 
 
 def test_binding_params_llamacpp_runtime(tmp_path):
-    """manifest runtime=llamacpp 时 binding_params 返回 llamacpp 参数组。"""
-    _write_manifest(tmp_path, "qwen", {"active": "qwen3.8-27b", "source": "local",
+    """manifest runtime=llamacpp 时 binding_params 返回 llamacpp 参数组（Qwen4 定稿档）。"""
+    _write_manifest(tmp_path, "qwen", {"active": "qwen4-35b-a3b-64k", "source": "local",
                                        "runtime": "llamacpp"})
     s = _settings(qed_api_select="local")
-    assert registry.binding_params(s, "text", tmp_path) == {"ctx": 8192, "ngl": -1, "fa": True}
+    bp = registry.binding_params(s, "text", tmp_path)
+    assert bp["ctx"] == 65536 and bp["ngl"] == -1 and bp["fa"] is True
