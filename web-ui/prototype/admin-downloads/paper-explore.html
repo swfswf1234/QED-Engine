@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QED-Engine 文档下载管理 UI 原型 · 论文探索五段</title>
+<!--
+  REQ-193 配套原型 · 论文探索五段（2026-12-08，功能不变、只画形态与状态）
+  事实源：docs/design/frontend/downloads-ui.md §4.4.1~§4.4.8（检索方向映射 §4.4.3、
+          待选区间判据 §4.4.4、历史探索清单 §4.4.5、左树论文节点 §4.4.6、详情 §4.4.7）。
+  结构：页脊/页顶/主屏骨架整段沿用 index.html；内容区 .bp-grid；一屏只显一段。
+  纪律：不连服务、全假数据、零 IP 素材、双击即开；界面只读服务端结论字段；
+        采纳不自动下载；字段缺失整位不显示、不显示 0、不造数据；
+        界面不出现无数据支撑的措辞，候选详情第三段一律称「评审小结」。
+-->
+<style>
+:root{
+  --b-900:#0b2472;--b-800:#0d4a8f;--b-700:#0d5bd4;--b-600:#1677ff;--b-300:#91caff;
+  --b-100:#d6e4ff;--b-050:#eaf3ff;--bp-0:#f7faff;--bp-1:#eef3fb;--bp-2:#e3ecf9;--bp-line:#c9dcf7;
+  --ink:#101820;--ink-2:#33404f;--ink-3:#6b7b8f;--ink-dim:#a8b6c8;
+  --live:#2eb872;--live-ink:#0e6b42;--signal:#e8711f;--signal-ink:#a34700;--idle:#94a3b8;--idle-ink:#475569;--bad:#d63a4f;--bad-ink:#9c1f30;
+  --rail-bg:#fff;--rail-line:#e8e8e8;--rail-ink:#595959;--rail-title:#1677ff;--rail-nav-ink:rgba(0,0,0,.88);--rail-hover:#f5f5f5;--rail-active:#e6f4ff;--rail-strong:#1677ff;
+  --header-bg:linear-gradient(90deg,#0d5bd4 0%,#1677ff 100%);--header-ink:#fff;--header-sub:#d6e4ff;
+  --proto-bg:#e6effd;--proto-ink:#1b3e77;--proto-dim:#456399;--proto-line:#b9d2f5;--proto-btn-bg:#f7faff;--proto-btn-ink:#1b3e77;--proto-accent:#0d5bd4;
+  --r:4px;--corner:12px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Arial,sans-serif;
+  --cond:'DIN Condensed',Bahnschrift,'Roboto Condensed','Arial Narrow','PingFang SC',sans-serif;
+  --mono:'SF Mono','JetBrains Mono','Cascadia Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bp-1);-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
+.cond{font-family:var(--cond);font-weight:800;letter-spacing:-.01em}
+.bp-grid{background-color:var(--bp-0);background-image:linear-gradient(rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(rgba(13,91,212,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.05) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px}
+.proto-bar{position:sticky;top:0;z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 20px;background:var(--proto-bg);color:var(--proto-ink);border-bottom:1px solid var(--proto-line);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+.proto-bar .pb-title{color:var(--proto-accent);margin-right:4px;font-weight:700}
+.pb-dim{color:var(--proto-dim)}
+.pb-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pb-sep{width:1px;height:16px;background:var(--proto-line);margin:0 4px}
+.pb-btn{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid var(--proto-line);background:var(--proto-btn-bg);color:var(--proto-btn-ink)}
+.pb-btn:hover{border-color:var(--proto-accent);color:var(--proto-accent)}
+.pb-btn[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff;font-weight:700}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 36px)}
+.rail{background:var(--rail-bg);color:var(--rail-ink);display:flex;flex-direction:column;padding:0;gap:0;position:relative;border-right:1px solid var(--rail-line)}
+.rail-title{height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;color:var(--rail-title);white-space:nowrap}
+.rail-nav{width:100%;display:flex;flex-direction:column;gap:0;overflow-y:auto}
+.rail-item{width:100%;min-height:40px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:10px;text-decoration:none;color:var(--rail-nav-ink);padding:8px 20px}
+.rail-item:hover{color:var(--rail-strong);background:var(--rail-hover)}
+.rail-item.on{color:var(--rail-strong);background:var(--rail-active);font-weight:700}
+.ri-glyph{font-family:var(--mono);font-size:15px;line-height:1;width:16px;text-align:center}
+.ri-label{font-size:13px;white-space:nowrap}
+.rail-home{position:absolute;bottom:16px;width:100%;text-align:center}
+.rail-home a{color:var(--rail-ink);text-decoration:none;font-size:13px}
+.main{min-width:0;display:flex;flex-direction:column}
+.header{height:56px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--header-bg);color:var(--header-ink)}
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand-name{font-size:18px;font-weight:700;letter-spacing:1px}
+.brand-sub{font-size:13px;color:var(--header-sub)}
+.content{padding:18px 28px 28px;max-width:1920px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:calc(100vh - 92px)}
+.page-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--bp-line);flex-shrink:0}
+.page-title{font-size:26px;line-height:1.1;margin:0;color:var(--b-900)}
+.page-head .eyebrow{color:var(--b-700);font-weight:700;padding-bottom:3px}
+.page-actions{margin-left:auto;display:flex;gap:8px}
+.banner{display:flex;align-items:flex-start;gap:10px;padding:9px 14px;border-radius:var(--r);margin-bottom:10px;font-size:12px;flex-shrink:0}
+.banner .bt{font-weight:700}
+.banner.error{background:rgba(214,58,79,.08);border:1px solid rgba(214,58,79,.3);color:var(--bad-ink)}
+.banner.degraded{background:var(--b-050);border:1px solid var(--b-100);color:var(--b-800)}
+.btn{font-family:var(--font);font-size:12px;padding:5px 12px;cursor:pointer;border:1px solid var(--b-100);background:#fff;color:var(--ink-2);border-radius:var(--r)}
+.btn:hover{border-color:var(--b-600);color:var(--b-700)}
+.btn.primary{background:var(--b-600);border-color:var(--b-600);color:#fff}
+.btn.ghost{background:var(--bp-0);border-color:var(--bp-line);color:var(--ink-3)}
+.btn.sm{padding:2px 9px;font-size:11px}
+.link{font-size:11px;color:var(--b-700);cursor:pointer;text-decoration:none}
+.link:hover{text-decoration:underline}
+/* 主体左右分栏 */
+.dl-layout{flex:1;display:grid;grid-template-columns:var(--tree-w,300px) 8px minmax(0,1fr);gap:0;min-height:520px;overflow:hidden}
+.tree-col{background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden;box-shadow:0 1px 2px rgba(13,36,114,.04)}
+.tree-head{padding:10px 12px;border-bottom:1px solid var(--bp-line);background:var(--bp-0);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.tree-head .th-t{font-weight:700;font-size:13px;color:var(--b-900)}
+.tree-head .th-c{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-left:auto}
+.tree-body{flex:1;min-height:0;overflow-y:auto;padding:8px 6px;font-size:13px}
+.tnode{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:var(--r);cursor:default;min-height:26px}
+.tnode:hover{background:var(--bp-0)}
+.tnode.sel{background:var(--rail-active);color:var(--b-800);font-weight:700}
+.tcaret{width:14px;flex-shrink:0;font-family:var(--mono);font-size:11px;color:var(--ink-3);cursor:pointer;text-align:center}
+.tname{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.tnode.dom>.tname{font-weight:700;color:var(--b-700)}
+.tnode.paper>.tname{color:var(--signal-ink)}
+.tcnt{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex-shrink:0}
+.kn-name{font-size:11px;color:var(--ink-2)}
+.tchildren{padding-left:16px}
+.tree-foot{padding:8px 10px;border-top:1px solid var(--bp-line);flex-shrink:0}
+.tree-split{cursor:col-resize;background:var(--bp-1);position:relative}
+.tree-split::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--bp-line)}
+/* 右键菜单 */
+.ctx-menu{position:fixed;z-index:200;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);box-shadow:0 6px 18px rgba(13,36,114,.16);padding:4px;min-width:180px;font-size:12px}
+.ctx-item{padding:6px 10px;border-radius:2px;cursor:pointer;white-space:nowrap}
+.ctx-item:hover{background:var(--b-050);color:var(--b-700)}
+.ctx-item.dis{color:var(--ink-dim);cursor:not-allowed}
+.ctx-sep{height:1px;background:var(--bp-line);margin:4px 0}
+/* 右栏 */
+.right-col{min-width:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;padding-right:4px}
+.filter-bar{background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:9px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}
+.filter-bar .fl{font-size:12px;color:var(--ink-3)}
+select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);color:var(--ink-2)}
+.summary{display:flex;align-items:flex-start;gap:12px;flex-shrink:0}
+.summary .s-main{flex:1;display:flex;flex-direction:column;gap:2px;font-size:12px}
+.summary .s-main b{color:var(--b-900)}
+.summary .s-main span{color:var(--ink-3)}
+.summary .s-act{display:flex;gap:8px;align-items:center;flex-shrink:0}
+/* 通用卡片：标题与内容左缘齐平 */
+.card{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:0;min-width:0;box-shadow:0 1px 2px rgba(13,36,114,.04)}
+.card::before,.card::after{content:'';position:absolute;width:var(--corner);height:var(--corner);pointer-events:none}
+.card::before{top:-1px;left:-1px;border-top:2px solid var(--b-600);border-left:2px solid var(--b-600);border-top-left-radius:var(--r)}
+.card::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--b-300);border-right:2px solid var(--b-300);border-bottom-right-radius:var(--r)}
+.card-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bp-line);min-height:42px}
+.card-head .name{font-weight:800;font-size:15px;color:var(--b-900)}
+.card-head .code{font-family:var(--mono);font-size:10px;color:var(--b-700);letter-spacing:.1em}
+.card-head .badge{margin-left:auto}
+.card-body{padding:13px 14px}
+.badge{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-family:var(--mono);font-size:10px;letter-spacing:.03em;padding:3px 9px;border-radius:999px;border:1px solid transparent}
+.badge.green{background:rgba(46,184,114,.16);color:var(--live-ink);border-color:rgba(46,184,114,.36)}
+.badge.blue{background:var(--b-050);color:var(--b-700);border-color:var(--b-100)}
+.badge.orange{background:rgba(232,113,31,.12);color:var(--signal-ink);border-color:rgba(232,113,31,.3)}
+.badge.gray{background:rgba(148,163,184,.16);color:var(--idle-ink);border-color:rgba(148,163,184,.42)}
+.badge.red{background:rgba(214,58,79,.10);color:var(--bad-ink);border-color:rgba(214,58,79,.30)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor}
+/* 领域卡 */
+.domain-card .dc-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.dc-desc{font-size:12px;color:var(--ink-2);line-height:1.75;margin:6px 0}
+.dc-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--ink-3)}
+.dc-meta b{font-family:var(--cond);font-size:18px;color:var(--b-800);margin-right:3px}
+.dc-acts{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.dc-pending{background:rgba(232,113,31,.1);border:1px solid rgba(232,113,31,.3);color:var(--signal-ink);font-size:11px;padding:6px 9px;border-radius:var(--r);margin-top:8px}
+/* 课程组 */
+.course-group{display:flex;flex-direction:column;gap:8px}
+.course-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bp-0);border:1px solid var(--bp-line);border-left:3px solid var(--b-600);border-radius:var(--r);flex-wrap:wrap}
+.course-head .ch-name{font-weight:800;font-size:14px;color:var(--b-900)}
+.course-head .ch-status{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.course-head .ch-note{width:100%;font-size:11px;color:var(--ink-3)}
+/* 教程行 + 书行卡片 */
+.kn-section{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:10px 12px}
+.kn-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.kn-head .kn-name{font-weight:700;font-size:13px;color:var(--b-800)}
+.kn-head .kn-prog{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.kn-head .kn-act{margin-left:auto;display:flex;gap:6px}
+.books-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.book-card{flex:0 0 178px;min-width:178px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+.book-card .bc-title{font-size:12px;font-weight:700;color:var(--ink);line-height:1.4;min-height:34px}
+.book-card .bc-tags{display:flex;gap:4px;flex-wrap:wrap}
+.bt{font-family:var(--mono);font-size:9px;padding:1px 5px;border:1px solid var(--b-100);background:#fff;color:var(--b-700);border-radius:2px}
+.bt.gray{color:var(--ink-3);border-color:var(--bp-line)}
+.book-card .bc-meta{font-size:10px;color:var(--ink-3)}
+.book-card .bc-act{margin-top:auto;display:flex;justify-content:flex-end}
+/* 书行状态点（五档） */
+.stage{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+/* 论文卡列 */
+.paper-row{display:flex;gap:10px;overflow-x:auto;padding:4px 0}
+.paper-card{flex:0 0 210px;min-width:210px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.paper-card .pc-title{font-size:12px;font-weight:700;line-height:1.4;min-height:34px}
+.paper-card .pc-meta{font-size:10px;color:var(--ink-3)}
+.placeholder{border:1px dashed var(--bp-line);border-radius:var(--r);padding:36px;text-align:center;color:var(--ink-3);font-size:13px;background:var(--bp-0)}
+.proto-note{margin-top:16px;padding:10px 14px;font-size:11px;color:var(--ink-2);background:var(--bp-0);border-left:3px solid var(--b-600);border-radius:0 var(--r) var(--r) 0;flex-shrink:0}
+.proto-note code{font-family:var(--mono);background:var(--bp-2);padding:1px 5px;border-radius:3px}
+.proto-links{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.proto-links a{font-family:var(--mono);font-size:10px;color:var(--proto-accent);text-decoration:none;border:1px solid var(--proto-line);padding:2px 8px;border-radius:3px;background:var(--proto-btn-bg)}
+@media(max-width:1200px){.dl-layout{grid-template-columns:240px 8px minmax(0,1fr)}}
+@media(max-width:760px){.shell{grid-template-columns:1fr}.rail{display:none}.dl-layout{grid-template-columns:1fr}.tree-col{max-height:260px}}
+</style>
+<style>
+/* ===== 论文探索弹窗专用样式（在 index.html 原样样式段之后追加） ===== */
+.pe-modal{max-width:1120px;margin:0 auto}
+.pe-steps{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px;border-bottom:1px solid var(--bp-line);background:var(--bp-0)}
+.pe-steps .step-btn{white-space:nowrap}
+.close-x{margin-left:2px}
+.stage-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--b-900);padding-bottom:10px;margin-bottom:12px;border-bottom:1px dashed var(--bp-line)}
+.stage-title .cond{font-size:18px}
+.pe-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.field-full{grid-column:1/-1}
+.field-label{font-size:12px;font-weight:700;color:var(--b-800);margin-bottom:5px}
+.field-label .opt,.field-label .ro,.field-label .req{font-family:var(--mono);font-size:9px;font-weight:400;color:var(--ink-3);border:1px solid var(--bp-line);background:var(--bp-0);padding:1px 5px;border-radius:999px;margin-left:5px}
+.field-hint{font-size:11px;color:var(--ink-3);margin-top:5px;line-height:1.55}
+.ro-box{background:var(--bp-0);border:1px solid var(--bp-line);border-radius:var(--r);padding:8px 10px;font-size:12px;color:var(--ink-2);line-height:1.7}
+input[type=text],textarea{font-family:var(--font);font-size:12px;padding:6px 8px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);color:var(--ink);width:100%;line-height:1.6}
+textarea{resize:vertical;min-height:52px}
+.dir-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.dir-opt{display:flex;flex-direction:column;gap:2px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:8px 10px;cursor:pointer}
+.dir-opt.on{border-color:var(--b-600);background:var(--b-050);box-shadow:inset 3px 0 0 var(--b-600)}
+.dir-opt .dir-name{font-weight:800;font-size:13px;color:var(--b-900)}
+.dir-opt .dir-map{font-family:var(--mono);font-size:10px;color:var(--b-700);line-height:1.5}
+.dir-opt .dir-sem{font-size:11px;color:var(--ink-3)}
+.inline-err{margin-top:6px;background:rgba(214,58,79,.08);border:1px solid rgba(214,58,79,.3);color:var(--bad-ink);font-size:11px;padding:6px 9px;border-radius:var(--r)}
+.param-strip{background:var(--bp-0);border:1px solid var(--bp-line);border-radius:var(--r);padding:8px 10px;font-size:11px;line-height:1.75;word-break:break-all;color:var(--ink-2)}
+.history-box{margin-top:14px;padding-top:12px;border-top:1px dashed var(--bp-line)}
+.history-list{margin-top:8px;border:1px solid var(--bp-line);border-radius:var(--r);overflow:hidden}
+.history-row{display:grid;grid-template-columns:1.3fr .8fr 1.1fr 1fr;gap:8px;padding:6px 10px;border-bottom:1px dashed var(--bp-line);font-family:var(--mono);font-size:11px;color:var(--ink-2);cursor:pointer;background:#fff}
+.history-row:last-child{border-bottom:0}
+.history-row:hover{background:var(--b-050);color:var(--b-700)}
+.pe-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--bp-line)}
+.pe-actions .act-note{flex:1;font-size:11px;color:var(--ink-3);line-height:1.5}
+.progress-card{border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);padding:12px 14px}
+.pc-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--b-800);font-size:13px}
+.progress{height:10px;background:var(--bp-2);border-radius:999px;overflow:hidden;margin:9px 0}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--b-600),var(--b-300));transition:width .4s}
+.poll-msg{font-size:12px;color:var(--ink-2)}
+.poll-timeline{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tl-item{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;color:var(--ink-3);padding:6px 10px;font-size:11px}
+.tl-item.on{border-color:var(--b-600);background:var(--b-050);color:var(--b-700);font-weight:700}
+.fail-box{margin-top:12px;background:rgba(214,58,79,.08);border:1px solid rgba(214,58,79,.3);border-radius:var(--r);padding:10px 12px;color:var(--bad-ink);font-size:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.doc-strip{background:var(--bp-0);border:1px solid var(--bp-line);border-radius:var(--r);padding:8px 10px;font-size:11px;line-height:1.7;word-break:break-all;color:var(--ink-2);margin-bottom:10px}
+.plan-table{width:100%;border-collapse:collapse;font-size:11px}
+.plan-table th,.plan-table td{border:1px solid var(--bp-line);padding:7px 9px;text-align:left;vertical-align:top}
+.plan-table th{background:var(--b-050);color:var(--b-900);font-weight:700;white-space:nowrap}
+.plan-table td{color:var(--ink-2);background:#fff}
+.sum-strip{margin-top:10px;padding:8px 10px;background:var(--b-050);border:1px solid var(--b-100);border-radius:var(--r);font-size:12px;color:var(--b-800)}
+.fail-list{margin-top:10px;background:rgba(232,113,31,.08);border:1px solid rgba(232,113,31,.3);border-radius:var(--r);padding:9px 12px;font-size:11px;color:var(--signal-ink);display:flex;flex-direction:column;gap:4px}
+.fail-list .fl-title{font-weight:700}
+.empty-note{margin-top:10px;border:1px dashed var(--bp-line);border-radius:var(--r);background:var(--bp-0);padding:10px 12px}
+.empty-note .en-title{font-size:12px;font-weight:700;color:var(--b-800);margin-bottom:8px}
+.en-toggle{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.en-msg{font-size:12px;color:var(--ink-2);margin-bottom:8px}
+.count-strip{background:var(--bp-0);border:1px solid var(--bp-line);border-radius:var(--r);padding:8px 10px;font-size:12px;color:var(--b-900)}
+.count-hint{font-size:11px;color:var(--ink-3);margin:6px 0 10px}
+.criteria-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--ink-3);margin-bottom:10px}
+.criteria-strip span{border:1px solid var(--b-100);background:var(--b-050);color:var(--b-700);padding:2px 8px;border-radius:999px;font-family:var(--mono)}
+.shortlist{display:flex;flex-direction:column;gap:8px}
+.cand-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;gap:10px;align-items:start;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:9px 11px}
+.cand-pick{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3)}
+.cand-title{font-size:12px;font-weight:700;color:var(--ink);line-height:1.4}
+.cand-meta{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-top:3px;word-break:break-all}
+.cand-place{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-3);white-space:nowrap}
+.cand-detail{grid-column:1/-1;border-top:1px dashed var(--bp-line);margin-top:8px;padding-top:10px;background:var(--bp-0)}
+.cd-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cd-block{margin-bottom:8px;font-size:12px;color:var(--ink-2);line-height:1.7}
+.cd-label{font-size:11px;font-weight:700;color:var(--b-800);margin-bottom:3px}
+.cd-risk{font-size:11px;color:var(--signal-ink)}
+.zero-empty{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.ze-card{border:1px dashed var(--bp-line);border-radius:var(--r);background:var(--bp-0);padding:12px;font-size:12px;color:var(--ink-2);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.uo-details{margin-top:12px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff}
+.uo-details summary{cursor:pointer;padding:9px 12px;font-size:12px;font-weight:700;color:var(--b-800)}
+.uo-list{border-top:1px solid var(--bp-line);padding:6px 12px}
+.uo-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--bp-line);font-size:11px}
+.uo-row:last-child{border-bottom:0}
+.uo-why{font-family:var(--mono);color:var(--signal-ink);white-space:nowrap}
+.receipt-list{display:flex;flex-direction:column;gap:8px}
+.receipt-row{display:grid;grid-template-columns:120px 84px minmax(0,1fr);gap:10px;align-items:center;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:9px 12px;font-size:12px;color:var(--ink-2)}
+.receipt-note{margin-top:12px;background:var(--b-050);border:1px solid var(--b-100);border-radius:var(--r);padding:9px 12px;font-size:12px;color:var(--b-800)}
+@media(max-width:880px){.pe-grid,.dir-row,.zero-empty,.cd-grid{grid-template-columns:1fr}.cand-row{grid-template-columns:44px minmax(0,1fr)}.cand-ctl,.cand-place{grid-column:2}.receipt-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <span class="pb-title">QED · DOWNLOADS · PROTOTYPE</span>
+  <span class="pb-dim">论文探索五段 · 一屏一段 · 首屏恒为段①</span>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">状态：</span>
+  <div class="pb-group" id="stateSwitch">
+    <button class="pb-btn" data-state="normal" aria-pressed="true">正常</button>
+    <button class="pb-btn" data-state="fallback" aria-pressed="false">兜底计划</button>
+    <button class="pb-btn" data-state="zero" aria-pressed="false">达线0篇</button>
+  </div>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">段：</span>
+  <div class="pb-group" id="stepSwitch">
+    <button class="pb-btn" data-step="1" aria-pressed="true">① 探索设置</button>
+    <button class="pb-btn" data-step="2" aria-pressed="false">② 探索进行中</button>
+    <button class="pb-btn" data-step="3" aria-pressed="false">③ 检索口径</button>
+    <button class="pb-btn" data-step="4" aria-pressed="false">④ 候选评审与采纳</button>
+    <button class="pb-btn" data-step="5" aria-pressed="false">⑤ 采纳回执</button>
+  </div>
+  <span class="proto-links">
+    <a href="index.html">← 返回主屏</a>
+    <a href="modals.html">弹窗合集 →</a>
+  </span>
+</div>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-title">QED 管理台</div>
+    <nav class="rail-nav" aria-label="后台导航">
+      <a class="rail-item" href="#/admin"><span class="ri-glyph">◈</span><span class="ri-label">控制台</span></a>
+      <a class="rail-item" href="#/admin/dashboard"><span class="ri-glyph">◫</span><span class="ri-label">仪表盘</span></a>
+      <a class="rail-item on" href="#/admin/downloads"><span class="ri-glyph">⇩</span><span class="ri-label">文档下载管理</span></a>
+      <a class="rail-item" href="#/admin/parsing"><span class="ri-glyph">⌗</span><span class="ri-label">文档解析管理</span></a>
+      <a class="rail-item" href="#/admin/kp-review"><span class="ri-glyph">⊕</span><span class="ri-label">知识点梳理</span></a>
+      <a class="rail-item" href="#/admin/llm-calls"><span class="ri-glyph">≡</span><span class="ri-label">模型调用记录</span></a>
+    </nav>
+    <div class="rail-home"><a href="#/">⌂ 主界面</a></div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
+    </header>
+
+    <main class="content bp-grid">
+      <div class="page-head">
+        <h1 class="page-title cond">论文探索流程示意</h1>
+        <span class="eyebrow">/ PAPER EXPLORE</span>
+        <div class="page-actions"><button class="btn primary" id="openModal">打开论文探索弹窗</button></div>
+      </div>
+
+      <div class="placeholder" id="closedPrompt" hidden>弹窗已关闭。点击顶部步骤按钮或「打开论文探索弹窗」重新进入；状态挂在 store，关闭不丢。</div>
+
+      <!-- 论文探索弹窗（形态示意，内容区内呈现） -->
+      <section class="card pe-modal" id="peModal">
+        <div class="card-head">
+          <span class="code">PAPER EXPLORE</span>
+          <span class="name" id="modalTitle">论文探索 · 数学</span>
+          <span class="badge blue" id="modalBadge">段① 探索设置</span>
+          <button class="btn sm ghost close-x" id="closeModal">关闭</button>
+        </div>
+        <div class="pe-steps" id="innerSteps">
+          <span class="pb-dim">步骤条：</span>
+          <button class="pb-btn step-btn" data-step="1" aria-pressed="true">①</button>
+          <button class="pb-btn step-btn" data-step="2" aria-pressed="false">②</button>
+          <button class="pb-btn step-btn" data-step="3" aria-pressed="false">③</button>
+          <button class="pb-btn step-btn" data-step="4" aria-pressed="false">④</button>
+          <button class="pb-btn step-btn" data-step="5" aria-pressed="false">⑤</button>
+        </div>
+        <div class="card-body pe-body">
+
+          <!-- ===== 段① 探索设置 ===== -->
+          <div class="pe-stage" data-stage="1">
+            <div class="stage-title"><span class="cond">① 探索设置</span><span class="badge blue">首屏恒为段①</span></div>
+            <div class="pe-grid">
+              <div class="field field-full">
+                <div class="field-label">检索方向<span class="req">四值单选</span></div>
+                <div class="dir-row" id="dirRow">
+                  <label class="dir-opt on"><input type="radio" name="dir" value="frontier" checked><span class="dir-name">前沿</span><span class="dir-map">recipe=frontier ｜ years_limit=缺省（3）｜ limit=缺省（15）｜ goal 追加语：无</span><span class="dir-sem">近年新鲜度优先</span></label>
+                  <label class="dir-opt"><input type="radio" name="dir" value="core"><span class="dir-name">核心</span><span class="dir-map">recipe=core ｜ years_limit=缺省（不限年）｜ limit=缺省（20）｜ goal 追加语：无</span><span class="dir-sem">不限年、少而稳</span></label>
+                  <label class="dir-opt"><input type="radio" name="dir" value="deep"><span class="dir-name">深度</span><span class="dir-map">recipe=core ｜ years_limit=0（显式不限年）｜ limit=25 ｜ goal 追加「侧重证明细节、方法论与理论深度」</span><span class="dir-sem">年窗最宽、每组抓取量拉满</span></label>
+                  <label class="dir-opt"><input type="radio" name="dir" value="match"><span class="dir-name">匹配</span><span class="dir-map">recipe=frontier ｜ years_limit=10（放宽年窗）｜ limit=20 ｜ goal 追加语：无（探索目标必填）</span><span class="dir-sem">与本次目标契合优先</span></label>
+                </div>
+                <div class="field-hint">映射见 §4.4.3：recipe 只取 frontier / core，深度／匹配为别名复用 + 参数覆盖，不新增 recipe 值；本段不出现「推荐上限」调配面。</div>
+              </div>
+
+              <div class="field field-full">
+                <div class="field-label">领域描述<span class="ro">只读 domain.description</span></div>
+                <div class="ro-box" id="domainDesc" data-raw="数学领域覆盖基础数学与应用数学主干课程，以中文教材为主、英文原版为辅，沿基础—主干—分支—前沿四阶段推进。">数学领域覆盖基础数学与应用数学主干课程，以中文教材为主、英文原版为辅，沿基础—主干—分支—前沿四阶段推进。</div>
+                <div class="field-hint">本次探索目标缺省取此。</div>
+              </div>
+
+              <div class="field">
+                <div class="field-label">探索目标<span class="opt">可选</span></div>
+                <textarea id="goalInput" placeholder="留空则取领域描述为本次目标"></textarea>
+                <div class="inline-err" id="goalErr" hidden>「匹配」方向要求探索目标必填：请填写探索目标，或改用其他方向。</div>
+              </div>
+
+              <div class="field">
+                <div class="field-label">arXiv 分类<span class="opt">可选</span></div>
+                <input type="text" id="catInput" placeholder="留空＝按领域关键词映射">
+                <div class="field-hint">留空按领域关键词映射；发起前只说明口径，不预告检索关键词。</div>
+              </div>
+
+              <div class="field field-full">
+                <div class="field-label">口径摘要（实际下发）</div>
+                <div class="param-strip mono" id="paramStrip"></div>
+                <div class="field-hint">年窗／抓取量／分类来源／目标在此可见；一次探索恒 5 篇（top 恒 5），不设调配面。</div>
+              </div>
+            </div>
+
+            <div class="history-box">
+              <button class="btn sm" id="historyBtn" aria-expanded="false">历史探索清单（<span id="historyK">2</span>）</button>
+              <div class="history-list" id="historyList" hidden>
+                <div class="history-row" data-report="r1"><span>2026-12-02 14:20</span><span>core</span><span>ranked</span><span>达线 3 篇</span></div>
+                <div class="history-row" data-report="r2"><span>2026-11-28 09:45</span><span>frontier</span><span>no_recommendations</span><span>达线 0 篇</span></div>
+              </div>
+              <div class="field-hint">只列本领域待决定报告（ranked / no_recommendations），新的在前；方向按 recipe 原样词显示，不假造深度／匹配；点行载入报告并直达段④。</div>
+            </div>
+
+            <div class="pe-actions">
+              <span class="act-note">发起后每 5s 轮询任务与报告态；检索计划由模型在任务内生成，发起前只能说明口径。</span>
+              <button class="btn primary" id="startBtn">发起探索</button>
+            </div>
+          </div>
+
+          <!-- ===== 段② 探索进行中 ===== -->
+          <div class="pe-stage" data-stage="2" hidden>
+            <div class="stage-title"><span class="cond">② 探索进行中</span><span class="badge orange">每 5s 轮询任务与报告态</span></div>
+            <div class="progress-card">
+              <div class="pc-head"><span id="pollPhase">计划生成</span><span class="mono" id="pollPct">15%</span></div>
+              <div class="progress"><div class="progress-bar" id="pollBar" style="width:15%"></div></div>
+              <div class="poll-msg" id="pollMsg">正在生成检索计划（模型生成关键词与分类）…</div>
+            </div>
+            <div class="poll-timeline" id="pollTimeline">
+              <div class="tl-item on" data-phase="plan">计划生成 · task.message</div>
+              <div class="tl-item" data-phase="search">检索中 · arXiv 检索</div>
+              <div class="tl-item" data-phase="score">评分中 · 三维评分与加权合成</div>
+            </div>
+            <div class="fail-box" id="failBox" hidden>
+              <span class="badge red">任务失败</span>
+              <div>失败原因：<span id="failReason"></span></div>
+              <button class="btn sm" id="failBack">改参数重发（回段①）</button>
+            </div>
+            <div class="pe-actions">
+              <button class="btn sm ghost" id="demoFail">演示失败态</button>
+              <span class="act-note">文案按 task.message 区分三阶段；成功自动进段③，失败给原因 + 改参数出口，不自动重发。</span>
+              <button class="btn" id="toStage3Manual">查看检索口径</button>
+            </div>
+          </div>
+
+          <!-- ===== 段③ 检索口径 ===== -->
+          <div class="pe-stage" data-stage="3" hidden>
+            <div class="stage-title"><span class="cond">③ 检索口径</span><span class="badge blue" id="planBadge">模型计划</span></div>
+            <div class="doc-strip mono" id="docStrip">档案摘要行：<span id="dGoals"></span> ｜ topics=<span id="dTopics">极限理论, 泛函分析, 测度论</span> ｜ 年窗=<span id="dYears"></span> ｜ allowed_categories=<span id="dCats"></span></div>
+            <table class="plan-table">
+              <thead><tr><th>序号</th><th>关键词</th><th>分类</th><th>生成理由</th><th>抓取 fetched</th><th>保留 kept</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>measure convergence theorems</td><td>math.CA</td><td>与领域描述中的极限理论主线契合</td><td>15</td><td>9</td></tr>
+                <tr><td>2</td><td>Banach space compactness</td><td>math.FA</td><td>覆盖核心课程的泛函分析方向</td><td>15</td><td>7</td></tr>
+                <tr><td>3</td><td>proof techniques real analysis</td><td>math.CA</td><td>支撑「侧重证明细节」的目标追加语</td><td>12</td><td>6</td></tr>
+              </tbody>
+            </table>
+            <div class="sum-strip mono">排除已在库 2 篇 ｜ 去重后候选 22 篇</div>
+            <div class="fail-list" id="searchFailures" hidden>
+              <div class="fl-title">search_failures（兜底计划逐条）</div>
+              <div>1. math.AG 检索超时，重试 1 次仍失败。</div>
+              <div>2. 关键词 operator theory 返回 429，已按兜底计划继续。</div>
+            </div>
+            <div class="empty-note" id="stage3Empty" hidden>
+              <div class="en-title">空态区分（段③）：no_candidates 与 no_recommendations 各给回段①出口</div>
+              <div class="en-toggle">
+                <button class="pb-btn" data-empty="no_candidates" aria-pressed="false">no_candidates</button>
+                <button class="pb-btn" data-empty="no_recommendations" aria-pressed="true">no_recommendations</button>
+              </div>
+              <div class="en-msg" id="emptyMsg">有候选，但没有一条达到服务端推荐线。换检索方向再探索。</div>
+              <button class="btn sm" data-goto="1">回段①调参</button>
+            </div>
+            <div class="pe-actions">
+              <span class="act-note">检索关键词只在任务成功后展示；plan_source 必须可见，兜底属降级须警示并列出 search_failures。</span>
+              <button class="btn ghost" id="foldBtn">收起</button>
+              <button class="btn primary" id="toStage4">进入候选评审</button>
+            </div>
+          </div>
+
+          <!-- ===== 段④ 候选评审与采纳 ===== -->
+          <div class="pe-stage" data-stage="4" hidden>
+            <div class="stage-title">
+              <span class="cond">④ 候选评审与采纳</span>
+              <button class="link" id="viewPlanFrom4">查看检索口径 →</button>
+              <span class="mono" id="loadedReport" hidden></span>
+              <span class="badge gray" id="candBadge">候选 22 篇</span>
+            </div>
+            <div class="count-strip mono" id="countStrip"></div>
+            <div class="count-hint">下次探索剔除已选择的部分＝后端剔「已取到文件」+ 前端剔「已采纳未取书」（标题归一匹配）；两者取并集、不重复计。</div>
+            <div class="criteria-strip">待选判据（四条同时满足）：<span>goal_fit ≥ 4</span><span>score ≥ 80</span><span>recommended = true</span><span>未在库</span></div>
+
+            <div class="shortlist" id="shortlist">
+              <div class="cand-row" data-id="c1">
+                <label class="cand-pick"><input type="checkbox" class="pick" checked><span>C1</span></label>
+                <div class="cand-main">
+                  <div class="cand-title">Convergence Theorems in Banach Spaces</div>
+                  <div class="cand-meta">goal_fit 5 ｜ foundational_value 4 ｜ readability 4 ｜ 总分 92 ｜ recommended=true ｜ 未在库</div>
+                </div>
+                <div class="cand-ctl"><button class="btn sm ghost detail-toggle">详情</button></div>
+                <div class="cand-place">落位：<select class="fsel place"><option>本领域</option><option>数学分析</option><option>高等数学</option><option>实变函数与泛函分析</option></select></div>
+                <div class="cand-detail" hidden>
+                  <div class="cd-grid">
+                    <div class="cd-block"><div class="cd-label">标题</div><div>Convergence Theorems in Banach Spaces</div></div>
+                    <div class="cd-block"><div class="cd-label">作者 · 年 · arXiv 链接</div><div>E. Author · 2023 · <a class="link" href="#" onclick="return false">arXiv:2301.01234</a></div></div>
+                  </div>
+                  <div class="cd-block"><div class="cd-label">摘要（arXiv 原文，不改写语言）</div><div class="cd-text">We establish convergence criteria for sequences of operators on Banach spaces and discuss compactness consequences under weak topologies.</div></div>
+                  <div class="cd-block"><div class="cd-label">评审小结</div><div class="cd-text">与本次探索目标高度契合，证明框架可直接支撑课程中的收敛性主题。</div><div class="cd-risk">risks：<span>· 部分记号需与课程惯例对齐。</span></div></div>
+                  <div class="cd-block"><div class="cd-label">三维分（0–5 原样显示，不换算不加权）</div><div class="mono">goal_fit 5 ｜ foundational_value 4 ｜ readability 4</div></div>
+                  <div class="cd-block"><div class="cd-label">总分（服务端已算）</div><div class="mono">92</div></div>
+                  <div class="cd-block"><div class="cd-label">是否入选</div><span class="badge green">待选区间（默认全选可改）</span></div>
+                </div>
+              </div>
+
+              <div class="cand-row" data-id="c2">
+                <label class="cand-pick"><input type="checkbox" class="pick" checked><span>C2</span></label>
+                <div class="cand-main">
+                  <div class="cand-title">Measure Theory and Functional Foundations</div>
+                  <div class="cand-meta">goal_fit 4 ｜ foundational_value 5 ｜ readability 3 ｜ 总分 86 ｜ recommended=true ｜ 未在库</div>
+                </div>
+                <div class="cand-ctl"><button class="btn sm ghost detail-toggle">详情</button></div>
+                <div class="cand-place">落位：<select class="fsel place"><option>本领域</option><option>数学分析</option><option>高等数学</option><option>实变函数与泛函分析</option></select></div>
+                <div class="cand-detail" hidden>
+                  <div class="cd-grid">
+                    <div class="cd-block"><div class="cd-label">标题</div><div>Measure Theory and Functional Foundations</div></div>
+                    <div class="cd-block"><div class="cd-label">作者 · 年 · arXiv 链接</div><div>A. Writer · 2022 · <a class="link" href="#" onclick="return false">arXiv:2205.04567</a></div></div>
+                  </div>
+                  <div class="cd-block"><div class="cd-label">摘要（arXiv 原文，不改写语言）</div><div class="cd-text">A unified treatment of measure and integration with applications to function spaces and duality arguments.</div></div>
+                  <div class="cd-block"><div class="cd-label">评审小结</div><div class="cd-text">基础性强，适合作为实变函数方向的补充读物。</div><div class="cd-risk">risks：<span>· 阅读门槛偏高，需配合课程讲义。</span></div></div>
+                  <div class="cd-block"><div class="cd-label">三维分（0–5 原样显示，不换算不加权）</div><div class="mono">goal_fit 4 ｜ foundational_value 5 ｜ readability 3</div></div>
+                  <div class="cd-block"><div class="cd-label">总分（服务端已算）</div><div class="mono">86</div></div>
+                  <div class="cd-block"><div class="cd-label">是否入选</div><span class="badge green">待选区间（默认全选可改）</span></div>
+                </div>
+              </div>
+
+              <div class="cand-row" data-id="c3">
+                <label class="cand-pick"><input type="checkbox" class="pick" checked><span>C3</span></label>
+                <div class="cand-main">
+                  <div class="cand-title">On Rigorous Proof Methods in Analysis</div>
+                  <div class="cand-meta">goal_fit 4 ｜ foundational_value 4 ｜ readability 4 ｜ 总分 84 ｜ recommended=true ｜ 未在库</div>
+                </div>
+                <div class="cand-ctl"><button class="btn sm ghost detail-toggle">详情</button></div>
+                <div class="cand-place">落位：<select class="fsel place"><option>本领域</option><option>数学分析</option><option>高等数学</option><option>实变函数与泛函分析</option></select></div>
+                <div class="cand-detail" hidden>
+                  <div class="cd-grid">
+                    <div class="cd-block"><div class="cd-label">标题</div><div>On Rigorous Proof Methods in Analysis</div></div>
+                    <div class="cd-block"><div class="cd-label">作者 · 年 · arXiv 链接</div><div>R. Scholar · 2021 · <a class="link" href="#" onclick="return false">arXiv:2109.07890</a></div></div>
+                  </div>
+                  <div class="cd-block"><div class="cd-label">摘要（arXiv 原文，不改写语言）</div><div class="cd-text">We catalogue proof strategies in real analysis with emphasis on epsilon arguments and limiting procedures.</div></div>
+                  <div class="cd-block"><div class="cd-label">评审小结</div><div class="cd-text">证明细节丰富，与「侧重证明细节」的追加语一致。</div><div class="cd-risk">risks：<span>· 与现有教程内容有少量重叠。</span></div></div>
+                  <div class="cd-block"><div class="cd-label">三维分（0–5 原样显示，不换算不加权）</div><div class="mono">goal_fit 4 ｜ foundational_value 4 ｜ readability 4</div></div>
+                  <div class="cd-block"><div class="cd-label">总分（服务端已算）</div><div class="mono">84</div></div>
+                  <div class="cd-block"><div class="cd-label">是否入选</div><span class="badge green">待选区间（默认全选可改）</span></div>
+                </div>
+              </div>
+
+              <div class="cand-row" data-id="c4" data-dup="1">
+                <label class="cand-pick"><input type="checkbox" class="pick" checked><span>C4</span></label>
+                <div class="cand-main">
+                  <div class="cand-title">Compactness Arguments in Modern Analysis</div>
+                  <div class="cand-meta">goal_fit 5 ｜ foundational_value 3 ｜ readability 4 ｜ 总分 81 ｜ recommended=true ｜ 未在库</div>
+                </div>
+                <div class="cand-ctl"><button class="btn sm ghost detail-toggle">详情</button></div>
+                <div class="cand-place">落位：<select class="fsel place"><option>本领域</option><option>数学分析</option><option>高等数学</option><option>实变函数与泛函分析</option></select></div>
+                <div class="cand-detail" hidden>
+                  <div class="cd-grid">
+                    <div class="cd-block"><div class="cd-label">标题</div><div>Compactness Arguments in Modern Analysis</div></div>
+                    <div class="cd-block"><div class="cd-label">作者 · 年 · arXiv 链接</div><div>J. Researcher · 2024 · <a class="link" href="#" onclick="return false">arXiv:2402.03345</a></div></div>
+                  </div>
+                  <div class="cd-block"><div class="cd-label">摘要（arXiv 原文，不改写语言）</div><div class="cd-text">Compactness methods are reviewed across metric and topological settings with representative applications.</div></div>
+                  <div class="cd-block"><div class="cd-label">评审小结</div><div class="cd-text">目标契合度高，可作为紧性主题的专题补充。</div><div class="cd-risk">risks：<span>· 前置知识要求较高。</span></div></div>
+                  <div class="cd-block"><div class="cd-label">三维分（0–5 原样显示，不换算不加权）</div><div class="mono">goal_fit 5 ｜ foundational_value 3 ｜ readability 4</div></div>
+                  <div class="cd-block"><div class="cd-label">总分（服务端已算）</div><div class="mono">81</div></div>
+                  <div class="cd-block"><div class="cd-label">是否入选</div><span class="badge green">待选区间（默认全选可改）</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="zero-empty" id="zeroEmpty" hidden>
+              <div class="ze-card"><span>空态一：本次没有达到待选门槛的论文。</span><button class="btn sm" data-goto="1">回段①调参</button></div>
+              <div class="ze-card"><span>空态二：本领域达线的论文都已采纳或已在库，换个检索方向再探索。</span><button class="btn sm" data-goto="1">换检索方向（深度／匹配放宽年窗与抓取量）</button></div>
+            </div>
+
+            <details class="uo-details">
+              <summary>查看未入选（未达线 + 已剔除，只读不可勾选）</summary>
+              <div class="uo-list">
+                <div class="uo-row"><span>Spectral Methods Overview</span><span class="uo-why">相关度 3＜4</span></div>
+                <div class="uo-row"><span>A Survey of Analytic Inequalities</span><span class="uo-why">总分 74＜80</span></div>
+                <div class="uo-row"><span>Topics in Applied Analysis</span><span class="uo-why">超出本次推荐上限</span></div>
+                <div class="uo-row"><span>Foundations of Real Analysis</span><span class="uo-why">已采纳／已在库</span></div>
+              </div>
+            </details>
+
+            <div class="pe-actions">
+              <span class="act-note">采纳不自动下载；取书与 verified 仍是显式人工动作。界面只读服务端结论字段，不重算权重。</span>
+              <button class="btn primary" id="adoptBtn">采纳所选（不自动下载）</button>
+            </div>
+          </div>
+
+          <!-- ===== 段⑤ 采纳回执 ===== -->
+          <div class="pe-stage" data-stage="5" hidden>
+            <div class="stage-title"><span class="cond">⑤ 采纳回执</span><span class="badge green">采纳完成</span></div>
+            <div class="receipt-list" id="receiptList">
+              <div class="receipt-row"><span class="mono">math-b024</span><span class="badge green">已入库</span><span>Convergence Theorems in Banach Spaces · 落位：数学分析</span></div>
+              <div class="receipt-row"><span class="mono">math-b025</span><span class="badge green">已入库</span><span>Measure Theory and Functional Foundations · 落位：本领域</span></div>
+              <div class="receipt-row"><span class="mono">math-b026</span><span class="badge green">已入库</span><span>On Rigorous Proof Methods in Analysis · 落位：高等数学</span></div>
+              <div class="receipt-row"><span class="mono">math-b027</span><span class="badge gray">重复</span><span>Compactness Arguments in Modern Analysis · 落位：本领域</span></div>
+            </div>
+            <div class="receipt-note">已采纳论文去左栏「论文」节点查看。</div>
+            <div class="pe-actions">
+              <span class="act-note">回执逐条给 book_id 与服务端结果；采纳不自动下载，不触发取书。</span>
+              <button class="btn primary" id="closeReceipt">关闭弹窗</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <div class="proto-note">
+        口径来源：<code>docs/design/frontend/downloads-ui.md</code> §4.4.1~§4.4.8（论文探索弹窗五段、检索方向映射 §4.4.3、待选区间四判据 §4.4.4、历史探索清单 §4.4.5、左树论文节点 §4.4.6、详情字段 §4.4.7、空态与降级 §6）。骨架样式与页脊/页顶整段复用 <code>admin-downloads/index.html</code>，仅追加弹窗专用样式。全假数据、不连服务、双击即开；界面只读服务端结论字段，采纳不自动下载；字段缺失整位不显示、不显示 0、不造数据；界面不出现无数据支撑的措辞，候选详情第三段一律称「评审小结」。
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const DOMAIN_DESC=$('domainDesc').dataset.raw;
+const DIR={
+  frontier:{recipe:'frontier',years:'缺省（3）',limit:'缺省（15）',extra:'',sem:'近年新鲜度优先'},
+  core:{recipe:'core',years:'缺省（不限年）',limit:'缺省（20）',extra:'',sem:'不限年、少而稳'},
+  deep:{recipe:'core',years:'0（显式不限年）',limit:'25',extra:'侧重证明细节、方法论与理论深度',sem:'年窗最宽、每组抓取量拉满'},
+  match:{recipe:'frontier',years:'10（放宽年窗）',limit:'20',extra:'',sem:'与本次目标契合优先',needGoal:true}
+};
+const POLL=[
+  {pct:15,phase:'计划生成',msg:'正在生成检索计划（模型生成关键词与分类）…'},
+  {pct:55,phase:'检索中',msg:'正在按计划检索 arXiv…'},
+  {pct:88,phase:'评分中',msg:'正在三维评分与加权合成…'}
+];
+const STEP_NAME={1:'段① 探索设置',2:'段② 探索进行中',3:'段③ 检索口径',4:'段④ 候选评审与采纳',5:'段⑤ 采纳回执'};
+let mode='normal',stage=1,pollTimer=null,pollIdx=0;
+
+function curDir(){return document.querySelector('input[name="dir"]:checked').value}
+function goalText(){
+  const base=$('goalInput').value.trim()||DOMAIN_DESC;
+  const extra=DIR[curDir()].extra;
+  return extra?base+'；'+extra:base;
+}
+function updateParam(){
+  const d=DIR[curDir()];
+  const cats=$('catInput').value.trim()||'按领域关键词映射';
+  $('paramStrip').textContent='recipe='+d.recipe+' ｜ years_limit='+d.years+' ｜ limit='+d.limit+' ｜ top=5 ｜ allowed_categories='+cats+' ｜ goal='+goalText();
+  $('dGoals').textContent='goals='+goalText();
+  $('dYears').textContent=d.years;
+  $('dCats').textContent=cats;
+  const need=!!d.needGoal&&!$('goalInput').value.trim();
+  $('goalErr').hidden=!need;
+  $('startBtn').disabled=need;
+}
+function stopPoll(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}
+function renderPoll(){
+  const p=POLL[pollIdx];
+  $('pollPhase').textContent=p.phase;
+  $('pollPct').textContent=p.pct+'%';
+  $('pollBar').style.width=p.pct+'%';
+  $('pollMsg').textContent=p.msg;
+  document.querySelectorAll('#pollTimeline .tl-item').forEach((el,i)=>el.classList.toggle('on',i<=pollIdx));
+}
+function startPoll(){
+  stopPoll();pollIdx=0;$('failBox').hidden=true;renderPoll();
+  pollTimer=setInterval(()=>{
+    pollIdx++;
+    if(pollIdx<POLL.length){renderPoll();return}
+    stopPoll();
+    $('pollPct').textContent='100%';$('pollBar').style.width='100%';
+    $('pollMsg').textContent='任务成功，报告已生成，进入检索口径。';
+    setTimeout(()=>{if(stage===2)goStage(3)},700);
+  },5000);
+}
+function goStage(n){
+  stopPoll();stage=n;
+  document.querySelectorAll('.pe-stage').forEach(el=>el.hidden=+el.dataset.stage!==n);
+  document.querySelectorAll('#stepSwitch .pb-btn,#innerSteps .step-btn').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.step===n)));
+  $('modalBadge').textContent=STEP_NAME[n];
+  $('modalBadge').className='badge '+(n===2?'orange':n===5?'green':'blue');
+  if(n===2)startPoll();
+}
+function applyMode(m){
+  mode=m;
+  document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.state===m)));
+  const fb=m==='fallback';
+  $('planBadge').textContent=fb?'兜底计划':'模型计划';
+  $('planBadge').className='badge '+(fb?'orange':'blue');
+  $('searchFailures').hidden=!fb;
+  const zero=m==='zero';
+  $('stage3Empty').hidden=!zero;
+  $('shortlist').hidden=zero;
+  $('zeroEmpty').hidden=!zero;
+  $('countStrip').textContent=zero
+    ?'候选 22 篇 ｜ 待选区间 0 篇（未达线 22 篇）｜ 已剔除 3 篇（已采纳／已在库）'
+    :'候选 22 篇 ｜ 待选区间 4 篇（未达线 18 篇）｜ 已剔除 3 篇（已采纳／已在库）';
+}
+function closeModal(){stopPoll();$('peModal').hidden=true;$('closedPrompt').hidden=false}
+function openModal(){$('peModal').hidden=false;$('closedPrompt').hidden=true;goStage(1)}
+
+document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>b.addEventListener('click',()=>applyMode(b.dataset.state)));
+document.querySelectorAll('#stepSwitch .pb-btn,#innerSteps .step-btn').forEach(b=>b.addEventListener('click',()=>goStage(+b.dataset.step)));
+document.querySelectorAll('input[name="dir"]').forEach(r=>r.addEventListener('change',()=>{
+  const checked=document.querySelector('input[name="dir"]:checked');
+  document.querySelectorAll('.dir-opt').forEach(l=>l.classList.toggle('on',l.contains(checked)));
+  updateParam();
+}));
+['goalInput','catInput'].forEach(id=>$(id).addEventListener('input',updateParam));
+$('historyBtn').addEventListener('click',()=>{
+  const l=$('historyList');l.hidden=!l.hidden;
+  $('historyBtn').setAttribute('aria-expanded',String(!l.hidden));
+});
+document.querySelectorAll('.history-row').forEach(r=>r.addEventListener('click',()=>{
+  $('loadedReport').hidden=false;
+  $('loadedReport').textContent='已载入历史报告 '+r.dataset.report+' · 直达段④';
+  applyMode('normal');goStage(4);
+}));
+$('startBtn').addEventListener('click',()=>{if(!$('startBtn').disabled)goStage(2)});
+$('toStage3Manual').addEventListener('click',()=>goStage(3));
+$('demoFail').addEventListener('click',()=>{
+  stopPoll();$('failBox').hidden=false;
+  $('failReason').textContent='检索计划生成失败（模型返回不可解析）。';
+});
+$('failBack').addEventListener('click',()=>goStage(1));
+document.querySelectorAll('.en-toggle .pb-btn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.en-toggle .pb-btn').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  $('emptyMsg').textContent=b.dataset.empty==='no_candidates'
+    ?'本次检索没有取回候选。换检索方向再探索。'
+    :'有候选，但没有一条达到服务端推荐线。换检索方向再探索。';
+}));
+document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>goStage(+b.dataset.goto)));
+$('foldBtn').addEventListener('click',()=>goStage(4));
+$('toStage4').addEventListener('click',()=>goStage(4));
+$('viewPlanFrom4').addEventListener('click',()=>goStage(3));
+document.querySelectorAll('.detail-toggle').forEach(b=>b.addEventListener('click',()=>{
+  const d=b.closest('.cand-row').querySelector('.cand-detail');
+  d.hidden=!d.hidden;b.textContent=d.hidden?'详情':'收起';
+}));
+$('adoptBtn').addEventListener('click',()=>{
+  if(mode==='zero')return;
+  const picked=[...document.querySelectorAll('.cand-row')].filter(r=>r.querySelector('.pick').checked);
+  if(!picked.length)return;
+  const ids=['math-b024','math-b025','math-b026','math-b027'];
+  const list=$('receiptList');list.innerHTML='';
+  picked.forEach((r,i)=>{
+    const title=r.querySelector('.cand-title').textContent;
+    const place=r.querySelector('.place').value;
+    const dup=r.dataset.dup==='1';
+    const row=document.createElement('div');row.className='receipt-row';
+    row.innerHTML='<span class="mono">'+ids[i]+'</span><span class="badge '+(dup?'gray':'green')+'">'+(dup?'重复':'已入库')+'</span><span>'+title+' · 落位：'+place+'</span>';
+    list.appendChild(row);
+  });
+  goStage(5);
+});
+$('closeModal').addEventListener('click',closeModal);
+$('closeReceipt').addEventListener('click',closeModal);
+$('openModal').addEventListener('click',openModal);
+
+updateParam();applyMode('normal');goStage(1);
+</script>
+</body>
+</html>

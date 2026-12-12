@@ -48,46 +48,46 @@ const servicesFixture = {
 const dbFixture = { reachable: true, reason: '', checked_at: '2026-08-16T10:00:00' };
 
 // 槽位状态 fixtures（PLAN-046 v3 五字段卡：GET /models/{slot}；select 键须排在槽位键前——mockApi 按 includes 先命中先匹配）
+// 2026-12-06 用户裁决：API 模式停用 → 来源只剩「本地部署」；文字模型只剩 Qwen4（llama.cpp）与 9B（LM Studio）
+// 2026-12-08 用户裁决（REQ-207）：Qwen4 扩为 64K/128K 双档部署身份，下拉两档可选
 const SOURCE_OPTIONS = [
   { value: 'local', label: '本地部署', status: 'available' },
-  { value: 'api', label: 'API 调用', status: 'available' },
 ];
 const EMBEDDING_SOURCE_OPTIONS = [
-  { value: 'local', label: '本地部署', status: 'pending' },
-  { value: 'api', label: 'API 调用', status: 'available' },
+  { value: 'api', label: 'API 调用', status: 'pending' },
 ];
 const slotTextLocal = {
-  slot: 'text', source: 'local', channel: 'lmstudio', runtime: 'lmstudio',
-  identity: 'qwen3.8-27b', model: 'qwen3.8-27b', provider: 'lmstudio',
+  slot: 'text', source: 'local', channel: 'llamacpp', runtime: 'llamacpp',
+  identity: 'qwen4-35b-a3b-64k', model: 'qwen4-35b-a3b-64k', provider: 'llamacpp',
   base_url: 'http://127.0.0.1:5001/v1',
-  description: 'Qwen3.8 27B，本机 LM Studio 已下载',
+  description: 'Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）',
   ready: false, availability: '未就绪',
   source_options: SOURCE_OPTIONS,
+  // 2026-12-07 用户裁决：文字槽位取消 Docker 选项、新增 strata（待上线）
   channel_options: [
     { value: 'default', label: '默认', status: 'available' },
+    { value: 'llamacpp', label: 'llama.cpp', status: 'available' },
     { value: 'lmstudio', label: 'LM Studio', status: 'available' },
-    { value: 'docker', label: 'Docker', status: 'pending' },
-    { value: 'llamacpp', label: 'llama.cpp', status: 'pending' },
+    { value: 'strata', label: 'strata', status: 'pending' },
   ],
   options: [
-    { value: 'qwen3.8-27b', label: 'qwen3.8-27b', description: 'Qwen3.8 27B，本机 LM Studio 已下载' },
-    { value: 'qwen3.5-9b', label: 'qwen3.5-9b', description: 'Qwen3.5 9B，轻量本地模型' },
+    { value: 'qwen4-35b-a3b-64k', label: 'qwen4-35b-a3b-64k', description: 'Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）' },
+    { value: 'qwen4-35b-a3b-128k', label: 'qwen4-35b-a3b-128k', description: 'Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（128K 长上下文档）' },
   ],
   notes: [], error: '',
 };
 const slotVisionLocal = {
   slot: 'vision', source: 'local', channel: 'docker', runtime: 'docker',
   identity: 'mineru', model: 'mineru', provider: 'mineru', base_url: 'http://127.0.0.1:5002',
-  description: 'MinerU 文档解析模型，本机 Docker 已部署',
+  description: 'MinerU 文档解析模型，支持Docker部署',
   ready: false, availability: '未就绪',
   source_options: SOURCE_OPTIONS,
+  // 2026-12-07 用户裁决：图像槽位取消 llama.cpp 与 LM Studio 选项，只留 Docker
   channel_options: [
     { value: 'default', label: '默认', status: 'available' },
-    { value: 'lmstudio', label: 'LM Studio', status: 'pending' },
     { value: 'docker', label: 'Docker', status: 'available' },
-    { value: 'llamacpp', label: 'llama.cpp', status: 'pending' },
   ],
-  options: [{ value: 'mineru', label: 'mineru', description: 'MinerU 文档解析模型，本机 Docker 已部署' }],
+  options: [{ value: 'mineru', label: 'mineru', description: 'MinerU 文档解析模型，支持Docker部署' }],
   notes: [], error: '',
 };
 const slotEmbeddingApi = {
@@ -166,17 +166,21 @@ describe('控制台 Console（Phase 2）', () => {
     renderConsole();
     // 副标题
     expect(screen.getByText('QED 服务管理 + 资源监控')).toBeInTheDocument();
+    // 蓝图/档案蓝视觉根节点
+    expect(document.querySelector('.qed-admin-console')).not.toBeNull();
     // 命名：8900/8903 无括号，8901/8902 沿用后端 label
     expect(await screen.findByText('QED 管理服务')).toBeInTheDocument();
-    expect(screen.getByText('QED-Tracker 文档下载服务')).toBeInTheDocument();
-    expect(screen.getByText('Axiom-Flow 文档解析服务')).toBeInTheDocument();
+    expect(screen.getByText('QED-Tracker')).toBeInTheDocument();
+    expect(screen.getByText('Axiom-Flow')).toBeInTheDocument();
     expect(screen.getByText('QED 前端服务')).toBeInTheDocument();
-    // 端口在卡内（标题不带 :port；内容区含端口）
+    // 端口在卡内（标题不带 :port；PORT 行只写数字，不带「端口」二字）
     await waitFor(() => {
       expect(useRuntimeStore.getState().services.length).toBe(4);
     });
-    expect(screen.getAllByText(/端口 8900/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/端口 8903/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('8900').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('8903').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/端口 8900/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/端口 8903/)).not.toBeInTheDocument();
     // 三区节标题：服务管理 / 基础设施 / 资源监控
     expect(screen.getByText('服务管理')).toBeInTheDocument();
     expect(screen.getByText('基础设施')).toBeInTheDocument();
@@ -203,15 +207,15 @@ describe('控制台 Console（Phase 2）', () => {
       expect(useRuntimeStore.getState().services.length).toBe(4);
     });
     // tracker 离线 → 启动按钮（8901 卡内）
-    const trackerCard = screen.getByText('QED-Tracker 文档下载服务').closest('.ant-card')!;
+    const trackerCard = screen.getByText('QED-Tracker').closest('.ant-card')!;
     const startBtn = within(trackerCard as HTMLElement).getByRole('button', { name: /启动/ });
     expect(startBtn).toBeInTheDocument();
     // axiom 在线 → 停止/重启按钮；点击停止触发受控确认框（非静态 Modal.confirm）
-    const axiomCard = screen.getByText('Axiom-Flow 文档解析服务').closest('.ant-card')!;
+    const axiomCard = screen.getByText('Axiom-Flow').closest('.ant-card')!;
     const stopBtns = within(axiomCard as HTMLElement).getAllByRole('button', { name: /停止/ });
     expect(stopBtns.length).toBeGreaterThan(0);
     await userEvent.setup().click(stopBtns[0]);
-    expect(await screen.findByText(/确认停止「Axiom-Flow 文档解析服务」/)).toBeInTheDocument();
+    expect(await screen.findByText(/确认停止「Axiom-Flow」/)).toBeInTheDocument();
     // 取消 → 确认框关闭，不触发操作（antd 5.29 两字按钮自动加空格：取 消）
     // 注：Modal 关闭动画在 jsdom 中不结束（rc-motion 依赖 transitionend），
     // 故以「无操作请求发出」验证取消语义，而非等待弹窗从 DOM 消失。
@@ -227,9 +231,9 @@ describe('控制台 Console（Phase 2）', () => {
     await waitFor(() => {
       expect(useRuntimeStore.getState().services.length).toBe(4);
     });
-    const trackerCard = screen.getByText('QED-Tracker 文档下载服务').closest('.ant-card')!;
+    const trackerCard = screen.getByText('QED-Tracker').closest('.ant-card')!;
     await userEvent.setup().click(within(trackerCard as HTMLElement).getByRole('button', { name: /启动/ }));
-    expect(await screen.findByText(/确认启动「QED-Tracker 文档下载服务」/)).toBeInTheDocument();
+    expect(await screen.findByText(/确认启动「QED-Tracker」/)).toBeInTheDocument();
     expect(screen.getByText(/启动该服务，将拉起对应端口进程/)).toBeInTheDocument();
     expect(screen.queryByText(/重启会中断当前运行中的任务/)).not.toBeInTheDocument();
   });
@@ -240,9 +244,9 @@ describe('控制台 Console（Phase 2）', () => {
     await waitFor(() => {
       expect(useRuntimeStore.getState().services.length).toBe(4);
     });
-    const axiomCard = screen.getByText('Axiom-Flow 文档解析服务').closest('.ant-card')!;
+    const axiomCard = screen.getByText('Axiom-Flow').closest('.ant-card')!;
     await userEvent.setup().click(within(axiomCard as HTMLElement).getByRole('button', { name: /重启/ }));
-    expect(await screen.findByText(/确认重启「Axiom-Flow 文档解析服务」/)).toBeInTheDocument();
+    expect(await screen.findByText(/确认重启「Axiom-Flow」/)).toBeInTheDocument();
     expect(screen.getByText(/重启会中断当前运行中的任务/)).toBeInTheDocument();
     expect(screen.queryByText(/启动该服务，将拉起对应端口进程/)).not.toBeInTheDocument();
   });
@@ -266,7 +270,7 @@ describe('控制台 Console（Phase 2）', () => {
       expect(useRuntimeStore.getState().services.length).toBe(4);
     });
     // —— 场景 A：axiom 在线 → 停止 → 确认框 → 确认 → POST /services/axiom/stop ——
-    const axiomCard = screen.getByText('Axiom-Flow 文档解析服务').closest('.ant-card')!;
+    const axiomCard = screen.getByText('Axiom-Flow').closest('.ant-card')!;
     const callsBefore = mockFetch.mock.calls.length;
     const stopBtns = within(axiomCard as HTMLElement).getAllByRole('button', { name: /停止/ });
     await userEvent.setup().click(stopBtns[0]);
@@ -346,7 +350,7 @@ describe('控制台 Console（Phase 2）', () => {
     renderConsole();
     // 服务卡正常
     expect(await screen.findByText('QED 管理服务')).toBeInTheDocument();
-    expect(screen.getByText('QED-Tracker 文档下载服务')).toBeInTheDocument();
+    expect(screen.getByText('QED-Tracker')).toBeInTheDocument();
     // 无整体错误横幅
     expect(screen.queryByText('控制台数据获取失败')).not.toBeInTheDocument();
     // 仅元数据库卡降级文案
@@ -442,7 +446,7 @@ describe('控制台 Console（Phase 2）', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(useRuntimeStore.getState().pendingOps).toEqual(['svc:axiom']);
 
-    const trackerCard = screen.getByText('QED-Tracker 文档下载服务').closest('.ant-card') as HTMLElement;
+    const trackerCard = screen.getByText('QED-Tracker').closest('.ant-card') as HTMLElement;
     await act(async () => {
       fireEvent.click(within(trackerCard).getAllByRole('button', { name: /启动/ })[0]);
     });
@@ -468,7 +472,7 @@ describe('控制台 Console（Phase 2）', () => {
     });
     renderConsole();
     const textCard = getDepCard('文字模型');
-    await within(textCard as HTMLElement).findByText('qwen3.8-27b');
+    await within(textCard as HTMLElement).findByText('qwen4-35b-a3b-64k');
     const before = mockFetch.mock.calls.length;
     await userEvent.setup().click(within(textCard as HTMLElement).getByRole('button', { name: /启\s*动/ }));
     // 受限确认框：说明单活与「先停对方」的代价，并点名对方槽位
@@ -512,7 +516,7 @@ describe('控制台 Console（Phase 2）', () => {
     });
     renderConsole();
     const textCard = getDepCard('文字模型');
-    await within(textCard as HTMLElement).findByText('qwen3.8-27b');
+    await within(textCard as HTMLElement).findByText('qwen4-35b-a3b-64k');
     // fake timers 并在用例内走完收敛轮询：悬挂的 1s 定时器会漏到别的用例（那里按条数断言）
     vi.useFakeTimers();
     await act(async () => {
@@ -534,7 +538,7 @@ describe('控制台 Console（Phase 2）', () => {
     });
     renderConsole();
     const textCard = getDepCard('文字模型');
-    await within(textCard as HTMLElement).findByText('qwen3.8-27b');
+    await within(textCard as HTMLElement).findByText('qwen4-35b-a3b-64k');
     // 可编程 mock：vision 停止派发后回落未就绪，text 启动派发后才就绪
     const visionRunning = { ...slotVisionLocal, ready: true, availability: '可用' };
     const respond = (payload: unknown) => Promise.resolve(
@@ -580,7 +584,7 @@ describe('控制台 Console（Phase 2）', () => {
     vi.useRealTimers();
   });
 
-  it('三区结构（2026-09-06）：服务管理在前，资源监控（GPU 状态 + 模型卡）殿后', async () => {
+  it('三区结构（2026-09-06）：服务管理在前，资源监控（本机状态 + 模型卡）殿后', async () => {
     const routes = {
       '/services': servicesFixture,
       '/config/database': dbFixture,
@@ -600,14 +604,14 @@ describe('控制台 Console（Phase 2）', () => {
     };
     mockApi(routes);
     renderConsole();
-    expect(await screen.findByText('GPU 状态')).toBeInTheDocument();
+    expect(await screen.findByText('本机状态')).toBeInTheDocument();
     expect(screen.queryByText(/资源总览/)).not.toBeInTheDocument();
     expect(screen.queryByText(/服务监控/)).not.toBeInTheDocument();
     // GB 格式
     expect(screen.getByText(/4\.0 GB \/ 16\.0 GB/)).toBeInTheDocument();
     expect(screen.getByText(/65%/)).toBeInTheDocument();
     // 顺序：服务管理在前，资源监控其后
-    const svcCards = ['QED 管理服务', 'QED-Tracker 文档下载服务', 'Axiom-Flow 文档解析服务', 'QED 前端服务']
+    const svcCards = ['QED 管理服务', 'QED-Tracker', 'Axiom-Flow', 'QED 前端服务']
       .map((name) => screen.getByText(name).closest('.ant-card')!);
     const gpuCard = screen.getByText(/RTX 4080/).closest('.ant-card')!;
     svcCards.forEach((card) => {
@@ -778,16 +782,16 @@ describe('控制台 Console（Phase 2）', () => {
     expect(within(textCard).getByText('本地部署')).toBeInTheDocument();
     // 字段行·渠道：local=渠道下拉（当前 runtime）
     expect(within(dbCard).getByText('在线 · 未验证')).toBeInTheDocument();
-    expect(within(textCard).getByText('LM Studio')).toBeInTheDocument();
+    expect(within(textCard).getByText('llama.cpp')).toBeInTheDocument();
     expect(within(visionCard).getByText('Docker')).toBeInTheDocument();
     // 字段行·模型：身份（下拉选中值 / 只读显示）
-    expect(within(textCard).getByText('qwen3.8-27b')).toBeInTheDocument();
+    expect(within(textCard).getByText('qwen4-35b-a3b-64k')).toBeInTheDocument();
     expect(within(visionCard).getByText('mineru')).toBeInTheDocument();
     // 字段行·可用：local 未就绪（探针未通过）（选择器避开同文案字段标签）
     expect(within(textCard).getByText('未就绪', { selector: '.ant-typography' })).toBeInTheDocument();
     expect(within(visionCard).getByText('未就绪', { selector: '.ant-typography' })).toBeInTheDocument();
     // 备注：身份一句话介绍
-    expect(within(textCard).getByText('Qwen3.8 27B，本机 LM Studio 已下载')).toBeInTheDocument();
+    expect(within(textCard).getByText('Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）')).toBeInTheDocument();
     // 启停按钮仅 local 来源渲染
     expect(within(textCard as HTMLElement).getByRole('button', { name: /启\s*动/ })).toBeInTheDocument();
     expect(within(visionCard as HTMLElement).getByRole('button', { name: /启\s*动/ })).toBeInTheDocument();
@@ -804,23 +808,22 @@ describe('控制台 Console（Phase 2）', () => {
     });
   });
 
-  it('槽位级选择·模型：下拉选择 → POST /models/{slot}/select {model} → 重拉槽位状态', async () => {
+  it('槽位级选择·渠道：下拉选择 → POST /models/{slot}/select {runtime} → 重拉槽位状态', async () => {
     mockApi(baseRoutes);
     renderConsole();
     const textCard = getDepCard('文字模型');
-    // 等槽位状态落库（下拉渲染当前身份 qwen3.8-27b）
-    await within(textCard as HTMLElement).findByText('qwen3.8-27b');
-    // 打开下拉（antd v5 在 jsdom 下需 mousedown .ant-select-selector 才展开）
-    fireEvent.mouseDown(within(textCard as HTMLElement).getByText('qwen3.8-27b').closest('.ant-select-selector')!);
-    await pickSelectOption('qwen3.5-9b');
+    // 等槽位状态落库（渠道下拉渲染当前 runtime llama.cpp）
+    await within(textCard as HTMLElement).findByText('qwen4-35b-a3b-64k');
+    // 打开渠道下拉（antd v5 在 jsdom 下需 mousedown .ant-select-selector 才展开）
+    fireEvent.mouseDown(within(textCard as HTMLElement).getByText('llama.cpp').closest('.ant-select-selector')!);
+    await pickSelectOption('LM Studio');
     // POST select 后重拉 GET /models/text（fetchSlots）
     await waitFor(() => {
       const selectCalls = mockFetch.mock.calls.filter((c) => String(c[0]).includes('/models/text/select'));
       expect(selectCalls.length).toBeGreaterThan(0);
     });
     const selectCall = mockFetch.mock.calls.find((c) => String(c[0]).includes('/models/text/select'))!;
-    expect(String(selectCall[1]?.body ?? '')).toContain('qwen3.5-9b');
-    expect(messageSpies.success).toHaveBeenCalledWith(expect.stringContaining('已切换为 qwen3.5-9b'));
+    expect(String(selectCall[1]?.body ?? '')).toContain('lmstudio');
     await waitFor(() => {
       const getCalls = mockFetch.mock.calls.filter(
         (c) => String(c[0]).includes('/models/text') && !String(c[0]).includes('select'),
@@ -829,18 +832,35 @@ describe('控制台 Console（Phase 2）', () => {
     });
   });
 
-  it('槽位级选择·来源：下拉切换 → POST /models/{slot}/select {source}', async () => {
+  it('槽位级选择·模型（REQ-207）：Qwen4 下拉两档可选，选 128K → POST select {model} → 重拉槽位状态', async () => {
     mockApi(baseRoutes);
     renderConsole();
     const textCard = getDepCard('文字模型');
-    await within(textCard as HTMLElement).findByText('本地部署');
-    fireEvent.mouseDown(within(textCard as HTMLElement).getByText('本地部署').closest('.ant-select-selector')!);
-    await pickSelectOption('API 调用');
+    // 等槽位状态落库（模型下拉当前渲染 64K 档 label）
+    await within(textCard as HTMLElement).findByText('qwen4-35b-a3b-64k');
+    // 打开模型下拉，两档并存；选 128K 档
+    fireEvent.mouseDown(within(textCard as HTMLElement).getByText('qwen4-35b-a3b-64k').closest('.ant-select-selector')!);
+    // 128K 选项出现在展开的下拉里（antd 渲染多份同文案节点，用 findAll 断言存在）
+    expect((await screen.findAllByText('qwen4-35b-a3b-128k')).length).toBeGreaterThan(0);
+    await pickSelectOption('qwen4-35b-a3b-128k');
+    // POST select 后重拉 GET /models/text（fetchSlots）
     await waitFor(() => {
-      const call = mockFetch.mock.calls.find((c) => String(c[0]).includes('/models/text/select'));
-      expect(call).toBeTruthy();
-      expect(String(call![1]?.body ?? '')).toContain('api');
+      const selectCalls = mockFetch.mock.calls.filter((c) => String(c[0]).includes('/models/text/select'));
+      expect(selectCalls.length).toBeGreaterThan(0);
     });
+    const selectCall = mockFetch.mock.calls.find((c) => String(c[0]).includes('/models/text/select'))!;
+    expect(String(selectCall[1]?.body ?? '')).toContain('qwen4-35b-a3b-128k');
+  });
+
+  it('槽位级选择·来源：API 模式停用后来源只剩「本地部署」，渲染纯文本不出现下拉', async () => {
+    mockApi(baseRoutes);
+    renderConsole();
+    const textCard = getDepCard('文字模型');
+    // 来源单选 → 纯文本（不是 Select，没有 .ant-select-selector）
+    const sourceRow = await within(textCard as HTMLElement).findByText('本地部署');
+    expect(sourceRow.closest('.ant-select')).toBeNull();
+    // 「API 调用」不再出现在文字槽位卡上
+    expect(within(textCard as HTMLElement).queryByText('API 调用')).toBeNull();
   });
 
   it('槽位卡·验证失败：可用行转「不可用」；备注仍为模型介绍', async () => {
@@ -863,7 +883,7 @@ describe('控制台 Console（Phase 2）', () => {
       expect(within(textCard as HTMLElement).getByText('不可用', { selector: '.ant-typography' })).toBeInTheDocument();
     });
     // 备注保持模型介绍（不被测试结论覆盖）
-    expect(within(textCard as HTMLElement).getByText('Qwen3.8 27B，本机 LM Studio 已下载')).toBeInTheDocument();
+    expect(within(textCard as HTMLElement).getByText('Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）')).toBeInTheDocument();
   });
 
   it('api 来源：槽位卡显示「直连」与 api 模型名（无本地启停按钮）', async () => {
@@ -973,5 +993,74 @@ describe('控制台 Console（Phase 2）', () => {
       expect(useRuntimeStore.getState().pendingRoutes).not.toContain('slot:vision');
       expect(zoneTitle('资源监控').querySelector('.ant-spin')).toBeNull();
     });
+  });
+
+  it('页面区视觉对齐原型（REQ-193 步 2）：页头 eyebrow / 分区编号 / 卡片代号 / 虚线键值行', async () => {
+    const routes = {
+      ...baseRoutes,
+      '/monitor/gpu': { available: false, reason: '未检测到显卡' },
+    };
+    mockApi(routes);
+    const { container } = renderConsole();
+    await screen.findByText('QED 管理服务');
+    // 页头 eyebrow + LAST SYNC（保留原副标题与刷新按钮）
+    expect(container.querySelector('.qed-page-eyebrow')?.textContent).toContain('CONTROL OVERVIEW');
+    expect(container.querySelector('.qed-last-sync')?.textContent).toContain('LAST SYNC');
+    expect(screen.getByText('QED 服务管理 + 资源监控')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /刷\s*新/ })).toBeInTheDocument();
+    // 三区编号 01/02/03
+    const idx = [...container.querySelectorAll('.qed-zone-idx')].map((e) => e.textContent);
+    expect(idx).toEqual(['01', '02', '03']);
+    // 服务卡代号 SVC-01..04（文案仍在，代号为附加元素）
+    const codes = [...container.querySelectorAll('.qed-card-code')].map((e) => e.textContent);
+    expect(codes).toContain('SVC-01');
+    expect(codes).toContain('SVC-02');
+    expect(codes).toContain('SVC-03');
+    expect(codes).toContain('SVC-04');
+    // 虚线键值行：PORT 行只写数字，不带「端口」二字
+    expect(container.querySelectorAll('.qed-kv-row').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('8900').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/端口 8900/)).not.toBeInTheDocument();
+  });
+
+  it('真机对齐（2026-12-07 第 5 点）：基础设施半宽、资源监控同宽、两个 SLOT 与服务卡同宽且 GPU/SLOT 并排', async () => {
+    mockApi({ ...baseRoutes, '/monitor/gpu': { available: false, reason: '未检测到显卡' } });
+    const { container } = renderConsole();
+    await screen.findByText('QED 管理服务');
+    // 四张服务卡各占 1/4（xl=6）
+    const svcCols = [...container.querySelectorAll('.ant-col-xl-6')];
+    expect(svcCols.length).toBeGreaterThanOrEqual(4);
+    // 基础设施卡与 GPU 卡同为半宽（xl=12），各等于 2 个服务卡
+    expect(container.querySelectorAll('.ant-col-xl-12').length).toBe(2);
+    // GPU 卡与两个 SLOT 卡同处一行：同一 Row 下依次 GPU(12) + SLOT(6) + SLOT(6)
+    const rows = [...container.querySelectorAll('.ant-row')];
+    const resRow = rows.find((r) => [...r.querySelectorAll('.qed-card-code')]
+      .some((e) => e.textContent === 'SLOT · TEXT'));
+    expect(resRow).toBeDefined();
+    const codes = [...(resRow as Element).querySelectorAll('.qed-card-code')].map((e) => e.textContent);
+    expect(codes).toContain('SLOT · TEXT');
+    expect(codes).toContain('SLOT · VISION');
+  });
+
+  it('真机对齐（2026-12-08 更正）：各卡头右上角同一位置统一展示状态标识', async () => {
+    mockApi({ ...baseRoutes, '/monitor/gpu': { available: false, reason: '未检测到显卡' } });
+    const { container } = renderConsole();
+    await screen.findByText('QED 管理服务');
+    const chips = [...container.querySelectorAll('.qed-head-status')].map((e) => e.textContent?.trim());
+    expect(chips.length).toBe(8);
+    expect(chips).toContain('在线');
+    expect(chips).toContain('未就绪');
+    // 色调类齐全（原型状态色：绿/灰/蓝/红）
+    expect(container.querySelector('.qed-head-status-online')).not.toBeNull();
+    expect(container.querySelector('.qed-head-status-offline')).not.toBeNull();
+    expect(container.querySelector('.qed-head-status-busy')).not.toBeNull();
+    // 原型卡头：普通流内 flex 行，徽章为末项（贴右且与标题垂直居中）
+    const heads = [...container.querySelectorAll('.qed-admin-console .ant-card-head-title')];
+    expect(heads.length).toBe(8);
+    for (const head of heads) {
+      const row = head.querySelector('.qed-card-head');
+      expect(row).not.toBeNull();
+      expect((row as Element).lastElementChild?.classList.contains('qed-head-status')).toBe(true);
+    }
   });
 });

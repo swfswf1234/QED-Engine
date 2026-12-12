@@ -119,9 +119,12 @@ def test_hash_routes_declared():
 
 
 def test_admin_menu_renamed_parsing():
-    """管理台左侧导航：解析进度改名「文档解析管理」，原始文档对照菜单删除。"""
+    """管理台左侧导航：解析进度改名「文档解析管理」，原始文档对照菜单删除。
+    REQ-193 2026-12-07：页脊回退 Git HEAD 原版——200px 浅色可折叠 + 全名菜单，
+    不再用 v4 的 68px 短标签 + title 悬停全称。
+    """
     src = (SRC / "components" / "AdminLayout.tsx").read_text(encoding="utf-8")
-    assert "label: '文档解析管理'" in src, "AdminLayout 应展示「文档解析管理」菜单"
+    assert "label: '文档解析管理'" in src, "AdminLayout 应展示全名菜单「文档解析管理」"
     assert "label: '解析进度'" not in src, "AdminLayout 不应残留旧菜单名「解析进度」"
     assert "label: '原始文档对照'" not in src, "AdminLayout 不应残留「原始文档对照」菜单"
     assert "/admin/compare" not in src, "AdminLayout 不应残留 compare 菜单项"

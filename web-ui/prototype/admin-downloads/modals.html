@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QED-Engine 文档下载管理 UI 原型 · 弹窗合集</title>
+<!--
+  REQ-193 文档下载管理原型 · 弹窗合集（2026-12-08，功能不变、界面重绘）
+  视觉基线：整段复用 index.html 的 <style>（:root 变量 / .bp-grid / .proto-bar / .rail /
+            .header / .card* / .badge 五色 / .btn 等），仅在其后追加弹窗专用样式。
+  页脊/页顶：整段复制 index.html 的 shell/rail/header HTML（200px 浅色 rail + 六条全名菜单
+            + 深蓝渐变顶栏 +「从公理到证明」）。
+  功能面（照 docs/design/frontend/downloads-ui.md，不变）：九类弹窗形态与状态：
+    ① 书目详情（§4.1 BookDetailModal，760px / 内容 max-height 68vh）
+    ② 教程详情（§4.1 TutorialDetailModal，含新增书目与书行上传）
+    ③ 课程详情（编辑表单）
+    ④ 领域维护表单（§3.1 五字段，三处同形）
+    ⑤ 领域确认（§3.1 五字段只读回显 + 确认导入）
+    ⑥ 课程确认（课程列表 + 确认）
+    ⑦ 课程知识确认（教程列表 + 采纳/否定）
+    ⑧ 探索流程（发起→轮询→结果→应用/采纳 四步示意）
+    ⑨ 论文详情「探索记录」（§4.4.7 按需回源：摘要 + 评审小结 + 三维分 + 总分）
+  原型只画形态与状态：不连服务、全假数据、零 IP 素材、双击即开。
+-->
+<style>
+:root{
+  --b-900:#0b2472;--b-800:#0d4a8f;--b-700:#0d5bd4;--b-600:#1677ff;--b-300:#91caff;
+  --b-100:#d6e4ff;--b-050:#eaf3ff;--bp-0:#f7faff;--bp-1:#eef3fb;--bp-2:#e3ecf9;--bp-line:#c9dcf7;
+  --ink:#101820;--ink-2:#33404f;--ink-3:#6b7b8f;--ink-dim:#a8b6c8;
+  --live:#2eb872;--live-ink:#0e6b42;--signal:#e8711f;--signal-ink:#a34700;--idle:#94a3b8;--idle-ink:#475569;--bad:#d63a4f;--bad-ink:#9c1f30;
+  --rail-bg:#fff;--rail-line:#e8e8e8;--rail-ink:#595959;--rail-title:#1677ff;--rail-nav-ink:rgba(0,0,0,.88);--rail-hover:#f5f5f5;--rail-active:#e6f4ff;--rail-strong:#1677ff;
+  --header-bg:linear-gradient(90deg,#0d5bd4 0%,#1677ff 100%);--header-ink:#fff;--header-sub:#d6e4ff;
+  --proto-bg:#e6effd;--proto-ink:#1b3e77;--proto-dim:#456399;--proto-line:#b9d2f5;--proto-btn-bg:#f7faff;--proto-btn-ink:#1b3e77;--proto-accent:#0d5bd4;
+  --r:4px;--corner:12px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Arial,sans-serif;
+  --cond:'DIN Condensed',Bahnschrift,'Roboto Condensed','Arial Narrow','PingFang SC',sans-serif;
+  --mono:'SF Mono','JetBrains Mono','Cascadia Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bp-1);-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
+.cond{font-family:var(--cond);font-weight:800;letter-spacing:-.01em}
+.bp-grid{background-color:var(--bp-0);background-image:linear-gradient(rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(rgba(13,91,212,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.05) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px}
+.proto-bar{position:sticky;top:0;z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 20px;background:var(--proto-bg);color:var(--proto-ink);border-bottom:1px solid var(--proto-line);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+.proto-bar .pb-title{color:var(--proto-accent);margin-right:4px;font-weight:700}
+.pb-dim{color:var(--proto-dim)}
+.pb-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pb-sep{width:1px;height:16px;background:var(--proto-line);margin:0 4px}
+.pb-btn{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid var(--proto-line);background:var(--proto-btn-bg);color:var(--proto-btn-ink)}
+.pb-btn:hover{border-color:var(--proto-accent);color:var(--proto-accent)}
+.pb-btn[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff;font-weight:700}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 36px)}
+.rail{background:var(--rail-bg);color:var(--rail-ink);display:flex;flex-direction:column;padding:0;gap:0;position:relative;border-right:1px solid var(--rail-line)}
+.rail-title{height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;color:var(--rail-title);white-space:nowrap}
+.rail-nav{width:100%;display:flex;flex-direction:column;gap:0;overflow-y:auto}
+.rail-item{width:100%;min-height:40px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:10px;text-decoration:none;color:var(--rail-nav-ink);padding:8px 20px}
+.rail-item:hover{color:var(--rail-strong);background:var(--rail-hover)}
+.rail-item.on{color:var(--rail-strong);background:var(--rail-active);font-weight:700}
+.ri-glyph{font-family:var(--mono);font-size:15px;line-height:1;width:16px;text-align:center}
+.ri-label{font-size:13px;white-space:nowrap}
+.rail-home{position:absolute;bottom:16px;width:100%;text-align:center}
+.rail-home a{color:var(--rail-ink);text-decoration:none;font-size:13px}
+.main{min-width:0;display:flex;flex-direction:column}
+.header{height:56px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--header-bg);color:var(--header-ink)}
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand-name{font-size:18px;font-weight:700;letter-spacing:1px}
+.brand-sub{font-size:13px;color:var(--header-sub)}
+.content{padding:18px 28px 28px;max-width:1920px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:calc(100vh - 92px)}
+.page-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--bp-line);flex-shrink:0}
+.page-title{font-size:26px;line-height:1.1;margin:0;color:var(--b-900)}
+.page-head .eyebrow{color:var(--b-700);font-weight:700;padding-bottom:3px}
+.page-actions{margin-left:auto;display:flex;gap:8px}
+.banner{display:flex;align-items:flex-start;gap:10px;padding:9px 14px;border-radius:var(--r);margin-bottom:10px;font-size:12px;flex-shrink:0}
+.banner .bt{font-weight:700}
+.banner.error{background:rgba(214,58,79,.08);border:1px solid rgba(214,58,79,.3);color:var(--bad-ink)}
+.banner.degraded{background:var(--b-050);border:1px solid var(--b-100);color:var(--b-800)}
+.btn{font-family:var(--font);font-size:12px;padding:5px 12px;cursor:pointer;border:1px solid var(--b-100);background:#fff;color:var(--ink-2);border-radius:var(--r)}
+.btn:hover{border-color:var(--b-600);color:var(--b-700)}
+.btn.primary{background:var(--b-600);border-color:var(--b-600);color:#fff}
+.btn.ghost{background:var(--bp-0);border-color:var(--bp-line);color:var(--ink-3)}
+.btn.sm{padding:2px 9px;font-size:11px}
+.link{font-size:11px;color:var(--b-700);cursor:pointer;text-decoration:none}
+.link:hover{text-decoration:underline}
+/* 主体左右分栏 */
+.dl-layout{flex:1;display:grid;grid-template-columns:var(--tree-w,300px) 8px minmax(0,1fr);gap:0;min-height:520px;overflow:hidden}
+.tree-col{background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden;box-shadow:0 1px 2px rgba(13,36,114,.04)}
+.tree-head{padding:10px 12px;border-bottom:1px solid var(--bp-line);background:var(--bp-0);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.tree-head .th-t{font-weight:700;font-size:13px;color:var(--b-900)}
+.tree-head .th-c{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-left:auto}
+.tree-body{flex:1;min-height:0;overflow-y:auto;padding:8px 6px;font-size:13px}
+.tnode{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:var(--r);cursor:default;min-height:26px}
+.tnode:hover{background:var(--bp-0)}
+.tnode.sel{background:var(--rail-active);color:var(--b-800);font-weight:700}
+.tcaret{width:14px;flex-shrink:0;font-family:var(--mono);font-size:11px;color:var(--ink-3);cursor:pointer;text-align:center}
+.tname{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.tnode.dom>.tname{font-weight:700;color:var(--b-700)}
+.tnode.paper>.tname{color:var(--signal-ink)}
+.tcnt{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex-shrink:0}
+.kn-name{font-size:11px;color:var(--ink-2)}
+.tchildren{padding-left:16px}
+.tree-foot{padding:8px 10px;border-top:1px solid var(--bp-line);flex-shrink:0}
+.tree-split{cursor:col-resize;background:var(--bp-1);position:relative}
+.tree-split::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--bp-line)}
+/* 右键菜单 */
+.ctx-menu{position:fixed;z-index:200;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);box-shadow:0 6px 18px rgba(13,36,114,.16);padding:4px;min-width:180px;font-size:12px}
+.ctx-item{padding:6px 10px;border-radius:2px;cursor:pointer;white-space:nowrap}
+.ctx-item:hover{background:var(--b-050);color:var(--b-700)}
+.ctx-item.dis{color:var(--ink-dim);cursor:not-allowed}
+.ctx-sep{height:1px;background:var(--bp-line);margin:4px 0}
+/* 右栏 */
+.right-col{min-width:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;padding-right:4px}
+.filter-bar{background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:9px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}
+.filter-bar .fl{font-size:12px;color:var(--ink-3)}
+select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);color:var(--ink-2)}
+.summary{display:flex;align-items:flex-start;gap:12px;flex-shrink:0}
+.summary .s-main{flex:1;display:flex;flex-direction:column;gap:2px;font-size:12px}
+.summary .s-main b{color:var(--b-900)}
+.summary .s-main span{color:var(--ink-3)}
+.summary .s-act{display:flex;gap:8px;align-items:center;flex-shrink:0}
+/* 通用卡片：标题与内容左缘齐平 */
+.card{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:0;min-width:0;box-shadow:0 1px 2px rgba(13,36,114,.04)}
+.card::before,.card::after{content:'';position:absolute;width:var(--corner);height:var(--corner);pointer-events:none}
+.card::before{top:-1px;left:-1px;border-top:2px solid var(--b-600);border-left:2px solid var(--b-600);border-top-left-radius:var(--r)}
+.card::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--b-300);border-right:2px solid var(--b-300);border-bottom-right-radius:var(--r)}
+.card-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bp-line);min-height:42px}
+.card-head .name{font-weight:800;font-size:15px;color:var(--b-900)}
+.card-head .code{font-family:var(--mono);font-size:10px;color:var(--b-700);letter-spacing:.1em}
+.card-head .badge{margin-left:auto}
+.card-body{padding:13px 14px}
+.badge{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-family:var(--mono);font-size:10px;letter-spacing:.03em;padding:3px 9px;border-radius:999px;border:1px solid transparent}
+.badge.green{background:rgba(46,184,114,.16);color:var(--live-ink);border-color:rgba(46,184,114,.36)}
+.badge.blue{background:var(--b-050);color:var(--b-700);border-color:var(--b-100)}
+.badge.orange{background:rgba(232,113,31,.12);color:var(--signal-ink);border-color:rgba(232,113,31,.3)}
+.badge.gray{background:rgba(148,163,184,.16);color:var(--idle-ink);border-color:rgba(148,163,184,.42)}
+.badge.red{background:rgba(214,58,79,.10);color:var(--bad-ink);border-color:rgba(214,58,79,.30)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor}
+/* 领域卡 */
+.domain-card .dc-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.dc-desc{font-size:12px;color:var(--ink-2);line-height:1.75;margin:6px 0}
+.dc-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--ink-3)}
+.dc-meta b{font-family:var(--cond);font-size:18px;color:var(--b-800);margin-right:3px}
+.dc-acts{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.dc-pending{background:rgba(232,113,31,.1);border:1px solid rgba(232,113,31,.3);color:var(--signal-ink);font-size:11px;padding:6px 9px;border-radius:var(--r);margin-top:8px}
+/* 课程组 */
+.course-group{display:flex;flex-direction:column;gap:8px}
+.course-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bp-0);border:1px solid var(--bp-line);border-left:3px solid var(--b-600);border-radius:var(--r);flex-wrap:wrap}
+.course-head .ch-name{font-weight:800;font-size:14px;color:var(--b-900)}
+.course-head .ch-status{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.course-head .ch-note{width:100%;font-size:11px;color:var(--ink-3)}
+/* 教程行 + 书行卡片 */
+.kn-section{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:10px 12px}
+.kn-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.kn-head .kn-name{font-weight:700;font-size:13px;color:var(--b-800)}
+.kn-head .kn-prog{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.kn-head .kn-act{margin-left:auto;display:flex;gap:6px}
+.books-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.book-card{flex:0 0 178px;min-width:178px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+.book-card .bc-title{font-size:12px;font-weight:700;color:var(--ink);line-height:1.4;min-height:34px}
+.book-card .bc-tags{display:flex;gap:4px;flex-wrap:wrap}
+.bt{font-family:var(--mono);font-size:9px;padding:1px 5px;border:1px solid var(--b-100);background:#fff;color:var(--b-700);border-radius:2px}
+.bt.gray{color:var(--ink-3);border-color:var(--bp-line)}
+.book-card .bc-meta{font-size:10px;color:var(--ink-3)}
+.book-card .bc-act{margin-top:auto;display:flex;justify-content:flex-end}
+/* 书行状态点（五档） */
+.stage{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+/* 论文卡列 */
+.paper-row{display:flex;gap:10px;overflow-x:auto;padding:4px 0}
+.paper-card{flex:0 0 210px;min-width:210px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.paper-card .pc-title{font-size:12px;font-weight:700;line-height:1.4;min-height:34px}
+.paper-card .pc-meta{font-size:10px;color:var(--ink-3)}
+.placeholder{border:1px dashed var(--bp-line);border-radius:var(--r);padding:36px;text-align:center;color:var(--ink-3);font-size:13px;background:var(--bp-0)}
+.proto-note{margin-top:16px;padding:10px 14px;font-size:11px;color:var(--ink-2);background:var(--bp-0);border-left:3px solid var(--b-600);border-radius:0 var(--r) var(--r) 0;flex-shrink:0}
+.proto-note code{font-family:var(--mono);background:var(--bp-2);padding:1px 5px;border-radius:3px}
+.proto-links{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.proto-links a{font-family:var(--mono);font-size:10px;color:var(--proto-accent);text-decoration:none;border:1px solid var(--proto-line);padding:2px 8px;border-radius:3px;background:var(--proto-btn-bg)}
+@media(max-width:1200px){.dl-layout{grid-template-columns:240px 8px minmax(0,1fr)}}
+@media(max-width:760px){.shell{grid-template-columns:1fr}.rail{display:none}.dl-layout{grid-template-columns:1fr}.tree-col{max-height:260px}}
+
+/* =====================================================================
+   以下为弹窗合集专用样式（追加，不改上方任何基线规则）
+   ===================================================================== */
+/* 覆盖层与对话框 */
+.modal{position:fixed;inset:0;z-index:300;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 24px;overflow-y:auto}
+.modal-mask{position:fixed;inset:0;background:rgba(11,36,114,.42);backdrop-filter:blur(1px)}
+.modal-dialog{position:relative;width:100%;max-width:640px;background:#fff;border:1px solid var(--bp-line);border-radius:6px;box-shadow:0 18px 50px rgba(11,36,114,.28);display:flex;flex-direction:column;max-height:88vh}
+.modal-dialog.w760{max-width:760px}
+.modal-dialog.w720{max-width:720px}
+@media(max-width:820px){.modal-dialog,.modal-dialog.w760,.modal-dialog.w720{max-width:94vw}}
+.modal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--bp-line);background:var(--bp-0);border-radius:6px 6px 0 0;flex-shrink:0}
+.modal-head .code{font-family:var(--mono);font-size:10px;color:var(--b-700);letter-spacing:.1em}
+.modal-head .modal-title{font-weight:800;font-size:16px;color:var(--b-900);min-width:0;line-height:1.35}
+.modal-head .badge{margin-left:auto}
+.modal-x{font-family:var(--mono);font-size:11px;padding:3px 10px;cursor:pointer;border:1px solid var(--bp-line);background:#fff;color:var(--ink-3);border-radius:3px}
+.modal-x:hover{border-color:var(--bad);color:var(--bad-ink)}
+.modal-body{padding:14px 16px;overflow-y:auto;max-height:68vh}
+.modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--bp-line);background:var(--bp-0);border-radius:0 0 6px 6px;flex-shrink:0}
+.modal-foot .foot-hint{margin-right:auto;font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+/* 区块标题：左缘与内容齐平 */
+.m-sec{margin-bottom:14px}
+.m-sec:last-child{margin-bottom:0}
+.m-sec-t{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--b-800);padding-bottom:6px;margin-bottom:9px;border-bottom:1px solid var(--bp-line)}
+.m-sec-t::before{content:'';width:3px;height:12px;background:var(--b-600);border-radius:2px;flex-shrink:0}
+.m-sec-t .hint{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--ink-3)}
+/* 键值对两列网格（书目信息 / 下载信息） */
+.kv-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--bp-line);border-radius:var(--r);overflow:hidden}
+.kv-grid.two-row{grid-template-columns:1fr}
+.kv{display:flex;min-width:0;border-bottom:1px solid var(--bp-line)}
+.kv-grid>.kv:nth-last-child(-n+2){border-bottom:none}
+.kv-grid.two-row>.kv:last-child{border-bottom:none}
+.kv .k{flex:0 0 92px;padding:7px 10px;background:var(--bp-0);color:var(--ink-3);font-size:11px;border-right:1px solid var(--bp-line)}
+.kv .v{padding:7px 10px;font-size:12px;color:var(--ink);flex:1;min-width:0;word-break:break-word}
+.kv .v.mono{font-family:var(--mono);font-size:11px}
+/* 折叠块 */
+details.attempt{border:1px solid var(--bp-line);border-radius:var(--r);margin-top:12px;background:var(--bp-0)}
+details.attempt>summary{cursor:pointer;padding:7px 10px;font-size:11px;color:var(--b-700);font-weight:700;list-style:none}
+details.attempt>summary::-webkit-details-marker{display:none}
+details.attempt>summary::before{content:'▸ ';font-family:var(--mono)}
+details.attempt[open]>summary::before{content:'▾ '}
+.attempt-body{padding:2px 10px 10px;font-size:11px;color:var(--ink-2)}
+.attempt-row{display:flex;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--bp-line)}
+.attempt-row .ar-k{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex:0 0 84px}
+/* 表单字段 */
+.form-grid{display:grid;grid-template-columns:1fr;gap:11px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field .fl{font-size:11px;color:var(--ink-2);font-weight:700}
+.field .fl .num{font-family:var(--mono);color:var(--b-700);margin-right:5px}
+.field .fl .req{color:var(--bad);margin-left:3px}
+.field .fh{font-family:var(--mono);font-size:10px;color:var(--ink-3);line-height:1.5}
+.field input,.field textarea,.field select{font-family:var(--font);font-size:12px;padding:6px 9px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;color:var(--ink);width:100%;line-height:1.6}
+.field textarea{resize:vertical;min-height:56px}
+.field input[readonly],.field textarea[readonly]{background:var(--bp-0);color:var(--ink-2)}
+.field input::placeholder,.field textarea::placeholder{color:var(--ink-dim)}
+.form-note{font-size:11px;color:var(--ink-3);background:var(--b-050);border:1px solid var(--b-100);padding:7px 10px;border-radius:var(--r);line-height:1.7}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:11px}
+.tbl th{background:var(--bp-0);color:var(--ink-3);font-weight:700;text-align:left;padding:7px 9px;border:1px solid var(--bp-line);white-space:nowrap}
+.tbl td{padding:7px 9px;border:1px solid var(--bp-line);vertical-align:middle;line-height:1.5}
+.tbl td .cell-title{font-weight:700;color:var(--ink)}
+.tbl td .acts{display:flex;gap:4px;flex-wrap:wrap}
+.tbl td .acts .btn{padding:1px 6px;font-size:10px}
+.tbl tr.sub td{background:var(--bp-0)}
+/* 内嵌切换器（添加/编辑领域、步骤、tab） */
+.inline-switch{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.inline-switch .lab{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.inline-switch .pb-btn[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff;font-weight:700}
+.steps{display:flex;align-items:center;flex-wrap:wrap;gap:0;margin-bottom:14px}
+.step{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.step .sn{width:22px;height:22px;border-radius:50%;border:1px solid var(--bp-line);display:flex;align-items:center;justify-content:center;background:#fff;font-size:10px}
+.step.on .sn{background:var(--b-600);border-color:var(--b-600);color:#fff}
+.step.on{color:var(--b-700);font-weight:700}
+.step-sep{width:26px;height:1px;background:var(--bp-line);margin:0 8px}
+.step-panel{border:1px solid var(--bp-line);border-radius:var(--r);padding:12px;background:var(--bp-0);font-size:12px;line-height:1.75}
+.step-panel .sp-title{font-weight:800;color:var(--b-800);margin-bottom:6px}
+.step-panel ul{margin:6px 0 0;padding-left:18px}
+.step-panel li{margin-bottom:3px}
+/* 三维分与总分 */
+.score-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.score{border:1px solid var(--bp-line);border-radius:var(--r);padding:8px 10px;background:#fff}
+.score .sk{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.score .sv{font-family:var(--cond);font-size:22px;color:var(--b-800);font-weight:800;line-height:1.1}
+.score .sv small{font-size:11px;color:var(--ink-3);font-family:var(--mono);font-weight:400}
+.score .sb{height:4px;background:var(--bp-2);border-radius:2px;margin-top:6px;overflow:hidden}
+.score .sb i{display:block;height:100%;background:var(--b-600)}
+.total-score{display:flex;align-items:baseline;gap:10px;border:1px solid var(--b-100);background:var(--b-050);border-radius:var(--r);padding:8px 10px;margin-top:8px}
+.total-score .tk{font-family:var(--mono);font-size:10px;color:var(--b-800)}
+.total-score .tv{font-family:var(--cond);font-size:26px;font-weight:800;color:var(--b-900);line-height:1}
+.prose{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:9px 11px;font-size:12px;color:var(--ink-2);line-height:1.75}
+.prose.en{font-family:var(--font)}
+.risk-list{margin:6px 0 0;padding-left:18px;font-size:11px;color:var(--signal-ink)}
+/* 提示占位 */
+#modalPrompt{max-width:640px;margin:0 auto}
+#modalPrompt .mp-title{font-family:var(--cond);font-size:22px;font-weight:800;color:var(--b-800);margin-bottom:6px}
+#modalPrompt .mp-sub{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <span class="pb-title">QED · DOWNLOADS · MODALS</span>
+  <span class="pb-dim">弹窗合集 · 功能照 downloads-ui.md · 只重绘视觉</span>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">弹窗：</span>
+  <div class="pb-group" id="modalSwitch">
+    <button class="pb-btn" data-modal="modal-book">① 书目详情</button>
+    <button class="pb-btn" data-modal="modal-tutorial">② 教程详情</button>
+    <button class="pb-btn" data-modal="modal-course">③ 课程详情</button>
+    <button class="pb-btn" data-modal="modal-domain-form">④ 领域维护表单</button>
+    <button class="pb-btn" data-modal="modal-domain-confirm">⑤ 领域确认</button>
+    <button class="pb-btn" data-modal="modal-course-confirm">⑥ 课程确认</button>
+    <button class="pb-btn" data-modal="modal-knowledge-confirm">⑦ 课程知识确认</button>
+    <button class="pb-btn" data-modal="modal-explore-flow">⑧ 探索流程</button>
+    <button class="pb-btn" data-modal="modal-paper-origin">⑨ 探索记录</button>
+  </div>
+  <span class="proto-links"><a href="index.html">← 返回主屏原型</a></span>
+</div>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-title">QED 管理台</div>
+    <nav class="rail-nav" aria-label="后台导航">
+      <a class="rail-item" href="#/admin"><span class="ri-glyph">◈</span><span class="ri-label">控制台</span></a>
+      <a class="rail-item" href="#/admin/dashboard"><span class="ri-glyph">◫</span><span class="ri-label">仪表盘</span></a>
+      <a class="rail-item on" href="#/admin/downloads"><span class="ri-glyph">⇩</span><span class="ri-label">文档下载管理</span></a>
+      <a class="rail-item" href="#/admin/parsing"><span class="ri-glyph">⌗</span><span class="ri-label">文档解析管理</span></a>
+      <a class="rail-item" href="#/admin/kp-review"><span class="ri-glyph">⊕</span><span class="ri-label">知识点梳理</span></a>
+      <a class="rail-item" href="#/admin/llm-calls"><span class="ri-glyph">≡</span><span class="ri-label">模型调用记录</span></a>
+    </nav>
+    <div class="rail-home"><a href="#/">⌂ 主界面</a></div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
+    </header>
+
+    <main class="content bp-grid">
+      <div class="page-head">
+        <h1 class="page-title cond">弹窗合集</h1>
+        <span class="eyebrow">/ DOWNLOADS · MODALS</span>
+      </div>
+
+      <div class="placeholder" id="modalPrompt">
+        <div class="mp-title">请选择弹窗</div>
+        <div class="mp-sub">点击顶部切换器按钮，或弹窗内链接切换显示 · 一屏只显一个 · Esc / 关闭返回本页</div>
+      </div>
+
+      <!-- ① 书目详情弹窗 BookDetailModal -->
+      <div class="modal" id="modal-book" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w760">
+          <div class="modal-head">
+            <span class="code">BOOK-DETAIL</span>
+            <span class="modal-title">书目详情 · 数学分析教程·第一卷</span>
+            <span class="badge green"><i class="dot"></i>已完成</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">书目信息 <span class="hint">两列网格 · 10 字段</span></div>
+              <div class="kv-grid">
+                <div class="kv"><span class="k">书名</span><span class="v">数学分析教程·第一卷</span></div>
+                <div class="kv"><span class="k">原版书名</span><span class="v">Mathematical Analysis, Volume I</span></div>
+                <div class="kv"><span class="k">卷册</span><span class="v">第一卷（part=1）</span></div>
+                <div class="kv"><span class="k">版本</span><span class="v">中文版</span></div>
+                <div class="kv"><span class="k">作者</span><span class="v">复旦大学数学系</span></div>
+                <div class="kv"><span class="k">出版社</span><span class="v">高等教育出版社</span></div>
+                <div class="kv"><span class="k">出版年</span><span class="v mono">2019</span></div>
+                <div class="kv"><span class="k">语言</span><span class="v">中文（zh）</span></div>
+                <div class="kv"><span class="k">角色</span><span class="v">教材（textbook）</span></div>
+                <div class="kv"><span class="k">页数</span><span class="v mono">312</span></div>
+              </div>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">下载信息 <span class="hint">只两行</span></div>
+              <div class="kv-grid two-row">
+                <div class="kv"><span class="k">下载状态</span><span class="v"><span class="badge green"><i class="dot"></i>成功</span> <span class="mono" style="font-size:10px;color:var(--ink-3)">holding=owned 且 status ∈ {downloaded, verified}</span></span></div>
+                <div class="kv"><span class="k">文件地址</span><span class="v mono">dataset/books/math/ma-vol1.pdf</span></div>
+              </div>
+            </div>
+            <details class="attempt">
+              <summary>查看渠道尝试（3）</summary>
+              <div class="attempt-body">
+                <div class="attempt-row"><span class="ar-k">01 · 来源站</span><span>命中直链 → 200 OK，落盘成功</span></div>
+                <div class="attempt-row"><span class="ar-k">02 · 镜像站</span><span>404，跳过（备链，未采用）</span></div>
+                <div class="attempt-row"><span class="ar-k">03 · 校验</span><span>SHA-256 比对通过，verified</span></div>
+              </div>
+            </details>
+            <div style="margin-top:12px;font-size:11px;color:var(--ink-3)">
+              该书目若为论文，可查看 <span class="link" data-open="modal-paper-origin">「探索记录」（按需回源）→</span>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">操作后以服务端返回为准（禁乐观更新）</span>
+            <button class="btn">上传书籍 <span class="mono" style="font-size:9px;color:var(--ink-3)">任意状态</span></button>
+            <button class="btn">自动下载 <span class="mono" style="font-size:9px;color:var(--ink-3)">candidate/decided/failed</span></button>
+            <button class="btn">验证通过 <span class="mono" style="font-size:9px;color:var(--ink-3)">downloaded</span></button>
+            <button class="btn ghost" data-close>关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 教程详情弹窗 TutorialDetailModal -->
+      <div class="modal" id="modal-tutorial" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w760">
+          <div class="modal-head">
+            <span class="code">TUTORIAL-DETAIL</span>
+            <span class="modal-title">教程详情 · 教程1：数学分析教程（复旦）</span>
+            <span class="badge blue">3/4 已验收</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">教程信息 <span class="hint">修改入口经 PATCH /knowledge/{id}</span></div>
+              <div class="kv-grid">
+                <div class="kv"><span class="k">教程名</span><span class="v">教程1：数学分析教程（复旦）</span></div>
+                <div class="kv"><span class="k">set_no</span><span class="v mono">1</span></div>
+                <div class="kv"><span class="k">所属课程</span><span class="v">数学分析</span></div>
+                <div class="kv"><span class="k">验收进度</span><span class="v mono">3/4（verified/total）</span></div>
+              </div>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">书目列表 <span class="hint">书名 / 作者 / 语言 / 状态 / 操作</span></div>
+              <table class="tbl">
+                <thead><tr><th>书名</th><th>作者</th><th>语言</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr><td class="cell-title">数学分析教程·第一卷</td><td>复旦大学数学系</td><td>中文</td><td><span class="badge green">已完成</span></td><td><div class="acts"><button class="btn sm" data-open="modal-book">详情</button><button class="btn sm">上传</button><button class="btn sm">自动下载</button><button class="btn sm">删除</button></div></td></tr>
+                  <tr><td class="cell-title">数学分析教程·第二卷</td><td>复旦大学数学系</td><td>中文</td><td><span class="badge blue">待验证</span></td><td><div class="acts"><button class="btn sm" data-open="modal-book">详情</button><button class="btn sm">上传</button><button class="btn sm">自动下载</button><button class="btn sm">删除</button></div></td></tr>
+                  <tr><td class="cell-title">数学分析习题集</td><td>复旦大学数学系</td><td>中文</td><td><span class="badge orange">下载中</span></td><td><div class="acts"><button class="btn sm" data-open="modal-book">详情</button><button class="btn sm">上传</button><button class="btn sm">自动下载</button><button class="btn sm">删除</button></div></td></tr>
+                  <tr><td class="cell-title">数学分析原理（Rudin）</td><td>W. Rudin</td><td>英文</td><td><span class="badge gray">待下载</span></td><td><div class="acts"><button class="btn sm" data-open="modal-book">详情</button><button class="btn sm">上传</button><button class="btn sm">自动下载</button><button class="btn sm">删除</button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">新增书目 <span class="hint">POST /books · 归属由教程 refs 承载</span></div>
+              <div class="form-grid" style="grid-template-columns:1fr 2fr auto;align-items:end">
+                <div class="field"><span class="fl">book_id <span class="req">*</span></span><input type="text" placeholder="math-b04" aria-label="book_id"></div>
+                <div class="field"><span class="fl">书名 <span class="req">*</span></span><input type="text" placeholder="请输入书名" aria-label="书名"></div>
+                <button class="btn primary" style="margin-bottom:1px">新增书目</button>
+              </div>
+              <div class="field" style="margin-top:7px"><span class="fh">格式 {abbr}-b{NN} + 书名必填；浏览器文件选择器上传，界面不出现路径输入框。</span></div>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">书行上传 <span class="hint">POST /books/{id}/import · multipart</span></div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button class="btn">选择 PDF 上传</button>
+                <span class="fh" style="font-size:10px;color:var(--ink-3)">浏览器文件选择器 → multipart，不写路径；上传成功就地更新为 downloaded。</span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">操作后以服务端返回为准</span>
+            <button class="btn ghost" data-close>关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ 课程详情弹窗 CourseDetailModal（打开即编辑表单） -->
+      <div class="modal" id="modal-course" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog">
+          <div class="modal-head">
+            <span class="code">COURSE-DETAIL</span>
+            <span class="modal-title">课程详情 · 数学分析</span>
+            <span class="badge blue">已完成</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">编辑课程 <span class="hint">打开即编辑</span></div>
+              <div class="form-grid">
+                <div class="field"><span class="fl">课程名</span><input type="text" value="数学分析" aria-label="课程名"></div>
+                <div class="field"><span class="fl">描述</span><textarea aria-label="描述">以极限理论为起点，构建一元与多元微积分的严格基础。</textarea></div>
+                <div class="field"><span class="fl">阶段</span>
+                  <select aria-label="阶段"><option>基础</option><option selected>主干</option><option>分支</option><option>前沿</option></select>
+                </div>
+                <div class="field"><span class="fl">学术方向</span>
+                  <select aria-label="学术方向"><option selected>基础数学</option><option>应用数学</option><option>计算数学</option><option>概率统计</option></select>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">保存经服务端返回为准</span>
+            <button class="btn primary">保存</button>
+            <button class="btn ghost" data-close>取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 领域维护表单（三处同形） -->
+      <div class="modal" id="modal-domain-form" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w720">
+          <div class="modal-head">
+            <span class="code">DOMAIN-FORM</span>
+            <span class="modal-title">领域维护表单 · 数学</span>
+            <span class="badge blue">维护</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-note" style="margin-bottom:12px">
+              三处同形入口：左树底「添加领域」／右键「编辑领域知识」／领域确认弹窗（只读回显见下一弹窗）。五字段一律是领域探索的输入；「可选」只表示留空由默认值承担，不表示可忽略。
+            </div>
+            <div class="inline-switch">
+              <span class="lab">入口形态：</span>
+              <button class="pb-btn" data-mode-btn="add" aria-pressed="true">添加领域</button>
+              <button class="pb-btn" data-mode-btn="edit" aria-pressed="false">编辑领域知识</button>
+            </div>
+            <div class="form-grid">
+              <div class="field" data-mode="add">
+                <span class="fl"><span class="num">①</span>领域名（必填；创建后不可改）<span class="req">*</span></span>
+                <input type="text" placeholder="请输入领域名" aria-label="领域名">
+              </div>
+              <div class="field" data-mode="edit" hidden>
+                <span class="fl"><span class="num">①</span>领域名</span>
+                <input type="text" value="数学" readonly aria-label="领域名">
+                <span class="fh">领域已建，改名不在此处发生（只读）。</span>
+              </div>
+              <div class="field">
+                <span class="fl"><span class="num">②</span>领域描述</span>
+                <textarea aria-label="领域描述">数学：本次新增的待探索领域。用户对该领域的既有认识见「学科知识」，层级与阶段见下方参数；请据此梳理学科定位、研究对象与主干课程方向。</textarea>
+                <span class="fh">非必填；空值由探索生成或保留默认句。用户写过的描述是权威内容，领域探索结果不得覆盖。</span>
+              </div>
+              <div class="field">
+                <span class="fl"><span class="num">③</span>学科知识</span>
+                <textarea aria-label="学科知识">学科知识以中文记录与表述；知识体系、课程划分与前沿参照美国主流高校（本科至硕士）的通行方案，教材与文献可保留英文原版，专业术语给出中英对照。默认覆盖本科—硕士阶段，超出该范围的内容不进入本次梳理。</textarea>
+                <span class="fh">探索的范围边界；用户填写值优先于内置默认边界。标签唯一口径：scope 一律称「学科知识」。</span>
+              </div>
+              <div class="field">
+                <span class="fl"><span class="num">④</span>探索范围</span>
+                <input type="text" value="本科-硕士" aria-label="探索范围">
+                <span class="fh">默认学习层级与范围，兼作课程体系梳理的范围提示；只用于 level。</span>
+              </div>
+              <div class="field">
+                <span class="fl"><span class="num">⑤</span>学习阶段</span>
+                <input type="text" value="基础,主干,分支,前沿" aria-label="学习阶段">
+                <span class="fh">阶段序列，与 QED-Tracker 侧四档阶段常量同值域。</span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">默认值文案照 downloads-ui.md §3.1</span>
+            <button class="btn primary">保存</button>
+            <button class="btn ghost" data-close>取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑤ 领域确认弹窗 DomainConfirmModal -->
+      <div class="modal" id="modal-domain-confirm" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w720">
+          <div class="modal-head">
+            <span class="code">DOMAIN-CONFIRM</span>
+            <span class="modal-title">领域确认弹窗 · 数学</span>
+            <span class="badge orange">待确认</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">五字段只读回显 <span class="hint">与维护表单同标签、同顺序</span></div>
+              <div class="form-grid">
+                <div class="field"><span class="fl"><span class="num">①</span>领域名</span><input type="text" value="数学" readonly aria-label="领域名"><span class="fh">领域已建，改名不在此处发生（只读）。</span></div>
+                <div class="field"><span class="fl"><span class="num">②</span>领域描述</span><textarea readonly aria-label="领域描述">数学：本次新增的待探索领域。用户对该领域的既有认识见「学科知识」，层级与阶段见下方参数；请据此梳理学科定位、研究对象与主干课程方向。</textarea></div>
+                <div class="field"><span class="fl"><span class="num">③</span>学科知识</span><textarea readonly aria-label="学科知识">学科知识以中文记录与表述；知识体系、课程划分与前沿参照美国主流高校（本科至硕士）的通行方案，教材与文献可保留英文原版，专业术语给出中英对照。默认覆盖本科—硕士阶段，超出该范围的内容不进入本次梳理。</textarea></div>
+                <div class="field"><span class="fl"><span class="num">④</span>探索范围</span><input type="text" value="本科-硕士" readonly aria-label="探索范围"></div>
+                <div class="field"><span class="fl"><span class="num">⑤</span>学习阶段</span><input type="text" value="基础,主干,分支,前沿" readonly aria-label="学习阶段"></div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">五字段为领域探索的输入；确认导入后进入探索</span>
+            <button class="btn primary">确认导入</button>
+            <button class="btn ghost" data-close>取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑥ 课程确认弹窗 CourseConfirmModal -->
+      <div class="modal" id="modal-course-confirm" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w720">
+          <div class="modal-head">
+            <span class="code">COURSE-CONFIRM</span>
+            <span class="modal-title">课程确认弹窗 · 数学</span>
+            <span class="badge orange">待确认</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">课程列表 <span class="hint">勾选后确认</span></div>
+              <table class="tbl">
+                <thead><tr><th style="width:34px">✓</th><th>课程名</th><th>描述</th><th>阶段</th><th>学术方向</th></tr></thead>
+                <tbody>
+                  <tr><td><input type="checkbox" checked aria-label="选择数学分析"></td><td class="cell-title">数学分析</td><td>以极限理论为起点构建微积分基础</td><td>主干</td><td>基础数学</td></tr>
+                  <tr><td><input type="checkbox" checked aria-label="选择高等数学"></td><td class="cell-title">高等数学</td><td>面向工科的通用数学基础</td><td>基础</td><td>应用数学</td></tr>
+                  <tr><td><input type="checkbox" aria-label="选择实变函数与泛函分析"></td><td class="cell-title">实变函数与泛函分析</td><td>测度论与函数空间进阶</td><td>分支</td><td>基础数学</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">按 downloads-flow.md §3 状态机，确认后进入课程探索</span>
+            <button class="btn primary">确认</button>
+            <button class="btn ghost" data-close>取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑦ 课程知识确认弹窗 CourseKnowledgeConfirmModal -->
+      <div class="modal" id="modal-knowledge-confirm" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w720">
+          <div class="modal-head">
+            <span class="code">KNOWLEDGE-CONFIRM</span>
+            <span class="modal-title">课程知识确认弹窗 · 数学分析</span>
+            <span class="badge orange">待确认</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">教程列表 <span class="hint">采纳 / 否定（人工裁决）</span></div>
+              <table class="tbl">
+                <thead><tr><th>教程名</th><th>验收进度</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr><td class="cell-title">教程1：数学分析教程（复旦）</td><td class="mono">3/4</td><td><span class="badge green">已完成</span></td><td><div class="acts"><button class="btn sm">采纳</button><button class="btn sm ghost">否定</button></div></td></tr>
+                  <tr><td class="cell-title">教程2：数学分析讲义（北大）</td><td class="mono">5/5</td><td><span class="badge green">已完成</span></td><td><div class="acts"><button class="btn sm">采纳</button><button class="btn sm ghost">否定</button></div></td></tr>
+                  <tr><td class="cell-title">教程en：Principles of Mathematical Analysis</td><td class="mono">0/3</td><td><span class="badge gray">待下载</span></td><td><div class="acts"><button class="btn sm">采纳</button><button class="btn sm ghost">否定</button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="form-note">否定项由数据层隐藏；采纳不自动下载，取书与 verified 仍是显式人工动作。</div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">逐条裁决，以服务端返回为准</span>
+            <button class="btn primary">确认采纳</button>
+            <button class="btn ghost" data-close>取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑧ 探索流程弹窗 ExploreFlowModal（四步形态示意） -->
+      <div class="modal" id="modal-explore-flow" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w720">
+          <div class="modal-head">
+            <span class="code">EXPLORE-FLOW</span>
+            <span class="modal-title">探索流程 · 数学</span>
+            <span class="badge blue">四步示意</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="steps">
+              <span class="step on" data-step-btn="1"><span class="sn">1</span>发起</span>
+              <span class="step-sep"></span>
+              <span class="step" data-step-btn="2"><span class="sn">2</span>轮询</span>
+              <span class="step-sep"></span>
+              <span class="step" data-step-btn="3"><span class="sn">3</span>结果</span>
+              <span class="step-sep"></span>
+              <span class="step" data-step-btn="4"><span class="sn">4</span>应用/采纳</span>
+            </div>
+
+            <div class="step-panel" data-step="1">
+              <div class="sp-title">① 发起 · 探索设置</div>
+              <ul>
+                <li>检索方向（四值单选）：前沿 / 核心 / 深度 / 匹配 —— 匹配方向探索目标必填，否则禁用发起。</li>
+                <li>领域描述（只读 <span class="mono">domain.description</span>，括注「本次探索目标缺省取此」）。</li>
+                <li>探索目标（可选文本）；arXiv 分类（可选，留空＝按领域关键词映射）。</li>
+                <li>口径说明一行：实际下发的目标串与年窗；历史探索清单（k）按钮常驻收起。</li>
+                <li>出口：<span class="badge blue">发起探索</span>（不出现「推荐上限」调配面，一次恒 5 篇）。</li>
+              </ul>
+            </div>
+            <div class="step-panel" data-step="2" hidden>
+              <div class="sp-title">② 轮询 · 探索进行中 <span class="badge orange" style="margin-left:6px">● 探索中</span></div>
+              <ul>
+                <li>每 5s 轮询任务与报告态；文案按 <span class="mono">task.message</span> 区分计划生成／检索中／评分中。</li>
+                <li>当前提示：「检索中 · 已完成 3/5 组关键词」。</li>
+                <li>出口：成功自动进③；失败给原因 + 改参数出口（不自动重发）。</li>
+              </ul>
+            </div>
+            <div class="step-panel" data-step="3" hidden>
+              <div class="sp-title">③ 结果 · 检索口径 <span class="badge green" style="margin-left:6px">模型计划</span></div>
+              <ul>
+                <li>顶部徽标：<span class="badge green">模型计划</span>／<span class="badge orange">兜底计划</span>（兜底用警示色并列 search_failures）。</li>
+                <li>逐条计划表：序号 ｜ 关键词 ｜ 分类 ｜ 生成理由 ｜ 抓取 fetched ｜ 保留 kept。</li>
+                <li>档案摘要行：goals ／ topics ／ 年窗 ／ allowed_categories。</li>
+                <li>汇总行：排除已在库 N 篇 ｜ 去重后候选 M 篇；no_candidates 与 no_recommendations 区分文案。</li>
+                <li>出口：<span class="badge blue">进入候选评审</span>（唯一前进路径）／<span class="badge gray">收起</span>。</li>
+              </ul>
+            </div>
+            <div class="step-panel" data-step="4" hidden>
+              <div class="sp-title">④ 应用/采纳 · 候选评审与采纳</div>
+              <ul>
+                <li>头部计数行：候选 N 篇 ｜ 待选区间 M 篇（未达线 X）｜ 已剔除 J 篇（已采纳／已在库）。</li>
+                <li>待选判据：goal_fit ≥ 4 且 score ≥ 80 且 recommended === true 且未在库；默认全选可改，逐条落位选择（本领域／任一课程）。</li>
+                <li>未入选折叠在「查看未入选」，只读不可勾选，逐条注明唯一归因；达线 0 篇是预期结果不是故障。</li>
+                <li>出口：<span class="badge blue">采纳所选（不自动下载）</span> → 采纳回执（逐条 book_id 与「已入库／重复」）→ 关闭，论文栏就地刷新。</li>
+              </ul>
+            </div>
+            <div class="form-note" style="margin-top:12px">四步形态示意；完整状态机、写点与降级链路见 downloads-flow.md，本页只画形态与状态。</div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">步骤可点上方编号切换</span>
+            <button class="btn" id="flowPrev">上一步</button>
+            <button class="btn primary" id="flowNext">下一步</button>
+            <button class="btn ghost" data-close>关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑨ 论文详情「探索记录」小节（§4.4.7 按需回源） -->
+      <div class="modal" id="modal-paper-origin" hidden>
+        <div class="modal-mask" data-close></div>
+        <div class="modal-dialog w760">
+          <div class="modal-head">
+            <span class="code">PAPER-ORIGIN</span>
+            <span class="modal-title">论文详情 · 探索记录（On the Foundations of Mathematical Analysis）</span>
+            <span class="badge green">已采纳</span>
+            <button class="modal-x" data-close>关闭 ✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="m-sec">
+              <div class="m-sec-t">书目字段 <span class="hint">已入库书行只有书目字段，摘要与评审小结按需回源</span></div>
+              <div class="kv-grid">
+                <div class="kv"><span class="k">标题</span><span class="v">On the Foundations of Mathematical Analysis</span></div>
+                <div class="kv"><span class="k">作者 · 年</span><span class="v">J. Author · 2021</span></div>
+                <div class="kv"><span class="k">arXiv 链接</span><span class="v mono">arxiv.org/abs/2104.00001</span></div>
+                <div class="kv"><span class="k">页数 / 落位</span><span class="v">28 页 · 数学／数学分析</span></div>
+              </div>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">摘要 <span class="hint">arXiv 原文摘要，不改写语言</span></div>
+              <div class="prose en">We develop a rigorous treatment of convergence for sequences of real-valued functions on compact intervals, placing the classical results of uniform and pointwise convergence within a single framework. The main result establishes a sufficient condition under which termwise limits commute with differentiation, and we discuss two counterexamples that delimit the scope of this condition. Applications to series of continuous functions are briefly indicated.</div>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">评审小结 <span class="hint">assessment.reason 正文 + risks 逐条（不称「总结」）</span></div>
+              <div class="prose">候选工作与本次「实分析基础」探索目标高度契合：给出了一致收敛与逐点收敛之间的清晰边界，并对换序求导条件给出可检验判据。</div>
+              <ul class="risk-list"><li>未覆盖无界区间情形。</li><li>第三节引理依赖未明示的可测性假设。</li></ul>
+            </div>
+            <div class="m-sec">
+              <div class="m-sec-t">三维分与总分 <span class="hint">各 0–5 原样显示，不换算不加权；总分为服务端已算</span></div>
+              <div class="score-grid">
+                <div class="score"><div class="sk">goal_fit</div><div class="sv">4 <small>/5</small></div><div class="sb"><i style="width:80%"></i></div></div>
+                <div class="score"><div class="sk">foundational_value</div><div class="sv">5 <small>/5</small></div><div class="sb"><i style="width:100%"></i></div></div>
+                <div class="score"><div class="sk">readability</div><div class="sv">3 <small>/5</small></div><div class="sb"><i style="width:60%"></i></div></div>
+              </div>
+              <div class="total-score"><span class="tk">总分（服务端已算）</span><span class="tv">86</span><span class="mono" style="font-size:10px;color:var(--ink-3)">是否入选：是</span></div>
+            </div>
+            <div class="form-note">
+              按需回源纪律：仅在用户点击时发起、只扫当前领域、扫描份数上限 20 份、失败静默降级、不缓存全量报告。未命中显示「该论文没有探索记录」；摘要字段缺失显示「该记录未携带摘要」，不编造、不回退成空壳标题。引用数字段不存在时整位不显示（不显示 0）。
+            </div>
+            <div style="margin-top:10px;font-size:11px;color:var(--ink-3)"><span class="link" data-open="modal-book">← 返回书目详情弹窗</span></div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">书行本身不带 arXiv 字段，逐条回源按 §4.4.7 链路</span>
+            <button class="btn ghost" data-close>关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="proto-note">
+        弹窗功能照 <code>downloads-ui.md</code>，只重绘视觉：样式整段复用主屏 <code>index.html</code>（:root 变量 / 蓝图网格 / 页脊 / 页顶 / 卡片 / 五色胶囊徽章 / 按钮），仅追加弹窗形态样式；全假数据、不连服务、零 IP 素材。九类弹窗一屏只显一个，顶部切换器与弹窗右上角「关闭」互切；状态口径：探索状态机 / 书籍状态机（UI 5 档）/ 统计四态互不混用。
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const MODALS=Array.from(document.querySelectorAll('.modal'));
+function openModal(id){
+  const m=$(id);
+  if(!m||!m.classList.contains('modal'))return;
+  MODALS.forEach(x=>x.hidden=(x.id!==id));
+  document.querySelectorAll('#modalSwitch .pb-btn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.modal===id)));
+  $('modalPrompt').hidden=true;
+  const body=m.querySelector('.modal-body'); if(body)body.scrollTop=0;
+}
+function closeAll(){
+  MODALS.forEach(m=>m.hidden=true);
+  document.querySelectorAll('#modalSwitch .pb-btn').forEach(b=>b.setAttribute('aria-pressed','false'));
+  $('modalPrompt').hidden=false;
+}
+document.querySelectorAll('#modalSwitch .pb-btn').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.modal)));
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
+document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.open)));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+// ④ 领域维护表单：添加 / 编辑 两形态同形切换
+document.querySelectorAll('#modal-domain-form [data-mode-btn]').forEach(b=>b.addEventListener('click',()=>{
+  const mode=b.dataset.modeBtn;
+  document.querySelectorAll('#modal-domain-form [data-mode-btn]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  document.querySelectorAll('#modal-domain-form [data-mode]').forEach(x=>x.hidden=(x.dataset.mode!==mode));
+}));
+// ⑧ 探索流程：四步切换
+(function(){
+  const flow=$('modal-explore-flow');
+  let cur=1;
+  const total=flow.querySelectorAll('[data-step]').length;
+  function setStep(n){
+    cur=Math.max(1,Math.min(total,n));
+    flow.querySelectorAll('[data-step-btn]').forEach(x=>{
+      x.classList.toggle('on',Number(x.dataset.stepBtn)===cur);
+      x.setAttribute('aria-pressed',String(Number(x.dataset.stepBtn)===cur));
+    });
+    flow.querySelectorAll('[data-step]').forEach(p=>p.hidden=(Number(p.dataset.step)!==cur));
+  }
+  flow.querySelectorAll('[data-step-btn]').forEach(x=>x.addEventListener('click',()=>setStep(Number(x.dataset.stepBtn))));
+  $('flowPrev').addEventListener('click',()=>setStep(cur-1));
+  $('flowNext').addEventListener('click',()=>setStep(cur+1));
+  setStep(1);
+})();
+// 支持 index.html 的 #domain-form 深链
+(function(){
+  const h=location.hash.slice(1);
+  if(h==='domain-form')openModal('modal-domain-form');
+  else if(h&&$(h)&&$(h).classList.contains('modal'))openModal(h);
+})();
+</script>
+</body>
+</html>

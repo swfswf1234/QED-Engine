@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QED-Engine 后台控制台 UI 原型 · 当前状态（HEAD 页脊/页顶 + v4 页面区）</title>
+<!--
+  REQ-193 后台管理 UI 原型（步 2 进行中；本文件为视觉口径正本）
+
+  当前状态（2026-12-07，步 1 已回退、步 2 待调整）：
+  - 页脊：Git HEAD 原版——200px 浅色可折叠 Sider「QED 管理台」+ 六条全名菜单；
+    步 1 已撤 v4 的 68px 中蓝 ∑/CONTROL 竖脊。
+  - 页顶：Git HEAD 原版——深蓝渐变 + 白字 +「从公理到证明」；
+    步 1 已撤 v4 的浅蓝纸带 + GATEWAY/NODE/SYS 读数。
+  - 页面区（本原型三区）：仍为 v4 蓝图/档案蓝——浅蓝白底 + 24/120px 网格 + 白卡蓝角标 +
+    等宽读数；这是步 2 待调整的对象，本步先如实画出「现状」，调整方案待用户确认。
+
+  用户裁决（2026-12-06 / 12-07）：
+  - 主基调：蓝图 / 档案蓝形式，与学习中心的「暖白纸底 + 墨黑 + 橙/绿」是莱茵语言的另一种形态。
+  - 范围：控制台单屏 #/admin，三区固定顺序（服务管理 → 基础设施 → 资源监控）。
+  - 状态色：橙 = 卡住 / 空档、灰 = 离线、绿 = 通过 / 在线 / 就绪，与学习中心跨面一致。
+
+  事实源：docs/design/frontend/admin-console.md（三区、操作规则、GPU 口径、槽位卡五字段）
+          docs/design/frontend/frontend-overview.md §2（后台管理面本轮不接入学习中心 token）
+  约束：双击即开；不连 8900/8903；不进构建；全部假数据；零 IP 素材。
+-->
+<style>
+/* ============ 设计令牌（换肤只改这里） ============ */
+:root {
+  /* 蓝谱：结构色，主基调 */
+  --b-900: #0b2472;
+  --b-800: #0d4a8f;
+  --b-700: #0d5bd4;
+  --b-600: #1677ff;
+  --b-300: #91caff;
+  --b-100: #d6e4ff;
+  --b-050: #eaf3ff;
+
+  /* 蓝图纸底（浅底） */
+  --bp-0: #f7faff;
+  --bp-1: #eef3fb;
+  --bp-2: #e3ecf9;
+  --bp-line: #c9dcf7;
+
+  /* 墨字：高对比 */
+  --ink: #101820;
+  --ink-2: #33404f;
+  --ink-3: #6b7b8f;
+  --ink-dim: #a8b6c8;
+
+  /* 状态色：跨面一致（橙=卡住 / 绿=通过） */
+  --live: #b8d43c;
+  --live-ink: #4d6b00;
+  --signal: #e8711f;
+  --signal-ink: #a34700;
+  --idle: #94a3b8;
+  --idle-ink: #475569;
+  --bad: #d63a4f;
+  --bad-ink: #9c1f30;
+
+  /* 形态 */
+  --r: 4px;
+  --corner: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+          'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  --cond: 'DIN Condensed', Bahnschrift, 'Roboto Condensed', 'Arial Narrow',
+          'PingFang SC', sans-serif;
+  --mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --beat: 1.2s;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font); font-size: 14px; line-height: 1.6;
+  color: var(--ink); background: var(--bp-1);
+  -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: var(--mono); }
+.eyebrow {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .18em;
+  color: var(--ink-3); text-transform: uppercase;
+}
+.cond { font-family: var(--cond); font-weight: 800; letter-spacing: -.01em; }
+
+/* 蓝图细网格：24px 细格 + 120px 主格（原创仪器语汇） */
+.bp-grid {
+  background-color: var(--bp-0);
+  background-image:
+    linear-gradient(rgba(13, 91, 212, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 91, 212, .055) 1px, transparent 1px),
+    linear-gradient(rgba(13, 91, 212, .09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 91, 212, .09) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+}
+
+/* ============ 当前状态：页脊/页顶 HEAD 原版（步 1 回退），页面区 v4 待调 ============
+   - 页脊：200px 浅色侧栏 +「QED 管理台」+ 六条全名菜单（HEAD 原版）。
+   - 页顶：深蓝渐变 #0d5bd4 → #1677ff + 白字 +「从公理到证明」（HEAD 原版）。
+   - 页面区：蓝图网格 / 白卡蓝角标 / 等宽读数仍是 v4，留待步 2 调整。
+   ========================================================================== */
+:root {
+  --proto-bg: #e6effd;  --proto-ink: #1b3e77;  --proto-dim: #456399;
+  --proto-line: #b9d2f5; --proto-btn-bg: #f7faff; --proto-btn-ink: #1b3e77;
+  --proto-accent: #0d5bd4;
+  --rail-bg: #ffffff; --rail-line: #e8e8e8; --rail-ink: #595959;
+  --rail-title: #1677ff; --rail-nav-ink: rgba(0, 0, 0, .88);
+  --rail-hover: #f5f5f5; --rail-active: #e6f4ff; --rail-strong: #1677ff;
+  --header-bg: linear-gradient(90deg, #0d5bd4 0%, #1677ff 100%);
+  --header-ink: #ffffff; --header-sub: #d6e4ff; --header-strong: #ffffff;
+}
+
+/* ============ 原型切换器（真实页面没有） ============ */
+.proto-bar {
+  position: sticky; top: 0; z-index: 90;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 8px 20px; background: var(--proto-bg); color: var(--proto-ink);
+  border-bottom: 1px solid var(--proto-line);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+}
+.proto-bar .pb-title { color: var(--proto-accent); margin-right: 4px; font-weight: 700; }
+.pb-dim { color: var(--proto-dim); }
+.pb-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pb-sep { width: 1px; height: 16px; background: var(--proto-line); margin: 0 4px; }
+.pb-btn {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .04em;
+  padding: 3px 10px; border-radius: 3px; cursor: pointer;
+  border: 1px solid var(--proto-line); background: var(--proto-btn-bg); color: var(--proto-btn-ink);
+}
+.pb-btn:hover { border-color: var(--proto-accent); color: var(--proto-accent); }
+.pb-btn[aria-pressed="true"] {
+  background: var(--b-600); border-color: var(--b-600); color: #fff; font-weight: 700;
+}
+
+/* ============ 应用骨架：左侧浅色侧栏 + 主区（HEAD 原版，步 1 已回退） ============ */
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: calc(100vh - 36px); }
+
+.rail {
+  background: var(--rail-bg);
+  color: var(--rail-ink); display: flex; flex-direction: column;
+  padding: 0; gap: 0; position: relative;
+  border-right: 1px solid var(--rail-line);
+}
+.rail-title {
+  height: 48px; display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 16px; color: var(--rail-title); white-space: nowrap;
+}
+/* 六条全名菜单（HEAD 原版），当前页高亮 */
+.rail-nav {
+  width: 100%; display: flex; flex-direction: column;
+  gap: 0; overflow-y: auto;
+}
+.rail-item {
+  width: 100%; min-height: 40px; flex: 0 0 auto;
+  display: flex; flex-direction: row; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--rail-nav-ink); padding: 8px 20px;
+}
+.rail-item:hover { color: var(--rail-strong); background: var(--rail-hover); }
+.rail-item.on { color: var(--rail-strong); background: var(--rail-active); font-weight: 700; }
+.ri-glyph { font-family: var(--mono); font-size: 15px; line-height: 1; width: 16px; text-align: center; }
+.ri-label { font-size: 13px; white-space: nowrap; }
+.rail-home {
+  position: absolute; bottom: 16px; width: 100%; text-align: center;
+}
+.rail-home a { color: var(--rail-ink); text-decoration: none; font-size: 13px; }
+.rail-home a:hover { color: var(--rail-strong); }
+
+.main { min-width: 0; display: flex; flex-direction: column; }
+
+/* 顶栏：HEAD 原版深蓝渐变 + 白字 +「从公理到证明」（步 1 已回退） */
+.header {
+  height: 56px; padding: 0 32px; display: flex; align-items: center;
+  justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  background: var(--header-bg);
+  color: var(--header-ink);
+}
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand-name { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+.brand-sub { font-size: 13px; color: var(--header-sub); }
+
+/* 页面区 */
+.content { padding: 24px 28px 40px; max-width: 1400px; width: 100%; margin: 0 auto; }
+.page-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-title { font-size: 24px; margin: 0; }
+.page-head .eyebrow { align-self: flex-end; padding-bottom: 4px; }
+.page-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+/* 离线横幅 */
+.banner {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 16px;
+  background: var(--bp-0); border: 1px solid var(--signal); border-left: 4px solid var(--signal);
+  border-radius: var(--r); color: var(--signal-ink); font-size: 13px;
+}
+.banner .ico { font-family: var(--mono); font-weight: 700; }
+
+/* ============ 分区 ============ */
+.zone { margin-bottom: 22px; }
+.zone-head {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--bp-line);
+}
+.zone-head .idx {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: var(--b-700);
+  border: 1px solid var(--b-100); background: var(--b-050); padding: 2px 8px; border-radius: 2px;
+}
+.zone-head h2 { font-size: 16px; margin: 0; font-weight: 700; }
+.zone-head .cnt { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: .08em; }
+.zone-head .spin { margin-left: auto; }
+
+/* 卡：蓝图细边 + 双角仪器角标
+   卡头设计口径（本原型正本，实现层须逐条对齐）：
+   - 卡头 = 普通流内 flex 行（display:flex; align-items:center; gap:10px），不是 absolute 定位；
+   - 状态徽章是该行末项 + margin-left:auto → 贴卡右缘，并与标题【垂直居中平齐】；
+   - 徽章为类椭圆胶囊（radius 999px / padding 3px 9px / 11px），五档状态色；
+   - 卡片设最小宽度，保证「标题 + 徽章」 anywhere 都不重叠，不靠折叠/截断。 */
+.card {
+  position: relative; background: #fff; border: 1px solid var(--bp-line); border-radius: var(--r);
+  padding: 16px 18px; min-width: 260px;
+}
+.card::before, .card::after {
+  content: ''; position: absolute; width: var(--corner); height: var(--corner); pointer-events: none;
+}
+.card::before {
+  top: -1px; left: -1px; border-top: 2px solid var(--b-600); border-left: 2px solid var(--b-600);
+  border-top-left-radius: var(--r);
+}
+.card::after {
+  bottom: -1px; right: -1px; border-bottom: 2px solid var(--b-300); border-right: 2px solid var(--b-300);
+  border-bottom-right-radius: var(--r);
+}
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.card-head .code { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--b-700); }
+.card-head .name { font-weight: 700; font-size: 15px; }
+/* 状态标识统一钉在每张卡右上角同一位置，不随卡宽漂移 */
+.card-head .badge { margin-left: auto; }
+
+/* 状态徽章：浅底深字，自解释 */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .03em;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid transparent;
+}
+.badge.online { background: rgba(184,212,60,.18); color: var(--live-ink); border-color: rgba(122,150,0,.32); }
+.badge.offline { background: rgba(148,163,184,.16); color: var(--idle-ink); border-color: rgba(148,163,184,.42); }
+.badge.busy { background: var(--b-050); color: var(--b-700); border-color: var(--b-100); }
+.badge.bad { background: rgba(214,58,79,.10); color: var(--bad-ink); border-color: rgba(214,58,79,.30); }
+.badge.idle { background: var(--bp-1); color: var(--ink-3); border-color: var(--bp-line); }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.dot.online { background: var(--live); }
+.dot.offline { background: var(--idle); }
+.dot.busy { background: var(--b-600); animation: pulse var(--beat) var(--ease) infinite; }
+.dot.bad { background: var(--bad); }
+@keyframes pulse { 0%,100% { opacity:.35; } 50% { opacity:1; } }
+
+/* 区 1：服务卡网格 */
+.svc-grid { display: grid; grid-template-columns: repeat(4, minmax(260px, 1fr)); gap: 14px; }
+.kv { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--ink-3); }
+.kv b { color: var(--ink-2); font-weight: 600; }
+.kv-row { display: flex; gap: 8px; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--bp-2); }
+.kv-row:last-child { border-bottom: 0; }
+.svc-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; min-height: 30px; }
+.btn {
+  font-family: var(--font); font-size: 12px; padding: 4px 12px; cursor: pointer;
+  border: 1px solid var(--b-100); background: #fff; color: var(--ink-2); border-radius: var(--r);
+}
+.btn:hover { border-color: var(--b-600); color: var(--b-700); }
+.btn.primary { background: var(--b-600); border-color: var(--b-600); color: #fff; }
+.btn.primary:hover { background: var(--b-700); color: #fff; }
+.btn:disabled { color: var(--ink-dim); border-color: var(--bp-2); background: var(--bp-0); cursor: not-allowed; }
+.scan {
+  height: 2px; width: 100%; margin-top: 10px; position: relative; overflow: hidden;
+  background: var(--b-100); border-radius: 2px;
+}
+.scan::after {
+  content: ''; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, var(--b-600), transparent);
+  animation: scan var(--beat) var(--ease) infinite;
+}
+@keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+/* 区 2：基础设施 */
+.infra-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.infra-body { display: grid; grid-template-columns: 120px 1fr; gap: 6px 14px; align-items: center; }
+.infra-body .lbl { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: .1em; }
+.infra-body .val { font-size: 13px; color: var(--ink); }
+.infra-tail { margin-top: 12px; display: flex; justify-content: flex-end; }
+
+/* 区 3：资源监控 */
+.res-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.gpu-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.metric { background: var(--bp-0); border: 1px solid var(--bp-2); border-radius: var(--r); padding: 9px 11px; }
+.metric .m-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; color: var(--ink-3); }
+.metric .m-val { font-family: var(--cond); font-size: 24px; font-weight: 800; color: var(--b-800); line-height: 1.2; }
+.metric .m-val small { font-family: var(--mono); font-size: 11px; color: var(--ink-3); font-weight: 400; }
+.bar { height: 7px; background: var(--bp-2); border-radius: 4px; overflow: hidden; margin: 2px 0 12px; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--b-600), var(--b-300)); }
+.gpu-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 3px 0; }
+.gpu-row .k { color: var(--ink-3); }
+.gpu-row .v { font-family: var(--mono); color: var(--ink-2); text-align: right; }
+.gpu-split { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-top: 10px; }
+.pie {
+  width: 104px; height: 104px; border-radius: 50%;
+  background: conic-gradient(var(--b-600) 0 30%, #a9b7c8 30% 40%, var(--live) 40% 100%);
+  box-shadow: inset 0 0 0 1px rgba(11,36,114,.08);
+}
+.legend { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+.legend span { display: flex; align-items: center; gap: 7px; color: var(--ink-2); }
+.legend i { width: 9px; height: 9px; border-radius: 2px; }
+.warn {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px;
+  background: rgba(232,113,31,.10); border: 1px solid rgba(232,113,31,.36);
+  border-radius: var(--r); color: var(--signal-ink); font-size: 12px;
+}
+
+/* 槽位卡 */
+.slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.slot-fields { display: flex; flex-direction: column; gap: 7px; }
+.slot-f { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; }
+.slot-f .k { font-family: var(--mono); font-size: 10px; color: var(--ink-3); letter-spacing: .08em; }
+.slot-f .v { font-size: 12px; color: var(--ink-2); }
+.sel {
+  font-family: var(--font); font-size: 12px; padding: 3px 8px; color: var(--ink);
+  border: 1px solid var(--bp-line); border-radius: var(--r); background: var(--bp-0);
+}
+.note { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+.slot-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* 受限确认弹层 */
+.overlay {
+  position: fixed; inset: 0; z-index: 100; background: rgba(11,36,114,.32);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal {
+  width: min(480px, 100%); background: #fff; border: 1px solid var(--b-100);
+  border-top: 3px solid var(--b-600); border-radius: var(--r);
+  box-shadow: 0 18px 50px rgba(11,36,114,.24); padding: 20px 22px;
+}
+.modal h3 { margin: 0 0 10px; font-size: 16px; }
+.modal p { margin: 0 0 16px; font-size: 13px; color: var(--ink-2); line-height: 1.8; }
+.modal .m-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 页脚注记 */
+.proto-note {
+  margin-top: 24px; padding: 12px 16px; font-size: 12px; color: var(--ink-2);
+  background: var(--bp-0); border-left: 3px solid var(--b-600); border-radius: 0 var(--r) var(--r) 0;
+}
+.proto-note code { font-family: var(--mono); background: var(--bp-2); padding: 1px 5px; border-radius: 3px; }
+
+@media (max-width: 1180px) {
+  .svc-grid { grid-template-columns: repeat(2, minmax(260px, 1fr)); }
+  .res-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .rail { display: none; }
+  .svc-grid, .slot-grid { grid-template-columns: 1fr; }
+  .content { padding: 18px 14px 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- 原型切换器：评审用，真实页面没有 -->
+<div class="proto-bar">
+  <span class="pb-title">QED · ADMIN CONSOLE · PROTOTYPE</span>
+  <span class="pb-dim">当前状态：页脊/页顶 HEAD 原版 · 页面区 v4（步 2 待调整）</span>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">评审状态：</span>
+  <div class="pb-group" id="stateSwitch">
+    <button class="pb-btn" data-state="normal" aria-pressed="true">正常态</button>
+    <button class="pb-btn" data-state="offline" aria-pressed="false">离线降级</button>
+    <button class="pb-btn" data-state="operating" aria-pressed="false">操作中</button>
+    <button class="pb-btn" data-state="highvram" aria-pressed="false">显存高位</button>
+    <button class="pb-btn" data-state="limited" aria-pressed="false">单活受限</button>
+  </div>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">REQ-193 / 步 2 页面区调整 · 原型先行</span>
+</div>
+
+<div class="shell">
+  <!-- 左侧浅色侧栏（HEAD 原版）：200px +「QED 管理台」+ 六条全名菜单 + 主界面返回 -->
+  <aside class="rail">
+    <div class="rail-title">QED 管理台</div>
+    <nav class="rail-nav" aria-label="后台导航">
+      <a class="rail-item on" href="#/admin"><span class="ri-glyph">◈</span><span class="ri-label">控制台</span></a>
+      <a class="rail-item" href="#/admin/dashboard"><span class="ri-glyph">◫</span><span class="ri-label">仪表盘</span></a>
+      <a class="rail-item" href="#/admin/downloads"><span class="ri-glyph">⇩</span><span class="ri-label">文档下载管理</span></a>
+      <a class="rail-item" href="#/admin/parsing"><span class="ri-glyph">⌗</span><span class="ri-label">文档解析管理</span></a>
+      <a class="rail-item" href="#/admin/kp-review"><span class="ri-glyph">⊕</span><span class="ri-label">知识点梳理</span></a>
+      <a class="rail-item" href="#/admin/llm-calls"><span class="ri-glyph">≡</span><span class="ri-label">模型调用记录</span></a>
+    </nav>
+    <div class="rail-home"><a href="#/">⌂ 主界面</a></div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-name">QED-Engine</span>
+        <span class="brand-sub">从公理到证明</span>
+      </div>
+    </header>
+
+    <main class="content bp-grid">
+      <div class="page-head">
+        <h1 class="page-title cond">控制台</h1>
+        <span class="eyebrow">/ CONTROL OVERVIEW</span>
+        <div class="page-actions">
+          <span class="eyebrow" id="lastSync">LAST SYNC · 12s AGO</span>
+        </div>
+      </div>
+
+      <!-- 离线降级横幅：仅「离线降级」态显示 -->
+      <div class="banner" id="offlineBanner" hidden>
+        <span class="ico">!</span>
+        <span>8900 网关不可达：以下状态为本地判定，服务操作与模型操作不可用。网关恢复后重新拉取即可。</span>
+      </div>
+
+      <!-- ============ 区 1：服务管理 ============ -->
+      <section class="zone" id="zoneServices">
+        <div class="zone-head">
+          <span class="idx">01</span>
+          <h2>服务管理</h2>
+          <span class="spin" id="spinServices" hidden><span class="eyebrow">FETCHING</span></span>
+        </div>
+        <div class="svc-grid">
+          <!-- config -->
+          <article class="card" id="svc-config">
+            <div class="card-head"><span class="code">SVC-01</span><span class="name">QED 管理服务</span><span class="badge online" id="cfgBadge"><i class="dot online"></i>在线</span></div>
+            <div class="kv-row"><span class="kv">PORT</span><b class="kv">8900</b></div>
+            <div class="kv-row"><span class="kv">PID</span><b class="kv" id="cfgPid">—</b></div>
+            <div class="kv-row"><span class="kv">UPTIME</span><b class="kv" id="cfgUp">3d 04h</b></div>
+            <div class="svc-actions"><button class="btn" data-op="cfg">⟳ 重启</button></div>
+            <div class="scan" id="cfgScan" hidden></div>
+          </article>
+          <!-- web -->
+          <article class="card" id="svc-web">
+            <div class="card-head"><span class="code">SVC-02</span><span class="name">QED 前端服务</span><span class="badge online" id="webBadge"><i class="dot online"></i>在线</span></div>
+            <div class="kv-row"><span class="kv">PORT</span><b class="kv">8903</b></div>
+            <div class="kv-row"><span class="kv">PID</span><b class="kv" id="webPid">—</b></div>
+            <div class="kv-row"><span class="kv">MODE</span><b class="kv">STATIC</b></div>
+            <div class="svc-actions"><button class="btn" data-op="web">⟳ 重启</button></div>
+            <div class="scan" id="webScan" hidden></div>
+          </article>
+          <!-- tracker -->
+          <article class="card" id="svc-tracker">
+            <div class="card-head"><span class="code">SVC-03</span><span class="name">QED-Tracker</span><span class="badge online" id="trkBadge"><i class="dot online"></i>在线</span></div>
+            <div class="kv-row"><span class="kv">PORT</span><b class="kv">8901</b></div>
+            <div class="kv-row"><span class="kv">PID</span><b class="kv" id="trkPid">—</b></div>
+            <div class="kv-row"><span class="kv">ROLE</span><b class="kv">DOWNLOAD</b></div>
+            <div class="svc-actions" id="trkActs"><button class="btn" data-op="trk-stop">停止</button><button class="btn" data-op="trk-restart">⟳ 重启</button></div>
+            <div class="scan" id="trkScan" hidden></div>
+          </article>
+          <!-- axiom -->
+          <article class="card" id="svc-axiom">
+            <div class="card-head"><span class="code">SVC-04</span><span class="name">Axiom-Flow</span><span class="badge offline" id="axBadge"><i class="dot offline"></i>离线</span></div>
+            <div class="kv-row"><span class="kv">PORT</span><b class="kv">8902</b></div>
+            <div class="kv-row"><span class="kv">PID</span><b class="kv" id="axPid">—</b></div>
+            <div class="kv-row"><span class="kv">ROLE</span><b class="kv">PARSE</b></div>
+            <div class="svc-actions" id="axActs"><button class="btn primary" data-op="ax-start">▶ 启动</button></div>
+            <div class="scan" id="axScan" hidden></div>
+            <div class="note" id="axConv" hidden>启动中 · 收敛 8/15s</div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ 区 2：基础设施 ============ -->
+      <section class="zone" id="zoneInfra">
+        <div class="zone-head">
+          <span class="idx">02</span>
+          <h2>基础设施</h2>
+          <span class="spin" id="spinInfra" hidden><span class="eyebrow">FETCHING</span></span>
+        </div>
+        <div class="infra-grid">
+          <article class="card">
+            <div class="card-head"><span class="code">DB-01</span><span class="name">MySQL</span><span class="badge online" id="dbBadge"><i class="dot online"></i>在线 · 未验证</span></div>
+            <div class="infra-body">
+              <span class="lbl">ORIGIN</span><span class="val">local</span>
+              <span class="lbl">TYPE</span><span class="val">MySQL · 元数据库</span>
+              <span class="lbl">REACH</span><span class="val" id="dbReach">探测可达</span>
+              <span class="lbl">REMARK</span><span class="val" id="dbRemark" style="color:var(--ink-3)">—</span>
+            </div>
+            <div class="infra-tail"><button class="btn" id="dbTest">测试连接</button></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ 区 3：资源监控 ============ -->
+      <section class="zone" id="zoneRes">
+        <div class="zone-head">
+          <span class="idx">03</span>
+          <h2>资源监控</h2>
+          <span class="spin" id="spinRes" hidden><span class="eyebrow">FETCHING</span></span>
+        </div>
+
+        <div class="res-grid">
+          <!-- GPU 卡 -->
+          <article class="card">
+            <div class="card-head"><span class="name" id="gpuName">本机状态</span><span class="badge idle" id="gpuBadge">PDH 驻留口径</span></div>
+            <div class="warn" id="vramWarn" hidden><span class="mono">!</span><span id="vramWarnTxt">显存已用 96%（≥95% 提示线），接近占满。仅提示，不做自动处置。</span></div>
+            <div class="gpu-metrics">
+              <div class="metric"><div class="m-lbl">VRAM USED</div><div class="m-val" id="vramUsed">3.2<small> / 8.0 GB</small></div></div>
+              <div class="metric"><div class="m-lbl">UTILIZATION</div><div class="m-val" id="gpuUtil">41<small> %</small></div></div>
+              <div class="metric"><div class="m-lbl">SYS MEM</div><div class="m-val" id="sysMem">12.6<small> / 32 GB</small></div></div>
+            </div>
+            <div class="bar"><i id="vramBar" style="width:40%"></i></div>
+            <div class="gpu-row"><span class="k">本地模型占用</span><span class="v" id="localModel">qwen2.5:7b · 2.4 GB / 30%</span></div>
+            <div class="gpu-row"><span class="k">显存大户 ≥10%</span><span class="v" id="heavyProc">dwm 11% · chrome 10%</span></div>
+            <div class="gpu-split">
+              <div class="pie" id="pie"></div>
+              <div class="legend">
+                <span><i style="background:var(--b-600)"></i>模型占用 <b id="lgModel">30%</b></span>
+                <span><i style="background:#a9b7c8"></i>其他 <b id="lgOther">10%</b></span>
+                <span><i style="background:var(--live)"></i>空闲 <b id="lgFree">60%</b></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 槽位卡 -->
+          <div class="slot-grid" style="margin-top:0">
+            <article class="card" id="slotText">
+              <div class="card-head"><span class="code">SLOT · TEXT</span><span class="name">文字模型</span><span class="badge online" id="txtBadge"><i class="dot online"></i>可用</span></div>
+              <div class="slot-fields">
+                <div class="slot-f"><span class="k">来源</span><select class="sel"><option>本地部署</option><option>API 调用</option></select></div>
+                <div class="slot-f"><span class="k">模型</span><select class="sel"><option title="Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐）">Qwen4-35B-A3B · llama.cpp</option><option title="Qwen3.5 9B Q8模型，简单部署">Qwen3.5 9B · LM Studio</option></select></div>
+                <div class="slot-f"><span class="k">渠道</span><select class="sel"><option>LM Studio</option><option>默认</option><option>Docker（待上线）</option></select></div>
+                <div class="slot-f"><span class="k">可用</span><span class="v" id="txtAvail">可用 · 探针就绪</span></div>
+                <div class="slot-f"><span class="k">备注</span><span class="v" id="txtDesc">Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐）</span></div>
+              </div>
+              <div class="slot-actions"><button class="btn" data-op="txt-stop">停止</button><button class="btn" data-op="txt-restart">⟳ 重启</button><button class="btn" data-op="txt-test">验证</button></div>
+            </article>
+            <article class="card" id="slotVision">
+              <div class="card-head"><span class="code">SLOT · VISION</span><span class="name">图像模型</span><span class="badge online" id="visBadge"><i class="dot online"></i>可用</span></div>
+              <div class="slot-fields">
+                <div class="slot-f"><span class="k">来源</span><select class="sel"><option>API 调用</option><option>本地部署</option></select></div>
+                <div class="slot-f"><span class="k">模型</span><select class="sel"><option title="MinerU 文档解析模型，支持Docker部署">mineru · Docker</option></select></div>
+                <div class="slot-f"><span class="k">渠道</span><select class="sel"><option>直连（只读）</option></select></div>
+                <div class="slot-f"><span class="k">可用</span><span class="v" id="visAvail">可用 · 云端厂商</span></div>
+                <div class="slot-f"><span class="k">备注</span><span class="v" id="visDesc">MinerU 文档解析模型，支持Docker部署</span></div>
+              </div>
+              <div class="slot-actions"><button class="btn" data-op="vis-test">验证</button></div>
+            </article>
+          </div>
+        </div>
+        <div class="proto-note">
+          版式照 <code>admin-console.md §3</code>：三区顺序固定 = 服务管理 → 基础设施 → 资源监控；向量槽位不出卡。
+          状态色：<code>橙 = 卡住 / 空档</code>、<code>灰 = 离线</code>、<code>绿 = 通过 / 在线 / 就绪</code>；蓝色只作结构色。
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 单活受限确认：仅「单活受限」态显示 -->
+<div class="overlay" id="limitOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="limitTitle">
+    <h3 id="limitTitle">启动受限 · 本地模型单活</h3>
+    <p>本地模型同时只允许一个槽位驻留。启动「图像模型」需先停止当前在跑的「文字模型」；确认后将顺序执行 停止 → 启动，任一段失败即止。取消则不发任何请求。</p>
+    <div class="m-actions"><button class="btn" id="limitCancel">取消</button><button class="btn primary" id="limitConfirm">确认顺序执行</button></div>
+  </div>
+</div>
+
+<script>
+/* ---------- 原型状态切换（真实页面没有） ---------- */
+const $ = (id) => document.getElementById(id);
+function setBadge(el, cls, html) { el.className = 'badge ' + cls; el.innerHTML = html; }
+function dot(cls) { return '<i class="dot ' + cls + '"></i>'; }
+
+function applyState(mode) {
+  // 复位
+  $('offlineBanner').hidden = true; $('vramWarn').hidden = true;
+  ['spinServices','spinInfra','spinRes','cfgScan','webScan','trkScan','axScan','axConv','limitOverlay'].forEach(id => $(id).hidden = true);
+  setBadge($('cfgBadge'), 'online', dot('online') + '在线');
+  setBadge($('webBadge'), 'online', dot('online') + '在线');
+  setBadge($('trkBadge'), 'online', dot('online') + '在线');
+  setBadge($('axBadge'), 'offline', dot('offline') + '离线');
+  setBadge($('dbBadge'), 'online', dot('online') + '在线 · 未验证');
+  setBadge($('txtBadge'), 'online', dot('online') + '可用');
+  setBadge($('visBadge'), 'online', dot('online') + '可用');
+  $('cfgPid').textContent = '—'; $('webPid').textContent = '—';
+  $('trkPid').textContent = '4128'; $('axPid').textContent = '—';
+  $('cfgUp').textContent = '3d 04h';
+  $('axActs').innerHTML = '<button class="btn primary" data-op="ax-start">▶ 启动</button>';
+  $('dbReach').textContent = '探测可达'; $('dbRemark').textContent = '—';
+  $('gpuName').textContent = '本机状态';
+  $('vramUsed').innerHTML = '3.2<small> / 8.0 GB</small>'; $('gpuUtil').innerHTML = '41<small> %</small>';
+  $('sysMem').innerHTML = '12.6<small> / 32 GB</small>'; $('vramBar').style.width = '40%';
+  $('localModel').textContent = 'qwen2.5:7b · 2.4 GB / 30%';
+  $('heavyProc').textContent = 'dwm 11% · chrome 10%';
+  $('lgModel').textContent = '30%'; $('lgOther').textContent = '10%'; $('lgFree').textContent = '60%';
+  $('pie').style.background = 'conic-gradient(var(--b-600) 0 30%, #a9b7c8 30% 40%, var(--live) 40% 100%)';
+
+  if (mode === 'offline') {
+    $('offlineBanner').hidden = false;
+    setBadge($('cfgBadge'), 'bad', dot('bad') + '不可达');
+    setBadge($('trkBadge'), 'offline', dot('offline') + '离线（本地判定）');
+    setBadge($('axBadge'), 'offline', dot('offline') + '离线（本地判定）');
+    setBadge($('dbBadge'), 'bad', dot('bad') + '探测失败');
+    $('dbReach').textContent = '探测失败'; $('dbRemark').textContent = '8900 不可达，配置未加载';
+    setBadge($('txtBadge'), 'idle', dot('offline') + '状态未加载');
+    setBadge($('visBadge'), 'idle', dot('offline') + '状态未加载');
+    $('txtAvail').textContent = '—（离线）'; $('visAvail').textContent = '—（离线）';
+    $('gpuBadge').textContent = '数据未加载';
+    ['cfg','web','trk','ax'].forEach(() => {});
+    document.querySelectorAll('.svc-actions button, .slot-actions button, #dbTest').forEach(b => b.disabled = true);
+  }
+
+  if (mode === 'operating') {
+    ['spinServices','spinInfra','spinRes','cfgScan','axScan'].forEach(id => $(id).hidden = false);
+    setBadge($('cfgBadge'), 'busy', dot('busy') + '重启中');
+    setBadge($('axBadge'), 'busy', dot('busy') + '启动中');
+    $('axActs').innerHTML = '<button class="btn" disabled>▶ 启动</button>';
+    $('axConv').hidden = false;
+    $('cfgPid').textContent = '重启中'; $('cfgUp').textContent = '—';
+    $('lastSync').textContent = 'LAST SYNC · 操作中暂停';
+    document.querySelectorAll('#svc-config button, #svc-axiom button').forEach(b => b.disabled = true);
+  }
+
+  if (mode === 'highvram') {
+    $('vramWarn').hidden = false;
+    $('vramWarnTxt').textContent = '显存已用 96%（≥95% 提示线），接近占满。仅提示，不做自动处置。';
+    $('vramUsed').innerHTML = '7.7<small> / 8.0 GB</small>'; $('gpuUtil').innerHTML = '88<small> %</small>';
+    $('vramBar').style.width = '96%';
+    $('lgModel').textContent = '76%'; $('lgOther').textContent = '20%'; $('lgFree').textContent = '4%';
+    $('pie').style.background = 'conic-gradient(var(--b-600) 0 76%, #a9b7c8 76% 96%, var(--live) 96% 100%)';
+    $('heavyProc').textContent = 'qwen2.5:7b 60% · chrome 14%';
+  }
+
+  if (mode === 'limited') {
+    $('limitOverlay').hidden = false;
+  }
+
+  document.querySelectorAll('#stateSwitch .pb-btn').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.state === mode)));
+}
+
+document.querySelectorAll('#stateSwitch .pb-btn').forEach(b =>
+  b.addEventListener('click', () => applyState(b.dataset.state)));
+$('limitCancel').addEventListener('click', () => { $('limitOverlay').hidden = true; });
+$('limitConfirm').addEventListener('click', () => { $('limitOverlay').hidden = true; });
+
+/* 顶栏状态读数与时钟随页顶回退 HEAD 原版一并撤除（步 1）。 */
+
+applyState('normal');
+</script>
+</body>
+</html>

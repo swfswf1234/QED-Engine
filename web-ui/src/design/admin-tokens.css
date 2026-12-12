@@ -1,0 +1,288 @@
+/*
+ * QED-Engine 后台管理面视觉 token：蓝图/档案蓝（REQ-193）
+ * 口径正本：web-ui/prototype/admin-console/index.html
+ * 与学习中心 tokens.css（暖白纸底 + 墨黑 + 橙绿）并存，边界仅限
+ * 「学习中心四面 vs 后台管理面」这一条。零 IP 素材。
+ *
+ * 2026-12-07：页脊/页顶回退 Git HEAD 原版——顶栏深蓝渐变由 AppHeader 内联
+ * headerGradient 提供，竖脊为 antd light Sider（200px 可折叠），不再由本文件
+ * 提供 v4 的 B 中蓝脊 / 浅蓝纸带规则。本文件此刻只服务页面区（内容网格 / 白卡
+ * 蓝角标 / 等宽读数），页面区样式在 step 2 单独调整。
+ */
+.qed-admin {
+  --bp-900: #0b2472;
+  --bp-800: #0d4a8f;
+  --bp-700: #0d5bd4;
+  --bp-600: #1677ff;
+  --bp-300: #91caff;
+  --bp-100: #d6e4ff;
+  --bp-050: #eaf3ff;
+  --bp-bg: #f7faff;
+  --bp-line: #c9dcf7;
+  --bp-ink: #101820;
+  --bp-ink-2: #33404f;
+  --bp-ink-3: #6b7b8f;
+  --bp-live: #b8d43c;
+  --bp-signal: #e8711f;
+  --bp-idle: #94a3b8;
+  --bp-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  background-color: var(--bp-bg);
+  color: var(--bp-ink);
+}
+
+/* 内容区：蓝图纸底 + 24/120px 双层细网格（页面区，step 2 待调整） */
+.qed-admin .ant-layout-content {
+  background-color: var(--bp-bg);
+  background-image:
+    linear-gradient(rgba(13, 91, 212, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 91, 212, 0.055) 1px, transparent 1px),
+    linear-gradient(rgba(13, 91, 212, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 91, 212, 0.09) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+  color: var(--bp-ink);
+}
+
+/* 卡片：白卡 + 浅蓝细边；控制台卡面加双角仪器角标（页面区，step 2 待调整） */
+.qed-admin .ant-card {
+  border-color: var(--bp-line);
+}
+.qed-admin .ant-card-head {
+  background: #ffffff;
+  border-bottom-color: var(--bp-line);
+}
+.qed-admin-console .ant-card {
+  position: relative;
+  /* 标题 + 徽章任何宽度都不重叠（原型正本：不靠折叠/截断） */
+  min-width: 260px;
+}
+.qed-admin-console .ant-card::before,
+.qed-admin-console .ant-card::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+.qed-admin-console .ant-card::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--bp-600);
+  border-left: 2px solid var(--bp-600);
+}
+.qed-admin-console .ant-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--bp-300);
+  border-right: 2px solid var(--bp-300);
+}
+
+/* 文字高对比：浅底配深字 */
+.qed-admin h1.ant-typography,
+.qed-admin h2.ant-typography,
+.qed-admin h4.ant-typography {
+  color: var(--bp-ink);
+}
+.qed-admin .ant-typography-secondary {
+  color: var(--bp-ink-3);
+}
+
+/* 等宽读数（编号、微文案） */
+.qed-admin-console .qed-mono {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--bp-ink-3);
+}
+
+/* ===== 步 2：页面区仪表语汇（对齐原型，页脊/页顶不动） ===== */
+
+/* 页头：标题 + eyebrow，右侧 LAST SYNC + 刷新 */
+.qed-admin-console .qed-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.qed-admin-console .qed-page-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.qed-admin-console .qed-page-eyebrow {
+  font-family: var(--bp-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--bp-ink-3);
+  text-transform: uppercase;
+}
+.qed-admin-console .qed-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.qed-admin-console .qed-last-sync {
+  font-family: var(--bp-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--bp-ink-3);
+}
+
+/* 分区头：编号框 + 标题 + 下缘细线 */
+.qed-admin-console .qed-zone-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--bp-line);
+}
+.qed-admin-console .qed-zone-idx {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--bp-700);
+  border: 1px solid var(--bp-100);
+  background: var(--bp-050);
+  padding: 2px 8px;
+  border-radius: 2px;
+}
+
+/* 卡片代号：等宽码 + 中文名 */
+.qed-admin .qed-card-code {
+  font-family: var(--bp-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--bp-700);
+}
+
+/* 卡头：普通流内 flex 行（原型正本）。占满标题宽度、垂直居中；
+   徽章为末项 + margin-left:auto 贴右，与标题平齐，不压标题/正文区分线。 */
+.qed-admin-console .ant-card-head-title {
+  width: 100%;
+  min-width: 0;
+}
+.qed-admin-console .qed-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 卡头状态标识：较大的类椭圆徽章（radius 999px / padding 3px 9px / 11px），
+   在卡头 flex 行内贴右并与标题垂直居中。 */
+.qed-admin .qed-head-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.qed-admin .qed-head-status-online {
+  background: rgba(184, 212, 60, .18);
+  color: var(--live-ink);
+  border-color: rgba(122, 150, 0, .32);
+}
+.qed-admin .qed-head-status-offline {
+  background: rgba(148, 163, 184, .16);
+  color: var(--idle-ink);
+  border-color: rgba(148, 163, 184, .42);
+}
+.qed-admin .qed-head-status-busy {
+  background: var(--bp-050);
+  color: var(--bp-700);
+  border-color: var(--bp-100);
+}
+.qed-admin .qed-head-status-bad {
+  background: rgba(214, 58, 79, .10);
+  color: var(--bad-ink);
+  border-color: rgba(214, 58, 79, .30);
+}
+.qed-admin .qed-head-status-idle {
+  background: var(--bp-bg);
+  color: var(--bp-ink-3);
+  border-color: var(--bp-line);
+}
+.qed-admin .qed-head-status .ant-badge-status-text { font-size: 11px; }
+
+/* 虚线键值行 */
+.qed-admin-console .qed-kv {
+  display: flex;
+  flex-direction: column;
+}
+.qed-admin-console .qed-kv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--bp-line);
+}
+.qed-admin-console .qed-kv-row:last-child { border-bottom: 0; }
+.qed-admin-console .qed-kv-k {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--bp-ink-3);
+}
+.qed-admin-console .qed-kv-row b {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  color: var(--bp-ink-2);
+  font-weight: 600;
+}
+
+/* 资源监控：三大数字块 + 显存水位条 */
+.qed-admin-console .qed-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.qed-admin-console .qed-metric {
+  background: var(--bp-050);
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius, 6px);
+  padding: 9px 11px;
+}
+.qed-admin-console .qed-metric-label {
+  font-family: var(--bp-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--bp-ink-3);
+}
+.qed-admin-console .qed-metric-val {
+  font-family: var(--bp-mono);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--bp-800);
+  line-height: 1.2;
+}
+.qed-admin-console .qed-metric-val b { font-weight: 800; }
+.qed-admin-console .qed-metric-val small {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  color: var(--bp-ink-3);
+  font-weight: 400;
+}
+.qed-admin-console .qed-bar {
+  height: 7px;
+  background: var(--bp-line);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 2px 0 12px;
+}
+.qed-admin-console .qed-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--bp-600), var(--bp-300));
+}

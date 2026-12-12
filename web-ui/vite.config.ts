@@ -20,5 +20,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // 让 ?raw 能读到设计 token 原文，供配色契约测试断言
+    css: true,
   },
 });

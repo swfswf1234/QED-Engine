@@ -47,6 +47,34 @@ function sharePct(mb: number, totalMb: number | null | undefined): number | null
   return Number(((mb / totalMb) * 100).toFixed(1));
 }
 
+/**
+ * 逐进程 PDH 分配口径 → 整卡真实驻留口径的归一化系数（2026-12-03 BUGFIX-059）。
+ *
+ * 背景：WDDM 不提供逐进程「当前驻留」真值。五种 PDH 计数器实测（`tmp/tool/gpu-counter-probe/`）：
+ * Dedicated 求和达真实驻留 2.66–2.74 倍（含已驱逐到系统内存的分配）、Total Committed 1.52–1.58 倍、
+ * Local Usage 0.67–0.74 倍且逐轮波动 7pp（逐进程会违反 Local≤Dedicated）、Shared/NonLocal 仅 0.05–0.07 倍。
+ * 五种均不可当驻留展示——最刺眼的反例是 dwm 单进程 2545 MiB > 整卡真实占用 1319 MiB。
+ *
+ * 故沿用饼图既有做法：把逐进程分配值按比例缩放到 `memory_used_mb`，使「占总显存 %」重新有意义。
+ * 归一化不改变排序（谁分配得多仍是最大嫌疑），只修正量纲。
+ * 返回 null 表示无法归一化（无总量 / 无进程明细 / 分配和为 0），调用方退回原值。
+ */
+export function residencyScale(gpu: GpuStatus): number | null {
+  const total = gpu.memory_used_mb ?? 0;
+  if (total <= 0) return null;
+  let allocated = 0;
+  for (const p of gpu.processes ?? []) {
+    if (p.memory_mb != null) allocated += p.memory_mb;
+  }
+  if (allocated <= 0) return null;
+  return total / allocated;
+}
+
+/** 单进程分配值归一化到驻留口径；无法归一化时原样返回 */
+function toResidency(mb: number, scale: number | null): number {
+  return scale == null ? mb : mb * scale;
+}
+
 export interface ModelShare {
   model: RunningModel;
   /** 该槽位模型的显存占用 MB；渠道侧不可见（docker/WSL）或无进程明细时为 null */
@@ -60,8 +88,9 @@ export interface ModelShare {
  * 单活仲裁下同时最多一个模型进 GPU，故可见合计只记给第一个非 docker 槽位（不重复计）。
  */
 export function buildModelShares(gpu: GpuStatus, models: RunningModel[]): ModelShare[] {
+  const scale = residencyScale(gpu);
   const visibleMb = (gpu.processes ?? []).reduce(
-    (acc, p) => acc + (p.kind === 'model' ? p.memory_mb ?? 0 : 0), 0);
+    (acc, p) => acc + (p.kind === 'model' ? toResidency(p.memory_mb ?? 0, scale) : 0), 0);
   let claimed = false;
   return models.map((model) => {
     const hostVisible = model.channel !== 'docker' && !claimed;
@@ -84,12 +113,14 @@ export interface HeavyProcess {
 export function buildHeavyProcesses(gpu: GpuStatus, minPct: number = HEAVY_VRAM_SHARE_PCT): HeavyProcess[] {
   const total = gpu.memory_total_mb;
   if (!total) return [];
+  const scale = residencyScale(gpu);
   const out: HeavyProcess[] = [];
   for (const p of gpu.processes ?? []) {
     if (p.memory_mb == null) continue;
-    const pct = sharePct(p.memory_mb, total);
+    const mb = toResidency(p.memory_mb, scale);
+    const pct = sharePct(mb, total);
     if (pct == null || pct < minPct) continue;
-    out.push({ pid: p.pid, name: p.name, mb: p.memory_mb, pct });
+    out.push({ pid: p.pid, name: p.name, mb, pct });
   }
   return out.sort((a, b) => b.pct - a.pct);
 }
@@ -222,8 +253,26 @@ export default function GpuOverview({
     const runningNames = shares.map(({ model }) => `${model.label} ${model.identity}`).join('、');
     const heavy = buildHeavyProcesses(g);
     const highWater = vramHighWater(g);
+    // 步 2 原型三大数字块：GB 数值与单位拆分，避免既有 /GB\/ 文案断言多重命中
+    const gbNum = (mb: number | null | undefined) => formatGb(mb).replace(/ GB$/, '');
+    const vramPct = ((g.memory_used_mb ?? 0) / (g.memory_total_mb ?? 1)) * 100;
     body = (
       <>
+        <div className="qed-metrics">
+          <div className="qed-metric">
+            <span className="qed-metric-label">VRAM USED</span>
+            <span className="qed-metric-val"><b>{gbNum(g.memory_used_mb)}</b><small> / {formatGb(g.memory_total_mb)}</small></span>
+          </div>
+          <div className="qed-metric">
+            <span className="qed-metric-label">UTILIZATION</span>
+            <span className="qed-metric-val"><b>{g.utilization_percent}</b><small> %</small></span>
+          </div>
+          <div className="qed-metric">
+            <span className="qed-metric-label">SYS MEM</span>
+            <span className="qed-metric-val"><b>{gbNum(g.sys_memory_used_mb)}</b><small> / {formatGb(g.sys_memory_total_mb)}</small></span>
+          </div>
+        </div>
+        <div className="qed-bar"><i style={{ width: `${vramPct}%` }} /></div>
         {highWater && (
           <Alert
             style={{ marginBottom: 8 }}
@@ -239,7 +288,7 @@ export default function GpuOverview({
               <Descriptions.Item label="显卡型号">{g.name || '未知'}</Descriptions.Item>
               <Descriptions.Item label="显存使用">
                 {formatGb(g.memory_used_mb)} / {formatGb(g.memory_total_mb)}
-                <Tooltip title={`占用为 nvidia-smi 物理驻留口径；逐进程明细为 PDH 分配口径${g.utilization_source === 'pdh' ? '；利用率为 PDH（任务管理器同源）口径' : ''}。WSL 容器内模型的显存计入驱动驻留、不出现在进程明细中。`}>
+                <Tooltip title={`占用为 nvidia-smi 物理驻留口径；逐进程明细为 PDH 分配口径${g.utilization_source === 'pdh' ? '；利用率为 PDH（任务管理器同源）口径' : ''}。WDDM 不提供逐进程驻留真值，分配口径逐项已按整卡驻留总量归一化（保序不保绝对量），故各进程之和等于已用显存。WSL 容器内模型的显存计入驱动驻留、不出现在进程明细中。`}>
                   <InfoCircleOutlined style={{ marginLeft: 6, color: '#999' }} />
                 </Tooltip>
               </Descriptions.Item>
@@ -263,7 +312,7 @@ export default function GpuOverview({
                   <Space direction="vertical" size={0}>
                     {heavy.map((h) => (
                       <Text key={h.pid} style={{ fontSize: 12 }}>
-                        {processBasename(h.name)} <Text type="secondary">（{formatGb(h.mb)}／{h.pct}%）</Text>
+                        {processBasename(h.name)} <Text type="secondary">{h.pct}%</Text>
                       </Text>
                     ))}
                   </Space>
@@ -281,8 +330,11 @@ export default function GpuOverview({
       </>
     );
   }
+  /** 卡头右上角状态徽章：与其他卡同一位置、同一类椭圆形态（探测失败 / 探测中 / 不可用 / 就绪） */
+  const headStatus = gpuError ? '探测失败' : !gpu ? '探测中' : !gpu.available ? '不可用' : '就绪';
+  const headTone = gpuError ? 'bad' : !gpu ? 'busy' : !gpu.available ? 'offline' : 'online';
   return (
-    <Card size="small" title={<Space><DesktopOutlined />GPU 状态</Space>}>
+    <Card size="small" title={<div className="qed-card-head"><DesktopOutlined /><span>本机状态</span><span className={`qed-head-status qed-head-status-${headTone}`}>{headStatus}</span></div>}>
       {body}
     </Card>
   );

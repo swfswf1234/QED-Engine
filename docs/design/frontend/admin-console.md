@@ -87,8 +87,19 @@
 **显存口径（本机 WDDM 背景）**：
 
 - 指标行（整卡）：`nvidia-smi` **物理驻留口径**（`used`/`total`）。
-- 饼图「模型占用/其他」两片的拆分：**PDH 计数器分配口径**（`\GPU Process Memory(*)\Dedicated Usage`，
-  任务管理器同源），仅按比例分配到 nvidia-smi 驻留总量上，不改变总量。
+- 饼图「模型占用/其他」两片与**逐进程展示（本地模型占用行、显存大户清单）**：数据源为
+  **PDH 计数器分配口径**（`\GPU Process Memory(*)\Dedicated Usage`，任务管理器同源），
+  但**必须先按 `residencyScale` 归一化到整卡驻留总量**再展示（BUGFIX-059，2026-12-03）。
+  - **归一化原因**：WDDM 不提供逐进程「当前驻留」真值。五种 PDH 计数器本机实测
+    （`tmp/tool/gpu-counter-probe/`）：`Dedicated Usage` 求和达真实驻留 **2.66–2.74 倍**
+    （含已驱逐到系统内存的分配）、`Total Committed` 1.52–1.58 倍、`Local Usage`
+    0.67–0.74 倍且逐轮波动 7pp（逐进程会违反 Local ≤ Dedicated）、`Shared`/`NonLocal`
+    仅 0.05–0.07 倍。五种均不可直接当驻留展示。
+  - **反例判据**：未归一化时出现「单进程值 > 整卡真实占用」——2026-12-03 实测 dwm 分配
+    2545 MiB > 整卡 nvidia-smi 真实占用 1319 MiB，逻辑不可能。
+  - **归一化保序不保绝对量**：`scale = memory_used_mb / Σ逐进程分配值`，谁分配得多仍是最大
+    嫌疑，只修正量纲；归一化后各进程之和等于已用显存，占比重新有意义。
+  - `residencyScale` 返回 `null`（无已用显存 / 无进程明细 / 分配和为 0）时退回原值。
 - **WSL 容器模型**（如 Docker 内 mineru）：显存走驱动侧驻留，计入总量但**不出现在 PDH
   进程明细**，其占比无法从进程明细拆认，占用行如实标「容器内不可见，计入驱动驻留」（不报假 0）。
 - 利用率：`\GPU Engine(*)\Utilization Percentage`（任务管理器同源），响应带 `utilization_source`
@@ -111,7 +122,9 @@ tooltip 追加在跑身份名。刷新：60 秒自动刷新，操作期间暂停
 
 **显存大户清单**（`buildHeavyProcesses`）：逐进程占总显存 ≥ `HEAVY_VRAM_SHARE_PCT`（10%）
 的应用按占比降序列出「进程名（GB／%）」，名取可执行文件名（`processBasename`，Windows 全
-路径与 WSL 路径均可）；**系统进程（dwm 等）照实列，不做白名单过滤**。
+路径与 WSL 路径均可）；**系统进程（dwm 等）照实列，不做白名单过滤**。数值经 `residencyScale`
+归一化到驻留口径（见上「显存口径」）；归一化后低于阈值者不列——**低占用时无大户是正确行为，
+不虚报**。
 
 **高位提示**（`vramHighWater`）：`memory_used / memory_total ≥ VRAM_HIGH_WATER_PCT`（95%）
 时卡顶出 warning 提示条「显存已用 NN%（≥95% 提示线），接近占满」。
@@ -124,15 +137,15 @@ tooltip 追加在跑身份名。刷新：60 秒自动刷新，操作期间暂停
 | 字段 | 内容 | 交互 |
 | --- | --- | --- |
 | **来源** | 本地部署 / API 调用（Select） | `POST /models/{slot}/select {source}` 写运行态，刷新选项 |
-| **模型** | 按「来源 × 渠道」过滤的身份（Select，选项带一句话备注） | `POST /models/{slot}/select {model}` 写 `manifest.active`，选中后自动探针 |
-| **渠道** | 本地：默认 / LM Studio / Docker / llama.cpp（待上线置灰）；API：直连（只读） | `POST /models/{slot}/select {runtime}` 写运行态 |
+| **模型** | 按「来源 × 渠道」过滤的身份（Select，选项带一句话备注；显示文案取 `Identity.label`，选中值仍是身份名） | `POST /models/{slot}/select {model}` 写 `manifest.active`，选中后自动探针 |
+| **渠道** | 本地按槽位渲染：文字「默认 / llama.cpp / LM Studio / strata(待上线)」、图像「默认 / Docker」（登记可用可选、待上线置灰）；API：直连（只读） | `POST /models/{slot}/select {runtime}` 写运行态 |
 | **可用** | 探针自动判定：可用 / 不可用 / 未就绪；右侧「验证」按钮 | `POST /llm/test/{slot}` 真实小调用，反馈成功/失败 + 原因；验证窗口 `TEST_TIMEOUT_MS=60_000`（覆盖「冷启动加载 + 请求层限长生成」最坏耗时，短于启停收敛窗口 `MODEL_POLL_TIMEOUT_MS`） |
 | **备注** | 当前身份 `description`（一句话介绍） | — |
 
 | 槽位卡 | slot | 渠道选项（登记可用 → 可选） | 操作 |
 | --- | --- | --- | --- |
-| 文字模型 | `text` | 默认 / LM Studio / Docker(待上线) / llama.cpp(待上线) | 来源+模型+渠道 + 启停/重启 + 验证 |
-| 图像模型 | `vision` | 默认(=Docker) / Docker / LM Studio(待上线) / llama.cpp(待上线) | 同上 |
+| 文字模型 | `text` | 默认 / llama.cpp / LM Studio / strata(待上线) | 来源+模型+渠道 + 启停/重启 + 验证 |
+| 图像模型 | `vision` | 默认(=Docker) / Docker | 同上 |
 
 - **向量槽位（`embedding`）不出卡**：界面只渲染文字/图像两卡；`/models/embedding` 仍随
   `fetchAll` 轮询入 store（`slots.embedding`），验证入口 `POST /llm/test/embedding` 保留在
@@ -333,3 +346,21 @@ Browser (8903)
 8. **全部经 8900**（ADR 0007）：前端不直连 8901/8902/本地模型端口/数据库。
 9. **维护规则**：端点增删与形状变化先落 [api-contracts.md](../../architecture/api-contracts.md)，
    本档 §6 只回核消费链路与收敛节奏是否仍成立。
+
+## 9. 视觉基线：蓝图/档案蓝（REQ-193 原型 v3 确认，2026-12-06）
+
+- **主基调**：蓝色。取「蓝图 / 档案蓝」形式——浅蓝白底 `#f7faff` + 蓝色结构（深蓝竖脊
+  `#0b2472 → #0a1d5c`、渐变顶栏 `#0d5bd4 → #1677ff`、24/120px 蓝细网格、浅蓝卡边
+  `#c9dcf7`、双角仪器角标）+ 等宽读数 + 深字高对比。与学习中心暖白纸语言并存，边界仍只限
+  「学习中心四面 vs 后台管理面」这一条（[frontend-overview.md](frontend-overview.md) §2）。
+- **原型与 token 正本**：`web-ui/prototype/admin-console/index.html`（v3，用户 2026-12-06 确认）；
+  实现层色值正本 `web-ui/src/design/admin-tokens.css`，AdminLayout 根节点挂 `.qed-admin`，
+  控制台内容挂 `.qed-admin-console`。本文只定方向，不复制精确令牌表。
+- **导航**：竖脊保留完整六条后台导航（控制台 / 仪表盘 / 文档下载管理 / 文档解析管理 /
+  知识点梳理 / 模型调用记录），当前路由高亮；不因换肤删减入口。
+- **状态色**：橙 = 卡住 / 空档，灰 = 离线，绿 = 通过 / 在线 / 就绪；蓝色只作结构色。
+  `StatusBadge` 离线色由红改灰 `#94a3b8`（与学习中心「橙=卡住」语义分工）。
+- **显存大户展示精度**：清单只列「主要应用名 + 占比」，不再给 GB 绝对量——逐进程 PDH 扫描
+  本身不精确（`residencyScale` 归一化保序不保绝对量，见 §3.3），展示不冒充精度。
+- **与原型的一处实现差异**：原型去掉的「使用手册」本就不在实现层；两枚刷新按钮中，页头无
+  actions（`AppHeader` 既有口径），控制台保留一枚功能性「刷新」以支撑手动重拉——它是操作而非装饰。

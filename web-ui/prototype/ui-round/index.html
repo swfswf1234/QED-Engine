@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QED-Engine 主界面 UI 原型 · 莱茵风格探索</title>
+<!--
+  探索性原型（REQ-192 / W1 原型门，第一批：首页 + 课程学习工作台）
+  - 方向：A 蓝主色 + 暖白纸感 + 莱茵细节（用户 2026-12-02 拍板）
+  - 不依赖后端、不进构建、双击即开、全部假数据；不修改 web-ui/src
+  - 视觉：借鉴 dsh-rhine-splash 的「令牌换肤 / 暖白底 / 单强调色 / 三 tier 字体 /
+    仪器角标 / 1.2s 等待态」原则，原创实现，零 IP 素材
+  - 口径正本：docs/design/frontend/frontend-overview.md §2、
+    learning-course-ui.md §3~§7、home 见 knowledge-point-exploration-ui.md §3 首页联动
+-->
+<style>
+/* ============ 设计令牌（单一源；换肤只改这里） ============ */
+:root {
+  /* 强调色：保留 QED 蓝（对齐 dsh-rhine-splash 的 ocean 预设 #2f6bd8） */
+  --accent:        #1677ff;
+  --accent-strong: #0d5bd4;
+  --accent-soft:   #e6f4ff;
+  --accent-line:   #d6e4ff;
+  --accent-line-2: #e6efff;
+
+  /* 暖白纸感（Rhine warm 系列，替代冷灰蓝布局底） */
+  --paper-0:    #fbfaf7;
+  --paper-1:    #f6f5f1;
+  --paper-2:    #e8e6df;
+  --paper-line: #dad7ce;
+  --ink:        #141414;  /* 近黑墨字，高对比 */
+  --ink-2:      #44423e;
+  --ink-3:      #6f6b63;
+  --ink-dim:    #aca89e;
+
+  /* 状态色语义：橙=进行中 / 绿=完成 / 红=危险 */
+  --st-run:  #e46f24;
+  --st-done: #5f9420;
+  --st-bad:  #d63a4f;
+
+  /* 形态：紧凑半径 + 仪器角标 */
+  --r-sm: 4px; --r-md: 6px; --r-lg: 8px;
+  --corner: 11px;
+
+  /* 三 tier 字体：正文 / 窄体标题 / 等宽读数 */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+               'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  --font-cond: 'DIN Condensed', Bahnschrift, 'Roboto Condensed', 'Arial Narrow',
+               'PingFang SC', sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* 节拍与缓动 */
+  --beat: 1.2s;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper-1);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 细网格纸底：点阵 + 5 格大网格（仪器感，原创） */
+.paper-grid {
+  background-color: var(--paper-0);
+  background-image:
+    linear-gradient(rgba(20,20,20,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20,20,20,.035) 1px, transparent 1px),
+    radial-gradient(rgba(20,20,20,.06) .7px, transparent .7px);
+  background-size: 96px 96px, 96px 96px, 24px 24px;
+}
+
+/* 原型专用切换器（真实页面没有） */
+.proto-bar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 20px;
+  background: #1d1c1a; color: #ecebe7;
+  border-bottom: 1px solid #383632;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em;
+}
+.proto-bar .pb-title { color: #f0893e; margin-right: 6px; }
+.proto-bar .pb-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.proto-bar .pb-sep { width: 1px; height: 16px; background: #5f5c56; margin: 0 4px; }
+.pb-btn {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em;
+  padding: 3px 10px; border-radius: 3px; cursor: pointer;
+  border: 1px solid #5f5c56; background: #2a2926; color: #c9c7c1;
+}
+.pb-btn:hover { border-color: #f0893e; color: #fff; }
+.pb-btn[aria-pressed="true"] { background: #e46f24; border-color: #e46f24; color: #141414; font-weight: 700; }
+
+/* ============ 页头（保留全站统一骨架） ============ */
+.header {
+  height: 56px; padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: linear-gradient(90deg, var(--accent-strong) 0%, var(--accent) 100%);
+  color: #fff;
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.18);
+}
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand-name {
+  font-family: var(--font-cond); font-size: 20px; font-weight: 800;
+  letter-spacing: .01em;
+}
+.brand-sub { font-size: 12px; color: rgba(255,255,255,.78); letter-spacing: .12em; }
+.header-actions { display: flex; gap: 8px; }
+.hbtn {
+  font-family: var(--font-sans); font-size: 13px; color: #fff;
+  background: transparent; border: 1px solid rgba(255,255,255,.85);
+  border-radius: var(--r-sm); padding: 4px 14px; cursor: pointer;
+}
+.hbtn:hover { background: rgba(255,255,255,.14); }
+
+/* ============ 通用容器 / 仪器角标 ============ */
+.main { padding: 28px 32px 48px; max-width: 1320px; width: 94%; margin: 0 auto; }
+.bevel { position: relative; border: 1px solid var(--paper-line); border-radius: var(--r-md); background: #fff; }
+/* 四角 L 形定位角标（原创仪器语汇，不遮内容） */
+.bevel::before, .bevel::after {
+  content: ''; position: absolute; width: var(--corner); height: var(--corner);
+  pointer-events: none;
+}
+.bevel::before { top: -1px; left: -1px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); border-top-left-radius: var(--r-md); }
+.bevel::after  { bottom: -1px; right: -1px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); border-bottom-right-radius: var(--r-md); }
+
+.eyebrow {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: .2em;
+  color: var(--ink-3); text-transform: uppercase;
+}
+.mono { font-family: var(--font-mono); }
+.title-cond { font-family: var(--font-cond); font-weight: 800; letter-spacing: -.02em; }
+.dot-run { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--st-run); box-shadow: 0 0 0 3px rgba(228,111,36,.14); }
+.dot-done { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--st-done); }
+
+/* ============ 首页 ============ */
+.hero { padding: 30px 34px; margin-bottom: 20px; overflow: hidden; }
+.hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.hero h1 { font-size: 38px; line-height: 1.2; margin: 10px 0 12px; }
+.hero p { font-size: 15px; color: var(--ink-2); max-width: 640px; margin: 0; }
+.hero p strong { color: var(--accent-strong); }
+.hero-readout { text-align: right; font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; color: var(--ink-3); white-space: nowrap; }
+.hero-readout .rd-big { display: block; font-size: 26px; letter-spacing: 0; color: var(--accent-strong); margin-bottom: 2px; }
+.hero-rule { height: 1px; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-line) 40%, transparent 100%); margin: 20px 0 0; }
+
+.ent-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ent-card {
+  padding: 24px 22px 22px; min-height: 184px; cursor: pointer;
+  transition: transform .28s var(--ease), border-color .28s var(--ease), box-shadow .28s var(--ease);
+  contain: content;
+}
+.ent-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(13,91,212,.10);
+}
+.ent-card .num { font-family: var(--font-mono); font-size: 11px; letter-spacing: .16em; color: var(--accent); }
+.ent-card .ico {
+  width: 42px; height: 42px; margin: 14px 0 12px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--accent-line); border-radius: var(--r-sm);
+  color: var(--accent); font-size: 20px; background: var(--accent-soft);
+}
+.ent-card h3 { font-size: 17px; margin: 0 0 6px; font-weight: 700; }
+.ent-card p { font-size: 13px; color: var(--ink-2); margin: 0; min-height: 40px; }
+.ent-card .go { margin-top: 10px; font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em; color: var(--accent-strong); }
+
+/* ============ 书架 ============ */
+.title-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.page-title { font-size: 21px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.select {
+  font-family: var(--font-sans); font-size: 13px; padding: 5px 10px;
+  border: 1px solid var(--accent-line); border-radius: var(--r-sm);
+  background: #fff; color: var(--ink); min-width: 200px;
+}
+.hint { color: var(--ink-2); font-size: 13px; display: block; margin-top: 6px; }
+.course-block { margin-top: 20px; padding: 18px 20px; }
+.course-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.course-head .cname { font-size: 16px; font-weight: 700; }
+.badge {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em;
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+}
+.badge.run { color: var(--st-run); background: rgba(228,111,36,.10); border: 1px solid rgba(228,111,36,.32); }
+.badge.done { color: var(--st-done); background: rgba(95,148,32,.10); border: 1px solid rgba(95,148,32,.32); }
+.badge.idle { color: var(--ink-3); background: var(--paper-1); border: 1px solid var(--paper-line); }
+.books { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.book {
+  padding: 14px; border: 1px solid var(--paper-line); border-radius: var(--r-sm);
+  background: var(--paper-0); transition: border-color .2s var(--ease);
+  contain: content;
+}
+.book:hover { border-color: var(--accent-line); }
+.book .bt { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.book .bm { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); letter-spacing: .04em; }
+.book .bprogress { margin: 10px 0 8px; height: 4px; border-radius: 2px; background: var(--paper-2); overflow: hidden; }
+.book .bprogress i { display: block; height: 100%; background: var(--accent); }
+.book .bdesc { font-size: 12px; color: var(--ink-2); min-height: 32px; }
+.book .bacts { display: flex; gap: 8px; margin-top: 10px; }
+.book.grey { background: #f1f0ec; border-color: #e2e0d9; }
+.book.grey .bt { color: var(--ink-3); }
+.book.grey .bm, .book.grey .bdesc { color: var(--ink-dim); }
+.book.grey .bprogress { display: none; }
+.book.grey .bnote { font-size: 12px; color: var(--ink-3); margin-top: 8px; }
+
+.btn {
+  font-family: var(--font-sans); font-size: 13px; padding: 5px 14px; cursor: pointer;
+  border: 1px solid var(--accent-line); border-radius: var(--r-sm);
+  background: #fff; color: var(--ink); border-radius: var(--r-sm);
+}
+.btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-strong); color: #fff; }
+.btn:disabled { color: var(--ink-dim); border-color: var(--paper-line); background: var(--paper-1); cursor: not-allowed; }
+
+/* ============ 工作台：三栏 ============ */
+.wb-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.wb-head .wb-title { font-size: 19px; font-weight: 700; }
+.wb-grid {
+  display: grid; grid-template-columns: 250px minmax(0, 1fr) 296px; gap: 14px;
+  align-items: stretch; height: calc(100vh - 190px); min-height: 560px;
+}
+.wb-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.wb-col .col-head {
+  padding: 10px 14px; border-bottom: 1px solid var(--accent-line-2);
+  background: var(--paper-0); display: flex; align-items: center; justify-content: space-between;
+}
+.wb-col .col-head .ct { font-size: 13px; font-weight: 700; }
+.wb-col .col-head .cm { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; color: var(--ink-3); }
+.wb-col .col-body { padding: 12px 14px; overflow: auto; flex: 1; }
+
+/* 目录：两档左缘（章 8px / 知识点 22px，常量化） */
+.toc-ch { padding-left: 8px; }
+.toc-kp { padding-left: 22px; }
+.toc-row {
+  display: flex; align-items: center; gap: 8px; min-height: 32px;
+  padding-top: 5px; padding-bottom: 5px; cursor: pointer; font-size: 13px;
+  justify-content: flex-start; /* antd Button flex 主轴陷阱：必须显式给 */
+}
+.toc-row:hover { color: var(--accent-strong); }
+.toc-row.active { color: var(--accent-strong); font-weight: 700; }
+.toc-row .mark { font-family: var(--font-mono); font-size: 11px; width: 14px; color: var(--st-done); }
+.toc-row .mark.todo { color: var(--ink-dim); }
+.toc-ch-title { padding-left: 8px; font-size: 11px; letter-spacing: .14em; color: var(--ink-3); font-family: var(--font-mono); margin: 12px 0 4px; }
+
+/* 正文：标题层级 0/16/32px，跨页连续，无页码 */
+.body-col .col-body { padding: 20px 26px 0; }
+.prose { max-width: 720px; }
+.prose h2 { font-family: var(--font-cond); font-size: 24px; font-weight: 800; letter-spacing: -.01em; margin: 0 0 14px; }
+.prose h3 { font-size: 16px; margin: 18px 0 6px; padding-left: 16px; }
+.prose h4 { font-size: 14px; margin: 14px 0 6px; padding-left: 32px; color: var(--ink-2); }
+.prose p { margin: 8px 0; line-height: 1.85; }
+.prose .formula {
+  font-family: 'Cambria Math', Georgia, serif; text-align: center;
+  font-size: 16px; padding: 8px 0; margin: 8px 16px;
+  border-top: 1px solid var(--accent-line-2); border-bottom: 1px solid var(--accent-line-2);
+}
+.prose .fig {
+  margin: 14px 16px; padding: 18px; text-align: center; font-size: 12px; color: var(--ink-3);
+  border: 1px dashed var(--paper-line); border-radius: var(--r-sm); background: var(--paper-0);
+}
+/* 推进三枚：固定在中栏最下、水平居中（不内联正文） */
+.advance {
+  position: sticky; bottom: 0; display: flex; justify-content: center; gap: 10px;
+  padding: 12px 0; margin-top: 6px; background: linear-gradient(180deg, transparent, #fff 22%);
+  border-top: 1px solid var(--accent-line-2);
+}
+
+/* 批注：至多四段，缺位整段不渲染 */
+.note-sec { margin-bottom: 16px; }
+.note-sec .ns-title {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: .16em;
+  color: var(--accent-strong); border-left: 2px solid var(--accent);
+  padding-left: 8px; margin-bottom: 6px;
+}
+.note-sec .ns-body { font-size: 13px; color: var(--ink-2); line-height: 1.7; }
+.note-sec textarea {
+  width: 100%; min-height: 78px; resize: vertical; font-family: var(--font-sans);
+  font-size: 13px; padding: 8px; border: 1px solid var(--paper-line);
+  border-radius: var(--r-sm); color: var(--ink); background: var(--paper-0);
+}
+
+/* 窄屏态：单栏 + 抽屉按钮 */
+.wb-grid.narrow { grid-template-columns: 1fr; }
+.wb-grid.narrow .wb-col.aside { display: none; }
+.narrow-bar { display: none; gap: 8px; margin-bottom: 10px; }
+.wb-grid.narrow ~ .narrow-bar { display: flex; }
+
+/* ============ 优雅等待态：1.2s 描边扫描（reduced-motion 降级） ============ */
+.loading-box { padding: 40px; text-align: center; }
+.scan-line {
+  height: 2px; width: 180px; margin: 12px auto; position: relative; overflow: hidden;
+  background: var(--accent-line-2); border-radius: 2px;
+}
+.scan-line::after {
+  content: ''; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scan var(--beat) var(--ease) infinite;
+}
+@keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+.pulse-dot { display: inline-block; animation: pulse var(--beat) var(--ease) infinite; }
+@keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
+/* 页脚注记 */
+.proto-note {
+  margin-top: 26px; padding: 12px 16px; font-size: 12px; color: var(--ink-3);
+  background: var(--paper-0); border-left: 3px solid var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.proto-note code { font-family: var(--font-mono); background: var(--paper-2); padding: 1px 5px; border-radius: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .scan-line::after { width: 100%; background: var(--accent); }
+}
+@media (max-width: 900px) {
+  .ent-grid, .books { grid-template-columns: 1fr; }
+  .wb-grid { grid-template-columns: 1fr; }
+  .wb-col.aside { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- 原型切换器（真实页面没有） -->
+<div class="proto-bar">
+  <span class="pb-title">QED · UI ROUND · PROTOTYPE</span>
+  <div class="pb-group" id="viewSwitch">
+    <button class="pb-btn" data-view="home" aria-pressed="true">首页</button>
+    <button class="pb-btn" data-view="shelf" aria-pressed="false">课程书架</button>
+    <button class="pb-btn" data-view="workbench" aria-pressed="false">工作台</button>
+  </div>
+  <span class="pb-sep"></span>
+  <span style="color:#8b8a85">工作台状态：</span>
+  <div class="pb-group" id="wbSwitch">
+    <button class="pb-btn" data-wb="normal" aria-pressed="true">正常</button>
+    <button class="pb-btn" data-wb="narrow" aria-pressed="false">窄屏</button>
+    <button class="pb-btn" data-wb="sparse" aria-pressed="false">批注缺位</button>
+    <button class="pb-btn" data-wb="loading" aria-pressed="false">加载态</button>
+  </div>
+</div>
+
+<!-- ============ 视图 1：首页 ============ -->
+<section id="view-home">
+  <header class="header">
+    <div class="brand">
+      <span class="brand-name">QED-Engine</span>
+      <span class="brand-sub">从公理到证明</span>
+    </div>
+    <div class="header-actions">
+      <button class="hbtn">使用手册</button>
+      <button class="hbtn">后台管理</button>
+    </div>
+  </header>
+
+  <main class="main paper-grid">
+    <div class="hero bevel">
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow">QED / LEARNING CENTER · SYS.001</div>
+          <h1 class="title-cond">QED-Engine 学习中心</h1>
+          <p>从公理到证明，重构数学认知边界。以高等数学起步，逐步构建你的<strong>个人图书馆</strong>。</p>
+        </div>
+        <div class="hero-readout">
+          <span class="rd-big">03</span>
+          <span class="pulse-dot dot-run" style="margin-right:6px"></span>核心面就绪
+          <div style="margin-top:6px;color:var(--ink-dim)">MATH · CS/AI</div>
+        </div>
+      </div>
+      <div class="hero-rule"></div>
+    </div>
+
+    <div class="ent-grid">
+      <div class="ent-card bevel" onclick="go('knowledge')">
+        <div class="num">01 / EXPLORE</div>
+        <div class="ico">◇</div>
+        <h3>知识探索</h3>
+        <p>在一张星图里看清领域脉络、课程层级与先修关系。</p>
+        <div class="go">OPEN →</div>
+      </div>
+      <div class="ent-card bevel" onclick="go('shelf')">
+        <div class="num">02 / COURSE</div>
+        <div class="ico">▤</div>
+        <h3>课程学习</h3>
+        <p>按知识点一条条读下去，把学过与记下留在这里。</p>
+        <div class="go">OPEN →</div>
+      </div>
+      <div class="ent-card bevel" onclick="go('practice')">
+        <div class="num">03 / PRACTICE</div>
+        <div class="ico">∑</div>
+        <h3>课后练习</h3>
+        <p>练习跟着进度走：学到哪儿，就练到哪儿。</p>
+        <div class="go">OPEN →</div>
+      </div>
+    </div>
+
+    <div class="proto-note">
+      这是<b>首页视觉探索稿</b>：沿用 <code>maxWidth 1320</code> + Hero + 三卡骨架，升级为暖白纸感底、仪器角标、等宽编号与 1.2s 节拍等待态；蓝主色 <code>#1677ff</code> 未变。点卡片可切到对应视图。
+    </div>
+  </main>
+</section>
+
+<!-- ============ 视图 2：课程书架 ============ -->
+<section id="view-shelf" hidden>
+  <header class="header">
+    <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
+    <div class="header-actions">
+      <button class="hbtn">使用手册</button><button class="hbtn">刷新</button><button class="hbtn">返回</button>
+    </div>
+  </header>
+
+  <main class="main paper-grid">
+    <div class="title-row">
+      <h1 class="page-title">课程学习</h1>
+      <span class="eyebrow" style="margin-left:6px">/ SHELF</span>
+      <div style="margin-left:auto"><select class="select" aria-label="领域"><option>数学（高等数学）</option><option>计算机科学（AI 方向）</option></select></div>
+    </div>
+    <span class="hint">选一本已就绪的教材，进入学习工作台。</span>
+
+    <div class="course-block bevel">
+      <div class="course-head">
+        <span class="cname">数学分析</span>
+        <span class="badge run">● 学习进度 38%</span>
+      </div>
+      <div class="books">
+        <div class="book">
+          <div class="bt">数学分析教程（上册）</div>
+          <div class="bm">TEXTBOOK · 16/42 条</div>
+          <div class="bprogress"><i style="width:38%"></i></div>
+          <div class="bdesc">面向数学系本科一年级，实数系与完备性起步。</div>
+          <div class="bacts"><button class="btn primary" onclick="go('workbench')">进入学习</button><button class="btn">忽略</button></div>
+        </div>
+        <div class="book">
+          <div class="bt">数学分析习题集</div>
+          <div class="bm">TEXTBOOK · 8/31 条</div>
+          <div class="bprogress"><i style="width:26%"></i></div>
+          <div class="bdesc">与教程配套的习题选讲，按知识点归类。</div>
+          <div class="bacts"><button class="btn primary" onclick="go('workbench')">进入学习</button><button class="btn">忽略</button></div>
+        </div>
+        <div class="book grey">
+          <div class="bt">高等数学引论（第一卷）</div>
+          <div class="bm">TEXTBOOK · STAGE none</div>
+          <div class="bdesc">目录尚未整理完成。</div>
+          <div class="bnote">整理完成后可进入学习</div>
+          <div class="bacts"><button class="btn" disabled>进入学习</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="course-block bevel" style="opacity:.72">
+      <div class="course-head"><span class="cname">高等代数</span><span class="badge idle">未开始</span></div>
+      <div class="books"><div class="book grey"><div class="bt">高等代数（北京大学）</div><div class="bm">TEXTBOOK · STAGE curating</div><div class="bnote">整理完成后可进入学习</div><div class="bacts"><button class="btn" disabled>进入学习</button></div></div></div>
+    </div>
+
+    <div class="proto-note">
+      书架口径照 <code>learning-course-ui.md §3</code>：状态徽章自解释；<code>none/curating</code> 的教材为灰卡、禁用进入、不显进度条；习题集/答案本不进本面。
+    </div>
+  </main>
+</section>
+
+<!-- ============ 视图 3：工作台 ============ -->
+<section id="view-workbench" hidden>
+  <header class="header">
+    <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
+    <div class="header-actions">
+      <button class="hbtn">使用手册</button><button class="hbtn">刷新</button><button class="hbtn">返回</button>
+    </div>
+  </header>
+
+  <main class="main paper-grid">
+    <div class="wb-head">
+      <h1 class="wb-title">数学分析教程（上册）</h1>
+      <button class="btn" onclick="go('shelf')">← 返回书架</button>
+      <span class="eyebrow" style="margin-left:auto">UNIT 01 · CH.01</span>
+    </div>
+
+    <div class="narrow-bar" id="narrowBar">
+      <button class="btn">打开目录</button><button class="btn">打开批注</button>
+    </div>
+
+    <div class="wb-grid" id="wbGrid">
+      <!-- 左：目录 -->
+      <div class="wb-col bevel aside">
+        <div class="col-head"><span class="ct">目录</span><span class="cm">TOC / 2 LEVEL</span></div>
+        <div class="col-body">
+          <div class="toc-ch-title">CHAPTER 01 · 实数系与完备性</div>
+          <div class="toc-row toc-ch active"><span class="mark">◆</span><span>一、实数系与完备性</span></div>
+          <div class="toc-row toc-kp"><span class="mark">·</span><span>1.1 实数与数轴</span></div>
+          <div class="toc-row toc-kp"><span class="mark">✓</span><span>1.2 确界原理</span></div>
+          <div class="toc-row toc-kp active"><span class="mark todo">○</span><span>1.3 单调有界定理</span></div>
+          <div class="toc-row toc-kp"><span class="mark todo">○</span><span>1.4 区间套定理</span></div>
+          <div class="toc-ch-title">CHAPTER 02 · 数列极限</div>
+          <div class="toc-row toc-ch"><span class="mark todo">◇</span><span>二、数列极限</span></div>
+          <div class="toc-row toc-kp"><span class="mark todo">○</span><span>2.1 极限的定义</span></div>
+          <div class="toc-row toc-kp"><span class="mark todo">○</span><span>2.2 极限的性质</span></div>
+        </div>
+      </div>
+
+      <!-- 中：正文 -->
+      <div class="wb-col bevel body-col">
+        <div class="col-head"><span class="ct">1.3 单调有界定理</span><span class="cm">READING / NO PAGE NO.</span></div>
+        <div class="col-body" id="wbBody">
+          <div class="prose">
+            <h2>1.3 单调有界定理</h2>
+            <p>在实数系中，单调有界数列必有极限。这是刻画实数完备性的基本定理之一，与确界原理、区间套定理彼此等价。</p>
+            <h3>定理陈述</h3>
+            <p>设 <i>{a<sub>n</sub>}</i> 为单调递增数列，且存在上界 <i>M</i>，则数列收敛，并且</p>
+            <div class="formula">lim<sub>n→∞</sub> a<sub>n</sub> = sup { a<sub>n</sub> } ≤ M</div>
+            <p>递减且有下界的情形类似，此时极限等于数列下确界。</p>
+            <h4>证明思路</h4>
+            <p>由确界原理，令 <i>L = sup{a<sub>n</sub>}</i>。对任意 <i>ε &gt; 0</i>，存在某项 <i>a<sub>N</sub> &gt; L − ε</i>；又因单调递增，当 <i>n &gt; N</i> 时 <i>L − ε &lt; a<sub>n</sub> ≤ L</i>，故 <i>|a<sub>n</sub> − L| &lt; ε</i>。</p>
+            <div class="fig">〔 图块示意：按页内 bbox 比例居中，不铺满栏宽 〕</div>
+            <p>该定理常用于证明递推数列的收敛性：先证单调，再证有界，即可断定极限存在。</p>
+          </div>
+          <div class="advance">
+            <button class="btn">上一条</button>
+            <button class="btn">下一条</button>
+            <button class="btn primary">已掌握并下一条</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：批注 -->
+      <div class="wb-col bevel aside" id="noteCol">
+        <div class="col-head"><span class="ct">批注</span><span class="cm">ANNOTATION / ≤4</span></div>
+        <div class="col-body">
+          <div class="note-sec"><div class="ns-title">01 · 本章总结</div><div class="ns-body">本章从实数与数轴出发，依次给出确界原理、单调有界定理、区间套定理等完备性刻画，并说明它们的等价性。</div></div>
+          <div class="note-sec"><div class="ns-title">02 · 本章学习导读</div><div class="ns-body">建议先理解「完备性」所补上的缺口，再逐个定理体会其证明如何依赖确界原理；重点是构造 ε–N 论证的套路。</div></div>
+          <div class="note-sec"><div class="ns-title">03 · 知识点总结</div><div class="ns-body">单调有界定理把「单调」与「有界」两条信息合并成收敛结论，是使用频率最高的完备性定理之一。</div></div>
+          <div class="note-sec"><div class="ns-title">04 · 记录</div><textarea placeholder=""></textarea><div style="text-align:right;margin-top:6px"><button class="btn">保存记录</button></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="proto-note">
+      工作台口径照 <code>learning-course-ui.md</code>：左栏目录两档左缘 8px/22px；正文标题 0/16/32px 三级、无页码；推进三枚居中置底；批注至多四段、缺位整段退出（切「批注缺位」看降级）。
+    </div>
+  </main>
+</section>
+
+<script>
+  function go(view) {
+    document.querySelectorAll('section[id^="view-"]').forEach(s => s.hidden = true);
+    document.getElementById('view-' + view).hidden = false;
+    document.querySelectorAll('#viewSwitch .pb-btn').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('#viewSwitch .pb-btn').forEach(b =>
+    b.addEventListener('click', () => go(b.dataset.view)));
+
+  // 工作台状态切换
+  function setWb(mode) {
+    const grid = document.getElementById('wbGrid');
+    const note = document.getElementById('noteCol');
+    const body = document.getElementById('wbBody');
+    const bar  = document.getElementById('narrowBar');
+    grid.classList.remove('narrow');
+    note.hidden = false;
+    bar.style.display = 'none';
+    body.innerHTML = window.__wbBodyHtml || body.innerHTML;
+    if (mode === 'normal') {
+      window.__wbBodyHtml = window.__wbBodyHtml || body.innerHTML;
+    } else if (mode === 'narrow') {
+      grid.classList.add('narrow');
+      bar.style.display = 'flex';
+    } else if (mode === 'sparse') {
+      // 抹去批注 01~03，只留「记录」
+      note.querySelectorAll('.note-sec').forEach((s, i) => { if (i < 3) s.hidden = true; });
+    } else if (mode === 'loading') {
+      if (!window.__wbBodyHtml) window.__wbBodyHtml = body.innerHTML;
+      body.innerHTML = '<div class="loading-box"><div class="eyebrow">FETCHING / …</div><div class="scan-line"></div><div class="mono" style="font-size:11px;color:var(--ink-3)">正文载入中</div></div>';
+    }
+    document.querySelectorAll('#wbSwitch .pb-btn').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.wb === mode)));
+  }
+  document.querySelectorAll('#wbSwitch .pb-btn').forEach(b =>
+    b.addEventListener('click', () => setWb(b.dataset.wb)));
+</script>
+</body>
+</html>

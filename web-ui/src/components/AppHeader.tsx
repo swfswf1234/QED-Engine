@@ -13,6 +13,8 @@ interface AppHeaderProps {
 /**
  * 全局顶部导航（蓝底白字渐变，QED 统一视觉；黑字高对比：蓝底配白字）
  * 共用组件：全部界面（Home / Console / Dashboard / Downloads）统一骨架。
+ * 2026-12-07：顶栏回退 Git HEAD 原版——单一品牌形态，不再有 tone="admin"
+ * 浅蓝纸带与 AdminHeaderStatus 读数（v4 调整未到位、反而四不像）。
  */
 export default function AppHeader({ actions }: AppHeaderProps) {
   return (

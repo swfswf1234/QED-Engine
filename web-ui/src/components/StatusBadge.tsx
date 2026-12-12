@@ -5,7 +5,7 @@ import type { ServiceStatus } from '../stores';
 export function statusBadge(status: ServiceStatus['status'] | 'online' | 'offline', reason?: string) {
   const map: Record<string, { color: string; text: string }> = {
     online: { color: '#52c41a', text: '在线' },
-    offline: { color: '#ff4d4f', text: '离线' },
+    offline: { color: '#94a3b8', text: '离线' },
     starting: { color: '#faad14', text: '启动中' },
     stopping: { color: '#faad14', text: '停止中' },
   };

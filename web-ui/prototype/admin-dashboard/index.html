@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QED-Engine 仪表盘 UI 原型 · 服务 / 本地模型 / 知识梳理</title>
+<!--
+  REQ-193 后台仪表盘原型（2026-12-08 三次优化，面向 28 寸大屏）
+  用户裁决（2026-12-08）：
+   · 顶栏服务条＝管理/前端/知识梳理/知识解析四块（不标 PORT，那是控制台的事）；
+     每块＝短名 + 右上角状态徽章 + 一句角色说明。
+   · 去冗余标题（只留「本地模型」「知识梳理」）、删 01/02/03；卡头标题与内容左缘齐平。
+   · 文字模型：TPS / 调用失败率 / 今日调用量 / 模型显存占用；提示词模板＝本项目真实使用的
+     PROMPT 模板（QED-Tracker prompt_lab 注册表 9 个 + Axiom-Flow kp-merge-chapter），
+     用于验证本项目；思考模式/上下文长度/新对话/对话测试沙盒保留。
+   · 图像模型：解析速率 / 调用失败率 / 今日解析 / 显存占用；「+」上传即解析，为验证书页/
+     图片/文档；解析结果展示书页结构化还原（标题/段落/公式/表格/图示）；整宽双栏。
+   · 知识梳理＝纯展示仪表：按领域划分避免过长；
+       文档归类整理＝按领域查看其课程/书籍状态（只读，无上传、无结构树编辑，上传归文档下载管理）；
+       文档解析详情＝文档解析进度 + 各书的知识梳理进度（不展示知识点结果本身）。
+     仪表盘除本地模型测试沙盒外只读展示进度状态。
+   · 能力边界：原型先画形态，TPS/失败率/思考模式/上下文长度等后端无端点另行立项；
+     只读看板 + 本地模型测试沙盒。
+  页脊/页顶沿用 HEAD 原版；双击即开；不连任何服务；全假数据；零 IP 素材。
+-->
+<style>
+:root{
+  --b-900:#0b2472;--b-800:#0d4a8f;--b-700:#0d5bd4;--b-600:#1677ff;--b-300:#91caff;
+  --b-100:#d6e4ff;--b-050:#eaf3ff;--bp-0:#f7faff;--bp-1:#eef3fb;--bp-2:#e3ecf9;--bp-line:#c9dcf7;
+  --ink:#101820;--ink-2:#33404f;--ink-3:#6b7b8f;--ink-dim:#a8b6c8;
+  --live:#2eb872;--live-ink:#0e6b42;--signal:#e8711f;--signal-ink:#a34700;--idle:#94a3b8;--idle-ink:#475569;--bad:#d63a4f;--bad-ink:#9c1f30;
+  --rail-bg:#fff;--rail-line:#e8e8e8;--rail-ink:#595959;--rail-title:#1677ff;--rail-nav-ink:rgba(0,0,0,.88);--rail-hover:#f5f5f5;--rail-active:#e6f4ff;--rail-strong:#1677ff;
+  --header-bg:linear-gradient(90deg,#0d5bd4 0%,#1677ff 100%);--header-ink:#fff;--header-sub:#d6e4ff;
+  --proto-bg:#e6effd;--proto-ink:#1b3e77;--proto-dim:#456399;--proto-line:#b9d2f5;--proto-btn-bg:#f7faff;--proto-btn-ink:#1b3e77;--proto-accent:#0d5bd4;
+  --r:4px;--corner:12px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Arial,sans-serif;
+  --cond:'DIN Condensed',Bahnschrift,'Roboto Condensed','Arial Narrow','PingFang SC',sans-serif;
+  --mono:'SF Mono','JetBrains Mono','Cascadia Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bp-1);-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
+.cond{font-family:var(--cond);font-weight:800;letter-spacing:-.01em}
+.bp-grid{background-color:var(--bp-0);background-image:linear-gradient(rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(rgba(13,91,212,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.05) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px}
+.proto-bar{position:sticky;top:0;z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 20px;background:var(--proto-bg);color:var(--proto-ink);border-bottom:1px solid var(--proto-line);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+.proto-bar .pb-title{color:var(--proto-accent);margin-right:4px;font-weight:700}
+.pb-dim{color:var(--proto-dim)}
+.pb-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pb-sep{width:1px;height:16px;background:var(--proto-line);margin:0 4px}
+.pb-btn{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid var(--proto-line);background:var(--proto-btn-bg);color:var(--proto-btn-ink)}
+.pb-btn:hover{border-color:var(--proto-accent);color:var(--proto-accent)}
+.pb-btn[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff;font-weight:700}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 36px)}
+.rail{background:var(--rail-bg);color:var(--rail-ink);display:flex;flex-direction:column;padding:0;gap:0;position:relative;border-right:1px solid var(--rail-line)}
+.rail-title{height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;color:var(--rail-title);white-space:nowrap}
+.rail-nav{width:100%;display:flex;flex-direction:column;gap:0;overflow-y:auto}
+.rail-item{width:100%;min-height:40px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:10px;text-decoration:none;color:var(--rail-nav-ink);padding:8px 20px}
+.rail-item:hover{color:var(--rail-strong);background:var(--rail-hover)}
+.rail-item.on{color:var(--rail-strong);background:var(--rail-active);font-weight:700}
+.ri-glyph{font-family:var(--mono);font-size:15px;line-height:1;width:16px;text-align:center}
+.ri-label{font-size:13px;white-space:nowrap}
+.rail-home{position:absolute;bottom:16px;width:100%;text-align:center}
+.rail-home a{color:var(--rail-ink);text-decoration:none;font-size:13px}
+.main{min-width:0;display:flex;flex-direction:column}
+.header{height:56px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--header-bg);color:var(--header-ink)}
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand-name{font-size:18px;font-weight:700;letter-spacing:1px}
+.brand-sub{font-size:13px;color:var(--header-sub)}
+.content{padding:22px 32px 40px;max-width:1920px;width:100%;margin:0 auto}
+.page-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--bp-line)}
+.page-title{font-size:28px;line-height:1.1;margin:0;color:var(--b-900)}
+.page-head .eyebrow{align-self:flex-end;padding-bottom:4px;color:var(--b-700);font-weight:700}
+.page-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.page-actions .eyebrow{color:var(--ink-3)}
+.card{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:0;min-width:0;box-shadow:0 1px 2px rgba(13,36,114,.04)}
+.card::before,.card::after{content:'';position:absolute;width:var(--corner);height:var(--corner);pointer-events:none}
+.card::before{top:-1px;left:-1px;border-top:2px solid var(--b-600);border-left:2px solid var(--b-600);border-top-left-radius:var(--r)}
+.card::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--b-300);border-right:2px solid var(--b-300);border-bottom-right-radius:var(--r)}
+.card-head{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--bp-line);min-height:46px}
+.card-head .name{font-weight:800;font-size:17px;color:var(--b-900);line-height:1}
+.card-head .sub{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--ink-3)}
+.card-head .badge{margin-left:auto}
+.card-body{padding:16px 18px}
+.badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:var(--mono);font-size:11px;letter-spacing:.03em;padding:3px 9px;border-radius:999px;border:1px solid transparent}
+.badge.online{background:rgba(46,184,114,.16);color:var(--live-ink);border-color:rgba(46,184,114,.36)}
+.badge.offline{background:rgba(148,163,184,.16);color:var(--idle-ink);border-color:rgba(148,163,184,.42)}
+.badge.busy{background:var(--b-050);color:var(--b-700);border-color:var(--b-100)}
+.badge.bad{background:rgba(214,58,79,.10);color:var(--bad-ink);border-color:rgba(214,58,79,.30)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%}
+.dot.online{background:var(--live)}.dot.offline{background:var(--idle)}.dot.bad{background:var(--bad)}
+.btn{font-family:var(--font);font-size:12px;padding:5px 12px;cursor:pointer;border:1px solid var(--b-100);background:#fff;color:var(--ink-2);border-radius:var(--r)}
+.btn:hover{border-color:var(--b-600);color:var(--b-700)}
+.btn.primary{background:var(--b-600);border-color:var(--b-600);color:#fff}
+.btn.ghost{background:var(--bp-0);border-color:var(--bp-line);color:var(--ink-3)}
+/* ① 服务条 */
+.svc-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.svc{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:12px 16px;min-width:0;min-height:78px;box-shadow:0 1px 2px rgba(13,36,114,.04)}
+.svc-top{display:flex;align-items:center;gap:8px;min-height:22px}
+.svc-top .badge{margin-left:auto}
+.svc-short{font-family:var(--cond);font-size:21px;font-weight:800;color:var(--b-800);line-height:1}
+.svc-role{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+/* ② 本地模型 */
+.branches{display:flex;gap:10px;margin-bottom:14px}
+.branch{display:flex;align-items:center;gap:8px;padding:7px 15px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);cursor:pointer;font-size:13px;color:var(--ink-2)}
+.branch .lamp{width:10px;height:10px;border-radius:50%;background:var(--bp-line);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.branch[aria-selected="true"]{border-color:var(--b-600);background:var(--b-050);color:var(--b-800);font-weight:700}
+.branch[aria-selected="true"] .lamp{background:var(--b-600);box-shadow:0 0 0 3px rgba(22,119,255,.18)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.metric{background:var(--bp-0);border:1px solid var(--bp-2);border-radius:var(--r);padding:12px 14px;min-width:0}
+.metric .m-lbl{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric .m-val{font-family:var(--cond);font-size:30px;font-weight:800;color:var(--b-800);line-height:1.2;white-space:nowrap}
+.metric .m-val small{font-family:var(--mono);font-size:12px;color:var(--ink-3);font-weight:400}
+.test-shell{border:1px solid var(--bp-line);border-radius:var(--r);overflow:hidden;background:#fff}
+.test-toolbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:9px 14px;background:var(--bp-1);border-bottom:1px solid var(--bp-line);font-size:12px;color:var(--ink-2)}
+.tool{display:flex;align-items:center;gap:8px}
+.tool .t-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--ink-3)}
+.switch{position:relative;display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .track{width:34px;height:18px;border-radius:999px;background:#c9d2de;position:relative;transition:background .15s}
+.switch .track::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.switch input:checked + .track{background:var(--b-600)}
+.switch input:checked + .track::after{left:18px}
+.ctx-val{font-family:var(--mono);font-size:11px;color:var(--b-800)}
+.ctx-bar{width:80px;height:5px;border-radius:3px;background:var(--bp-2);overflow:hidden}
+.ctx-bar i{display:block;height:100%;background:var(--b-600);width:16%}
+select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;color:var(--b-800);cursor:pointer;max-width:330px}
+.chat{min-height:210px;max-height:310px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--bp-0)}
+.msg{display:flex;gap:10px;font-size:13px;line-height:1.7}
+.msg .who{font-family:var(--mono);font-size:10px;color:var(--ink-3);width:44px;flex-shrink:0;padding-top:2px}
+.msg .bub{padding:8px 11px;border-radius:var(--r);max-width:86%}
+.msg.user .bub{background:var(--b-050);border:1px solid var(--b-100)}
+.msg.bot .bub{background:#fff;border:1px solid var(--bp-2)}
+.msg.think .bub{background:#fff8ee;border:1px dashed #f0c987;color:#8a5a12;font-size:12px}
+.chat-input{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--bp-line);background:#fff}
+.chat-input input{flex:1;padding:8px 11px;border:1px solid var(--bp-line);border-radius:var(--r);font-family:var(--font);font-size:13px;background:var(--bp-0);color:var(--ink)}
+.vision-wrap{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px}
+.vision-pane{border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);min-height:260px;position:relative;overflow:hidden}
+.vision-pane .plus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;cursor:pointer;color:var(--b-700);font-size:13px}
+.vision-pane .plus .circle{width:46px;height:46px;border-radius:50%;border:2px dashed var(--b-300);display:flex;align-items:center;justify-content:center;font-size:26px;background:#fff;color:var(--b-600)}
+.vision-pane .plus:hover .circle{border-color:var(--b-600);background:var(--b-050)}
+.vision-pane .preview{display:none;height:100%;min-height:260px;padding:12px}
+.vision-pane.parsed .plus{display:none}
+.vision-pane.parsed .preview{display:block}
+.preview-img{height:120px;border:1px solid var(--bp-line);border-radius:var(--r);background:repeating-linear-gradient(45deg,#f7faff,#f7faff 8px,#eef3fb 8px,#eef3fb 16px);display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-family:var(--mono);font-size:11px;margin-bottom:8px}
+.preview-name{font-family:var(--mono);font-size:11px;color:var(--b-800);display:flex;justify-content:space-between}
+.vision-result{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:14px 16px;min-height:260px}
+.vision-result .vr-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--b-900)}
+.vision-result .vr-body{font-size:12px;line-height:1.95;color:var(--ink-2);max-height:220px;overflow-y:auto;padding-right:6px}
+.vision-result .vr-body b{color:var(--b-800)}
+/* ③ 知识梳理：两 tab，每 tab 单页（按领域区分，避免过长） */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--bp-line);margin-bottom:14px}
+.tab{padding:9px 20px;cursor:pointer;font-size:14px;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--b-700);border-bottom-color:var(--b-600);font-weight:700}
+.domain-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.domain{padding:5px 12px;border:1px solid var(--b-100);background:#fff;border-radius:var(--r);font-size:12px;cursor:pointer;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.domain[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff}
+.domain[aria-pressed="true"] .d-dot{box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.domain .d-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.domain-hint{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-left:auto;align-self:center}
+.detail-panel{border:1px solid var(--bp-line);border-radius:var(--r);padding:12px 14px;background:#fff}
+.detail-title{font-size:14px;font-weight:700;color:var(--b-900);display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.detail-title .stat{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ink-3)}
+.course-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed var(--bp-line);font-size:12px}
+.course-row .nm{width:220px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.course-row .st{font-family:var(--mono);font-size:10px;color:var(--ink-3);width:52px;text-align:center;flex-shrink:0}
+.cells{display:flex;gap:3px;flex-wrap:wrap;flex:1;min-width:0}
+.cell{width:11px;height:11px;border-radius:2px;display:inline-block;flex-shrink:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+/* 解析详情：只显进度 + 知识梳理进度 */
+.parse-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px dashed var(--bp-line);font-size:12px}
+.parse-row .nm{width:220px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.parse-row .tag{font-family:var(--mono);font-size:10px;color:var(--b-700);border:1px solid var(--b-100);background:var(--b-050);padding:1px 6px;border-radius:2px;width:58px;text-align:center;flex-shrink:0}
+.prog-group{display:flex;flex-direction:column;gap:3px;flex:1;min-width:160px}
+.prog-line{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--ink-3)}
+.prog-line .pl{width:30px;flex-shrink:0}
+.pbar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:var(--bp-2);flex:1;min-width:80px}
+.pbar i{display:block;height:100%}
+.prog-line .pv{font-family:var(--mono);width:92px;text-align:right;flex-shrink:0;color:var(--ink-2)}
+.proto-note{margin-top:20px;padding:12px 16px;font-size:12px;color:var(--ink-2);background:var(--bp-0);border-left:3px solid var(--b-600);border-radius:0 var(--r) var(--r) 0}
+.proto-note code{font-family:var(--mono);background:var(--bp-2);padding:1px 5px;border-radius:3px}
+@media(max-width:1200px){.svc-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.vision-wrap{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.shell{grid-template-columns:1fr}.rail{display:none}.content{padding:14px 12px 28px}.svc-strip{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <span class="pb-title">QED · ADMIN DASHBOARD · PROTOTYPE</span>
+  <span class="pb-dim">服务条（管理/前端/知识梳理/知识解析）· 本地模型（真实 PROMPT 模板测试 / 书页上传即解析）· 知识梳理（按领域只读展示进度）</span>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">评审状态：</span>
+  <div class="pb-group" id="stateSwitch">
+    <button class="pb-btn" data-state="normal" aria-pressed="true">正常态</button>
+    <button class="pb-btn" data-state="busy" aria-pressed="false">推理中</button>
+    <button class="pb-btn" data-state="offline" aria-pressed="false">离线降级</button>
+  </div>
+  <span class="pb-sep"></span>
+  <span class="pb-dim">REQ-193 / 面向 28 寸大屏 · 原型先画形态</span>
+</div>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-title">QED 管理台</div>
+    <nav class="rail-nav" aria-label="后台导航">
+      <a class="rail-item" href="#/admin"><span class="ri-glyph">◈</span><span class="ri-label">控制台</span></a>
+      <a class="rail-item on" href="#/admin/dashboard"><span class="ri-glyph">◫</span><span class="ri-label">仪表盘</span></a>
+      <a class="rail-item" href="#/admin/downloads"><span class="ri-glyph">⇩</span><span class="ri-label">文档下载管理</span></a>
+      <a class="rail-item" href="#/admin/parsing"><span class="ri-glyph">⌗</span><span class="ri-label">文档解析管理</span></a>
+      <a class="rail-item" href="#/admin/kp-review"><span class="ri-glyph">⊕</span><span class="ri-label">知识点梳理</span></a>
+      <a class="rail-item" href="#/admin/llm-calls"><span class="ri-glyph">≡</span><span class="ri-label">模型调用记录</span></a>
+    </nav>
+    <div class="rail-home"><a href="#/">⌂ 主界面</a></div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
+    </header>
+
+    <main class="content bp-grid">
+      <div class="page-head">
+        <h1 class="page-title cond">仪表盘</h1>
+        <span class="eyebrow">/ DASHBOARD OVERVIEW</span>
+        <div class="page-actions"><span class="eyebrow" id="lastSync">LAST SYNC · 12s AGO</span></div>
+      </div>
+
+      <!-- ============ 服务条：四块，无 PORT、无编号 ============ -->
+      <section class="svc-strip" id="svcStrip" aria-label="服务概览">
+        <div class="svc">
+          <div class="svc-top"><span class="svc-short">管理</span><span class="badge online" id="svcCfgBadge"><i class="dot online"></i>在线</span></div>
+          <div class="svc-role">配置中心 · LLM 网关 · 服务托管</div>
+        </div>
+        <div class="svc">
+          <div class="svc-top"><span class="svc-short">前端</span><span class="badge online" id="svcWebBadge"><i class="dot online"></i>在线</span></div>
+          <div class="svc-role">学习中心 · 管理后台</div>
+        </div>
+        <div class="svc">
+          <div class="svc-top"><span class="svc-short">知识梳理</span><span class="badge offline" id="svcTrkBadge"><i class="dot offline"></i>离线</span></div>
+          <div class="svc-role">领域 · 课程 · 教程结构管理</div>
+        </div>
+        <div class="svc">
+          <div class="svc-top"><span class="svc-short">知识解析</span><span class="badge online" id="svcAxBadge"><i class="dot online"></i>在线</span></div>
+          <div class="svc-role">文档解析 · 知识梳理流水线</div>
+        </div>
+      </section>
+
+      <!-- ============ 本地模型：整宽，单一标题 ============ -->
+      <section class="card" id="modelCard" style="margin-bottom:18px">
+        <div class="card-head">
+          <span class="name">本地模型</span>
+          <span class="sub">MODEL · TEST SANDBOX</span>
+          <span class="badge online" id="modelBadge"><i class="dot online"></i>就绪</span>
+        </div>
+        <div class="card-body">
+          <div class="branches" role="tablist" aria-label="本地模型分支">
+            <button class="branch" role="tab" data-branch="text" aria-selected="true"><span class="lamp"></span>文字模型</button>
+            <button class="branch" role="tab" data-branch="vision" aria-selected="false"><span class="lamp"></span>图像模型</button>
+          </div>
+
+          <!-- 文字分支：真实 PROMPT 模板测试 -->
+          <div id="branchText">
+            <div class="metrics">
+              <div class="metric"><div class="m-lbl">TPS · 生成速率</div><div class="m-val" id="tpsVal">48.6<small> t/s</small></div></div>
+              <div class="metric"><div class="m-lbl">调用失败率</div><div class="m-val" id="failVal">1.2<small> %</small></div></div>
+              <div class="metric"><div class="m-lbl">今日调用量</div><div class="m-val" id="callsVal">1,284<small> 次</small></div></div>
+              <div class="metric"><div class="m-lbl">模型显存占用</div><div class="m-val" id="vramVal">12.9<small> GB</small></div></div>
+            </div>
+            <div class="test-shell">
+              <div class="test-toolbar">
+                <label class="tool switch"><input type="checkbox" id="thinkToggle"><span class="track"></span><span class="t-lbl">思考模式</span></label>
+                <div class="tool"><span class="t-lbl">上下文长度</span><span class="ctx-val" id="ctxVal">32K · 已用 5.1K</span><span class="ctx-bar"><i id="ctxBar"></i></span></div>
+                <div class="tool"><span class="t-lbl">项目 PROMPT 模板</span>
+                  <select class="tpl" id="tplSel">
+                    <optgroup label="领域/课程探索（QED-Tracker prompt_lab）">
+                      <option value="domain-explore/domain@v9">domain-explore/domain@v9 · 领域探索</option>
+                      <option value="domain-explore/courses@v9">domain-explore/courses@v9 · 课程探索</option>
+                      <option value="course-explore/nominations@v4">course-explore/nominations@v4 · 教材提名</option>
+                      <option value="course-explore/tutorials@v5">course-explore/tutorials@v5 · 教程整理</option>
+                    </optgroup>
+                    <optgroup label="书籍/论文（QED-Tracker）">
+                      <option value="book-query/variants@v1">book-query/variants@v1 · 检索词变体</option>
+                      <option value="book-confirm/assess@v1">book-confirm/assess@v1 · 候选确认</option>
+                      <option value="mainline-prefill/prefill@v1">mainline-prefill/prefill@v1 · 教材预填</option>
+                      <option value="paper-plan/plan@v2">paper-plan/plan@v2 · 论文检索计划</option>
+                      <option value="paper-plan/assess@v1">paper-plan/assess@v1 · 论文评估</option>
+                    </optgroup>
+                    <optgroup label="知识梳理（Axiom-Flow）">
+                      <option value="kp-merge-chapter/…@vN">kp-merge-chapter/{hash}@vN · 章级知识合并</option>
+                    </optgroup>
+                  </select>
+                </div>
+                <button class="btn ghost" id="newChat" style="margin-left:auto">↻ 新对话</button>
+              </div>
+              <div class="chat" id="chatLog">
+                <div class="msg user"><span class="who">YOU</span><span class="bub">按 domain@v9 输出一份数学领域探索候选报告。</span></div>
+                <div class="msg bot"><span class="bub" style="white-space:pre-wrap;font-family:var(--mono);font-size:11px">{ "domains": [ { "name": "数学", "description": "…", "directions": ["基础数学","应用数学"] }, … ] }</span><span class="who" style="order:-1">MODEL</span></div>
+              </div>
+              <div class="chat-input"><input id="chatBox"><button class="btn primary" id="chatSend">发送</button></div>
+            </div>
+          </div>
+
+          <!-- 图像分支：验证书页/文档 -->
+          <div id="branchVision" hidden>
+            <div class="metrics">
+              <div class="metric"><div class="m-lbl">解析速率</div><div class="m-val" id="vTpsVal">2.4<small> 页/s</small></div></div>
+              <div class="metric"><div class="m-lbl">调用失败率</div><div class="m-val" id="vFailVal">0.8<small> %</small></div></div>
+              <div class="metric"><div class="m-lbl">今日解析</div><div class="m-val" id="vCallsVal">367<small> 页</small></div></div>
+              <div class="metric"><div class="m-lbl">显存占用</div><div class="m-val" id="vVramVal">3.1<small> GB</small></div></div>
+            </div>
+            <div class="vision-wrap">
+              <div class="vision-pane" id="visionPane">
+                <div class="plus" id="uploadPlus"><span class="circle">+</span><span>上传书页/图片/文档，上传即解析</span></div>
+                <div class="preview">
+                  <div class="preview-img">图片预览位 · 已加载示例书页</div>
+                  <div class="preview-name"><span>高等数学 第一章.pdf</span><span>12 页</span></div>
+                </div>
+              </div>
+              <div class="vision-result">
+                <div class="vr-head">书页解析结果 <span class="badge online" id="parseBadge"><i class="dot online"></i>已完成</span></div>
+                <div class="vr-body" id="vrBody">
+                  <b>标题：</b>高等数学 第一章 实数系<br>
+                  <b>段落：</b>设函数 f(x) 在点 x₀ 的某邻域有定义，若当 x 无限接近于 x₀ 时，f(x) 无限接近于一个确定的常数 A，则称 A 为 f(x) 当 x→x₀ 时的极限，记作 lim(x→x₀) f(x) = A。<br>
+                  <b>公式：</b>lim(x→x₀) f(x) = A ⟺ ∀ε&gt;0, ∃δ&gt;0, 当 0&lt;|x−x₀|&lt;δ 时，|f(x)−A|&lt;ε。<br>
+                  <b>表格：</b>3 行 × 2 列（已还原：性质 / 条件 / 结论）。<br>
+                  <b>图示：</b>数轴上的邻域示意（已识别标注：δ 邻域、去心邻域）。<br>
+                  <b>备注：</b>本章共 12 页，公式块 7 处、表格 2 处、插图 3 处，全部完成结构化还原。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 知识梳理：整宽，单标题，两 tab，按领域只读展示 ============ -->
+      <section class="card" id="knowledgeCard">
+        <div class="card-head">
+          <span class="name">知识梳理</span>
+          <span class="sub">DOMAIN · PROGRESS</span>
+          <span class="badge online" id="docBadge"><i class="dot online"></i>数据就绪</span>
+        </div>
+        <div class="card-body">
+          <div class="tabs" role="tablist" aria-label="知识梳理两部分">
+            <button class="tab" role="tab" data-doc="classify" aria-selected="true">文档归类整理</button>
+            <button class="tab" role="tab" data-doc="parse" aria-selected="false">文档解析详情</button>
+          </div>
+
+          <!-- 归类整理：按领域查看课程/书籍状态（只读） -->
+          <div id="docClassify">
+            <div class="domain-row" id="classifyDomains">
+              <button class="domain" aria-pressed="true" data-d="数学"><span class="d-dot" style="background:#2eb872"></span>数学</button>
+              <button class="domain" aria-pressed="false" data-d="计算机科学"><span class="d-dot" style="background:#1677ff"></span>计算机科学</button>
+              <button class="domain" aria-pressed="false" data-d="物理"><span class="d-dot" style="background:#fa8c16"></span>物理</button>
+              <button class="domain" aria-pressed="false" data-d="文学"><span class="d-dot" style="background:#bfbfbf"></span>文学</button>
+              <span class="domain-hint">按领域查看 · 只读展示（上传/归类归文档下载管理）</span>
+            </div>
+            <div class="detail-panel">
+              <div class="detail-title"><span id="classifyDomainName">数学</span><span class="stat" id="classifyStat">12/12 验收 · 3 门课程</span></div>
+              <div id="classifyCourses">
+                <div class="course-row"><span class="nm">数学分析（上册）</span><span class="st">完成</span><span class="cells"><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#1677ff"></i><i class="cell" style="background:#d9d9d9"></i></span></div>
+                <div class="course-row"><span class="nm">高等数学（同济）</span><span class="st">下载中</span><span class="cells"><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#fa8c16"></i><i class="cell" style="background:#fa8c16"></i><i class="cell" style="background:#d9d9d9"></i><i class="cell" style="background:#d9d9d9"></i></span></div>
+                <div class="course-row"><span class="nm">实变函数与泛函分析</span><span class="st">探索中</span><span class="cells"><i class="cell" style="background:#d9d9d9"></i><i class="cell" style="background:#d9d9d9"></i><i class="cell" style="background:#d9d9d9"></i></span></div>
+              </div>
+              <div class="legend">
+                <span><i style="background:#d9d9d9"></i>未开始下载</span>
+                <span><i style="background:#fa8c16"></i>下载中(含失败)</span>
+                <span><i style="background:#1677ff"></i>下载完成</span>
+                <span><i style="background:#2eb872"></i>验证完成</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 解析详情：只显文档解析进度 + 知识梳理进度 -->
+          <div id="docParse" hidden>
+            <div class="domain-row" id="parseDomains">
+              <button class="domain" aria-pressed="true" data-d="数学"><span class="d-dot" style="background:#2eb872"></span>数学</button>
+              <button class="domain" aria-pressed="false" data-d="计算机科学"><span class="d-dot" style="background:#1677ff"></span>计算机科学</button>
+              <button class="domain" aria-pressed="false" data-d="物理"><span class="d-dot" style="background:#fa8c16"></span>物理</button>
+              <button class="domain" aria-pressed="false" data-d="文学"><span class="d-dot" style="background:#bfbfbf"></span>文学</button>
+              <span class="domain-hint">按领域查看 · 仅进度状态（不展示知识点结果）</span>
+            </div>
+            <div class="detail-panel">
+              <div class="detail-title"><span id="parseDomainName">数学</span><span class="stat" id="parseStat">3 门课程 · 5 书目</span></div>
+              <div id="parseRows">
+                <div class="parse-row"><span class="nm">数学分析教程·第一卷</span><span class="tag">已完成</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:100%;background:#1677ff"></i></span><span class="pv">312/312 页</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:100%;background:#2eb872"></i></span><span class="pv">32 点 · 完成</span></div></div></div>
+                <div class="parse-row"><span class="nm">数学分析习题集</span><span class="tag">解析中</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:46%;background:#1677ff"></i><i style="width:4%;background:#d63a4f"></i></span><span class="pv">146/320 · 失败12</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:22%;background:#2eb872"></i></span><span class="pv">11 点 · 进行中</span></div></div></div>
+                <div class="parse-row"><span class="nm">高等数学·第七版</span><span class="tag">部分生效</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:71%;background:#1677ff"></i><i style="width:9%;background:#d63a4f"></i></span><span class="pv">214/300 · 失败27</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:0%;background:#2eb872"></i></span><span class="pv">0 点 · 未开始</span></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="proto-note">
+        口径：<code>服务条</code>＝管理/前端/知识梳理/知识解析（无 PORT、无编号）·
+        <code>本地模型</code>＝整宽单标题，文字四指标 + 项目真实 PROMPT 模板测试沙盒，图像四指标 + 「+」上传书页即解析 ·
+        <code>知识梳理</code>＝整宽单标题、按领域只读展示；归类＝课程/书籍状态（无上传），解析＝文档解析进度 + 知识梳理进度（无知识点结果）。
+        卡头标题与内容左缘齐平；除本地模型测试沙盒外只读。
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+function setBadge(el,cls,html){el.className='badge '+cls;el.innerHTML=html}
+function dot(cls){return '<i class="dot '+cls+'"></i>'}
+
+document.querySelectorAll('.branch').forEach(b=>b.addEventListener('click',()=>{
+  const v=b.dataset.branch;
+  document.querySelectorAll('.branch').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+  $('branchText').hidden=v!=='text'; $('branchVision').hidden=v!=='vision';
+}));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  const v=b.dataset.doc;
+  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
+  $('docClassify').hidden=v!=='classify'; $('docParse').hidden=v!=='parse';
+}));
+// 归类：按领域切换（只读数据示意）
+const CLASSIFY={
+  '数学':{stat:'12/12 验收 · 3 门课程',rows:[
+    ['数学分析（上册）','完成',['#2eb872','#2eb872','#2eb872','#1677ff','#d9d9d9']],
+    ['高等数学（同济）','下载中',['#2eb872','#fa8c16','#fa8c16','#d9d9d9','#d9d9d9']],
+    ['实变函数与泛函分析','探索中',['#d9d9d9','#d9d9d9','#d9d9d9']]]},
+  '计算机科学':{stat:'5/9 进行中 · 4 门课程',rows:[
+    ['数据结构与算法','下载中',['#2eb872','#fa8c16','#d9d9d9','#d9d9d9']],
+    ['人工智能导论','探索中',['#d9d9d9','#d9d9d9']]]},
+  '物理':{stat:'0/6 未开始 · 6 门课程',rows:[['力学','未开始',['#d9d9d9','#d9d9d9']]]},
+  '文学':{stat:'0/3 未开始 · 3 门课程',rows:[['文学理论','未开始',['#d9d9d9']]]}
+};
+// 解析：按领域切换（只进度，不展示知识点结果）
+const PARSE={
+  '数学':{stat:'3 门课程 · 5 书目',rows:[
+    ['数学分析教程·第一卷','已完成',100,0,'312/312 页',100,'32 点 · 完成'],
+    ['数学分析习题集','解析中',46,4,'146/320 · 失败12',22,'11 点 · 进行中'],
+    ['高等数学·第七版','部分生效',71,9,'214/300 · 失败27',0,'0 点 · 未开始']]},
+  '计算机科学':{stat:'2 门课程 · 3 书目',rows:[
+    ['算法导论','解析中',58,0,'189/320 页',35,'9 点 · 进行中'],
+    ['深度学习','未开始',0,0,'0/280 页',0,'0 点 · 未开始']]},
+  '物理':{stat:'1 门课程 · 2 书目',rows:[['力学（上册）','未入库',0,0,'0/— 页',0,'0 点 · 未开始']]},
+  '文学':{stat:'1 门课程 · 1 书目',rows:[['文学理论教程','未开始',0,0,'0/190 页',0,'0 点 · 未开始']]}
+};
+function cellHtml(colors){return colors.map(c=>'<i class="cell" style="background:'+c+'"></i>').join('')}
+function renderClassify(d){
+  const data=CLASSIFY[d]; $('classifyDomainName').textContent=d; $('classifyStat').textContent=data.stat;
+  $('classifyCourses').innerHTML=data.rows.map(r=>'<div class="course-row"><span class="nm">'+r[0]+'</span><span class="st">'+r[1]+'</span><span class="cells">'+cellHtml(r[2])+'</span></div>').join('');
+}
+function renderParse(d){
+  const data=PARSE[d]; $('parseDomainName').textContent=d; $('parseStat').textContent=data.stat;
+  $('parseRows').innerHTML=data.rows.map(r=>'<div class="parse-row"><span class="nm">'+r[0]+'</span><span class="tag">'+r[1]+'</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:'+r[2]+'%;background:#1677ff"></i>'+(r[3]?'<i style="width:'+r[3]+'%;background:#d63a4f"></i>':'')+'</span><span class="pv">'+r[4]+'</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:'+r[5]+'%;background:#2eb872"></i></span><span class="pv">'+r[6]+'</span></div></div></div>').join('');
+}
+document.querySelectorAll('#classifyDomains .domain').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#classifyDomains .domain').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  renderClassify(b.dataset.d);
+}));
+document.querySelectorAll('#parseDomains .domain').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#parseDomains .domain').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  renderParse(b.dataset.d);
+}));
+
+$('newChat').addEventListener('click',()=>{
+  $('chatLog').innerHTML='<div class="msg bot"><span class="who">MODEL</span><span class="bub">新对话已开始。选择项目 PROMPT 模板，输入内容即可测试。</span></div>';
+  $('thinkToggle').checked=false;
+  $('ctxVal').textContent='32K · 已用 0K'; $('ctxBar').style.width='2%';
+});
+$('chatSend').addEventListener('click',()=>{
+  const q=$('chatBox').value.trim(); if(!q)return;
+  const tpl=$('tplSel').value.split(' · ')[0];
+  $('chatLog').insertAdjacentHTML('beforeend','<div class="msg user"><span class="who">YOU</span><span class="bub"></span></div>');
+  $('chatLog').lastElementChild.querySelector('.bub').textContent=q;
+  if($('thinkToggle').checked){
+    $('chatLog').insertAdjacentHTML('beforeend','<div class="msg think"><span class="who">THINK</span><span class="bub">（示意）按 '+tpl+' 的输出契约拆解：抽取字段 → 校验枚举 → 组织 JSON。</span></div>');
+  }
+  $('chatLog').insertAdjacentHTML('beforeend','<div class="msg bot"><span class="who">MODEL</span><span class="bub"></span></div>');
+  $('chatLog').lastElementChild.querySelector('.bub').textContent='（原型示意 · 模板：'+tpl+'）已收到测试输入，此处为真实模型验证位，接口另行接入。';
+  $('chatBox').value='';
+  $('ctxVal').textContent='32K · 已用 '+(5.1+q.length/2000).toFixed(1)+'K';
+  $('chatLog').scrollTop=$('chatLog').scrollHeight;
+});
+$('uploadPlus').addEventListener('click',()=>{
+  $('visionPane').classList.add('parsed');
+  setBadge($('parseBadge'),'online',dot('online')+'已完成');
+});
+
+function applyState(mode){
+  setBadge($('svcCfgBadge'),'online',dot('online')+'在线');
+  setBadge($('svcWebBadge'),'online',dot('online')+'在线');
+  setBadge($('svcTrkBadge'),'offline',dot('offline')+'离线');
+  setBadge($('svcAxBadge'),'online',dot('online')+'在线');
+  setBadge($('modelBadge'),'online',dot('online')+'就绪');
+  setBadge($('docBadge'),'online',dot('online')+'数据就绪');
+  $('tpsVal').innerHTML='48.6<small> t/s</small>'; $('failVal').innerHTML='1.2<small> %</small>';
+  $('lastSync').textContent='LAST SYNC · 12s AGO';
+  if(mode==='busy'){
+    setBadge($('modelBadge'),'busy',dot('online')+'推理中');
+    $('tpsVal').innerHTML='51.2<small> t/s</small>'; $('lastSync').textContent='LAST SYNC · 推理中暂停';
+  }
+  if(mode==='offline'){
+    setBadge($('svcCfgBadge'),'bad',dot('bad')+'不可达');
+    setBadge($('svcTrkBadge'),'offline',dot('offline')+'离线（本地判定）');
+    setBadge($('svcAxBadge'),'offline',dot('offline')+'离线（本地判定）');
+    setBadge($('modelBadge'),'offline',dot('offline')+'离线（本地判定）');
+    setBadge($('docBadge'),'offline',dot('offline')+'数据未加载');
+    $('tpsVal').innerHTML='—<small> t/s</small>'; $('failVal').innerHTML='—<small> %</small>';
+  }
+  document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.state===mode)));
+}
+document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>b.addEventListener('click',()=>applyState(b.dataset.state)));
+applyState('normal');
+renderClassify('数学');
+renderParse('数学');
+</script>
+</body>
+</html>

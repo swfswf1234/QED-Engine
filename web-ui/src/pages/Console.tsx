@@ -25,10 +25,28 @@ const OP_LABELS: Record<ServiceOp | ModelOp, string> = {
   restart: '重启',
 };
 
-/** 前端显示名映射：8900/8903 不带括号；8901/8902 沿用后端 label */
+/** 前端显示名映射（REQ-193 原型短名口径：不带「文档下载服务 / 文档解析服务」长后缀） */
 const DISPLAY_NAMES: Record<string, string> = {
   config: 'QED 管理服务',
   web: 'QED 前端服务',
+  tracker: 'QED-Tracker',
+  axiom: 'Axiom-Flow',
+};
+
+/** 卡头状态徽章色调（对齐原型状态色：绿=在线 / 灰=离线 / 蓝=进行中 / 红=故障 / 中性） */
+function statusTone(s: string): string {
+  if (s === 'online') return 'online';
+  if (s === 'offline') return 'offline';
+  if (s === 'starting' || s === 'stopping') return 'busy';
+  return 'bad';
+}
+
+/** 服务卡代号（REQ-193 步 2 原型仪器语汇，按 service name 定序，与卡序无关） */
+const SERVICE_CODES: Record<string, string> = {
+  config: 'SVC-01',
+  web: 'SVC-02',
+  tracker: 'SVC-03',
+  axiom: 'SVC-04',
 };
 
 function displayName(svc: ServiceStatus): string {
@@ -58,14 +76,23 @@ function ServiceCard({
   const restartOnly = svc.name === 'config' || svc.name === 'web';
 
   return (
-    <Card size="small" title={displayName(svc)}>
+    <Card size="small" title={
+      <div className="qed-card-head">
+        <span className="qed-card-code">{SERVICE_CODES[svc.name] ?? 'SVC—'}</span>
+        <span>{displayName(svc)}</span>
+        <span className={`qed-head-status qed-head-status-${statusTone(svc.status)}`}>{statusBadge(svc.status, svc.reason)}</span>
+      </div>
+    }>
       <Space direction="vertical" size={8} style={{ width: '100%' }}>
-        {statusBadge(svc.status, svc.reason)}
-        <Text type="secondary" style={{ display: 'block' }}>
-          端口 {svc.port}
-          {svc.status !== 'online' && svc.pid != null && ` · PID ${svc.pid}`}
-          {svc.status !== 'online' && svc.started_at ? ` · 启动于 ${svc.started_at}` : ''}
-        </Text>
+        <div className="qed-kv">
+          <div className="qed-kv-row"><span className="qed-kv-k">PORT</span><b>{svc.port}</b></div>
+          {svc.status !== 'online' && svc.pid != null && (
+            <div className="qed-kv-row"><span className="qed-kv-k">PID</span><b>{svc.pid}</b></div>
+          )}
+          {svc.status !== 'online' && svc.started_at && (
+            <div className="qed-kv-row"><span className="qed-kv-k">启动于</span><b>{svc.started_at}</b></div>
+          )}
+        </div>
         <Space wrap>
           {controllable && svc.status === 'offline' && (
             <Button size="small" type="primary" icon={<PoweroffOutlined />} onClick={() => onConfirm('start')}>
@@ -107,10 +134,11 @@ function ServiceCard({
  *   mode 未加载（null）按本地语义渲染兜底。
  */
 function DependencyCard({
-  name, icon, origin, svcType, cloud, probe, probeError, testing, onTest,
+  name, icon, code, origin, svcType, cloud, probe, probeError, testing, onTest,
 }: {
   name: string;
   icon: React.ReactNode;
+  code?: string;
   /** 部署来源：本地 / 云端 */
   origin: string;
   /** 服务类型标识：MySQL / Qwen / MinerU / 云端 · {provider} */
@@ -160,8 +188,20 @@ function DependencyCard({
     remark = probe.reason || '—';
   }
 
+  /** 卡头左上角状态标识（对齐原型卡头：代号 + 名称 + 状态；正文「可达」行文案保持不变） */
+  const headStatus = !cloud && probeOffline
+    ? (probeError ? '不可达' : '离线')
+    : outcome
+      ? (outcome.ok ? '已验证' : '验证失败')
+      : cloud ? '云端' : !probe ? '探测中' : '在线';
+  const headTone = !cloud && probeOffline
+    ? (probeError ? 'bad' : 'offline')
+    : outcome
+      ? (outcome.ok ? 'online' : 'bad')
+      : cloud ? 'idle' : !probe ? 'busy' : 'online';
+
   return (
-    <Card size="small" title={<Space>{icon}<span>{name}</span></Space>}>
+    <Card size="small" title={<div className="qed-card-head">{icon}{code && <span className="qed-card-code">{code}</span>}<span>{name}</span><span className={`qed-head-status qed-head-status-${headTone}`}>{headStatus}</span></div>}>
       <Descriptions size="small" column={1} colon={false}>
         <Descriptions.Item label="来源">{origin}</Descriptions.Item>
         <Descriptions.Item label="类型">{svcType}</Descriptions.Item>
@@ -189,22 +229,26 @@ function DependencyCard({
 /**
  * 槽位卡（PLAN-046 v3 五字段：来源 / 模型 / 渠道 / 可用 / 备注）
  * - 数据源 GET /models/{slot}；选择经 onSelect(patch) → POST /models/{slot}/select 写运行态
- * - 来源 Select（本地部署 / API 调用）；模型 Select 按来源 × 渠道过滤（带备注）；
- *   渠道 local 可选（待上线置灰）、api 显示「直连」
+ * - 来源（2026-12-06 用户裁决：API 模式停用「先空着」）：只剩「本地部署」一项，
+ *   单选时渲染纯文本而非 Select；模型 Select 按来源 × 渠道过滤（带备注）
+ * - 渠道：local 可选（待上线置灰）、api 显示「直连」；选项集合由后端 SLOT_CHANNELS 决定
+ *   （2026-12-07 用户裁决：文字 = llama.cpp / LM Studio / strata(待上线)，图像 = 只有 Docker）
  * - 可用行：探针判定 + 「验证」按钮真实调用（POST /llm/test/{slot}）；备注为身份一句话介绍
  * - local 来源渲染启停/重启；api 来源仅验证
  */
 const RUNTIME_LABELS: Record<string, string> = {
   lmstudio: 'LM Studio',
   llamacpp: 'llama.cpp',
+  strata: 'strata',
   docker: 'Docker',
 };
 
 function SlotCard({
-  label, icon, status, statusError, testing, operating, onTest, onOperate, onSelect,
+  label, icon, code, status, statusError, testing, operating, onTest, onOperate, onSelect,
 }: {
   label: string;
   icon: React.ReactNode;
+  code?: string;
   /** 槽位状态（null=尚未加载） */
   status: SlotStatus | null;
   statusError: string | null;
@@ -246,12 +290,12 @@ function SlotCard({
   const channelOptions = status?.channel_options ?? [];
   const modelOptions = status?.options ?? [];
 
-  /** 来源行：本地部署 / API 调用（Select，选择即写 manifest.source；待上线置灰） */
+  /** 来源行：API 模式停用后只剩「本地部署」一项 → 单选时渲染纯文本，多选才出 Select */
   let sourceNode: React.ReactNode;
   if (statusError) sourceNode = <Text type="secondary">状态获取失败</Text>;
   else if (!status) sourceNode = <Text type="secondary">加载中…</Text>;
   else if (status.error) sourceNode = <Text type="danger">解析失败</Text>;
-  else if (onSelect && sourceOptions.length > 0) {
+  else if (onSelect && sourceOptions.length > 1) {
     sourceNode = (
       <Select
         size="small"
@@ -266,6 +310,9 @@ function SlotCard({
         }))}
       />
     );
+  } else if (sourceOptions.length === 1) {
+    // 单选（当前 = 本地部署）：纯文本展示，避免给出无意义的单选项下拉
+    sourceNode = <Text>{sourceOptions[0].label}</Text>;
   } else {
     sourceNode = <Text>{status.source === 'local' ? '本地部署' : 'API 调用'}</Text>;
   }
@@ -289,7 +336,7 @@ function SlotCard({
     modelNode = <Text>{status.identity || status.model || '未配置'}</Text>;
   }
 
-  /** 渠道行：api → 直连；local → 默认 / LM Studio / Docker / llama.cpp（待上线置灰） */
+  /** 渠道行：api → 直连；local → 按槽位渲染（文字 默认/llama.cpp/LM Studio/strata，图像 默认/Docker；待上线置灰） */
   let channelNode: React.ReactNode;
   if (statusError || !status) channelNode = <Text type="secondary">—</Text>;
   else if (status.error) channelNode = <Text type="danger">解析失败</Text>;
@@ -324,8 +371,19 @@ function SlotCard({
   /** 备注：身份一句话介绍 > 解析错误 > 回退备注 */
   const remark = status?.description || status?.error || status?.notes?.join('；') || '—';
 
+  /** 卡头左上角状态标识（对齐原型卡头；正文「可用」行与验证按钮保持不变） */
+  const headStatus = statusError || !status
+    ? '—'
+    : status.error ? '不可用'
+      : outcome ? (outcome.ok ? '可用' : '不可用')
+        : status.ready ? '可用' : (status.availability || '未就绪');
+  const headTone = statusError || !status ? 'idle'
+    : status.error ? 'bad'
+      : outcome ? (outcome.ok ? 'online' : 'bad')
+        : status.ready ? 'online' : 'busy';
+
   return (
-    <Card size="small" title={<Space>{icon}<span>{label}</span></Space>}>
+    <Card size="small" title={<div className="qed-card-head">{icon}{code && <span className="qed-card-code">{code}</span>}<span>{label}</span><span className={`qed-head-status qed-head-status-${headTone}`}>{headStatus}</span></div>}>
       <Descriptions size="small" column={1} colon={false}>
         <Descriptions.Item label="来源">{sourceNode}</Descriptions.Item>
         <Descriptions.Item label="模型">{modelNode}</Descriptions.Item>
@@ -533,14 +591,20 @@ export default function Console() {
   };
 
   return (
-    <Layout.Content style={{ padding: 32, maxWidth: 1280, width: '92%', margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 0 }}>
-          控制台
-        </Title>
-        <Button icon={<ReloadOutlined />} onClick={() => void fetchAll()}>
-          刷新
-        </Button>
+    <Layout.Content className="qed-admin-console" style={{ padding: 32, maxWidth: 1280, width: '92%', margin: '0 auto' }}>
+      <div className="qed-page-head">
+        <div className="qed-page-head-title">
+          <Title level={2} style={{ marginTop: 0, marginBottom: 0 }}>
+            控制台
+          </Title>
+          <span className="qed-page-eyebrow">/ CONTROL OVERVIEW</span>
+        </div>
+        <div className="qed-page-actions">
+          <span className="qed-last-sync">LAST SYNC · LIVE</span>
+          <Button icon={<ReloadOutlined />} onClick={() => void fetchAll()}>
+            刷新
+          </Button>
+        </div>
       </div>
       <Text type="secondary" style={{ display: 'block', marginBottom: 16, marginTop: 8 }}>
         QED 服务管理 + 资源监控
@@ -555,7 +619,10 @@ export default function Console() {
       )}
 
       {/* ①服务管理（四服务卡；web仅重启，config仅重启） */}
-      <Title level={4} style={{ marginTop: 24 }}>服务管理{zoneSpin('services')}</Title>
+      <div className="qed-zone-head">
+        <span className="qed-zone-idx">01</span>
+        <Title level={4} style={{ marginTop: 24, marginBottom: 0 }}>服务管理{zoneSpin('services')}</Title>
+      </div>
       <Row gutter={[16, 16]}>
         {cards.map((svc) => (
           <Col xs={24} md={12} xl={6} key={svc.name}>
@@ -583,12 +650,16 @@ export default function Console() {
         </Modal>
 
       {/* ②基础设施（元数据库：只读探测 + 测试，本期不做启停） */}
-      <Title level={4} style={{ marginTop: 24 }}>基础设施{zoneSpin('infra')}</Title>
+      <div className="qed-zone-head">
+        <span className="qed-zone-idx">02</span>
+        <Title level={4} style={{ marginTop: 24, marginBottom: 0 }}>基础设施{zoneSpin('infra')}</Title>
+      </div>
       <Row gutter={[16, 16]}>
-        <Col xs={24} md={12} xl={8}>
+        <Col xs={24} md={12} xl={12}>
           <DependencyCard
             name="元数据库"
             icon={<DatabaseOutlined />}
+            code="DB-01"
             origin="本地"
             svcType="MySQL"
             cloud={false}
@@ -600,17 +671,21 @@ export default function Console() {
         </Col>
       </Row>
 
-      {/* ③资源监控（GPU 状态 + 本地模型） */}
-      <Title level={4} style={{ marginTop: 24 }}>资源监控{zoneSpin('resources')}</Title>
-      <GpuOverview gpu={gpu} gpuError={gpuError} slots={slots} />
-
-      {/* 模型槽位卡（PLAN-046：渠道/可用状态 + local 模型下拉）——紧跟 GPU 状态卡
+      {/* ③资源监控（本机状态 + 本地模型）——GPU 半宽、两枚 SLOT 各 1/4，同排铺满整行；
           向量槽位按 2026-10-03 用户裁决暂不显示（状态仍随 /models 轮询落 store，不渲染卡片） */}
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24} md={12}>
+      <div className="qed-zone-head">
+        <span className="qed-zone-idx">03</span>
+        <Title level={4} style={{ marginTop: 24, marginBottom: 0 }}>资源监控{zoneSpin('resources')}</Title>
+      </div>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={24} xl={12}>
+          <GpuOverview gpu={gpu} gpuError={gpuError} slots={slots} />
+        </Col>
+        <Col xs={24} md={12} xl={6}>
           <SlotCard
             label="文字模型"
             icon={<RobotOutlined />}
+            code="SLOT · TEXT"
             status={slots.text}
             statusError={slotErrors.text}
             testing={testing === 'text'}
@@ -620,10 +695,11 @@ export default function Console() {
             onSelect={(patch) => onSelectModel('text', patch)}
           />
         </Col>
-        <Col xs={24} md={12}>
+        <Col xs={24} md={12} xl={6}>
           <SlotCard
             label="图像模型"
             icon={<PictureOutlined />}
+            code="SLOT · VISION"
             status={slots.vision}
             statusError={slotErrors.vision}
             testing={testing === 'vision'}
