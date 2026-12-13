@@ -2,7 +2,7 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-11-27
+最后更新：2026-12-13
 关联 ADR：ADR 0014、0024、0032、0036（Accepted）；功能分组与人工整理优先裁决见 REQ-183
 关联设计：docs/goals/8901-qed-tracker.md、docs/design/downloads-flow.md、docs/design/cross-project-contracts.md、docs/standards/cross-project-collaboration.md
 关联 Tracker：`docs/trackers/todo.md` REQ-196
@@ -34,12 +34,12 @@
 | 条目 | 内容 | 状态 |
 | --- | --- | --- |
 | W1 | **demo 门（首条，ADR 0039）**：一批经用户授权的已有资料走通文件夹或多文件导入、LLM 自动整理、校验、归类、登记、高价值资源筛选与既有目录归位，到门请用户验收 | 未开始 |
-| W2 | 冻结批量上传与自动整理的最短流程、LLM 建议边界、确定性写入和人工修正规则 | 进行中（范围已确认，待实现） |
-| W3 | 完成批量操作、重复识别、版本/语言/领域/资料类型分类和冲突处理的实现设计 | 未开始 |
+| W2 | 冻结批量上传与自动整理的最短流程、LLM 建议边界、确定性写入和人工修正规则 | 已完成（范围/边界已确认并落契约；LLM 只给可审阅建议、确定性服务负责写入） |
+| W3 | 完成批量操作、重复识别、版本/语言/领域/资料类型分类和冲突处理的实现设计 | 已完成（163 本清单重复/冲突处理与 language 按 CJK 占比回填已落地，见 2026-12-10 执行与验收取证） |
 | W4 | 复用既有领域—课程—教程探索与目录，确定归位、覆盖展示和高价值筛选契约 | **已交付 2026-12-03（待用户验收）**：`docs/design/placement-coverage-screening-contract.md`（三份根侧消费契约） |
-| W5 | 与 8902 解析、8900/8903 消费面的契约和回执边界 | 未开始 |
-| W6 | REQ-182 与 REQ-190 按各自独立壳推进，不在本壳复制判据或替代关闭 | 待开始 |
-| W7 | **执行批：已确认 163 本落盘与登记**：W0 清单固化 → W1 格式分流（34 复用 Markdown、1 复用扫描 PDF、128 原样复制）→ W2 原子落 `dataset/raw/math-research/<course_id>/` → W3 脚本直连 QED 库登记（先备清理脚本）→ W5 对账验收；领域—课程体系须先经 8901 接口建好再导书；转换只做 DjVu，后续可解析→`.md`、扫描件→PDF | 进行中（W0 清单已就绪、待样本门） |
+| W5 | 与 8902 解析、8900/8903 消费面的契约和回执边界 | 已完成（跨项目契约三处同步；`axiom push` 上传腿 404 修复见 BUGFIX-066，交付链迁共享数据根口径，8902 `af_books` 真机落行） |
+| W6 | REQ-182 与 REQ-190 按各自独立壳推进，不在本壳复制判据或替代关闭 | 待开始（REQ-190 基本实现已完成，独立关闭） |
+| W7 | **执行批：已确认 163 本落盘与登记**：W0 清单固化 → W1 格式分流（34 复用 Markdown、1 复用扫描 PDF、128 原样复制）→ W2 原子落 `dataset/raw/math-research/<course_id>/` → W3 脚本直连 QED 库登记（先备清理脚本）→ W5 对账验收；领域—课程体系须先经 8901 接口建好再导书；转换只做 DjVu，后续可解析→`.md`、扫描件→PDF | 已完成（163 本落盘 + 165 教程 + 163 书行，`verify_all.py` 14 门课孤儿=0、problems=0） |
 
 ## 过程与证据
 
@@ -72,6 +72,13 @@
   - **代码改动**：`application/knowledge_import.py:_INTRO_MIN` 100→20、`api/main.py:1814` 同步 20；`tests/test_knowledge_import.py` 同步断言并新增两条守护（20~99 字必须接受、<20 必须拒）。定向 `pytest tests/test_knowledge_import.py -q` **47 passed**；8901 经 8900 `POST /services/tracker/restart` 重启生效。
   - **数据修复**：101 条空 intro 按「正式/常用译名」准则撰写并写入正本（长度 51–166 字）；49 条英文教程名改「中文译名（原书名）」；language 按 CJK 占比回填（zh 102 / en 61，JSON 60 处 + 库 162 行）。全量教程重导入 136 条，`PATCH /knowledge/{id}` 同步 49 条名称。
   - **验收读数**：`verify_all.py` ＝ 14 门课全部 `孤儿=0`、`problems=0`；`教程=165 书=163 空语言=0`（165 含 math-advanced 域既有 15 条，本域实为 150）。代数课程 10 教程 / 10 书 / 10 文件三者一致。
+
+- **2026-12-13 核心开发完成确认与两条路径真机验证（用户授权收尾）**：用户确认「REQ-196 整体任务已完成核心开发」，据此本壳标注阶段＝核心开发完成（状态字段仍为 In Progress，待 demo 门人工验收后按 Achieved 关闭）。证据：
+  - **上传腿修复**：`axiom push` 旧字节上传端点 404 已修复（Tracker BUG-009 / 根 BUGFIX-066），交付链迁共享数据根口径（`books/sync` + 显式 `--parse` 才提交 parse-job，默认不解析边界保持）；Tracker 全量 884 passed/1 skipped、文档守护 24 passed、ruff clean。
+  - **路径 B（已有整理）全链跑通**：经 8901 接口建领域→课程→教程、人工导入 PDF（书行 `decided+downloaded+owned`，即 QED-076 两列口径的「已完成」）→ `axiom push` 新链 `synced=1` → 8902 `af_books` 落行；前后端状态展示与跨项目契约同步。
+  - **路径 A（普通探索）前半段跑通**：本地 Qwen4-35B 经 8900 网关真实生成，领域探索 + 课程清单（`domain_explore`/`domain_explore_courses` 两任务 succeeded，15 门课程落库）+ `confirm-knowledge` applied=15；后半段课程探索生成教程→下载被 QED-086 在途改造（课程 dry-run 300s 超时、course_id 口径、`qed_llm_calls.model` 列 1406）阻断，已按路径分记入 [QED-086 联调清单](../../QED-Tracker/docs/plans/2026-09-28-exploration-pipeline-local.md)，不属本壳核心开发范围、非本轮上传腿修复引入。
+  - **环境收尾**：两个 `.env` 已回切 qed / `dataset`；qed_test 业务表清空、`tmp/qed-test-data` 删除；8900 四服务 online、当前库 qed。验证后完成，未改子项目 git。
+  - **状态边界**：核心开发完成 ≠ 整行关闭；S1 demo 门仍待用户人工验收，REQ-182 独立壳、REQ-190 独立壳不随本壳隐式关闭。
 
 ## 验证与验收
 

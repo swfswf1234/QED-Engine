@@ -2,7 +2,7 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-12-02
+最后更新：2026-12-13
 关联 ADR：ADR 0014、0018、0024、0032、0036（Accepted）
 关联设计：docs/goals/8901-qed-tracker.md、docs/design/dataset-conventions.md、docs/design/downloads-flow.md、docs/standards/storage-conventions.md
 关联 Tracker：`docs/trackers/todo.md` REQ-190
@@ -114,6 +114,12 @@
 4. **双类型解析（对应 Q4）**：解析管理按 `pipeline_kind` 分流——`image`（PDF/扫描 → MinerU → bbox 块 → 页图对照）与 `richtext`（DjVu/原生文本 → 文本层直提 → 无 bbox 流式块 → 富文本直显）。`CompareView` 增第四态；块类型沿用十枚闭集（h→heading、p→paragraph 等映射），`typography.ts` 对无 bbox 块走流式兜底。分类三元组 `source_format / needs_ocr / pipeline_kind` 落 DB（af_books）与目录约定；architecture 变更属大修改需先立 ADR。
 5. **风险**：R1 文本层非 100%（1/37 无文本层、2/37 噪声）⇒ 保留 OCR 回落与人工确认；R2 文件名 Latin 字符需 ASCII 临时名；R3 `tmp/local_source/` 合规冲突；R4 `af_books` 加列属大修改 + ALTER 窗口；R5 跨项目改码需逐仓委派并在承载壳记授权（ADR 0043），子项目 git 绝对禁止。
 6. **未决（待裁决）**：① 资产池落点选 `dataset/raw/.../_general/` 还是坚持 `tmp/local_source/` 并立 ADR；② 块标注用启发式还是小预算本地模型；③ 是否统一把 djvu 转可搜索 PDF（文本回嵌）还是只保留原件+blocks；④ 何时授权 W1 demo 门与各子项目改码。
+
+- **2026-12-13 基本实现完成确认（用户裁决）**：用户确认「REQ-190 已完成基本实现」。据此本壳标注阶段＝基本实现完成（状态字段仍为 In Progress）——S1/S2/S3 的格式清单、PDF 归一与双文档类型分流已落地并有真机证据，但整行不关闭（S4 消费面 W4/W5/W6 仍待跨项目委派后独立收口）。证据：
+  - **S1 格式清单与样本证据**：只读清点 398 文件（PDF 313 / DjVu 37 / 其他 48）；37 份 DjVu 逐页覆盖率分档＝纯文本 36、纯扫描 1（Rudin 443 页）、混合 0；清单固化于 `tmp/tool/curriculum/import-manifest.json`（163/163 ready）。
+  - **S2 归一与原件保护**：本批只处理 DjVu——34 复用已抽 Markdown、1 复用扫描 PDF、128 PDF 原样复制；原件不覆盖、内容可追溯；格式分流总规则成文（可解析→`.md`、类扫描件→PDF，其他格式预留扩展位）。
+  - **S3 双类型可识别可消费**：落盘 163 文件（34 md + 129 pdf）+ 165 教程 + 163 书行；`holding=owned`、内容身份三列齐全；8900/8903 已有目录/三态消费面，8902 经共享数据根交付链消费（axiom 上传腿修复见根 BUGFIX-066）。
+  - **边界**：核心实现不等于整行 Achieved；W4（跨项目消费契约）、W5（跨项目回执）、W6（真实批量转换 D 类授权）未随本确认推进，REQ-190 保持稳定 ID 独立关闭。
 
 ## 验证与验收
 

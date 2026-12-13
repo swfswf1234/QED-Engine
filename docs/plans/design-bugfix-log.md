@@ -1,7 +1,7 @@
 # 设计类小修与 bug 修复台账（design-bugfix-log）
 
 状态：Current（长期滚动台账）
-最后更新：2026-12-11
+最后更新：2026-12-13
 关联任务：REQ-069（见 [todo.md](../trackers/todo.md)）
 
 > **定位声明**：本文档是**长期滚动台账**，不是一次性计划——**不随任务完成归档**
@@ -501,3 +501,19 @@
 - **问题与根因**：`scripts/text-model/qed_qwen_service.py::_resolve_model_path` 2026-12-09 已修复（`docs/plans/2026-12-05-qwen4-deployment-tuning.md` 第 6 条记录；单测 `test_resolve_model_path_profile_suffixed_identity` / `test_resolve_model_path_missing_dir_still_raises` 回归守护）：未显式传 `--gguf` 时按 `manifest.active` 定位，目录不存在且身份名带档位后缀（`-64k`/`-128k`）时去 `-\d+k` 后缀回落规范目录 `model/qwen/qwen4-35b-a3b/`。设计文档只述 8900 显式 `--gguf` 路径，未沉淀该 CLI 直启回落语义，属错漏修正类漏载。
 - **修复与验证**：llamacpp 条「脚本保留 CLI 入口」句后补一句：`_resolve_model_path` 未显式传 `--gguf` 时按 `manifest.active` 定位，目录不存在且身份名带档位后缀（`-64k`/`-128k`）时去 `-\d+k` 后缀回落规范目录 `model/qwen/qwen4-35b-a3b/`（2026-12-09；8900 路径显式传 `--gguf` 不受影响）。验证＝`pytest tests/contract -q` 见本轮收尾输出；回读确认落位。
 - **状态**：已修复（2026-12-11）
+
+### BUGFIX-065：QED-076 拆列后前端状态展示未接 `download_state`，上传/下载成功的书永远显示「待下载」
+
+- **发现日期**：2026-12-13（用户上传 Apostol/Casella 后反馈「上传之后是待下载状态，应该变成已完成状态」）
+- **设计文档**：`docs/design/frontend/downloads-ui.md` §4.1 详情弹窗、§4.2 筛选映射表、§5 状态口径表
+- **问题与根因**：QED-076 把 `qt_books` 拆成 `status`（选用态，candidate/decided/parallel/retired）与 `download_state`（下载态，none/downloading/downloaded/verified/failed）两列正交后，8901 侧 `mark_owned` 只写 `holding=owned` + `download_state=downloaded`，`status` 停在 `decided`（**生产库实证：b02/b03/b05 三行均为 decided+downloaded+owned，数据层正确**）。但 web-ui 全部状态展示（`Downloads.tsx` 的 `BOOK_STATUS` 映射表、`bookInStage` 筛选、`paperStatusBadge`、`dashboard.ts` 四桶/领域四态/课程进度/统计）**只读 `status` 列**（grep `download_state` 在 web-ui 零命中），`decided` 映射标签＝「待下载」⇒ 上传成功仍显示「待下载」。属 QED-076 落地时的前端适配遗漏，不是上传链路 bug。
+- **修复与验证**：按用户裁决「全面适配 + downloaded 即已完成」实现唯一派生源 `stores/downloads.ts::bookStage`（`holding × download_state` 两列→五档：owned 且 downloaded/verified＝已完成；遗留行 `download_state` 空串回退旧 status 口径，owned+downloaded/verified 旧书不误显示待下载）。切换面：`Downloads.tsx`（表格列/详情弹窗 `bookDownloadState`/书卡 Tag/教程行进度/探索与验证按钮可见性）、`PaperColumn.tsx`（`paperStatusBadge` 改收整行）、`dashboard.ts`（`bookDownloadBucket` 四桶/`buildDomainDownloadState` 拿齐判据保留「candidate 剩余不阻塞」旧裁决/`courseProgressState`/`buildDashboardStats` 统计）、`stores/index.ts`（`BookRecord` 增 `download_state` 显式字段）。设计文档 §4.1/§4.2/§5 同步两列口径与映射表。验证＝定向 3 文件 **83 passed**（stores/downloads + stores/dashboard.aggregate + pages/Downloads）＋全量 vitest **75 files / 1313 tests passed** ＋ `tsc --noEmit` exit 0；期间曾现 5 个无关页面超时/计数失败，复跑全绿证实为负载抖动非回归。
+- **状态**：已修复（2026-12-13）
+
+### BUGFIX-066：`axiom push` 直连 8902 旧字节上传端点 404，交付链迁移为共享数据根口径
+
+- **发现日期**：2026-12-13（两条路径功能完备性梳理时只读探测确认 `POST /api/v1/documents` → 404）
+- **设计文档**：`docs/design/cross-project-contracts.md` §3 对接点、§6 上下游、§9.2 端到端清单第 2 行；QED-Tracker `docs/architecture/api-contracts.md` §跨服务消费边界
+- **问题与根因**：Tracker `AxiomClient.push` 仍调 8902 旧字节上传端点 `/api/v1/documents`，而 8902 v2 摄取面已无该路由（现行 34 operation 为共享数据根 + `books/sync` + `parse-jobs`），Tracker 侧契约早宣告旧链「按不兼容处理」但代码未迁移，实测 404 上传腿完全不可用。属 QED-050-D/Axiom v2 摄取面改造后的跨项目适配遗漏，不是业务逻辑 bug。
+- **修复与验证**：按用户授权迁移为共享数据根交付链——`AxiomClient.push(sync_row, *, parse, page_start, page_end)`：交付＝`POST /books/sync`（upsert `af_books`，`book_id` 同源、`file_path` 指向共享数据根内 PDF）→ 显式 `--parse` 时 `POST /parse-jobs`；默认不解析边界保持。CLI `_axiom` 从 `qt_books` 行现场重算内容身份（changed 拒绝）并拼装 sync_row，作者兼容字符串/{name,role}两种仓储形状并归一为 8902 要求的 `Author` 对象列表。TDD：新契约 5 用例先红后绿；Tracker 全量 **884 passed, 1 skipped**，文档守护 24 passed，ruff clean。真机（qed_test + tmp 数据根）：路径B全链跑通——创建领域→课程→教程→人工导入 PDF（decided/downloaded/owned）→ `axiom push` 新链 → 8902 `af_books` 落行 1 本。根侧 `cross-project-contracts.md` 三处同步。
+- **状态**：已修复（2026-12-13）

@@ -51,7 +51,7 @@
 
 | 对接点 | 现状 | 目标 |
 | --- | --- | --- |
-| QED-Tracker → Axiom-Flow | HTTP handoff：`axiom push`（默认 `http://127.0.0.1:8902`，8000 兼容保留） | 冻结（`QED_AXIOM_URL` 配置注入） |
+| QED-Tracker → Axiom-Flow | HTTP handoff：`axiom push`（默认 `http://127.0.0.1:8902`，8000 兼容保留）；2026-12-13 迁移为共享数据根交付链：`POST /books/sync`（upsert `af_books`）+ 显式 `--parse` 时 `POST /parse-jobs`，PDF 不经 HTTP 上传 | 冻结（`QED_AXIOM_URL` 配置注入） |
 | QED-Tracker → dataset/raw | 已迁 `raw/<domain_id>/...`（QED-009 / ARCH-019）；探索产物与下载成品落 `raw/<domain_id>/<course_id>/` | 冻结（含 JSON 例外口径，REQ-078） |
 | Axiom-Flow → dataset/parsed | 写入 `<QED_DATA_ROOT>/parsed/<domain_id>/<course_id>/<book_id>/`（版本布局见 [dataset-conventions.md](dataset-conventions.md)） | 冻结（[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)） |
 | Axiom-Flow → 本地模型服务 | 解析经 8900 `/llm/vision` 网关（v0.1） | **直连本地模型服务**（引擎适配器，MinerU 5002 等）；8900 只负责模型生命周期与探针（[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)） |
@@ -309,7 +309,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
   父行页锚只落首页属层级误判连带项，归源侧改判／重跑修正，根侧不伪造锚点。
 
 
-- **上下游**：上游 8901 `axiom push` 交接（§3 对接点）；解析经引擎适配器**直连本地模型服务**，
+- **上下游**：上游 8901 `axiom push` 交接（§3 对接点；共享数据根交付链＝books/sync，默认不解析，显式 `--parse` 才提交 parse-jobs）；解析经引擎适配器**直连本地模型服务**，
   不经 8900 网关（[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)）；
   8900 只管模型生命周期与探针。
 - 消费方提示：8902 离线时 8900 数据域按 §11 返回上游不可用语义，解析树降级为领域→课程
@@ -359,7 +359,7 @@ prompt 追加「人工评审意见」上下文段（判据晋升其 `KA-31`）�
   | # | 链路 | 判据 |
   | --- | --- | --- |
   | 1 | 发现与下载（8901） | 取书任务 `succeeded`，PDF 落 `dataset/raw/<domain_id>/…` 且 qt_books 登记 |
-  | 2 | 交接与同步（8901→8902→8900） | `axiom push` 被 8902 接受；8900 书目同步落 `af_books`（book_id 同源） |
+  | 2 | 交接与同步（8901→8902→8900） | `axiom push` 经 `books/sync` 被 8902 接受（upsert `af_books`，book_id 同源、file_path 指向共享数据根内 PDF）；显式解析另走 `parse-jobs` |
   | 3 | 入库与解析（8902） | ingest 完成 + 解析任务 `completed`，产物落 `parsed/<domain_id>/<course_id>/<book_id>/`（版本布局见 [dataset-conventions.md](dataset-conventions.md)） |
   | 4 | 消费（8903→8900→8902） | 解析管理视图可见产物块与原始 PDF 对照，块级判定可提交 |
   | 5 | 降级回归 | 关停 8901/8902：8903 徽章离线、管理页可用；数据域请求返回 §11 映射语义 |
