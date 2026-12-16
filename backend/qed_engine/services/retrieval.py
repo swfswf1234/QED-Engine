@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import html as html_lib
 import ipaddress
 import json
 import re
@@ -236,6 +237,53 @@ ZH_TO_EN_WIKI_TERMS = {
     "马克思主义哲学": "Marxist philosophy",
 }
 
+# ---------------------------------------------------------------------------
+# MIT OCW 课程登记（N1，2026-12-16）：中文课程术语 → OCW 课程 slug。
+# 只登记「探针实测存在、课程名与中文术语语义对应」的课程，不猜不模糊。
+# slug 来自 https://ocw.mit.edu/sitemap.xml 的课程 URL。
+# ---------------------------------------------------------------------------
+MIT_OCW_COURSES: dict[str, str] = {
+    # R1-b 课程简介
+    "数学分析": "18-100a-real-analysis-fall-2020",
+    "宏观经济学": "14-02-principles-of-macroeconomics-spring-2023",
+    "微观经济学": "14-01-principles-of-microeconomics-fall-2023",
+    "高等代数": "18-06-linear-algebra-spring-2010",
+    "计算数学": "18-330-introduction-to-numerical-analysis-spring-2012",
+    "泛函分析": "18-102-introduction-to-functional-analysis-spring-2021",
+    "偏微分方程": "18-152-introduction-to-partial-differential-equations-fall-2011",
+}
+# R1-a 课程清单：领域术语 → OCW 学科系号前缀（sitemap slug 的系号段）。
+# 实测 sitemap 共 2589 门课程，18-* 数学 165 门、14-* 经济学 66 门。
+MIT_OCW_DEPARTMENTS: dict[str, str] = {
+    "数学": "18-",
+    "经济学": "14-",
+}
+MIT_OCW_BASE = "https://ocw.mit.edu"
+MIT_OCW_SITEMAP = "https://ocw.mit.edu/sitemap.xml"
+
+# ---------------------------------------------------------------------------
+# Stanford ExploreCourses 课程登记（N1 第二源，2026-12-16）：
+# 中文课程术语 → (subject, code)。ExploreCourses 的 XML 查询
+# https://explorecourses.stanford.edu/search?view=xml&q=<subject>+<code>&academicYear=20242025
+# 返回全文匹配的课程块，解析时按 <subject>+<code> 精确过滤。
+# 实测 2026-12-16：课程页 description 含先修信息（Prerequisite 字样）。
+# ---------------------------------------------------------------------------
+STANFORD_COURSES: dict[str, tuple[str, str]] = {
+    "数学分析": ("MATH", "171"),        # Fundamental Concepts of Analysis
+    "宏观经济学": ("ECON", "210"),      # Macroeconomics I
+    "微观经济学": ("ECON", "202"),      # Microeconomics I
+    "高等代数": ("MATH", "113"),        # Linear Algebra and Matrix Theory
+    "计算数学": ("CME", "108"),         # Introduction to Scientific Computing
+    "泛函分析": ("MATH", "175"),        # Elementary Functional Analysis
+    "偏微分方程": ("MATH", "220A"),     # Partial Differential Equations of Applied Mathematics
+}
+STANFORD_DEPARTMENTS: dict[str, str] = {
+    "数学": "MATH",
+    "经济学": "ECON",
+}
+STANFORD_SEARCH = "https://explorecourses.stanford.edu/search"
+STANFORD_YEAR = "20242025"
+
 
 def _english_term(term: str) -> str:
     """把中文术语映射为英文检索词；未登记返回空串（不去英文源瞎猜）。"""
@@ -306,6 +354,12 @@ class DefinitionRequest(BaseModel):
     language: Literal["zh", "en"] = "zh"
     # 默认 3 条；组合词「领域（范围）」放宽到 4 条（领域 2 + 范围 2，用户 2026-12-12 定案）。
     limit: int = Field(default=MAX_EVIDENCE_PER_TERM, ge=1, le=MAX_EVIDENCE_CEILING)
+    # 用途（N2，2026-12-16）：决定走哪条链路。默认 domain 保持旧行为不变。
+    #   domain        领域检索（简介/定义）——维基 + 本地名称确认
+    #   course_intro  R1-b 课程简介——只走高校课程目录（MIT OCW）
+    #   course_list   R1-a 课程清单——只走高校课程清单（MIT OCW sitemap）
+    #   prerequisite  R1-c 先修关系——只走高校课程大纲（MIT OCW syllabus）
+    purpose: Literal["domain", "course_intro", "course_list", "prerequisite"] = "domain"
 
     @field_validator("terms")
     @classmethod
@@ -812,17 +866,286 @@ def _parse_nlab(job: SourceJob, body: bytes, fetched_at: str, candidate: str = "
     raise SourceParseError("no_anchor")
 
 
+def _parse_mit_ocw(job: SourceJob, body: bytes, fetched_at: str) -> DefinitionEvidence:
+    """解析 MIT OCW 课程页的 Course Description（R1-b 课程简介）。
+
+    HTML 结构（2026-12-16 实测）：
+      <h4>Course Description</h4>
+      <div id="collapsed-description" class="description">短描述…</div>
+      <div id="expanded-description" class="description">完整描述…</div>
+    或 <div id="full-description" class="description">…</div>（单段式）。
+    优先取 expanded/full（完整描述），没有则取 collapsed。
+    """
+    try:
+        html = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SourceParseError("invalid_html", unavailable=True) from exc
+
+    def _div_text(div_id: str) -> str:
+        m = re.search(
+            r'<div[^>]+id="' + div_id + r'"[^>]*>(.*?)</div>', html, re.S
+        )
+        if not m:
+            return ""
+        text = re.sub(r"<[^>]+>", " ", m.group(1))
+        text = html_lib.unescape(text)
+        return " ".join(text.split())
+
+    excerpt = _div_text("expanded-description") or _div_text("full-description") \
+        or _div_text("collapsed-description")
+    # 去掉「Show more」/「Show less」按钮残留文字
+    excerpt = re.sub(r"\s*Show (?:more|less)\s*$", "", excerpt).strip()
+    if not excerpt:
+        raise SourceParseError("empty_extract")
+
+    title = ""
+    tm = re.search(r"<title>(.*?)</title>", html, re.S)
+    if tm:
+        title = html_lib.unescape(re.sub(r"\s+", " ", tm.group(1))).strip()
+        # 「Real Analysis | Mathematics | MIT OpenCourseWare」→ 取首段
+        title = title.split("|")[0].strip() or title
+
+    return _evidence(
+        source_id=job.source_id,
+        title=title or job.term,
+        url=job.url,
+        institution="MIT OpenCourseWare",
+        source_type="university_course",
+        excerpt=excerpt,
+        locator="#course-description",
+        language="en",
+        fetched_at=fetched_at,
+        revision="unknown",
+        matched_term=job.term,
+        authority_code=job.authority_code,
+        term_normalized=title or job.term,
+    )
+
+
+def _parse_mit_ocw_syllabus(job: SourceJob, body: bytes, fetched_at: str) -> DefinitionEvidence:
+    """解析 MIT OCW syllabus 页的 Prerequisites（R1-c 先修关系）。
+
+    HTML 结构（2026-12-16 实测）：<h3|h4 id="prerequisites">Prerequisites</h3|h4>
+    之后到下一个标题（h3/h4）之前的内容，例如：
+      <p><a ...>18.02 Multivariable Calculus</a></p>
+      <p>Multivariable Calculus (18.02)</p>
+    """
+    try:
+        html = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SourceParseError("invalid_html", unavailable=True) from exc
+
+    m = re.search(
+        r'<h[34][^>]*id="prerequisites"[^>]*>.*?</h[34]>\s*(.*?)(?=<h[1-6]|\Z)',
+        html, re.S | re.I,
+    )
+    if not m:
+        raise SourceParseError("no_prerequisites_section")
+    body_html = m.group(1)
+    text = re.sub(r"<[^>]+>", " ", body_html)
+    text = html_lib.unescape(text)
+    excerpt = " ".join(text.split()).strip()
+    if not excerpt:
+        raise SourceParseError("empty_prerequisites")
+
+    title = ""
+    tm = re.search(r"<title>(.*?)</title>", html, re.S)
+    if tm:
+        title = html_lib.unescape(re.sub(r"\s+", " ", tm.group(1))).strip()
+        title = title.split("|")[0].strip() or title
+    # 课程页 URL（去掉 /pages/syllabus/）
+    course_url = job.url.split("/pages/")[0] + "/"
+
+    return _evidence(
+        source_id=job.source_id,
+        title=title or job.term,
+        url=course_url,
+        institution="MIT OpenCourseWare",
+        source_type="university_course",
+        excerpt=excerpt,
+        locator="#prerequisites",
+        language="en",
+        fetched_at=fetched_at,
+        revision="unknown",
+        matched_term=job.term,
+        authority_code=job.authority_code,
+        term_normalized=title or job.term,
+    )
+
+
+def _parse_stanford_courses(
+    job: SourceJob, body: bytes, fetched_at: str, candidate: str = ""
+) -> DefinitionEvidence:
+    """解析 Stanford ExploreCourses 的 view=xml 响应（N1 第二源）。
+
+    响应是 `<courses><course>…</course></courses>`，每门课含 `<subject>` `<code>`
+    `<title>` `<description>`。按 `<subject>` + `<code>` 精确过滤（`q` 是全文搜索，
+    会返回大量其他课程）。`candidate` 形如 `SUBJECT|CODE`（job.search_term 传）。
+    """
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SourceParseError("invalid_html", unavailable=True) from exc
+    blocks = re.findall(r"<course>(.*?)</course>", text, re.S)
+    if not blocks:
+        raise SourceParseError("empty_course_xml")
+    want_subj, _, want_code = (candidate or "").partition("|")
+    target = None
+    for b in blocks:
+        sm = re.search(r"<subject>([^<]+)</subject>", b)
+        cm = re.search(r"<code>([^<]+)</code>", b)
+        if sm and cm and sm.group(1).strip() == want_subj and cm.group(1).strip() == want_code:
+            target = b
+            break
+    if target is None:
+        raise SourceParseError("course_not_found")
+    tm = re.search(r"<title>(.*?)</title>", target, re.S)
+    dm = re.search(r"<description>(.*?)</description>", target, re.S)
+    title = html_lib.unescape(re.sub(r"\s+", " ", tm.group(1))).strip() if tm else ""
+    desc = html_lib.unescape(re.sub(r"\s+", " ", dm.group(1))).strip() if dm else ""
+    if not desc:
+        raise SourceParseError("empty_extract")
+    return _evidence(
+        source_id=job.source_id,
+        title=f"{want_subj} {want_code} {title}".strip(),
+        url=job.url,
+        institution="Stanford University (ExploreCourses)",
+        source_type="university_course",
+        excerpt=desc,
+        locator="#course-description",
+        language="en",
+        fetched_at=fetched_at,
+        revision="unknown",
+        matched_term=job.term,
+        authority_code=job.authority_code,
+        term_normalized=f"{want_subj} {want_code}",
+    )
+
+
+def _parse_stanford_prereq(
+    job: SourceJob, body: bytes, fetched_at: str, candidate: str = ""
+) -> DefinitionEvidence:
+    """从 Stanford ExploreCourses 课程 description 里提取先修（Prerequisite）句子。
+
+    实测（2026-12-16）：description 里含「Prerequisite: …」「Prerequisites: …」字样。
+    只取含 prerequisite 的句子（不整段贴 description），locator=#prerequisites。
+    """
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SourceParseError("invalid_html", unavailable=True) from exc
+    blocks = re.findall(r"<course>(.*?)</course>", text, re.S)
+    want_subj, _, want_code = (candidate or "").partition("|")
+    target = None
+    for b in blocks:
+        sm = re.search(r"<subject>([^<]+)</subject>", b)
+        cm = re.search(r"<code>([^<]+)</code>", b)
+        if sm and cm and sm.group(1).strip() == want_subj and cm.group(1).strip() == want_code:
+            target = b
+            break
+    if target is None:
+        raise SourceParseError("course_not_found")
+    dm = re.search(r"<description>(.*?)</description>", target, re.S)
+    desc = html_lib.unescape(re.sub(r"\s+", " ", dm.group(1))).strip() if dm else ""
+    if not desc:
+        raise SourceParseError("empty_extract")
+    # 提取含 prerequisite 的句子（按句号切，保留含关键词的句子）
+    sentences = re.split(r"(?<=[.!?])\s+", desc)
+    picked = [s.strip() for s in sentences if "rerequisite" in s]
+    excerpt = " ".join(picked).strip()
+    if not excerpt:
+        raise SourceParseError("no_prerequisites_section")
+    tm = re.search(r"<title>(.*?)</title>", target, re.S)
+    title = html_lib.unescape(re.sub(r"\s+", " ", tm.group(1))).strip() if tm else ""
+    return _evidence(
+        source_id=job.source_id,
+        title=f"{want_subj} {want_code} {title}".strip(),
+        url=job.url,
+        institution="Stanford University (ExploreCourses)",
+        source_type="university_course",
+        excerpt=excerpt,
+        locator="#prerequisites",
+        language="en",
+        fetched_at=fetched_at,
+        revision="unknown",
+        matched_term=job.term,
+        authority_code=job.authority_code,
+        term_normalized=f"{want_subj} {want_code}",
+    )
+
+
+def _parse_stanford_course_list(
+    job: SourceJob, body: bytes, fetched_at: str, candidate: str = ""
+) -> DefinitionEvidence:
+    """解析 Stanford ExploreCourses 的系课程清单（q=系号，如 MATH / ECON）。"""
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SourceParseError("invalid_html", unavailable=True) from exc
+    blocks = re.findall(r"<course>(.*?)</course>", text, re.S)
+    dept = (candidate or "").strip()
+    rows: list[tuple[str, str, str]] = []
+    for b in blocks:
+        sm = re.search(r"<subject>([^<]+)</subject>", b)
+        cm = re.search(r"<code>([^<]+)</code>", b)
+        tm = re.search(r"<title>(.*?)</title>", b, re.S)
+        if sm and cm and tm and sm.group(1).strip() == dept:
+            rows.append((sm.group(1).strip(), cm.group(1).strip(),
+                         html_lib.unescape(re.sub(r"\s+", " ", tm.group(1))).strip()))
+    if not rows:
+        raise SourceParseError("no_course_in_department")
+    seen: set[tuple[str, str]] = set()
+    uniq: list[tuple[str, str, str]] = []
+    for r in rows:
+        k = (r[0], r[1])
+        if k in seen:
+            continue
+        seen.add(k)
+        uniq.append(r)
+    shown = uniq[:20]
+    lines = [f"Stanford ExploreCourses 课程清单（{dept}，共 {len(uniq)} 门，此处列前 {len(shown)} 门）："]
+    lines.extend(f"- {s} {c} {t}" for s, c, t in shown)
+    excerpt = "\n".join(lines)
+    return _evidence(
+        source_id=job.source_id,
+        title=f"Stanford ExploreCourses 课程清单（{dept}）",
+        url=job.url,
+        institution="Stanford University (ExploreCourses)",
+        source_type="university_course_list",
+        excerpt=excerpt,
+        locator="#course_list",
+        language="en",
+        fetched_at=fetched_at,
+        revision="unknown",
+        matched_term=job.term,
+        authority_code=job.authority_code,
+        term_normalized=dept,
+    )
+
+
 def _parse_source(job: SourceJob, body: bytes, fetched_at: str, candidate: str = "") -> DefinitionEvidence:
     if job.parser == "wikipedia":
         return _parse_wikipedia(job, body, fetched_at)
     if job.parser == "stanford":
         return _parse_stanford(job, body, fetched_at)
+    if job.parser == "stanford-courses":
+        return _parse_stanford_courses(job, body, fetched_at, candidate)
+    if job.parser == "stanford-prereq":
+        return _parse_stanford_prereq(job, body, fetched_at, candidate)
+    if job.parser == "stanford-course-list":
+        return _parse_stanford_course_list(job, body, fetched_at, candidate)
     if job.parser == "mathworld":
         return _parse_mathworld(job, body, fetched_at, candidate)
     if job.parser == "planetmath":
         return _parse_planetmath(job, body, fetched_at, candidate)
     if job.parser == "nlab":
         return _parse_nlab(job, body, fetched_at, candidate)
+    if job.parser == "mit-ocw":
+        return _parse_mit_ocw(job, body, fetched_at)
+    if job.parser == "mit-ocw-syllabus":
+        return _parse_mit_ocw_syllabus(job, body, fetched_at)
+    if job.parser == "mit-ocw-sitemap":
+        return _parse_mit_ocw_sitemap(job, body, fetched_at, candidate)
     raise SourceParseError("unsupported_source", unavailable=True)
 
 
@@ -884,11 +1207,25 @@ _ALLOWED_HOSTS = {
     "mathworld": ("mathworld.wolfram.com", None),
     "planetmath": ("planetmath.org", None),
     "nlab": ("ncatlab.org", None),
+    # MIT OCW（N1，2026-12-16）：课程页 + syllabus 页，路径前缀 /courses/
+    "mit-ocw": ("ocw.mit.edu", None),
+    "mit-ocw-syllabus": ("ocw.mit.edu", None),
+    "mit-ocw-sitemap": ("ocw.mit.edu", None),
+    # Stanford ExploreCourses（N1 第二源，2026-12-16）：/search 查询
+    "stanford-courses": ("explorecourses.stanford.edu", "/search"),
+    "stanford-prereq": ("explorecourses.stanford.edu", "/search"),
+    "stanford-course-list": ("explorecourses.stanford.edu", "/search"),
 }
 _ALLOWED_PATH_PREFIXES = {
     "mathworld": "/",
     "planetmath": "/",
     "nlab": "/nlab/show/",
+    "mit-ocw": "/courses/",
+    "mit-ocw-syllabus": "/courses/",
+    "mit-ocw-sitemap": "/sitemap.xml",
+    "stanford-courses": "/search",
+    "stanford-prereq": "/search",
+    "stanford-course-list": "/search",
 }
 
 
@@ -1049,13 +1386,151 @@ def _job_url(parser: str, term: str, language: str, candidate: str) -> str:
         url = f"https://planetmath.org/{candidate}"
     elif parser == "nlab":
         url = f"https://ncatlab.org/nlab/show/{candidate.replace(' ', '_')}"
+    elif parser == "mit-ocw":
+        url = f"{MIT_OCW_BASE}/courses/{candidate}/"
+    elif parser == "mit-ocw-syllabus":
+        url = f"{MIT_OCW_BASE}/courses/{candidate}/pages/syllabus/"
+    elif parser == "mit-ocw-sitemap":
+        url = MIT_OCW_SITEMAP
+    elif parser == "stanford-courses":
+        # candidate 形如 SUBJECT|CODE（如 MATH|171）→ 查询 q=SUBJECT+CODE
+        subj, _, code = (candidate or "").partition("|")
+        url = f"{STANFORD_SEARCH}?view=xml&q={quote(subj + ' ' + code)}&academicYear={STANFORD_YEAR}"
+    elif parser == "stanford-prereq":
+        subj, _, code = (candidate or "").partition("|")
+        url = f"{STANFORD_SEARCH}?view=xml&q={quote(subj + ' ' + code)}&academicYear={STANFORD_YEAR}"
+    elif parser == "stanford-course-list":
+        url = f"{STANFORD_SEARCH}?view=xml&q={quote(candidate)}&academicYear={STANFORD_YEAR}"
     else:
         url = STANFORD_URL
     return _ascii_url(url)
 
 
-def _jobs_for(term: str, domain: str, language: str) -> list[SourceJob]:
+def _slug_title(slug: str) -> str:
+    """把 OCW 课程 slug 还原成可读标题：18-100a-real-analysis-fall-2020 → 18.100A Real Analysis。"""
+    parts = slug.split("-")
+    if len(parts) < 3:
+        return slug
+    dept, code = parts[0], parts[1]
+    words = []
+    for p in parts[2:]:
+        if p in {"fall", "spring", "summer", "winter", "january", "iap"}:
+            break
+        if p.isdigit() and len(p) == 4:
+            break
+        words.append(p)
+    title = " ".join(w.capitalize() for w in words if w)
+    return f"{dept}.{code.upper()} {title}".strip()
+
+
+def _parse_mit_ocw_sitemap(
+    job: SourceJob, body: bytes, fetched_at: str, candidate: str = ""
+) -> DefinitionEvidence:
+    """解析 MIT OCW sitemap.xml，列出某系（candidate 前缀，如 18-）下全部课程（R1-a 课程清单）。"""
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SourceParseError("invalid_html", unavailable=True) from exc
+    slugs = re.findall(r"https://ocw\.mit\.edu/courses/([^/<]+)/sitemap\.xml", text)
+    prefix = candidate or ""
+    if prefix:
+        slugs = [s for s in slugs if s.startswith(prefix)]
+    # 去重并保持稳定顺序
+    slugs = list(dict.fromkeys(slugs))
+    if not slugs:
+        raise SourceParseError("no_course_in_department")
+    # 取前 20 门（受摘录长度上限约束），并如实标注总数
+    shown = slugs[:20]
+    lines = [f"MIT OCW 课程清单（前缀 {prefix}，共 {len(slugs)} 门，此处列前 {len(shown)} 门）："]
+    lines.extend(f"- {_slug_title(s)}" for s in shown)
+    excerpt = "\n".join(lines)
+    return _evidence(
+        source_id=job.source_id,
+        title=f"MIT OCW 课程清单（{prefix}）",
+        url=MIT_OCW_BASE + "/courses/",
+        institution="MIT OpenCourseWare",
+        source_type="university_course_list",
+        excerpt=excerpt,
+        locator="#course_list",
+        language="en",
+        fetched_at=fetched_at,
+        revision="unknown",
+        matched_term=job.term,
+        authority_code=job.authority_code,
+        term_normalized=prefix,
+    )
+
+
+def _course_jobs_for(term: str, purpose: str) -> list[SourceJob]:
+    """课程线作业（N1，2026-12-16）：只派高校课程目录源，不派维基、不派本地分类表。
+
+    用户 2026-12-16 裁决：「课程不接受无简介的证据」「R1-a 课程清单系列都走错了链路」
+    「R1-c 先修关系也是找错了，这些都应该走顶尖大学课程设计的链路，这是核心问题」。
+
+    两个来源：MIT OCW（主）+ Stanford ExploreCourses（第二源），满足「≥2 个不同 source_id」。
+    """
+    jobs: list[SourceJob] = []
+    slug = MIT_OCW_COURSES.get(term.strip(), "")
+    sc = STANFORD_COURSES.get(term.strip(), ("", ""))
+    if purpose == "course_intro":
+        if slug:
+            jobs.append(SourceJob(
+                source_id="mit-ocw", term=term, language="zh",
+                url=f"{MIT_OCW_BASE}/courses/{slug}/", parser="mit-ocw",
+                leg=LEG_EN_AUTHORITY, authority_code="A4.5", search_term=slug,
+                candidates=(slug,),
+            ))
+        if sc[0] and sc[1]:
+            jobs.append(SourceJob(
+                source_id="stanford", term=term, language="zh",
+                url=STANFORD_SEARCH, parser="stanford-courses",
+                leg=LEG_EN_AUTHORITY, authority_code="A4.5",
+                search_term=f"{sc[0]}|{sc[1]}", candidates=(f"{sc[0]}|{sc[1]}",),
+            ))
+    elif purpose == "prerequisite":
+        if slug:
+            jobs.append(SourceJob(
+                source_id="mit-ocw", term=term, language="zh",
+                url=f"{MIT_OCW_BASE}/courses/{slug}/pages/syllabus/",
+                parser="mit-ocw-syllabus", leg=LEG_EN_AUTHORITY,
+                authority_code="A4.5", search_term=slug, candidates=(slug,),
+            ))
+        if sc[0] and sc[1]:
+            # Stanford 的先修在 description 里（Prerequisite 字样）；专用解析器只取含
+            # prerequisite 的句子。
+            jobs.append(SourceJob(
+                source_id="stanford", term=term, language="zh",
+                url=STANFORD_SEARCH, parser="stanford-prereq",
+                leg=LEG_EN_AUTHORITY, authority_code="A4.5",
+                search_term=f"{sc[0]}|{sc[1]}", candidates=(f"{sc[0]}|{sc[1]}",),
+            ))
+    elif purpose == "course_list":
+        dept = MIT_OCW_DEPARTMENTS.get(term.strip(), "")
+        if dept:
+            jobs.append(SourceJob(
+                source_id="mit-ocw", term=term, language="zh",
+                url=MIT_OCW_SITEMAP, parser="mit-ocw-sitemap",
+                leg=LEG_EN_AUTHORITY, authority_code="A4.5",
+                search_term=dept, candidates=(dept,),
+            ))
+        sd = STANFORD_DEPARTMENTS.get(term.strip(), "")
+        if sd:
+            jobs.append(SourceJob(
+                source_id="stanford", term=term, language="zh",
+                url=STANFORD_SEARCH, parser="stanford-course-list",
+                leg=LEG_EN_AUTHORITY, authority_code="A4.5",
+                search_term=sd, candidates=(sd,),
+            ))
+    return jobs
+
+
+def _jobs_for(term: str, domain: str, language: str, purpose: str = "domain") -> list[SourceJob]:
     """按腿顺序生成来源任务。每个源一个 job，job 内候选串行、命中即停。
+
+    2026-12-16 N2：`purpose` 决定走哪条链路——
+      - `domain`：旧行为（维基 + 本地分类表）；
+      - `course_intro` / `course_list` / `prerequisite`：**只走高校课程目录**（MIT OCW），
+        不派维基、不派本地表（课程不接受无简介的证据）。
 
     `term` 是调用方术语，`en_term` 是英文检索词：英文源必须用它，否则会拿中文术语
     去拼英文站 slug（实测全部 404/title_mismatch）。中文术语未登记英文映射时不派英文源，
@@ -1068,6 +1543,9 @@ def _jobs_for(term: str, domain: str, language: str) -> list[SourceJob]:
     四源在真实评估中从未产出证据（Round-2 六词条基线全部仅维基出证），先行注释停用。
     解析器、常量与登记表原样保留（可复活可弃），后续检索转向 dataset/ 本地分类表。
     """
+    if purpose in {"course_intro", "course_list", "prerequisite"}:
+        return _course_jobs_for(term, purpose)
+
     jobs: list[SourceJob] = []
     # 2026-12-10 停用：en_term 仅服务于下方被注释的 mathworld/planetmath/nlab 派发。
     # en_term = term if language == "en" else _english_term(term)
@@ -1094,7 +1572,7 @@ def _jobs_for(term: str, domain: str, language: str) -> list[SourceJob]:
                     url=_wikipedia_url(wiki_en_term, "en"),
                     parser="wikipedia",
                     leg=LEG_EN_AUTHORITY,
-                    authority_code="A4",
+                    authority_code="A4.5",
                     search_term=wiki_en_term,
                     candidates=(wiki_en_term,),
                 )
@@ -1108,7 +1586,7 @@ def _jobs_for(term: str, domain: str, language: str) -> list[SourceJob]:
                 url=_wikipedia_url(term, "en"),
                 parser="wikipedia",
                 leg=LEG_EN_AUTHORITY,
-                authority_code="A4",
+                authority_code="A4.5",
                 candidates=(term,),
             )
         )
@@ -1185,13 +1663,74 @@ def _result_status(
 # 「源没有这个条目」的 HTTP 码：这是成功交互的结果，不算源失败
 _NOT_FOUND_STATUS = frozenset({404, 410})
 
-# 权威码强弱序（2026-12-11 用户定案：证据按权威等级排序，超过 3 条只取前 3）。
-# A1 最硬（国际标准/一手文献）→ A4 最软（社区百科）；未登记权威码排在最后。
-_AUTHORITY_ORDER = {"A1": 0, "A2": 1, "A3": 2, "A4": 3}
+# 权威码强弱序（2026-12-12 用户裁决：**从低到高 A1 → A5，A5 最强**）。
+# 旧口径 A1 最硬、A4 最软，与用户裁决相反，本轮反转；排序键按「数字越大越强」，故取负值升序。
+#
+# 2026-12-14 用户裁决补充：
+#   - **A5 / A4.5 / A4 三档都算「正确」**，可直接支撑判断；
+#   - **A3.5 = 顶尖高校课程目录与术语库**（MIT OCW / Stanford / 清华 / 术语在线）——
+#     比「专业学会 / 学科专用分类」更通用且够专业，故单列 3.5；
+#   - **A3 必要性不强**：学科专用分类过专、实际可用性低，不再主动探索新源；
+#   - **A2 / A1 只在带简介或定义时作有效参考**（豆瓣定 A1 合适，因其不够专业）。
+AUTHORITY_SCALE: dict[str, float] = {
+    "A5": 5.0,
+    "A4.5": 4.5,
+    "A4": 4.0,
+    "A3.5": 3.5,
+    "A3": 3.0,
+    "A2": 2.0,
+    "A1": 1.0,
+}
+# 未登记权威码按最弱处理（排在已登记之后）。
+_UNKNOWN_AUTHORITY_RANK = 0.0
+
+# 课程清单与先修关系：顶尖高校课程目录比通用百科更贴合，故对这两类证据
+# 把高校源从 A3.5 提升到 A4.5（2026-12-14 用户裁决：「在这块其应该是 A4.5 分的优先级
+# （先修关系也是）」）。只按证据用途提升，不改源本身的通用档位。
+_COURSE_EVIDENCE_ROLES = frozenset({"course_list", "prerequisite"})
+_UNIVERSITY_SOURCE_IDS = frozenset({"mit-ocw", "stanford", "tsinghua"})
+_COURSE_EVIDENCE_AUTHORITY = "A4.5"
 
 
 def _authority_rank(evidence: DefinitionEvidence) -> int:
-    return _AUTHORITY_ORDER.get((evidence.authority_code or "").strip().upper(), 9)
+    """按权威码排降序（A5 最强在前）；未登记码排最后，同级保持原有腿序。"""
+    return -_authority_rank_value((evidence.authority_code or "").strip().upper())
+
+
+def _authority_rank_value(code: str) -> float:
+    return AUTHORITY_SCALE.get(code, _UNKNOWN_AUTHORITY_RANK)
+
+
+def evidence_authority_code(source_id: str, role: str, base_code: str) -> str:
+    """按证据用途修正权威码：高校源的课程清单/先修关系证据提到 A4.5。
+
+    `role` 取 `locator` 的 `#` 后缀（`domain` / `direction` / `course_list` /
+    `prerequisite`）。其余用途一律沿用源本身档位，不擅自提级。
+    """
+    if role in _COURSE_EVIDENCE_ROLES and source_id in _UNIVERSITY_SOURCE_IDS:
+        return _COURSE_EVIDENCE_AUTHORITY
+    return base_code
+
+
+def has_external_course_evidence(evidence: list[DefinitionEvidence]) -> bool:
+    """是否已有外部课程清单证据（有则本地清单不再兜底）。
+
+    2026-12-14 用户裁决：「课程清单可以参考内部但是优先外部 MIT 或清华等顶尖高校」——
+    本地清单只补位，不挤掉更权威的高校来源。
+    """
+    return any(
+        (item.locator or "").endswith("#course_list") and not item.source_id.startswith("local-")
+        for item in evidence
+    )
+
+
+def _evidence_key(evidence: DefinitionEvidence) -> tuple[str, str, str]:
+    """证据去重键：本地表的领域证据与课程清单证据共用 url，必须把 locator 计入。
+
+    网络源 locator 多为空或锚点，同一 url 仍视为同一条；本地源靠 `#domain` /
+    `#course_list` 后缀区分用途，故用三元组避免误删。
+    """
+    return (evidence.source_id, evidence.url, evidence.locator or "")
 
 
 def _drop_stub_evidence(
@@ -1368,6 +1907,9 @@ class RetrievalService:
             " ".join(request.domain.split()).casefold(),
             request.language,
             request.limit,
+            # 2026-12-16 N2：用途不同 → 链路不同，必须进缓存键，否则 domain 命中会
+            # 把 course_intro 的结果顶掉（同一术语两个用途）。
+            request.purpose,
             SOURCE_POLICY_VERSION,
         )
 
@@ -1419,7 +1961,12 @@ class RetrievalService:
             if candidate in tried:
                 continue
             tried.add(candidate)
-            url = job.url if job.parser == "stanford" else _job_url(job.parser, job.term, job.language, candidate)
+            # mit-ocw-sitemap 的 URL 固定（sitemap.xml），candidate 只是部门前缀过滤器；
+            # 其余 parser 由 candidate 拼 URL。
+            if job.parser in {"stanford", "mit-ocw-sitemap"}:
+                url = job.url
+            else:
+                url = _job_url(job.parser, job.term, job.language, candidate)
             attempt = SourceJob(
                 source_id=job.source_id,
                 term=job.term,
@@ -1450,10 +1997,15 @@ class RetrievalService:
                 evidence = _parse_source(attempt, raw.body, self._timestamp(), candidate)
                 # 长度口径（2026-12-12 用户定案）：先按字符上限（中文 1000 / 英文 4000），
                 # 再按段落功能筛出「定义 + 范围 + 方法」并按 token 预算收口。
-                evidence.excerpt = evidence.excerpt[: self._excerpt_cap(evidence.language)]
-                evidence.excerpt, _diag = select_excerpt(
-                    evidence.excerpt, max_tokens=TARGET_MAX_TOKENS
-                )
+                # 2026-12-16 N1：课程清单/先修关系是**结构化短文本**，不是「定义段落」，
+                # 不能过 select_excerpt（它会把清单/先修段当非定义段剔掉）。
+                if job.parser in {"mit-ocw-sitemap", "mit-ocw-syllabus"}:
+                    evidence.excerpt = evidence.excerpt[: self._excerpt_cap(evidence.language)]
+                else:
+                    evidence.excerpt = evidence.excerpt[: self._excerpt_cap(evidence.language)]
+                    evidence.excerpt, _diag = select_excerpt(
+                        evidence.excerpt, max_tokens=TARGET_MAX_TOKENS
+                    )
                 evidence.content_sha256 = _excerpt_hash(evidence.excerpt)
                 evidence.via_proxy = getattr(self._fetcher, "via_proxy", False)
                 return evidence, None, False
@@ -1528,7 +2080,7 @@ class RetrievalService:
         腿间用 asyncio.gather 并行（Round 2，REQ-211），合并次序仍按 LEG_ORDER，
         保证 reasons[0] 与证据次序确定性（中文优先）。
         """
-        jobs = _jobs_for(term, request.domain, request.language)
+        jobs = _jobs_for(term, request.domain, request.language, request.purpose)
         by_leg: dict[str, list[SourceJob]] = {leg: [] for leg in LEG_ORDER}
         for job in jobs:
             by_leg.setdefault(job.leg, []).append(job)
@@ -1580,7 +2132,10 @@ class RetrievalService:
 
         # D4 本地领域证据（2026-12-12 用户授权进生产）：领域查询时给本地分类表的
         # 结构证据，回答「这是不是本地的领域」。只有 reference-taxonomies/ 内的表算数。
-        local = self._local_domain_evidence(term, role="domain", max_entries=1)
+        # 2026-12-16 N2/N3：课程用途（course_intro/course_list/prerequisite）**不派本地证据**——
+        # 用户裁决「R1-b 系列不应从本地获取」「课程不接受无简介的证据」。
+        local = self._local_domain_evidence(term, role="domain", max_entries=1) \
+            if request.purpose == "domain" else []
         if local:
             seen_keys = {(item.source_id, item.url) for item in deduped}
             for item in local:
@@ -1589,6 +2144,24 @@ class RetrievalService:
                 deduped.append(item)
                 reasons.append(f"local_source:{item.source_id}:{item.locator}")
             deduped = _top_by_authority(deduped, MAX_EVIDENCE_PER_TERM)
+
+        # R1-a 本地课程清单证据（2026-12-14 用户裁决：「课程清单证据可以接入响应」）。
+        # 用户同时裁决：课程清单**可以参考内部但优先外部 MIT／清华等顶尖高校**，
+        # 故本地清单只在没有外部课程证据时作为兜底补充，且不占主体条数——
+        # 它回答「本地表把这门课归在哪」，不是「这门课讲什么」。
+        # 2026-12-16 N2：课程用途不再走这条兜底（R1-a 走错链路是核心问题）。
+        if request.purpose == "domain" and not has_external_course_evidence(deduped):
+            course_list = self._local_course_list_evidence(term, max_entries=1)
+            if course_list:
+                # 本地证据的去重键必须带 locator：同一表同一条目的领域证据与课程清单证据
+                # 共用 source_id 与 url，只差 locator 的 `#domain` / `#course_list` 后缀，
+                # 用 (source_id, url) 去重会把课程清单误判为重复而丢掉。
+                seen_keys = {_evidence_key(item) for item in deduped}
+                for item in course_list:
+                    if _evidence_key(item) in seen_keys:
+                        continue
+                    deduped.append(item)
+                    reasons.append(f"local_source:{item.source_id}:{item.locator}")
 
         deduped = _drop_stub_evidence(deduped, reasons)
 
@@ -1614,7 +2187,13 @@ class RetrievalService:
         """D4：从本地分类表取领域证据（只查 `reference-taxonomies/`，见 taxonomy.py）。
 
         用户裁决：本地证据只回答「这是不是本地的领域/方向」，因此渲染原表的
-        代码 + 名称 + 简介 + 下级条目，**不改写、不总结**；未加载索引时返回空。
+        代码 + 名称 + 简介，**不改写、不总结**；未加载索引时返回空。
+
+        2026-12-12 用户裁决修正：**原表无简介时简介必须为空**——旧实现把「下级条目」
+        当简介塞进领域证据，用户明确判为错误（「本地缺少简介，而你将子条目当作简介
+        给我这是错误的，没有简介应该为空」）。下级条目改由课程清单证据（role=
+        `course_list`，见 `_local_course_list_evidence`）承担，因为用户同时裁决
+        「下级条目这块我看了下适合做课程而非方向（因为太多了）」。
         """
         if self._taxonomy is None:
             return []
@@ -1627,7 +2206,32 @@ class RetrievalService:
                     fetched_at=fetched_at,
                     matched_term=term,
                     role=role,
-                    text=self._taxonomy.structure_text(entry),
+                    # 领域证据只给「上级 + 条目 + 简介」，不含下级条目
+                    text=self._taxonomy.structure_text(entry, with_children=False),
+                )
+            )
+        return out
+
+    def _local_course_list_evidence(
+        self, term: str, *, max_entries: int = 1, max_children: int = 20
+    ) -> list[DefinitionEvidence]:
+        """R1-a：领域下的课程清单（用户 2026-12-12 裁决：下级条目适合做课程而非方向）。
+
+        只列原表的下级条目名称与代码，不改写、不判定「哪些是课程哪些是子领域」——
+        用户指出「课程与子领域在本地表中同层，靠层级分不开」，性质判定属人工复核。
+        """
+        if self._taxonomy is None:
+            return []
+        fetched_at = self._timestamp()
+        out: list[DefinitionEvidence] = []
+        for entry in self._taxonomy.search(term, limit=max_entries, domain_only=True):
+            out.append(
+                _local_taxonomy_evidence(
+                    entry,
+                    fetched_at=fetched_at,
+                    matched_term=term,
+                    role="course_list",
+                    text=self._taxonomy.children_text(entry, max_children=max_children),
                 )
             )
         return out

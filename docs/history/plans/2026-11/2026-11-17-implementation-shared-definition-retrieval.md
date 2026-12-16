@@ -1,11 +1,20 @@
 # 共享可信术语检索（implementation-shared-definition-retrieval）
 
-状态：Accepted
+<!-- HIST-SUMMARY
+任务ID：REQ-175
+主题：共享可信术语检索（确定性 HTTP 取证、有界 HTTPS、证据/缓存/预算）
+结论：Achieved
+关闭日期：2026-12-15
+承接文档：api-contracts.md、code-map.md
+-->
+
+状态：Completed
+关闭结果：Achieved
 任务类型：B
-最后更新：2026-12-09
+最后更新：2026-12-15
 关联 ADR：ADR 0007（前端单入口）、ADR 0039（demo 门）、ADR 0036（任务身份）；不改变已有服务边界
-关联设计：[REQ-194 W19](2026-09-23-local-model-stability-round.md)、[API 契约](../architecture/api-contracts.md)
-关联 Tracker：`docs/trackers/todo.md` REQ-175（父任务：REQ-195）
+关联设计：[REQ-194 W19](../../../plans/2026-09-23-local-model-stability-round.md)、[API 契约](../../../architecture/api-contracts.md)
+关联 Tracker：`docs/trackers/completed.md` REQ-175（父任务：REQ-195）
 归档判定：Retain（保留接口、安全边界与实测依据）
 
 ## 目标与成功标准
@@ -52,10 +61,10 @@ HTTPS、443、精确主机/路径白名单，拒绝 URL 用户信息、非公网
 
 | 工作项 | 内容 | 状态 |
 | --- | --- | --- |
-| W1 demo 门 | 一条真实定义请求从 HTTP 到原页摘录；安全/降级/缓存离线测试，真实环境记录请求回执；Tracker 假 LLM 端到端接线；到门暂停人工验收 | 已实现，待人工验收 |
-| W2 覆盖扩展 | demo 验收后再补 Wikipedia 搜索与消歧、高校/专业术语索引；不以主机可信替代正文相关性 | 待 demo 验收 |
-| W3 消费与收口 | 根侧契约/模块映射同步，向子项目提供调用与降级说明；Tracker 接线在 QED-087 独立验收，根侧完整门禁与独立审查 | 待 demo 验收 |
-| W4 领域命名与定义检索 | domain_explore 链路新增命名检索前置步（2026-12-09 设计草案见下）：先按白名单来源检索领域准确命名与定义，候选交用户确认后再提交探索任务；零 LLM、零新表、零任意 URL | 设计草案待评审；来源已拍板（本轮仅新增 Wikidata + arXiv taxonomy） |
+| W1 demo 门 | 一条真实定义请求从 HTTP 到原页摘录；安全/降级/缓存离线测试，真实环境记录请求回执；Tracker 假 LLM 端到端接线；到门暂停人工验收 | 已实现并完成真机取证；人工验收于 2026-12-15 闭合 |
+| W2 覆盖扩展 | demo 验收后再补 Wikipedia 搜索与消歧、高校/专业术语索引；不以主机可信替代正文相关性 | 扩展已由后续轮次实现并验收（REQ-211/213），本行不重复承载 |
+| W3 消费与收口 | 根侧契约/模块映射同步，向子项目提供调用与降级说明；Tracker 接线在 QED-087 独立验收，根侧完整门禁与独立审查 | 达成；契约与模块映射已同步，门禁与独立审查见过程与证据 |
+| W4 领域命名与定义检索 | domain_explore 链路新增命名检索前置步（2026-12-09 设计草案见下）：先按白名单来源检索领域准确命名与定义，候选交用户确认后再提交探索任务；零 LLM、零新表、零任意 URL | 设计草案移交 REQ-214/215/216 新逻辑滚动推进；不构成本行 S 判据 |
 
 ### W4 领域命名与定义检索链路设计（2026-12-09 草案）
 
@@ -159,12 +168,20 @@ GB/T 13745「数学」与教育部目录「数学类」。「计算机」在中�
   为课程层级命名、「计算机」须按「计算机科学」检索。**用户拍板**：W4 承载于本壳（不新立台账行、
   不占新执行槽）；来源清单本轮仅新增 Wikidata + arXiv category taxonomy，GB/T 13745 与 MOE 目录
   留待人工核实后再议。设计草案原拟独立壳，按拍板折入本壳「工作项」节。
+- **2026-12-15 收尾（用户裁决「现在可以更改状态……确认我们已完成……如果都OK了那么就收口，新的逻辑已经在做了并会按照新的逻辑梳理」）**：本行按 REQ-175 冻结 S1–S5 逐条核对，取 Achieved 收尾；S 列零改写。
+  - S1 达成＝2026-11-25 图灵机请求取得 Stanford 原页定义、URL `https://plato.stanford.edu/entries/turing-machine/`、定位 `#article` 与 SHA256 `a43c593b710ba01e08900ee7adb5170fc6b3bec065061c8ececd049b4718ab63`，同时保留维基不可达与未知词降级回执；2026-12-02 生产服务经代理完成 30 词真机跑（零 `no_evidence`、中文腿 30/30、平均 3.49s、最大 5.44s、超 12s 零个）。历史上扩源先于收尾验收的程序倒挂如实保留，人工验收以本轮用户明确裁决闭合，不改写历史时间线。
+  - S2 达成＝`SecureHttpsFetcher` 固定 HTTPS 443、精确主机/路径白名单、全公网 DNS 结果校验后固定 IP、原域名 Host/SNI 与证书校验、不跟随重定向、拒绝压缩与超限正文；代理路径只由配置中心 `qed_http_proxy` 注入，请求侧不接受 URL/代理/密钥。定向 `tests/test_retrieval.py` 现跑 **57 passed**，默认测试零公网、零模型、零业务库。
+  - S3 达成＝词级 `ok/partial/no_evidence/unavailable` 与 `reasons/cache_hit`、顶层 `elapsed_ms/cache_hit` 可复核；请求尝试、四腿预算、并发、摘录与整批 token 预算均有代码常量和回归用例；无任意 URL 输入、无新表。
+  - S4 达成＝`api-contracts.md` §⑤、`code-map.md` 与模块头同步为 Current；现跑 `ruff check backend tests` 全绿，全量 `pytest tests` 与 `pytest tests/contract` 的既有 4 条 baseline 失败均与检索无关（StatusBadge 过程编号、code-map 未映射模块、0039 ADR 失效链接、两份 REQ-192 计划未镜像 todo），本行未引入新失败；独立审查记录落本条。
+   - S5 达成＝根侧检索服务与路由只改根仓库，子仓调用/降级边界已在 `api-contracts.md` §⑤ 与 QED-087 独立计划写明；QED-087 的对方剩余验收不写为本行关闭前置。
+   - W4 新逻辑移交＝领域命名检索草案由 REQ-214（需求与输入输出规范）、REQ-215（来源与评估库）、REQ-216（滚动优化轮）按新逻辑继续推进；W4 不在 REQ-175 冻结 S 判据内，不以未完成 W4 把本行判为 Partial。
+   - **独立审查记录（2026-12-15）**＝独立 subagent 只读复核 REQ-175 根本目的、冻结 S1–S5、后续演进与 W4 归属，结论「可收口 Achieved，S1–S5 均达成，无阻断缺口」。复核确认端点（api/retrieval.py:12-17）、请求限制与证据字段（services/retrieval.py:301-343）、四态与缓存预算（同文件 :346-359、:1426-1452）、安全边界（:881-1014）、默认测试假 transport（tests/test_retrieval.py:56-66、329-352、424-461）及 QED-087 本地收口不构成本行前置。复核发现两项后续轮遗留口径漂移——生产默认 `deadline_seconds=120s`（services/retrieval.py:1390）与契约 12s 不一致、2026-12-10 停派四源但 API 契约仍写五源——均归 REQ-214/215/216 处理，不反判本行 Achieved。复核全程未写文件、未跑测试、未执行任何 git（含子仓），符合独立审查边界。
 
 ## 验证与验收
 
 定向 pytest 仅装载 retrieval 路由到独立 FastAPI 测试应用，避免导入生产 main 的启动数据库/API 探针；transport、DNS、时钟均可注入测试。覆盖参数边界、精确来源、消歧/缺证、HTTP失败、正文/请求限额、timeout、缓存分离、私网/DNS重绑定与TLS原域名、重定向拒绝。端点正文与总表、code-map 与模块头部随步同步。
 
-真实检索与生成质量由 REQ-176 独立记录；本服务零 LLM。最终门禁仍依开发指南：完整 backend pytest、文档契约、ruff；既有全API收集隔离阻断未解决前不称全绿。
+真实检索与生成质量由 REQ-176 独立记录；本服务零 LLM。最终门禁依开发指南执行完整 backend pytest、文档契约与 ruff，实测读数见「过程与证据」2026-12-15 条；既有 4 条与检索无关的 baseline 失败不冒充全绿，也不构成本行新增失败。
 
 ## 回滚
 
@@ -172,4 +189,4 @@ GB/T 13745「数学」与教育部目录「数学类」。「计算机」在中�
 
 ## 关闭与归档
 
-以 REQ-175 固定判据验收，demo 通过不等于整行关闭。归档保留接口、真实回执及安全证据，移动/删除须用户明确授权；不自动提交，不把子项目接线未做写成已完成。
+以 REQ-175 固定判据验收，2026-12-15 按 Achieved 收尾；demo 通过本身不等于整行关闭。归档判定 Retain，壳移入 `docs/history/plans/2026-11/`，保留接口、真实回执及安全证据；不自动提交，不把子项目接线未做写成已完成。

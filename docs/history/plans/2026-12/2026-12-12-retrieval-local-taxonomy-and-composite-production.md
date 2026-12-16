@@ -1,10 +1,11 @@
 # 本地分类表证据与组合词解析进生产（retrieval-local-taxonomy-and-composite-production）
 
-状态：In Progress
+状态：Completed
+关闭结果：Achieved
 任务类型：B
-最后更新：2026-12-12
+最后更新：2026-12-14
 关联 ADR：ADR 0036（任务身份）；本地证据边界、组合词两段检索、长度口径与证据上限为用户 2026-12-11/12 拍板的实现决策，记录于本壳「过程与证据」，不改变标准规则，不另立 ADR
-关联设计：[检索评估库与第三轮优化](2026-12-11-retrieval-evaluation-library-and-round3-optimization.md)、[检索来源准入与取证预算实施](2026-12-10-retrieval-source-admission-and-budget-implementation.md)
+关联设计：[检索需求与输入输出规范](../../../plans/2026-12-14-retrieval-requirements-and-io-spec.md)、[检索来源整理与评估库](../../../plans/2026-12-14-retrieval-sources-and-evaluation-library.md)、[检索评分优化演进轮](../../../plans/2026-12-14-retrieval-optimization-rounds.md)、[检索评估库与第三轮优化（已归档）](2026-12-11-retrieval-evaluation-library-and-round3-optimization.md)、[检索来源准入与取证预算实施（已归档）](2026-12-10-retrieval-source-admission-and-budget-implementation.md)
 关联 Tracker：`docs/trackers/todo.md` REQ-213（父任务：REQ-195）
 归档判定：Retain（保留本地证据边界、组合词解析与长度口径决策）
 
@@ -37,7 +38,7 @@
 | W4 本地证据接入检索服务 | `RetrievalService(taxonomy=...)` 注入索引；领域查询追加 `local-*` 结构证据（`#domain`/`#direction`）；索引缺席时降级为纯网络腿 | 已实施 2026-12-12 |
 | W5 长度与批次预算改造 | 摘录按语言字符上限（中 1000 / 英 4000）后按 token 1000 筛段；整批预算字符 16000 → token 6000；`SOURCE_POLICY_VERSION` 升 w3 | 已实施 2026-12-12 |
 | W6 契约与映射同步 | `docs/architecture/api-contracts.md` §⑤（limit 上限、本地证据边界、组合词、长度口径、策略版本）、`code-map.md` 四行（检索、taxonomy、token_budget、excerpt_selector） | 已实施 2026-12-12 |
-| W7 真机复评与交人评分 | 生产服务真机跑 R0 六案例 + C 四案例，逐条列证据原文与 token 数交用户评分；书籍案例只挂外部书目证据 | 待用户评分（`tmp/tool/retrieval-round-3/ROUND5-EVIDENCE.md`） |
+| W7 真机复评与交人评分 | 生产服务真机跑 R0 六案例 + C 四案例，逐条列证据原文与 token 数交用户评分；书籍案例只挂外部书目证据 | 已关闭（2026-12-14 用户裁决移交其他任务：本壳关闭以 D4/D5 落地与三类检索口径为准，W7 属其他任务的收尾目标，不构成本行成功标准；真机证据见 `tmp/tool/retrieval-round-3/ROUND5-EVIDENCE.md`，第六轮基线见 `evaluation/retrieval/`） |
 
 ## 过程与证据
 
@@ -52,12 +53,15 @@
   ② 用户指出「wikipedia-zh 算不上证据」后加 `STUB_EXTRACT_CHARS=80` 短桩剔除，马克思主义哲学中文维基 55 字被剔（reasons 记 `stub_evidence_dropped`）。
   ③ 短桩剔除一度误伤组合词范围段（高等数学 74 字被剔导致「两段都查」落空），改为**组合词不做短桩剔除**后恢复 4 条证据。最终 R0 六案例全 `ok`，`数学（高等数学）` 4 条（本地数学 166 字 + zh-wiki 数学 121 字 + en-wiki Mathematics 1357 字 + zh-wiki 高等数学 74 字），马克思主义哲学 2 条（本地 105 字 + en-wiki 1151 字）；C 四案例全 `ok` 各 2 条。证据原文见 `ROUND5-EVIDENCE.md`。
 - **2026-12-12**：书籍外部书目证据由子代理落盘 `tmp/tool/retrieval-round-3/raw/book-evidence-r5.json`（OpenLibrary + Crossref 真实返回；Google Books 全线 429 已如实记录）。六本书均有可核对的题名/作者/年份/出版社或 DOI，例如 `Algebra`（Artin）Crossref DOI `10.1007/978-3-0348-9124-0`、`The red book of varieties and schemes`（Mumford）OpenLibrary `OL2717254W`。**本地书籍库证据不计入**。
+- **2026-12-14 收尾用户裁决（关闭依据）**：用户原话「按照 achieved 收尾，但并不是按照 W7 收尾，这和本身的功能没有关系，要的是『D4（本地分类表进生产）与 D5（组合词解析进生产）落进 backend/qed_engine/services/retrieval.py，使生产检索具备三类检索口径：领域检索给「概念 + 核心定义 + 关键方向」、课程检索只给概念、书籍检索不接受本地书目证据』，完成这些功能才算收尾，W7 是别的任务的收尾目标」。据此本壳关闭以功能落地（S1–S4）与用户功能验收为准，W7 的评分目标归其他任务，不构成本行成功标准；S 列冻结原文一字不改，只在本节记录裁决。
+- **2026-12-14 收尾门禁实数**：默认测试（排除 contract）`pytest tests -q --ignore=tests/contract` **1042 passed**（273.82s）；`ruff check backend tests --cache-dir tmp/ruff-cache` **All checks passed**；契约门禁 `pytest tests/contract -q` **138 passed / 4 failed**，四条为计划既有基线（`code-map.md` 的 `StatusBadge` 过程性编号、`knowledge-point-exploration-ui.md` 失效链接、web-ui/scripts 未登记模块、两份 REQ-192 计划未镜像 todo），与本轮改动无关、零新增；运行 `RetrievalService` 的 24 案例第六轮真机基线见 `evaluation/retrieval/runs/round6.md`（用户反馈「第六轮没有发现问题」，功能验收通过）。
 
 ## 验证与验收
 
 - 默认测试：`tests/test_retrieval.py`（50）、`tests/test_taxonomy.py`（12）、`tests/test_token_budget.py`（9）全绿；全量 `pytest tests --ignore=tests/contract` **1032 passed**；`ruff check` 全绿。
 - 契约门禁：`pytest tests/contract` 138 passed / 4 failed，四例逐条比对确认为既有基线（见「过程与证据」），本轮新增模块与测试文件已在 `code-map.md` 与测试清单登记。
-- 真机验收：生产 `RetrievalService` 直连代理跑通 R0/C 十案例，逐条证据原文与 token 数落盘于 `tmp/tool/retrieval-round-3/ROUND5-EVIDENCE.md`，交用户评分；书籍案例只挂外部书目证据（OpenLibrary/Crossref），本地书目证据不计入。
+- 真机验收：`RetrievalService` 生产链路第六轮真机跑通 24 案例基线（`evaluation/retrieval/runs/round6.md`），用户反馈「第六轮没有发现问题」即功能验收通过；Round 5 十案例证据原文见 `tmp/tool/retrieval-round-3/ROUND5-EVIDENCE.md`。书籍案例只挂外部书目证据（OpenLibrary/Crossref），本地书目证据不计入。
+- 功能口径核账：领域检索给「概念 + 核心定义 + 关键方向」、课程检索只给概念、书籍检索不接受本地书目证据——三类口径在 `services/retrieval.py` 与 `services/taxonomy.py` 落地，由定向测试逐条锚定。
 - 响应零新增字段；`api-contracts.md` §⑤ 与实现一致。
 
 ## 回滚
@@ -66,4 +70,4 @@
 
 ## 关闭与归档
 
-本壳归档判定为 Retain（保留本地证据边界、组合词解析与长度口径决策）。关闭条件：W1 至 W7 全部完成、用户对 Round 5 证据评分达到「全部 ≥7 且均分 ≥9」、门禁全绿。关闭动作：REQ-213 移入 completed.md；REQ-212 评估壳与本壳互不代为关闭。
+本壳归档判定为 Retain（保留本地证据边界、组合词解析与长度口径决策）。关闭条件（按 2026-12-14 用户裁决）：D4/D5 落进生产检索服务、三类检索口径具备、门禁全绿、用户功能验收通过；W7 评分目标归其他任务，不构成本行关闭前置。关闭动作：REQ-213 移入 completed.md；REQ-212 评估壳与本壳互不代为关闭。

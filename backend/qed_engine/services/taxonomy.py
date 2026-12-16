@@ -33,18 +33,31 @@ class SourceSpec:
     enabled: bool = True
 
 
-# 权威码沿用检索服务的 A1–A4 分层：A1 国际标准 → A2 国标/国际行业标准 → A3 官方目录 → A4 社区百科。
+# 权威码沿用检索服务的 A1–A5 分层（2026-12-12 用户裁决：**从低到高 A1 最弱 → A5 最强**）。
+# A5 国际标准/国标 → A4 部委目录/预印本分类 → A3 专业学会分类 → A2 开放学术元数据 → A1 社区聚合。
 SOURCE_SPECS: tuple[SourceSpec, ...] = (
-    SourceSpec("msc-2020", "msc2020", "en", "MSC 2020（TIB/zbMATH）", "A1", 2),
-    SourceSpec("gbt-13745-2009", "gbt13745", "zh", "GB/T 13745—2009《学科分类与代码》", "A2", 2),
-    SourceSpec("acm-ccs-2012", "acmccs", "en", "ACM CCS 2012", "A2", 2),
-    SourceSpec("moe-discipline-catalog", "moe", "zh", "教育部《学位授予和人才培养学科目录》", "A3", 2),
-    SourceSpec("arxiv", "arxiv", "en", "arXiv Category Taxonomy", "A3", 2),
+    SourceSpec("msc-2020", "msc2020", "en", "MSC 2020（TIB/zbMATH）", "A5", 2),
+    SourceSpec("gbt-13745-2009", "gbt13745", "zh", "GB/T 13745—2009《学科分类与代码》", "A5", 2),
+    SourceSpec("acm-ccs-2012", "acmccs", "en", "ACM CCS 2012", "A5", 2),
+    SourceSpec("moe-discipline-catalog", "moe", "zh", "教育部《学位授予和人才培养学科目录》", "A4", 2),
+    SourceSpec("arxiv", "arxiv", "en", "arXiv Category Taxonomy", "A4", 2),
     # 2026-12-11 用户裁决：NSFC 申请代码在本轮样例中未被用上，先停用（文件与解析保留，可复活）。
-    SourceSpec("nsfc-application-codes", "nsfc", "zh", "NSFC 申请代码", "A4", 2, enabled=False),
+    SourceSpec("nsfc-application-codes", "nsfc", "zh", "NSFC 申请代码", "A3", 2, enabled=False),
 )
 
-_AUTHORITY_ORDER = {"A1": 0, "A2": 1, "A3": 2, "A4": 3}
+# 排序键取负值：A5 最强排最前；未登记码按最弱处理。
+AUTHORITY_SCALE: dict[str, float] = {
+    "A5": 5.0,
+    "A4.5": 4.5,
+    "A4": 4.0,
+    "A3": 3.0,
+    "A2": 2.0,
+    "A1": 1.0,
+}
+
+
+def _authority_key(code: str) -> float:
+    return -AUTHORITY_SCALE.get((code or "").strip().upper(), 0.0)
 
 _HEADING = re.compile(r"^(#{2,4})\s+(\S+)\s+(.+?)\s*$")
 _INTRO = re.compile(r"^简介：(.+)$")
@@ -152,7 +165,7 @@ class TaxonomyIndex:
         hits.sort(key=lambda e: (
             0 if e.norm == needle else 1,
             len(e.norm),
-            _AUTHORITY_ORDER.get(e.authority_code, 9),
+            _authority_key(e.authority_code),
             e.depth,
         ))
         out: list[TaxonomyEntry] = []

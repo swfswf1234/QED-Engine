@@ -1,11 +1,12 @@
 # 检索来源准入与取证预算实施（retrieval-source-admission-and-budget-implementation）
 
-状态：In Progress
+状态：Completed
+关闭结果：Achieved
 任务类型：B
-最后更新：2026-12-10
+最后更新：2026-12-14
 关联 ADR：ADR 0036（任务身份）；来源准入、预算分层与并行取证为用户 2026-12-09/10 拍板的实现决策，记录于本壳「过程与证据」，不改变标准规则，不另立 ADR
-关联设计：[共享可信术语检索 W4](2026-11-17-implementation-shared-definition-retrieval.md)
-关联 Tracker：`docs/trackers/todo.md` REQ-211（父任务：REQ-195）
+关联设计：[共享可信术语检索 W4](../2026-11/2026-11-17-implementation-shared-definition-retrieval.md)
+关联 Tracker：`docs/trackers/todo.md` REQ-211（父任务：REQ-195，归档时台账已改挂 REQ-214）
 归档判定：Retain（保留来源准入登记、预算分层与并行取证决策）
 
 ## 目标与成功标准
@@ -29,17 +30,22 @@
 
 | 工作项 | 内容 | 状态 |
 | --- | --- | --- |
-| W1 英文维基交叉腿 | 新增 ZH_TO_EN_WIKI_TERMS 五枚登记表；_jobs_for 对登记中文术语派发 en-authority 腿（A4、映射标题）；数学站点仍由 ZH_TO_EN_TERMS 门控 | 未开始 |
-| W2 预算分层与整批 deadline | 维基腿 8 秒、数学站点腿 14 秒，整批 deadline_seconds 上调覆盖串行最坏，接线 max_concurrency | 未开始 |
-| W3 并行取证 | asyncio.gather 并行四腿，MAX_ATTEMPTS_PER_TERM 共享记账，按 LEG_ORDER 合并且中文优先 | 未开始 |
-| W4 行为化置信度标记 | 证据按来源权威层级排序，reasons 标记单源与弱正文，响应零新增字段 | 未开始 |
-| W5 契约与映射同步 | api-contracts.md §⑤（腿分层、预算、策略版本）、code-map.md 检索行 | 未开始 |
-| W6 真机复测与评审 | 六术语真机重跑，对照 Round 1 基线出 Round 2 评审文档交用户评审 | 未开始 |
+| W1 英文维基交叉腿 | 新增 ZH_TO_EN_WIKI_TERMS 五枚登记表；_jobs_for 对登记中文术语派发 en-authority 腿（A4、映射标题）；数学站点仍由 ZH_TO_EN_TERMS 门控 | 已实施 2026-12-10（`retrieval.py:231`、`test_zh_to_en_wiki_terms_registration`、`test_registered_zh_term_dispatches_en_wiki_cross_leg`） |
+| W2 预算分层与整批 deadline | 维基腿 8 秒、数学站点腿 14 秒，整批 deadline_seconds 上调覆盖串行最坏，接线 max_concurrency | 已实施 2026-12-10（`LEG_BUDGETS`、`SOURCE_TIMEOUT_TIERS`、`test_budget_tiers_cover_measured_latencies`） |
+| W3 并行取证 | asyncio.gather 并行四腿，MAX_ATTEMPTS_PER_TERM 共享记账，按 LEG_ORDER 合并且中文优先 | 已实施 2026-12-10（`test_legs_run_in_parallel`、`test_shared_attempt_budget_caps_parallel_legs`） |
+| W4 行为化置信度标记 | 证据按来源权威层级排序，reasons 标记单源与弱正文，响应零新增字段 | 已实施 2026-12-10（`test_unregistered_zh_term_stays_single_source_and_marked`、`test_weak_body_marker_flags_thin_extracts_only`） |
+| W5 契约与映射同步 | api-contracts.md §⑤（腿分层、预算、策略版本）、code-map.md 检索行 | 已实施 2026-12-10（TDD RED 6 failed → GREEN 42 passed，ruff 全绿） |
+| W6 真机复测与评审 | 六术语真机重跑，对照 Round 1 基线出 Round 2 评审文档交用户评审 | 已实施 2026-12-10（`raw/evaluate-round2.json`、`2026-12-10-round2-domain-baseline.md`）；用户 2026-12-14 裁决已验收，逐条评分未填不构成关闭前置 |
 
 ## 过程与证据
 
 - **2026-12-09**：Round 1 基线与 Round 2 来源适配实验完成并交付；用户评审与三问拍板记录（行为化置信度、并行腿本轮、数学维持双源）；探针脚本与结果 JSON 存 tmp/retrieval-round-1/ 与 tmp/retrieval-round-2/。
 - **2026-12-10**：立本 B 类壳并登记台账 REQ-211（父任务 REQ-195）；REQ-210 文档壳明确实施另立本壳承接；TDD 实施启动——先写失败测试再改 retrieval.py。
+- **2026-12-10**：W1–W5 落地——`ZH_TO_EN_WIKI_TERMS` 五枚（高等数学不登记）、`LEG_BUDGETS`（zh 8 / en 36 / zh 补充 8 / en 补充 28）、`SOURCE_TIMEOUT_TIERS`（wiki 8 / mathworld 等 14）、整批 deadline 与腿预算分离、`asyncio.gather` 四腿并行 + `_AttemptBudget` 共享记账、按 `LEG_ORDER` 合并且中文优先、`single_source_evidence` 与 `weak_body_evidence` 标记（阈值 150）。TDD：新增 T1–T8 后 RED 6 failed/36 passed，实施后 GREEN 42 passed；ruff 全绿；全量 4 failed/1141 passed，四条为既有基线（与本轮改动无关）。
+- **2026-12-10**：W6 真机复测——`evaluate_round2.py` 进程内直调 `RetrievalService`（代理 127.0.0.1:7897），六术语全部 `ok`、整批 3250ms（Round 1 同口径全部 unavailable、单请求 5–12s 超时）；五枚登记术语取英文维基交叉证据，高等数学单源 + 双标记，马哲 zh stub 弱标记；证据原文、revision、sha256、fetched_at 落 `raw/evaluate-round2.json`，逐条对照见 `2026-12-10-round2-domain-baseline.md`。
+- **2026-12-14 收尾用户裁决**：「确认完成，这是过时已完成任务，未来得及收口罢了，用户已经验收，可以直接收尾」。据此本壳按 Achieved 关闭：功能与真机复测已完成且用户验收，Round-2 逐条评分未填不构成关闭前置；任务描述与成功标准列冻结原文一字不改；台账 REQ-211 行原子移入 `completed.md`。
+- **2026-12-14 收尾门禁实数**：`pytest tests -q --ignore=tests/contract` **1042 passed**（332.23s）；`ruff check backend tests` **All checks passed**；`pytest tests/contract -q` **138 passed / 4 failed**，四条均为计划已登记的既有基线（StatusBadge 过程编号、失效链接、未登记模块、两份 REQ-192 计划未镜像 todo），本轮零新增失败。
+- **2026-12-14 收尾观察（不修改，用户裁决「仅记录观察不修改」）**：`RetrievalService` 默认整批 `deadline_seconds=120.0`，而现行 `api-contracts.md` §⑤ 与文档三 REQ-214 写 12s。该差异属后续文档线口径演进，不在 REQ-211 功能范围；变更归 REQ-214 文档线处理，本壳只登记事实，不改代码、不改契约、不改成功标准。
 
 ## 验证与验收
 
@@ -53,4 +59,4 @@
 
 ## 关闭与归档
 
-本壳归档判定为 Retain（保留来源准入登记、预算分层与并行取证决策）。关闭条件：W1 至 W6 全部完成、真机复测经用户验收、门禁全绿。关闭动作：REQ-211 移入 completed.md；REQ-210 文档壳与本壳互不代为关闭。
+本壳归档判定为 Retain（保留来源准入登记、预算分层与并行取证决策）。关闭条件（已满足）：W1 至 W5 实施完成、W6 真机复测完成且用户 2026-12-14 裁决已验收、门禁全绿。关闭动作：REQ-211 移入 completed.md；REQ-210 文档壳与本壳互不代为关闭。

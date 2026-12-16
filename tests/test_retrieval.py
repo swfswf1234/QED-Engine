@@ -582,7 +582,86 @@ def test_new_evidence_fields_are_present_with_defaults() -> None:
     assert evidence.via_proxy is False
     assert evidence.evidence_role == "external"
     assert evidence.term_normalized == "Turing machine"
-    assert evidence.authority_code == "A4"
+    assert evidence.authority_code == "A4.5"
+
+
+def test_authority_scale_is_ascending_a1_weakest_to_a5_strongest() -> None:
+    """2026-12-12 用户裁决：权威阶梯从低到高 A1 → A5，A5 最强。
+
+    旧口径 A1 最硬与裁决相反，已反转；本用例锁定排序方向，防止回退。
+    """
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    assert mod._authority_rank_value("A5") > mod._authority_rank_value("A4.5")
+    assert mod._authority_rank_value("A4.5") > mod._authority_rank_value("A4")
+    assert mod._authority_rank_value("A4") > mod._authority_rank_value("A3")
+    assert mod._authority_rank_value("A3") > mod._authority_rank_value("A2")
+    assert mod._authority_rank_value("A2") > mod._authority_rank_value("A1")
+    # 未登记码按最弱处理
+    assert mod._authority_rank_value("") < mod._authority_rank_value("A1")
+    assert mod._authority_rank_value("ZZ") < mod._authority_rank_value("A1")
+
+
+def test_a35_tier_sits_between_a4_and_a3_for_university_sources() -> None:
+    """2026-12-14 用户裁决：MIT／Stanford／清华／术语在线单列 **A3.5**。
+
+    理由（用户原话）：「其更全比专业学会 / 学科专用分类这项通用且够专业，我给 3.5 分」，
+    故 A3.5 夹在 A4（中文百科/部委目录）与 A3（学科专用分类）之间。
+    """
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    assert mod._authority_rank_value("A4") > mod._authority_rank_value("A3.5")
+    assert mod._authority_rank_value("A3.5") > mod._authority_rank_value("A3")
+    assert mod.AUTHORITY_SCALE["A3.5"] == 3.5
+
+
+def test_university_source_course_evidence_is_promoted_to_a45() -> None:
+    """课程清单与先修关系：高校源提到 A4.5（用户 2026-12-14：「在这块其应该是 A4.5 分」）。
+
+    只按用途提级，同一源在领域/方向用途上仍是 A3.5。
+    """
+    mod = importlib.import_module("qed_engine.services.retrieval")
+
+    for role in ("course_list", "prerequisite"):
+        assert mod.evidence_authority_code("mit-ocw", role, "A3.5") == "A4.5"
+        assert mod.evidence_authority_code("tsinghua", role, "A3.5") == "A4.5"
+        assert mod.evidence_authority_code("stanford", role, "A3.5") == "A4.5"
+
+    # 领域/方向用途不提级，沿用源本身档位
+    assert mod.evidence_authority_code("mit-ocw", "domain", "A3.5") == "A3.5"
+    assert mod.evidence_authority_code("mit-ocw", "direction", "A3.5") == "A3.5"
+    # 非高校源即使做课程清单也不提级
+    assert mod.evidence_authority_code("wikipedia-en", "course_list", "A4.5") == "A4.5"
+    assert mod.evidence_authority_code("douban", "course_list", "A1") == "A1"
+
+
+def test_top_by_authority_keeps_strongest_first_under_reversed_scale() -> None:
+    """反转后：A5 排最前、A1 排最后，未登记码排更后；同级保持原腿序。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    base = dict(
+        term="x",
+        title="x",
+        language="zh",
+        source_id="s",
+        source_type="encyclopedia",
+        institution="i",
+        url="https://example.org/x",
+        locator="",
+        excerpt="证据正文足够长以避开短桩判定，这里只是排序用例的占位文字。",
+        fetched_at="2026-12-12T00:00:00Z",
+        revision="",
+        content_sha256="0" * 64,
+        license="unknown",
+        matched_term="x",
+        granularity="self",
+        via_proxy=False,
+        evidence_role="external",
+        term_normalized="x",
+    )
+    weak = mod.DefinitionEvidence(**{**base, "source_id": "weak", "authority_code": "A1"})
+    strong = mod.DefinitionEvidence(**{**base, "source_id": "strong", "authority_code": "A5"})
+    unknown = mod.DefinitionEvidence(**{**base, "source_id": "unknown", "authority_code": ""})
+
+    ordered = mod._top_by_authority([weak, unknown, strong], 3)
+    assert [item.source_id for item in ordered] == ["strong", "weak", "unknown"]
 
 
 def test_default_limit_is_three_and_ordering_prefers_chinese_authority() -> None:
@@ -794,8 +873,10 @@ def test_registered_zh_term_dispatches_en_wiki_cross_leg() -> None:
         )
     )
     item = result.results[0]
-    # 两条 wiki 腿各贡献一条证据；LEG_ORDER 合并保证 zh-authority 在前
-    assert [e.source_id for e in item.evidence] == ["wikipedia-zh", "wikipedia-en"]
+    # 2026-12-12 权威阶梯反转后：en-wiki（A4.5）强于 zh-wiki（A4），故英文证据排在前面。
+    # 这与用户 2026-12-11 裁决一致——「英文维基专业性与权威性高于中文维基，证据按更硬排序，
+    # 最终生成再用中文」。
+    assert [e.source_id for e in item.evidence] == ["wikipedia-en", "wikipedia-zh"]
     # en 腿 job 的 candidates 指向登记标题 Mathematics，URL 落在 en.wikipedia.org
     en_jobs = [job for job, _ in fetcher.calls if job.language == "en"]
     assert en_jobs, "登记术语应派发 en-wiki 跨腿 job"
@@ -971,7 +1052,11 @@ def test_limit_ceiling_allows_four_for_composite_terms() -> None:
 
 
 def test_local_taxonomy_evidence_is_used_for_domain_queries() -> None:
-    """D4：领域查询追加本地分类表结构证据，来源为 local-<表名>，locator 带 #domain。"""
+    """D4：领域查询追加本地分类表结构证据，来源为 local-<表名>，locator 带 #domain。
+
+    2026-12-12 用户裁决修正：本地条目**无简介时简介为空**，领域证据不得拿下级条目
+    冒充简介（原话「本地缺少简介，而你将子条目当作简介给我这是错误的，没有简介应该为空」）。
+    """
     index = _taxonomy_index()
     fetcher = _FakeFetcher(
         lambda job: FetchResult(200, _wiki_body(title=job.term, extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
@@ -986,8 +1071,84 @@ def test_local_taxonomy_evidence_is_used_for_domain_queries() -> None:
     assert evidence.source_id.startswith("local-")
     assert evidence.url.startswith("local://reference-taxonomies/")
     assert evidence.locator.endswith("#domain")
-    assert "下级条目：" in evidence.excerpt
+    # 领域证据只给条目与上级，不含下级条目；GB/T 数学原表无简介 → 无简介行
+    assert "下级条目：" not in evidence.excerpt
+    assert "简介：" not in evidence.excerpt
+    assert "条目：110 数学" in evidence.excerpt
     assert any("local_source:" in reason for reason in item.reasons)
+
+
+def test_local_course_list_evidence_carries_subentries_as_courses() -> None:
+    """R1-a：下级条目单独作为课程清单证据，locator 带 #course_list。
+
+    用户 2026-12-12 裁决：「下级条目这块我看了下适合做课程而非方向（因为太多了）」
+    ——课程清单与领域简介是两条独立证据，不能混为一条。
+    """
+    index = _taxonomy_index()
+    service = RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b"")), cache_size=0, taxonomy=index)
+    evidence = service._local_course_list_evidence("数学", max_children=30)
+
+    assert evidence, "「数学」应有本地课程清单证据"
+    item = evidence[0]
+    assert item.locator.endswith("#course_list")
+    assert "下级条目：" in item.excerpt
+    # 课程清单只列名称与代码，不臆造简介
+    assert "简介：" not in item.excerpt
+
+
+def test_local_course_list_evidence_enters_response_as_fallback() -> None:
+    """课程清单证据接入响应（2026-12-14 用户裁决「课程清单证据可以接入响应」）。
+
+    没有外部课程证据时，本地课程清单作为兜底进入响应，locator 带 `#course_list`。
+    """
+    index = _taxonomy_index()
+    fetcher = _FakeFetcher(
+        lambda job: FetchResult(200, _wiki_body(title=job.term, extract=_ZH_HEALTHY_EXTRACT, lang="zh"))
+    )
+    service = RetrievalService(fetcher, cache_size=0, taxonomy=index)
+    result = _run(service.retrieve(DefinitionRequest(terms=["数学"], language="zh")))
+
+    item = result.results[0]
+    course = [e for e in item.evidence if (e.locator or "").endswith("#course_list")]
+    assert course, "无外部课程证据时，本地课程清单应作为兜底证据进响应"
+    assert course[0].source_type == "local_taxonomy"
+    assert "下级条目：" in course[0].excerpt
+    assert any("local_source:" in reason and "#course_list" in reason for reason in item.reasons)
+
+
+def test_external_course_evidence_suppresses_local_course_list() -> None:
+    """有外部课程证据时不输出本地清单（用户裁决：课程清单优先外部顶尖高校）。"""
+    mod = importlib.import_module("qed_engine.services.retrieval")
+    base = dict(
+        term="数学",
+        title="数学",
+        language="zh",
+        source_type="course_catalog",
+        institution="MIT OCW",
+        url="https://ocw.mit.edu/courses/18-01sc",
+        excerpt="课程清单占位正文。",
+        fetched_at="2026-12-14T00:00:00Z",
+        revision="",
+        content_sha256="0" * 64,
+        license="unknown",
+        matched_term="数学",
+    )
+    external = mod.DefinitionEvidence(
+        **{**base, "source_id": "mit-ocw", "locator": "18.01SC#course_list"}
+    )
+    local = mod.DefinitionEvidence(
+        **{**base, "source_id": "local-gbt13745", "locator": "110#course_list"}
+    )
+
+    assert mod.has_external_course_evidence([external]) is True
+    assert mod.has_external_course_evidence([local]) is False
+    assert mod.has_external_course_evidence([local, external]) is True
+    assert mod.has_external_course_evidence([]) is False
+    # 领域用途的外部证据不算「课程证据」，不抑制本地清单
+    domain_only = mod.DefinitionEvidence(
+        **{**base, "source_id": "mit-ocw", "locator": "18.01SC#domain"}
+    )
+    assert mod.has_external_course_evidence([domain_only]) is False
 
 
 def test_local_taxonomy_absent_leaves_retrieval_unchanged() -> None:
@@ -1051,3 +1212,150 @@ def test_excerpt_caps_follow_language_ratio() -> None:
     override = RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b"")), max_excerpt_chars=777)
     assert override._excerpt_cap("zh") == 777
     assert override._excerpt_cap("en") == 777
+
+
+# ---------------------------------------------------------------------------
+# N1+N2（2026-12-16）：用途分流 + 高校课程目录源（MIT OCW / Stanford ExploreCourses）
+# ---------------------------------------------------------------------------
+
+def _ocw_course_html(desc: str = "This course covers real analysis.") -> bytes:
+    return (
+        '<html><head><title>Real Analysis | Mathematics | MIT OpenCourseWare</title></head>'
+        '<body><h4>Course Description</h4>'
+        f'<div id="expanded-description" class="description">{desc}</div>'
+        "</body></html>"
+    ).encode()
+
+
+def _ocw_syllabus_html(prereq: str = "18.02 Multivariable Calculus") -> bytes:
+    return (
+        '<html><head><title>Syllabus | Real Analysis | MIT OpenCourseWare</title></head>'
+        '<body><h3 id="prerequisites">Prerequisites</h3>'
+        f"<p>{prereq}</p>"
+        '<h3 id="course-description">Course Description</h3><p>desc</p></body></html>'
+    ).encode()
+
+
+def _ocw_sitemap_xml() -> bytes:
+    return (
+        b"<urlset>"
+        b"<url><loc>https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/sitemap.xml</loc></url>"
+        b"<url><loc>https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/sitemap.xml</loc></url>"
+        b"<url><loc>https://ocw.mit.edu/courses/14-01-principles-of-microeconomics-fall-2023/sitemap.xml</loc></url>"
+        b"</urlset>"
+    )
+
+
+def _stanford_xml(subject: str, code: str, title: str, desc: str) -> bytes:
+    return (
+        f"<courses><course><subject>{subject}</subject><code>{code}</code>"
+        f"<title>{title}</title><description>{desc}</description></course></courses>"
+    ).encode()
+
+
+def test_purpose_course_intro_dispatches_only_university_sources() -> None:
+    """N2：course_intro 用途只派高校课程目录源，不派维基、不派本地表。"""
+    import qed_engine.services.retrieval as mod
+
+    jobs = mod._jobs_for("数学分析", "", "zh", purpose="course_intro")
+    parsers = {j.parser for j in jobs}
+    assert parsers <= {"mit-ocw", "stanford-courses"}, parsers
+    assert all(j.source_id in {"mit-ocw", "stanford"} for j in jobs)
+    assert all(j.authority_code == "A4.5" for j in jobs)
+
+
+def test_purpose_domain_keeps_wikipedia_and_ignores_course_sources() -> None:
+    import qed_engine.services.retrieval as mod
+
+    jobs = mod._jobs_for("数学分析", "", "zh", purpose="domain")
+    assert any(j.parser == "wikipedia" for j in jobs)
+    assert not any(j.parser in {"mit-ocw", "mit-ocw-syllabus", "mit-ocw-sitemap"} for j in jobs)
+
+
+def test_course_intro_returns_two_university_sources() -> None:
+    def respond(job: SourceJob) -> FetchResult:
+        if job.source_id == "mit-ocw":
+            return FetchResult(200, _ocw_course_html())
+        return FetchResult(
+            200,
+            _stanford_xml("MATH", "171", "Fundamental Concepts of Analysis",
+                          "A more advanced version of Math 115. Prerequisite: Math 51."),
+        )
+
+    fetcher = _FakeFetcher(respond)
+    result = _run(
+        RetrievalService(fetcher).retrieve(
+            DefinitionRequest(terms=["数学分析"], language="zh", purpose="course_intro")
+        )
+    )
+    item = result.results[0]
+    assert item.status == "ok"
+    ids = {e.source_id for e in item.evidence}
+    assert ids == {"mit-ocw", "stanford"}
+    assert all(e.authority_code == "A4.5" for e in item.evidence)
+    assert all(e.locator == "#course-description" for e in item.evidence)
+    assert not any(e.source_id.startswith("local-") for e in item.evidence)
+
+
+def test_course_prerequisite_extracts_prereq_only() -> None:
+    def respond(job: SourceJob) -> FetchResult:
+        if job.source_id == "mit-ocw":
+            return FetchResult(200, _ocw_syllabus_html())
+        return FetchResult(
+            200,
+            _stanford_xml("MATH", "175", "Elementary Functional Analysis",
+                          "Linear operators on Hilbert space. Prerequisite: Math 115 or 171."),
+        )
+
+    result = _run(
+        RetrievalService(_FakeFetcher(respond)).retrieve(
+            DefinitionRequest(terms=["泛函分析"], language="zh", purpose="prerequisite")
+        )
+    )
+    item = result.results[0]
+    assert {e.source_id for e in item.evidence} == {"mit-ocw", "stanford"}
+    assert all(e.locator == "#prerequisites" for e in item.evidence)
+    stan = [e for e in item.evidence if e.source_id == "stanford"][0]
+    assert "Prerequisite" in stan.excerpt
+    assert "Hilbert space" not in stan.excerpt
+
+
+def test_course_list_returns_two_university_lists() -> None:
+    def respond(job: SourceJob) -> FetchResult:
+        if job.source_id == "mit-ocw":
+            return FetchResult(200, _ocw_sitemap_xml())
+        return FetchResult(
+            200,
+            _stanford_xml("MATH", "51", "Linear Algebra", "Matrices and vector spaces."),
+        )
+
+    result = _run(
+        RetrievalService(_FakeFetcher(respond)).retrieve(
+            DefinitionRequest(terms=["数学"], language="zh", purpose="course_list")
+        )
+    )
+    item = result.results[0]
+    assert {e.source_id for e in item.evidence} == {"mit-ocw", "stanford"}
+    assert all(e.locator == "#course_list" for e in item.evidence)
+    mit = [e for e in item.evidence if e.source_id == "mit-ocw"][0]
+    assert "18.100A" in mit.excerpt and "18.06" in mit.excerpt
+
+
+def test_purpose_changes_cache_key() -> None:
+    """同一术语不同用途不能命中同一缓存。"""
+    service = RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b"")), cache_size=10)
+    a = DefinitionRequest(terms=["数学分析"], purpose="domain")
+    b = DefinitionRequest(terms=["数学分析"], purpose="course_intro")
+    assert service._cache_key("数学分析", a) != service._cache_key("数学分析", b)
+
+
+def test_course_intro_has_no_evidence_when_source_missing() -> None:
+    """未登记课程（无 slug）→ 不派任何源，返回 no_evidence（不瞎猜）。"""
+    result = _run(
+        RetrievalService(_FakeFetcher(lambda job: FetchResult(404, b""))).retrieve(
+            DefinitionRequest(terms=["不存在的课程"], language="zh", purpose="course_intro")
+        )
+    )
+    item = result.results[0]
+    assert item.evidence == []
+    assert item.status == "no_evidence"

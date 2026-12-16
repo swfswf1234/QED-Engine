@@ -118,3 +118,32 @@ def test_subtree_is_bounded_and_covers_descendants(index: TaxonomyIndex) -> None
     assert "11011" in codes        # 二级
     assert "1102110" in codes      # 三级（经 11021 代数学）
     assert all(node.source_id == "gbt13745" for node in nodes)
+
+
+def test_authority_scale_is_ascending_a1_weakest_to_a5_strongest(index: TaxonomyIndex) -> None:
+    """2026-12-12 用户裁决：权威阶梯从低到高 A1 → A5，A5 最强（旧口径相反，已反转）。
+
+    六份本地表按新阶梯赋码：MSC／GB/T／ACM = A5，MOE／arXiv = A4，NSFC（停用）= A3。
+    """
+    from qed_engine.services.taxonomy import AUTHORITY_SCALE, SOURCE_SPECS
+
+    assert AUTHORITY_SCALE["A5"] > AUTHORITY_SCALE["A4.5"] > AUTHORITY_SCALE["A4"]
+    assert AUTHORITY_SCALE["A4"] > AUTHORITY_SCALE["A3"] > AUTHORITY_SCALE["A2"]
+    assert AUTHORITY_SCALE["A2"] > AUTHORITY_SCALE["A1"]
+
+    codes = {spec.source_id: spec.authority_code for spec in SOURCE_SPECS}
+    assert codes["msc2020"] == "A5"
+    assert codes["gbt13745"] == "A5"
+    assert codes["acmccs"] == "A5"
+    assert codes["moe"] == "A4"
+    assert codes["arxiv"] == "A4"
+    assert codes["nsfc"] == "A3"
+
+
+def test_search_prefers_stronger_authority_source(index: TaxonomyIndex) -> None:
+    """同一词在 A5 表与 A4 表都命中时，A5 表排在前面（排序键随阶梯反转）。"""
+    from qed_engine.services.taxonomy import _authority_key
+
+    assert _authority_key("A5") < _authority_key("A4")
+    assert _authority_key("A4") < _authority_key("A1")
+    assert _authority_key("") > _authority_key("A1")
