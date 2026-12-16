@@ -23,7 +23,7 @@
 | `backend/qed_engine/api/control.py` | 控制域路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py`、`tests/test_log_viewer.py`、`tests/test_monitor.py`、`tests/test_self_restart.py`、`tests/test_llm_endpoints.py` | /services 端点族、配置五端点、监控诊断、/models 槽位管理与 /llm 网关；模型选择写入 source/runtime/active，槽位来源冲突返回 409。 |
 | `backend/qed_engine/api/retrieval.py` | 共享定义检索路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_retrieval.py` | `/api/v1/retrieval/definitions` 独立路由；请求校验与响应模型由检索服务提供，不导入生产 main 即可测试。 |
 | `backend/qed_engine/api/schemas.py` | API 请求与响应模型 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 健康、模型路由、密钥布尔状态、数据库状态与 LLM 可达性；SlotStatus（v3 五字段卡：source/channel/description/availability + 三下拉）、ModelSelectRequest（source/runtime/model）。 |
-| `backend/qed_engine/api/tracker.py` | 数据域·QED-Tracker 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | catalogs/tasks/三表/论文面契约归 8900，内部经 tracker_client.py 适配 8901。 |
+| `backend/qed_engine/api/tracker.py` | 数据域·QED-Tracker 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | catalogs/tasks/三表/论文面契约归 8900，内部经 tracker_client.py 适配 8901；`/books/{id}/import` 浏览器上传接受 pdf/md/txt/djvu 四格式，按原后缀落临时文件再透传 8901。 |
 | `backend/qed_engine/api/explore.py` | 数据域·探索会话路由 | Current | `docs/design/downloads-flow.md` | `tests/test_explore_sessions.py` | /explore-sessions 五端点会话契约。 |
 | `backend/qed_engine/api/domain_explore.py` | 数据域·领域探索五态门面路由 | Current | `docs/design/downloads-flow.md` | `tests/test_domain_explore.py` | 五端点委托 8901 原生任务链：task_id 登记、courses.json 课程桥接、explore_pending 合成与离线降级。 |
 | `backend/qed_engine/api/axiom.py` | 数据域·Axiom-Flow 适配路由 | Current | `docs/architecture/api-contracts.md` | `tests/test_api.py` | 书目、页、manifest、解析任务、解析树、块编辑与知识点梳理均经 axiom_client 适配 8902；/books/{id}/file 由 8900 按数据根相对路径守卫读取。梳理透传保留上游状态码与正文，连接失败映射 503。页级结构意图声明（PUT …/pages/{no}/structure）一比一透传：请求体不套形状模型、状态码与正文原样回，形状正本在 8902。 |
@@ -73,6 +73,7 @@
 | `backend/qed_engine/services/llm/runtimes/base.py` | 本地 runtime 基座 | Current | `docs/design/local-model-management.md` | `tests/test_llm_model_manager.py` | LocalRuntime 协议与 RuntimeResult；脚本型 runtime 复用生命周期脚本并通过 extra_start_args 注入参数。 |
 | `backend/qed_engine/services/llm/runtimes/lmstudio.py` | LM Studio 半托管 runtime | Current | `docs/design/local-model-management.md` | `tests/test_llm_model_manager.py` | REST v0 探测已加载状态，启停使用 lms server/load/unload；按身份参数加载模型，认证经 QED_LMSTUDIO_TOKEN，端点为 QED_MODEL_URL。 |
 | `backend/qed_engine/services/llm/runtimes/llamacpp.py` | llamacpp runtime | Current | `docs/design/local-model-management.md` | `tests/test_llm_model_manager.py` | llama-server 生命周期复用文字模型脚本，与 LM Studio 共用 5001；启动前清理占用端口的 LM Studio worker，再按 GGUF 引用和身份参数加载。 |
+| `backend/qed_engine/services/llm/runtimes/strata.py` | strata runtime | Current | `docs/design/local-model-management.md` | `tests/test_llm_model_manager.py` | Strata 引擎生命周期复用 strata 脚本，与 llamacpp 共用 5001；健康端点取 `/health` 并校验 `service=strata`（llama-server 也有 `/health`）；启动前让位 LM Studio 常驻 server。 |
 | `backend/qed_engine/services/llm/runtimes/docker.py` | docker runtime | Current | `docs/design/local-model-management.md` | `tests/test_llm_model_manager.py` | MinerU 容器生命周期复用图像模型脚本，端点为 QED_OCR_MODEL_URL（5002），作为视觉槽位默认 runtime。 |
 | `backend/qed_engine/services/llm/supervisor.py` | 本地模型服务维护·健康监督 | Current | `docs/design/local-model-management.md` | `tests/test_llm_supervisor.py` | 分级探测、N=3 防抖状态机、退避受控恢复、在飞门与启动宽限共同防止重复操作；非就绪时采集日志、GPU 与容器诊断。 |
 | `backend/qed_engine/services/llm/call_log.py` | LLM 调用记录 | Current | `docs/design/llm-gateway.md` | `tests/test_llm_call_log.py` | qed_llm_calls 幂等建表/写入/分页检索；DB 不可达降级。 |
@@ -104,6 +105,7 @@
 | `tests/test_qed_web_service.py` | 8903 前端生命周期脚本契约测试 | Current | `docs/design/service-hosting.md` | — | PID 文件/serve 命令/health 端口/停止三形（真停·未纳管端口在听退出码 3·停不住 1）与 restart 见非 0 中止。 |
 | `tests/test_qed_engine_service.py` | 8900 后端生命周期脚本契约测试 | Current | `docs/design/llm-gateway.md` | — | PID、serve、health、--mode、子命令与三种停止结果契约。 |
 | `tests/test_qed_qwen_service.py` | 本地文字模型脚本契约测试 | Current | `docs/design/llm-gateway.md` | — | lms CLI 启停/健康探测/子命令。 |
+| `tests/test_qed_strata_service.py` | strata 渠道脚本契约测试 | Current | `docs/design/local-model-management.md` | — | 子命令、配置生成（PLE 必须 ram）、引擎解析、`service=strata` 健康判别、禁调 `strata launch`。 |
 | `tests/test_qed_mineru_service.py` | 本地图像模型脚本契约测试 | Current | `docs/design/llm-gateway.md` | — | infra-*.ps1 编排/健康探测/子命令。 |
 | `tests/test_llm_gateway.py` | LLM 网关契约测试 | Current | `docs/design/llm-gateway.md` | — | api/local 路由、调用记录字段。 |
 | `tests/test_llm_local_adapt.py` | 本地模型适配层契约测试 | Current | `docs/design/llm-gateway.md` | — | 能力表、response_format 注入/拉黑/剥参数重试、JSON 三件套与修复回调、scratchpad 清洗、截断与空正文判失败 + 饥饿降档单次重试（假 client，不触网）。 |
@@ -398,3 +400,4 @@
 | 代码路径 | 层级/职责 | 状态 | 设计关联 | 关联测试 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `scripts/text-model/qed_qwen_service.py` | 文字模型脚本：qed_qwen_service | Current | `docs/design/local-model-management.md` | `tests/test_qed_qwen_service.py` | 本地文字模型生命周期 |
+| `scripts/text-model/qed_strata_service.py` | 文字模型脚本：qed_strata_service | Current | `docs/design/local-model-management.md` | `tests/test_qed_strata_service.py` | Strata 渠道生命周期（直调 serve/server.py，禁调 strata launch） |

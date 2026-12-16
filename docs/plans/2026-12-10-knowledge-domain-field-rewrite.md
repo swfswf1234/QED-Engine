@@ -2,10 +2,10 @@
 
 状态：In Progress
 任务类型：B
-最后更新：2026-12-10
+最后更新：2026-12-15
 关联 ADR：[ADR 0043 跨项目委派执行](../adr/0043-delegated-cross-project-execution.md)、[ADR 0023 成功标准正本在台账行](../adr/0023-todo-row-carries-scope-and-criteria.md)、[ADR 0036 任务身份与类别](../adr/0036-five-task-categories-and-local-cross-project-closeout.md)
 关联设计：[归位·覆盖·筛选消费契约](../design/placement-coverage-screening-contract.md)、[8901 服务目标](../goals/8901-qed-tracker.md)
-关联 Tracker：`docs/trackers/todo.md` REQ-208（父任务：REQ-196）
+关联 Tracker：`docs/trackers/todo.md` REQ-208（父任务：REQ-217；原父 REQ-196 已于 2026-12-16 Achieved 关闭，用户裁决改判）；QED-Tracker 侧归属 QED-088「本地资源梳理」（唯一入口，见 `QED-Tracker/docs/plans/2026-11-27-qed088-local-resource-intake.md`）
 归档判定：Retain（两份正本字段定稿、ADR 0043 委派授权与全仓引用同步证据全部保留）
 
 ## 目标与成功标准
@@ -16,6 +16,8 @@
 注册表同步增登该研究视角，使命名门禁与取材口径与正本一致。
 
 成功标准唯一正本见任务台账 REQ-208 行；本壳不复制判据条目。
+
+**2026-12-15 跨仓归并裁决（用户选择 A 口径）**：本行是 QED-Tracker QED-088「本地资源梳理」的数学正本字段重写子切片，全部产物落在 `QED-Tracker/docs/knowledge/` 并由 QED-088 作为唯一入口承接；根侧保留 REQ-208 行与冻结 S1–S4（成功标准一字不改），父锚按根侧机械守护已由 REQ-196（2026-12-16 关闭）改判为 REQ-217，不把 `QED-088` 写入父锚字段（根侧任务模型只接受本仓核心/长期任务为父任务）。该归属改判为用户裁决特例，证据与互指只登记于本壳与 QED-088 壳，不改 JSON 正本与源码。
 
 ## 范围与非目标
 
@@ -92,7 +94,7 @@
   追加裁决四项（level／entry_requirements／stages／anchor_courses）＋`prior_knowledge` 只写结论
   不贴裁决记录＋「中译本」归 scope 末句。裁决原文见「前置条件」。
 - **2026-12-10 治理定级**：涉及子仓文档正本改写＋文件名迁移＋一处子仓源码条目，按 ADR 0043 记
-  委派（见上表）；根侧新建本壳与 REQ-208 台账行（普通任务，父任务 REQ-196，执行槽 2/5）。
+  委派（见上表）；根侧新建本壳与 REQ-208 台账行（普通任务，父任务 REQ-196，执行槽 2/5；父锚已于 2026-12-16 改为 REQ-217）。
 - **2026-12-10 W1/W2 字段定稿**（值域核对：`scope` ≤500、`level` ≤50、`entry_requirements` ≤80、
   `prior_knowledge` ≤500，两份均未超）：
   - `math-advanced.json`：`scope`＝「覆盖数学系本科至硕士阶段的知识内容，以数学分析、高等代数、
@@ -135,6 +137,7 @@
 - **2026-12-10 引用复核**：`math-research-branches.json` 在全仓**现行**文档与脚本中零残留；仅存 6 处
     旧名，均为**记录改名事件本身**（本壳范围/W2/回滚/验证句、REQ-202 归档壳的改名注记、
     `math-research.json` 的 `version_note`），非失效指针。
+- **2026-12-15 归属归并登记**：用户裁决「REQ-208 应该是 QED-088 的一部分，按 QED-088 唯一入口归并」，并选择 A 口径（真正跨仓归并）＋仅登记互指与裁决记录、不改 JSON 正本。本壳登记为 QED-088 W1/W2/W3 之上的数学领域正本字段定稿切片；根侧 todo 行任务描述不新增“父任务：QED-088”字面（机械守护只允许本仓父任务 ID），原父锚 REQ-196 已于 2026-12-16 改判为 REQ-217，S1–S4 均保持冻结。归并后本行验收证据由 QED-088 壳交叉引用，不为 QED-088 新增成功标准。
 
 ## 验证与验收
 

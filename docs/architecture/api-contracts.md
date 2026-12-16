@@ -838,7 +838,9 @@ Axiom-Flow / QED-Tracker 复用的可信术语定义取证。实现于 `services
   （4 只用于组合词「领域（范围）」：领域 2 条 + 范围 2 条，2026-12-12 用户定案）。
 - 来源按「腿」分层取证（2026-12-02 渠道定稿 v3）：**中文权威（中文维基）→ 英文权威
   （MathWorld、PlanetMath）→ 中文补充（术语在线，当前需登录故空置）→ 英文补充（nLab、
-  SEP 专题）**；同词命中多条时按此序取前 `limit` 条，即中文权威优先。中文术语经服务端
+  SEP 专题）**；同词命中多条时先按此腿序合并，再按 `authority_code` 降序取前 `limit` 条
+  （2026-12-12 权威阶梯反转后，英文维基 A4.5 排在中文维基 A4 之前，与「英文维基证据更硬」
+  的裁决一致）。中文术语经服务端
   登记表映射为英文检索词后才查英文源，未登记不派英文源（不猜不模糊）。
 - 各源抽取判据不同且均已实测：中文维基用 MediaWiki API（`redirects=1` 防简繁重定向说明页、
   `variant=zh-cn` 转简体、`pageprops.disambiguation` 判消歧）；MathWorld 取
@@ -853,7 +855,13 @@ Axiom-Flow / QED-Tracker 复用的可信术语定义取证。实现于 `services
 - 每条证据含 `source_id/title/url/institution/source_type/excerpt/locator/language/fetched_at/
   revision/content_sha256/license/matched_term`，另有 `granularity`（默认 `self`）、
   `via_proxy`（本次是否经代理取得）、`evidence_role`（`external`；教材正文腿预留 `textbook`）、
-  `term_normalized`（源站实际命中的规范术语）、`authority_code`（A1–A4）。摘录为原文短引、
+  `term_normalized`（源站实际命中的规范术语）、`authority_code`（**A1–A5，从低到高，A5
+  最强**：A5 国际标准/国标/官方学科目录 → A4.5 英文权威百科 → A4 中文百科与部委目录/预印本
+  分类 → **A3.5 顶尖高校课程目录与术语库** → A3 专业学会分类 → A2 开放学术元数据 →
+  A1 社区/商业聚合；2026-12-12 用户裁决方向、2026-12-14 补 A3.5 档，旧口径 A1 最硬已反转）。
+  **可用性分界**：A5/A4.5/A4 可直接支撑判断；A3.5 及以下只在带简介或定义时作有效参考。
+  **课程用途提级**：高校源（MIT OCW／Stanford／清华）在 `#course_list` 与 `#prerequisite`
+  两种用途上取 **A4.5**，其余用途沿用 A3.5。摘录为原文短引、
   不翻译，hash 对实际返回摘录计算；许可不明为 `unknown`，不合成统一定义或可信度小数。
 - 安全与预算：HTTPS 443、精确主机/路径白名单、不跟随 HTTP 重定向、拒绝压缩传输。**直连模式**
   （`QED_HTTP_PROXY` 为空）仍做 DNS 全公网校验后固定 IP 连接，保留原域名 Host/SNI 与证书校验；
@@ -869,8 +877,14 @@ Axiom-Flow / QED-Tracker 复用的可信术语定义取证。实现于 `services
 - **本地证据边界**（2026-12-12 用户裁决）：只有 `dataset/raw/reference-taxonomies/` 内的
   MSC 2020 / GB/T 13745—2009 / ACM CCS 2012 / MOE 学科目录 / arXiv 分类表算本地证据，
   `source_id` 形如 `local-<表名>`、`url` 用 `local://reference-taxonomies/...`、`locator` 为
-  条目代码（`#domain` / `#direction` 标用途），`excerpt` 为原表代码+名称+简介+下级条目原文，
-  不改写不总结。馆藏导引原文与书籍库（`qt_books`）**不算证据**，用于书籍案例算违规。
+  条目代码（`#domain` / `#direction` / `#course_list` 标用途），`excerpt` 为原表代码+名称+
+  简介原文，不改写不总结。**原表无简介时简介为空**——领域证据不得拿下级条目冒充简介
+  （2026-12-12 用户裁决），下级条目单独作为课程清单证据（`#course_list`）。
+  **课程清单的取源优先级**（2026-12-14 用户裁决）：外部顶尖高校（MIT／清华等，课程用途
+  A4.5）优先；本地清单**只在没有外部课程证据时兜底**输出，不占主体条数。
+  **先修关系不得参考本地**（本地 `domains.json` 是我们经其他渠道梳理的，不是权威源）。
+  馆藏导引原文与书籍库（`qt_books`）**不算证据**，用于书籍案例算违规；
+  `qt_books` 书目查询链路不得作为书籍证据来源。
   本地表缺失（数据根未就位）时索引为空，检索只走网络腿，不因缺表失败。
 - 进程内 LRU 缓存最多 1000 项，正结果 24h、负结果 5min；缓存键含术语、领域、语言、limit
   与来源策略版本（当前 `w3-2026-12-12`）。响应顶层含 `elapsed_ms/cache_hit`，词级含

@@ -36,5 +36,5 @@ REQ-190「资料格式统一」的探索阶段需要从 `D:\My Tale\书籍与教
 - [ADR 0019：运行时产物落点与备份面](../history/adr/v1.1/0019-runtime-artifact-placement-and-no-long-term-backups.md)
 - [ADR 0031：DSH 工具约定与审核姿态](../history/adr/v1.1/0031-dsh-agent-tooling-and-approval-conventions.md)（`tmp/tool/` 例外先例）
 - [存储与临时目录规范](../standards/storage-conventions.md)
-- [REQ-190 资料格式统一承载计划](../plans/2026-11-26-req190-resource-format-unification.md)
+- [REQ-190 资料格式统一承载计划（已 Partial 关闭归档）](../history/plans/2026-11/2026-11-26-req190-resource-format-unification.md)
 - [契约测试：存储规范治理](../../tests/contract/test_storage_conventions_governance.py)

@@ -517,3 +517,83 @@
 - **问题与根因**：Tracker `AxiomClient.push` 仍调 8902 旧字节上传端点 `/api/v1/documents`，而 8902 v2 摄取面已无该路由（现行 34 operation 为共享数据根 + `books/sync` + `parse-jobs`），Tracker 侧契约早宣告旧链「按不兼容处理」但代码未迁移，实测 404 上传腿完全不可用。属 QED-050-D/Axiom v2 摄取面改造后的跨项目适配遗漏，不是业务逻辑 bug。
 - **修复与验证**：按用户授权迁移为共享数据根交付链——`AxiomClient.push(sync_row, *, parse, page_start, page_end)`：交付＝`POST /books/sync`（upsert `af_books`，`book_id` 同源、`file_path` 指向共享数据根内 PDF）→ 显式 `--parse` 时 `POST /parse-jobs`；默认不解析边界保持。CLI `_axiom` 从 `qt_books` 行现场重算内容身份（changed 拒绝）并拼装 sync_row，作者兼容字符串/{name,role}两种仓储形状并归一为 8902 要求的 `Author` 对象列表。TDD：新契约 5 用例先红后绿；Tracker 全量 **884 passed, 1 skipped**，文档守护 24 passed，ruff clean。真机（qed_test + tmp 数据根）：路径B全链跑通——创建领域→课程→教程→人工导入 PDF（decided/downloaded/owned）→ `axiom push` 新链 → 8902 `af_books` 落行 1 本。根侧 `cross-project-contracts.md` 三处同步。
 - **状态**：已修复（2026-12-13）
+
+### BUGFIX-067：`_resolve_model_path` 不带 `--gguf` 时按字母序误选同目录另一套 GGUF（清理后暴露）→ 优先取 manifest 登记的 llamacpp 模型引用
+
+- **发现日期**：2026-12-15（任务1 清理两个硬链接别名后，脚本不带 `--gguf` 的默认启动选到了 Heretic 的 shard1）
+- **设计文档**：`docs/design/local-model-management.md`（运行时概要 llamacpp 条）
+- **问题与根因**：`scripts/text-model/qed_qwen_service.py::_resolve_model_path` 未显式传 `--gguf` 时按 `manifest.active` 定位目录后调 `_pick_first_shard`，而该函数只按 `sorted(glob("*-00001-of-*.gguf"))[0]` 取字母序第一个 shard。以前目录里只有一套模型所以没问题；2026-12-15 目录里同时有保留的 `UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-...` 与 Heretic 微调后，字母序 Heretic 在前，默认启动会静默加载错模型（已用 5001 `/v1/models` 实测到：`Qwen4-35B-A3B-Uncensored-Heretic-v3-...`）。同时 `manifest.backends.llamacpp.model` 这个已登记的本渠道模型引用从未被读取。
+- **修复与验证**：`_resolve_model_path` 在 `--gguf` 缺省时依次：① `manifest.backends.llamacpp.model`（存在且文件在则用，分片校验同显式路径）→ ② 原 `manifest.active` 目录 + `_pick_first_shard` 回退。TDD：新单测 `test_resolve_model_path_prefers_manifest_llamacpp_ref`（先红后绿，同目录放一个字母序更靠前的干扰 shard）；`pytest tests/test_qed_qwen_service.py` 47 passed，`tests/test_llm_registry.py + tests/test_llm_model_manager.py` 96 passed，ruff clean。真机：不带 `--gguf` 默认 start → 5001 `/v1/models` 加载的是保留的 `UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`（ctx 65536），chat 冒烟通过（predicted ≈44.8 tok/s）。设计文档 line 75 同步补「先取 manifest 登记引用，再回退 active 目录」。
+- **状态**：已修复（2026-12-15）
+
+### BUGFIX-070：strata 适配器照抄 llamacpp 参数组，向脚本传 `--threads` → argparse rc=2，8900 点「启动」永不生效
+
+- **发现日期**：2026-12-16（用户点控制台「启动」后 strata 一直未加载，查 8900 `config.log` 见 `start 槽位 text 失败：start text-model/qed_strata_service.py 失败（rc=2）`）
+- **设计文档**：`docs/design/local-model-management.md`（§runtimes 的 strata 条）
+- **问题与根因**：`runtimes/strata.py::_PARAM_FLAGS` 照抄了 llamacpp 的七项映射（`ple/threads/ncmoe/ctk/ctv` 等），但 `qed_strata_service.py` 的 CLI 只声明 `--gguf/--ctx/--profile/--port/--model-dir/--data-dir/--ram-keep-gib`。`registry.IDENTITIES["qwen4-35b-a3b-64k"].params["strata"]` 里还留着 `"threads": 24`（同为照抄残留）。链路 `binding_params → extra_start_args → run_script` 把它变成 argv 后，argparse 对未知参数**直接 rc=2 退出**，子进程根本没走到加载阶段，引擎从未被拉起——所以控制台只显示「未就绪」，日志里只有 rc=2 这一条线索。strata 引擎也没有 `--threads`（并行度由 `--pool-workers`/`--host-core` 决定，默认「每物理核一 worker」，本机自动 15 workers）。
+- **修复与验证**：① `_PARAM_FLAGS` 收敛为脚本真正声明的 `ctx/profile` 两项，并写明「新增键前先确认脚本 `build_parser()` 声明了同名旗标」；② `_QWEN4_STRATA_BASE` 去掉 `threads`（strata 参数只留 `profile`，`ctx` 在身份条目内声明）。TDD：新增 3 个契约用例——`test_registry_strata_params_are_script_cli_flags`（身份表参数键 ⊆ 脚本 CLI 旗标）、`test_extra_start_args_from_registry_parse_cleanly`（registry → 适配器 → 脚本 CLI 全链路解析）、`test_strata_runtime_param_flags_subset_of_script_cli`（适配器 `_PARAM_FLAGS` ⊆ 脚本 CLI）。**三个用例均做过反向验证**：把 `"threads": 24` 加回 registry 后测试立刻变红（报 `--threads` 未声明），恢复后转绿。真机佐证：修复前同一组参数 rc=2；修复后 `start --gguf does-not-exist.gguf --ctx 65536 --profile 64k` 返回 **rc=1**（推进到 GGUF 存在性校验），证明 argparse 阶段已通过。
+- **状态**：已修复（2026-12-16）
+
+### BUGFIX-071：strata 冷启动约 300s，而父进程超时 600s < 脚本等待 900s、监督器宽限 180s < 冷启动 → 启动必被截断或反复重启
+
+- **发现日期**：2026-12-16（排查 BUGFIX-070 时核对冷启动实测耗时与两处超时/宽限契约）
+- **设计文档**：`docs/design/local-model-management.md`（§runtimes 的 strata 条、§本地模型监督器）
+- **问题与根因**：两处阈值与 strata 冷启动实测（`experts loaded: 16.25 GiB at 0.10 GiB/s (213 s so far)`，再加 GPU 缓存填充与 12 窗口预热，端到端约 300s）倒挂：① `run_script` 硬编码 `timeout=600`，而脚本内部 `HEALTH_TIMEOUT_SECONDS=900`——脚本还在等健康端点就被父进程杀掉，8900 记「rc=1 失败」，引擎其实正在加载；② 监督器全局宽限 `qed_model_start_grace_seconds` 默认 **180s** < 冷启动 300s，宽限期满仍拒连即判掉线，W3 恢复派发会 `stop` 掉正在加载的引擎重来，形成**永远起不来的循环**（表现为控制台长期「未就绪」且引擎反复重启）。
+- **修复与验证**：① `run_script` 增加 `timeout` 形参，`ScriptRuntime` 增加 `script_timeout` 类属性（默认仍 600，llamacpp/docker 不变），`StrataRuntime.script_timeout = 960`；② `ScriptRuntime` 增加 `startup_budget` 类属性（默认 None = 用全局宽限），`StrataRuntime.startup_budget = 900`；`supervisor.note_starting(slot, window)` 取 `max(全局, window)`——runtime 只能申请更长窗口、不能缩短既有纪律；`model_manager.operate_model` 经 `_startup_budget(rt)` 在 start/restart 两条路径传入。TDD：新增 `test_runtime_script_timeout_exceeds_script_wait`、`test_runtime_startup_budget_exceeds_default_grace`（均断言「父进程/宽限 > 脚本等待/冷启动」），并把 `test_operate_model_start_dispatch_marks_grace` 的桩改成接收 window 实参、断言 lmstudio 传 None。**budget 用例做过反向验证**：把 `startup_budget` 改成 120 立刻变红（`120 > 180.0` 失败），恢复 900 后转绿。
+- **状态**：已修复（2026-12-16）
+
+### BUGFIX-073：GPU 资源监控进程白名单漏 strata.exe，strata 占用显存全归灰框、无蓝色「模型占用」
+
+- **发现日期**：2026-12-16（用户重启 8900、strata 启动/停止成功后观察控制台资源监控：只能识别到 strata，
+  饼图没有蓝色「模型占用」框、只剩很长的灰色「其他」框）
+- **设计文档**：`docs/design/frontend/admin-console.md`（§3.3 资源监控）、`docs/architecture/api-contracts.md`（`processes[].kind` 白名单，架构文档本次不改）
+- **问题与根因**：`services/monitor.py::MODEL_PROCESS_PATTERNS` 关键词白名单为
+  `lm studio/lmstudio/llama/qwen/mineru/python/vmmem/ollama`，没有 strata。strata 是 2026-12-15 上线的
+  第二条本地文字模型路线，其引擎可执行文件 `strata.exe` 占着 ~15 GB 显存（4080 16 GB），但
+  `classify_process("strata.exe")` 返回 `"other"`。前端 `buildVramSlices` 按 kind 拆片，`kind=other`
+  使模型占用（蓝）为 0、其他（灰）≈15 GB，于是整条饼图几乎全灰，与用户所见一致。
+- **修复与验证**：白名单补入 `"strata"`（大小写不敏感包含匹配，覆盖全路径 `...\strata.exe` 与 `STRATA.EXE`）。
+  TDD：`test_gpu_process_kind_classifies_strata_engine_as_model` 先红后绿（红实录三种 strata 名
+  全部 `kind=other`），恢复后三种全 `model`。**注意**：`docs/architecture/api-contracts.md` 的白名单
+  枚举处（line 926-928）因属架构固定文档、改动须走大修改计划，本次未改，留待用户裁决是否单独立项同步。
+- **状态**：已修复（2026-12-16）
+
+### BUGFIX-072：strata 身份引用指向官方 GGUF，与 Heretic 预处理数据口径不符（可加载错模型）
+
+- **发现日期**：2026-12-16（用户核对 strata 配置语义提出：registry 把 strata 的 GGUF 指向官方
+  `UD-IQ4_XS_Qwen4-35B-A3B-...`，而 trunk40 / pack / PLE shard2 全由 Heretic 分片生成）
+- **设计文档**：`docs/design/local-model-management.md`（§槽位与 runtime text 行、§runtimes strata 条）
+- **问题与根因**：`registry.IDENTITIES["qwen4-35b-a3b-64k"].local["strata"]` 指向官方 GGUF，
+  8900 经 `runtimes/strata.py::extra_start_args` 把它作为 `--gguf` 注入脚本，`build_config`
+  的 `--ple-gguf`（shard2）、`custom_source`、`own_gguf_files` 全部由该参数派生——于是配置
+  元数据指向官方、引擎实载却取 Heretic 的 trunk40/PLE，语义分裂且 `own_gguf_files` 误导后来人
+  以为加载的是官方。裸 CLI 不带 `--gguf` 时 `_resolve_gguf` 按字母序取第一个分片，靠 `Q < U`
+  的字母序侥幸选中 Heretic，目录里多一套 GGUF 时随时会误选。用户完整哈希对比验证：shard2
+  （PLE 表）两模型完全一致、shard1 差异集中在 17.8–19.7 GB 区间；引擎实际只用 `--native`
+  （trunk40）、`--pack`、`--ple-gguf`（shard2），shard1 不参与加载，故当前运行未受实际影响，
+  但配置口径必须一致。
+- **修复与验证**：① `registry.local["strata"]` 改指
+  `Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf`；② `_resolve_gguf`
+  显式传官方 GGUF 抛 `ValueError`、缺省只在 model_dir 内筛 Heretic 分片（不再按字母序）。
+  这样 8900 启动 / 裸 CLI 启动 / 配置元数据三条路径全部锁定 Heretic，官方 GGUF 只走 llamacpp。
+  TDD：`test_registry_strata_reference_points_at_heretic`、`test_build_config_locked_to_heretic_with_registry_reference`、
+  `test_resolve_gguf_default_picks_heretic_over_official`、`test_resolve_gguf_rejects_explicit_official`
+  **先红后绿**（红实录：registry 引用断言失败 2 项 + 官方显式路径未拒绝 1 项）；
+  `tests/test_qed_strata_service.py` **30 passed**。设计文档 §strata 条同步。
+- **状态**：已修复（2026-12-16）
+
+### BUGFIX-069：strata 上线后设计文档三处仍写「待上线/待上线置灰」，与已落地事实不符
+
+- **发现日期**：2026-12-15（strata 接入三件套落地并真机验证后核对设计文档）
+- **设计文档**：`docs/design/local-model-management.md`（§槽位与 runtime text 行、§strata 接入前置、§runtimes strata 条、§控制台槽位卡 第 3 条）
+- **问题与根因**：strata 三件套（生命周期脚本 + `runtimes/strata.py` + 身份 `local["strata"]`）已落地、`strata` 已进 `LOCAL_RUNTIMES`、8900 实测可切换渠道并显示 `available`，但设计文档四处仍写「待上线」「待上线置灰」「接入前置（缺一不可）」，口径落后于实现，会误导后续维护者以为尚未接入。
+- **修复与验证**：① text 行改为「llama.cpp / LM Studio / strata 均登记可用」，并注明 **strata 只有 64K 一档**（2026-12-15 用户裁决，128K 只走 llama.cpp）；② 接入前置节改「已上线」，列出三件套与两条硬约束（`--ple-io ram`、禁调 `strata launch`）；③ runtimes 节新增 strata 条（直调 `serve/server.py --config`、健康判别须校验 `service=strata`）；④ 控制台槽位卡第 3 条去掉「待上线置灰」，明确 strata 只承载 Qwen4 64K。验证：`pytest tests -q` **1202 passed**（4 项存量失败与本轮无关：web-ui 组件未映射、失效 md 链接、StatusBadge 过程性编号、todo 镜像）；`ruff` clean。
+- **状态**：已修复（2026-12-15）
+
+### BUGFIX-068：local-model-management 把 strata 记为「待上线」并沿用 12-08「不可用」口径，与 2026-12-15 W8 实测不符
+
+- **发现日期**：2026-12-15（W8 Strata 路线复核实测后核对设计文档）
+- **设计文档**：`docs/design/local-model-management.md`（§槽位与 runtime 的 text 行、§strata 接入前置、§runtimes 的 strata 条）
+- **问题与根因**：设计文档三处仍写 strata「待上线/暂不探索」，且 `SLOT_CHANNELS` 注释沿用 12-08「Strata 路线不可用」的判定。W8 实测推翻该判定——真瓶颈是 PLE 表 I/O 模式而非 expert cache 覆盖率：`--ple-io direct`（默认）在本机仅 291 行/s ≈ 1 MB/s，改 `--ple-io ram` 后同硬件 64K 档达 51.8 冷 / 144.7 热 t/s，优于 llama.cpp 59.5–63.3。文档口径落后于实测事实，会误导后续「是否需要接入控制台」的判断。
+- **修复与验证**：① text 行改为「strata 已实测可用（2026-12-15 W8）… 仍未接入控制台（三件套未落地）」；② 接入前置节由「待上线」改「接入」，并补引擎侧已可用、`--ple-io ram` 硬前提与「不要用 `strata launch`」两条坑；③ runtimes 节新增 strata 条说明引擎可用但控制台适配器未落地。验证：`pytest tests/contract/test_plan_governance.py` **8 passed**（设计文档小修不触发 code-map 契约；`test_code_document_mapping` 的 web-ui 未映射项为存量失败，与本轮无关）。台账正本与逐项读数见 `docs/plans/2026-12-05-qwen4-deployment-tuning.md`「W8」节。
+- **状态**：已修复（2026-12-15）

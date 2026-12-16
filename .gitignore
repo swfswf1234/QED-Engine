@@ -53,6 +53,10 @@ build/
 !/tmp/tool/
 !/tmp/local_source/
 
+# 模型任务评估集（用户 2026-12-12 裁决：整目录不入库，只留骨架；口径正文在 docs/plans/ 承载壳）
+/evaluation/*
+!/evaluation/.gitkeep
+
 # 数据库运维产物（清理归档，不入库；备份位已退役，快照唯一落点＝dataset/backups/，ADR 0019）
 /backend/database/*.sql.backup
 

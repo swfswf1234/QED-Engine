@@ -1,7 +1,7 @@
 # 计划索引
 
 状态：Current
-最后更新：2026-12-09
+最后更新：2026-12-15
 
 本目录保存对应**进行中任务的讨论与计划**（不确定文档，ADR 0010）；待评审设计随计划承载，
 确定后按 [ADR 0011](../history/adr/v0.1/0011-pending-design-location.md) 迁入 `design/` 或合并固定文档。
@@ -38,9 +38,15 @@ QED-Engine 端有明确结束目标的普通任务、修复任务与跨项目支
 任务类别、唯一父任务、长期单表与执行槽口径见[任务生命周期](../standards/task-lifecycle.md)「任务实体与功能归属」；本索引不复述。
 
 ## 已归档计划（2026-12）
+- [领域—课程体系梳理与评估标准（domain-course-taxonomy-curation）](../history/plans/2026-12/2026-12-02-domain-course-taxonomy-curation.md)（REQ-202，Achieved 2026-12-03，归档 2026-12）——两套领域—课程体系、交叉映射与归位契约，产出 `math-advanced.json`/`math-research.json` 等正本，Retain 归档
+- [检索结果评分与检索优化（retrieval-scoring-and-optimization）](../history/plans/2026-12/2026-12-09-retrieval-scoring-and-optimization.md)（REQ-210，Achieved 2026-12-14，归档 2026-12）——评分框架、探索流程与来源裁决分别并入检索线三份文档，来源评分规则挂 QED-090 长期任务，Retain 归档
+- [检索评估库与第三轮优化（retrieval-evaluation-library-and-round3-optimization）](../history/plans/2026-12/2026-12-11-retrieval-evaluation-library-and-round3-optimization.md)（REQ-212，Partial 2026-12-12，归档 2026-12）——11 案例评分、九层权威性与六表评级成文，O1–O8 已由 REQ-213 落进生产；W9 复评均分 7.91 未达线，评估库改造为 REQ-215 承接，Retain 归档
 - [本地文字模型筛选与参数实测参考（local-model-selection-benchmark）](../history/plans/2026-12/2026-11-17-local-model-selection-benchmark.md)（REQ-174，Achieved 2026-12-06，归档 2026-12）——三款本地模型受控实测选型，定 Qwen4-35B-A3B 为默认，9B/GSQ 退役，Retain 归档
 
 ## 已归档计划（2026-11）
+- [手动批量上传与自动梳理（v11-tracker-continuous-optimization）](../history/plans/2026-11/2026-11-25-v11-tracker-continuous-optimization.md)（REQ-196，Achieved 2026-12-16，归档 2026-11）——163 本执行批落盘登记、两条路径真机跑通、三份根侧消费契约确认转正，design 契约状态升 Verified/已确认，Retain 归档
+- [共享可信术语检索（implementation-shared-definition-retrieval）](../history/plans/2026-11/2026-11-17-implementation-shared-definition-retrieval.md)（REQ-175，Achieved 2026-12-15，归档 2026-11）——8900 确定性 HTTP 取证、有界 HTTPS、证据/缓存/预算与子仓降级边界，W4 新逻辑移交 REQ-214/215/216，Retain 归档
+- [资料格式统一（已有资料类型清单·PDF 归一·双文档类型）（req190-resource-format-unification）](../history/plans/2026-11/2026-11-26-req190-resource-format-unification.md)（REQ-190，Partial 2026-12-13，归档 2026-11）——四格式清单/归一/双类型分流达成，8903 富文本直显与 D 类真实批量转换未完成；核心改造落 dataset-conventions.md
 - [REQ-099 欠账回收·structure 透传与逐条回执（req099-structure-passthrough-debt）](../history/plans/2026-11/2026-11-25-req099-structure-passthrough-debt.md)（REQ-181，Achieved 2026-12-01，归档 2026-11）——8900 structure 透传与逐条回执落地，8903 真机 bbox 判据先红后绿
 - [功能任务模型重构与 8900 目标边界对齐（functional-task-model-restructure）](../history/plans/2026-11/2026-11-26-functional-task-model-restructure.md)（REQ-184，Achieved 2026-12-01，归档 2026-11）——五类任务模型、长期单表与跨项目本地收口落地
 - [学习序列单读源：撤销书目层回落课程层（req201-kp-plane-single-read-source）](../history/plans/2026-11/2026-11-29-req201-kp-plane-single-read-source.md)（REQ-201，Achieved 2026-12-01，归档 2026-11）——书目层空即空序列、不回落课程层，带守护用例

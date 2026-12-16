@@ -5,7 +5,7 @@
 任务类型：B
 最后更新：2026-12-03
 关联 ADR：ADR 0023（成功标准正本在 todo 行）、ADR 0036（任务身份）、ADR 0038（达成即收）、ADR 0043（子项目委派边界）
-关联设计：[8900 服务目标](../../../goals/8900-qed-management.md)、[8901 服务目标](../../../goals/8901-qed-tracker.md)、[REQ-196 批量上传壳](../../../plans/2026-11-25-v11-tracker-continuous-optimization.md)、[REQ-175 共享检索壳](../../../plans/2026-11-17-implementation-shared-definition-retrieval.md)
+关联设计：[8900 服务目标](../../../goals/8900-qed-management.md)、[8901 服务目标](../../../goals/8901-qed-tracker.md)、[REQ-196 批量上传壳（已关闭）](../2026-11/2026-11-25-v11-tracker-continuous-optimization.md)、[REQ-175 共享检索壳](../2026-11/2026-11-17-implementation-shared-definition-retrieval.md)
 关联 Tracker：`docs/trackers/todo.md` REQ-202（父任务：REQ-196）
 归档判定：Retain（保留判据表、两套体系正本与缺口证据）
 

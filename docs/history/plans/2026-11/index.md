@@ -7,7 +7,10 @@
 
 | 任务ID | 主题 | 结论 | 关闭日期 | 承接文档 | 文件 |
 | --- | --- | --- | --- | --- | --- |
+| REQ-196 | 手动批量上传与自动梳理（163 本执行批·三份根侧消费契约） | Achieved | 2026-12-16 | placement-coverage-screening-contract.md | [2026-11-25-v11-tracker-continuous-optimization.md](2026-11-25-v11-tracker-continuous-optimization.md) |
+| REQ-175 | 共享可信术语检索（确定性 HTTP 取证、有界 HTTPS、证据/缓存/预算） | Achieved | 2026-12-15 | api-contracts.md、code-map.md | [2026-11-17-implementation-shared-definition-retrieval.md](2026-11-17-implementation-shared-definition-retrieval.md) |
 | REQ-181 | REQ-099 欠账回收·structure 透传与逐条回执 | Achieved | 2026-12-01 | api-contracts.md、parsing-ui.md | [2026-11-25-req099-structure-passthrough-debt.md](2026-11-25-req099-structure-passthrough-debt.md) |
+| REQ-190 | 资料格式统一（清单·PDF 归一·双文档类型） | Partial | 2026-12-13 | dataset-conventions.md | [2026-11-26-req190-resource-format-unification.md](2026-11-26-req190-resource-format-unification.md) |
 | REQ-201 | 学习序列单读源：撤销书目层回落课程层 | Achieved | 2026-12-01 | api-contracts.md、learning-course-ui.md | [2026-11-29-req201-kp-plane-single-read-source.md](2026-11-29-req201-kp-plane-single-read-source.md) |
 | ARCH-027 | 学习设计轮·主链路 | Partial | 2026-11-25 | api-contracts.md | [2026-09-22-learning-design-mainline.md](2026-09-22-learning-design-mainline.md) |
 | REQ-182 | QED-Tracker 持续优化滚动记录 | Achieved | 2026-11-25 | downloads-flow.md | [2026-09-22-tracker-v1-continuous-optimization.md](2026-09-22-tracker-v1-continuous-optimization.md) |
