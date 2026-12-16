@@ -242,7 +242,8 @@ export interface BookRecord {
   year: number | null;
   language: string;                // zh / en
   roles: string[];                 // textbook / exercises / solutions
-  status: string;                  // decided / parallel / candidate / retired
+  status: string;                  // decided / parallel / candidate / retired（选用态，QED-076 拆列）
+  download_state?: string;         // 下载态（QED-076 拆列）：none/downloading/downloaded/verified；遗留行可能为空串或缺省
   retire_reason: string;
   holding: string;                 // owned / missing
   file_path: string | null;

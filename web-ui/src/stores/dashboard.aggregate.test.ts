@@ -113,49 +113,55 @@ function job(partial: Partial<ParseJob> & { id: string }): ParseJob {
 
 // --- 块二：领域四态 + 课程格子进度（五改 F2） ---
 
-describe('bookDownloadBucket（单书格子着色，四桶口径）', () => {
-  it('candidate=未开始下载；decided/downloading/failed=下载中；downloaded=下载完成；verified=验证完成；parallel/retired 不画格', () => {
-    expect(bookDownloadBucket(book({ book_id: 'b1', status: 'candidate' }))).toBe('未开始下载');
-    expect(bookDownloadBucket({ book_id: 'b2' } as BookRecord)).toBe('未开始下载'); // 无 status 按 candidate
-    expect(bookDownloadBucket(book({ book_id: 'b3', status: 'decided' }))).toBe('下载中');
-    expect(bookDownloadBucket(book({ book_id: 'b4', status: 'downloading' }))).toBe('下载中');
-    expect(bookDownloadBucket(book({ book_id: 'b5', status: 'failed' }))).toBe('下载中');
-    expect(bookDownloadBucket(book({ book_id: 'b6', status: 'downloaded' }))).toBe('下载完成');
-    expect(bookDownloadBucket(book({ book_id: 'b7', status: 'verified' }))).toBe('验证完成');
+describe('bookDownloadBucket（单书格子着色，四桶口径；两列派生 QED-076 适配）', () => {
+  it('两列口径：none+missing=未开始下载；downloading/failed=下载中；owned+downloaded=验证完成；verified 未持有=下载完成', () => {
+    expect(bookDownloadBucket(book({ book_id: 'b1', status: 'candidate', download_state: 'none' }))).toBe('未开始下载');
+    expect(bookDownloadBucket({ book_id: 'b2' } as BookRecord)).toBe('未开始下载'); // 无字段按 candidate+空 ds 遗留回退
+    expect(bookDownloadBucket(book({ book_id: 'b3', status: 'decided', download_state: 'none' }))).toBe('未开始下载');
+    expect(bookDownloadBucket(book({ book_id: 'b4', status: 'decided', download_state: 'downloading' }))).toBe('下载中');
+    expect(bookDownloadBucket(book({ book_id: 'b5', status: 'decided', download_state: 'failed' }))).toBe('下载中');
+    expect(bookDownloadBucket(book({ book_id: 'b6', status: 'decided', download_state: 'verified' }))).toBe('下载完成');
+    expect(bookDownloadBucket(book({ book_id: 'b7', status: 'decided', download_state: 'downloaded', holding: 'owned' }))).toBe('验证完成');
     expect(bookDownloadBucket(book({ book_id: 'b8', status: 'parallel' }))).toBeNull();
     expect(bookDownloadBucket(book({ book_id: 'b9', status: 'retired' }))).toBeNull();
   });
+
+  it('遗留回退：download_state 空串按旧 status 口径（verified=验证完成、decided=未开始下载、owned+downloaded=验证完成）', () => {
+    expect(bookDownloadBucket(book({ book_id: 'b10', status: 'verified', download_state: '', holding: 'owned' }))).toBe('验证完成');
+    expect(bookDownloadBucket(book({ book_id: 'b11', status: 'decided', download_state: '', holding: 'missing' }))).toBe('未开始下载');
+    expect(bookDownloadBucket(book({ book_id: 'b12', status: 'downloaded', download_state: '', holding: 'owned' }))).toBe('验证完成');
+  });
 });
 
-describe('courseProgressState（课程行状态四词，按序命中）', () => {
+describe('courseProgressState（课程行状态四词，按序命中；两列口径 QED-076 适配）', () => {
   it('exploration_stage 未开始/缺省 → 未探索（有书也不画格）', () => {
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1' }), [])).toBe('未探索');
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '未开始' }),
-      [book({ book_id: 'b1', status: 'decided' })])).toBe('未探索');
+      [book({ book_id: 'b1', status: 'decided', download_state: 'none' })])).toBe('未探索');
   });
 
-  it('完成＝探索完成且书目（计入格子的书）全部验证完成；验证完成+candidate 混合＝下载中（有书已开始下载）', () => {
+  it('完成＝探索完成且书目（计入格子的书）全部展示档 completed；completed+未取书混合＝下载中', () => {
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }),
-      [book({ book_id: 'b1', status: 'verified' }), book({ book_id: 'b2', status: 'retired' })])).toBe('完成');
+      [book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned' }), book({ book_id: 'b2', status: 'retired' })])).toBe('完成');
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }),
-      [book({ book_id: 'b1', status: 'verified' }), book({ book_id: 'b2', status: 'candidate' })])).toBe('下载中');
-    // 探索完成但全部 candidate（无书开始下载）→ 探索中
+      [book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned' }), book({ book_id: 'b2', status: 'candidate', download_state: 'none' })])).toBe('下载中');
+    // 探索完成但全部未取书（无书开始下载）→ 探索中
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }),
-      [book({ book_id: 'b2', status: 'candidate' })])).toBe('探索中');
+      [book({ book_id: 'b2', status: 'candidate', download_state: 'none' })])).toBe('探索中');
   });
 
-  it('有书开始下载（decided 起算含 downloaded）→ 下载中；探索中但无书 → 探索中', () => {
+  it('有书开始下载（download_state 离开 none 起算）→ 下载中；探索中但无书 → 探索中', () => {
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '探索中' }),
-      [book({ book_id: 'b1', status: 'decided' })])).toBe('下载中');
+      [book({ book_id: 'b1', status: 'decided', download_state: 'downloading' })])).toBe('下载中');
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }),
-      [book({ book_id: 'b1', status: 'downloaded' })])).toBe('下载中');
+      [book({ book_id: 'b1', status: 'decided', download_state: 'verified' })])).toBe('下载中');
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '探索中' }), [])).toBe('探索中');
     // 探索完成但零书 → 探索中（不冒完成）
     expect(courseProgressState(course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }), [])).toBe('探索中');
   });
 });
 
-describe('buildDomainDownloadState（领域四态，按序命中）', () => {
+describe('buildDomainDownloadState（领域四态，按序命中；两列口径 QED-076 适配）', () => {
   it('无课程进入探索 → 未开始（新建）', () => {
     expect(buildDomainDownloadState(
       [course({ course_id: 'c1', name: 'C1', exploration_stage: '未开始' })], [],
@@ -163,38 +169,38 @@ describe('buildDomainDownloadState（领域四态，按序命中）', () => {
     expect(buildDomainDownloadState([], [])).toBe('未开始');
   });
 
-  it('有课程进入探索但无书开始下载 → 探索中（含探索完成但全 candidate）', () => {
+  it('有课程进入探索但无书开始下载 → 探索中（含探索完成但全未取书）', () => {
     expect(buildDomainDownloadState(
       [course({ course_id: 'c1', name: 'C1', exploration_stage: '探索中' })], [],
     )).toBe('探索中');
     expect(buildDomainDownloadState(
       [course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' })],
-      [book({ book_id: 'b1', status: 'candidate' })],
+      [book({ book_id: 'b1', status: 'candidate', download_state: 'none' })],
     )).toBe('探索中');
   });
 
-  it('有书开始下载（decided 起算）且未拿齐 → 下载中', () => {
+  it('有书开始下载（download_state 离开 none 起算）且未拿齐 → 下载中', () => {
     expect(buildDomainDownloadState(
       [course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' })],
-      [book({ book_id: 'b1', status: 'decided' }), book({ book_id: 'b2', status: 'verified' })],
+      [book({ book_id: 'b1', status: 'decided', download_state: 'none' }), book({ book_id: 'b2', status: 'decided', download_state: 'downloaded', holding: 'owned' })],
     )).toBe('下载中');
     // 失败未了结也算下载中
     expect(buildDomainDownloadState(
       [course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' })],
-      [book({ book_id: 'b1', status: 'failed' })],
+      [book({ book_id: 'b1', status: 'decided', download_state: 'failed' })],
     )).toBe('下载中');
   });
 
-  it('全部课程探索完成且已决定书拿齐（downloaded/verified）→ 下载完成；剩余 candidate 不阻塞', () => {
+  it('全部课程探索完成且已决定书拿齐（owned+downloaded）→ 下载完成；剩余未取书/retired 不阻塞', () => {
     expect(buildDomainDownloadState(
       [
         course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }),
         course({ course_id: 'c2', name: 'C2', exploration_stage: '已完成' }),
       ],
       [
-        book({ book_id: 'b1', status: 'verified' }),
-        book({ book_id: 'b2', status: 'downloaded' }),
-        book({ book_id: 'b3', status: 'candidate' }),
+        book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned' }),
+        book({ book_id: 'b2', status: 'decided', download_state: 'verified' }),
+        book({ book_id: 'b3', status: 'candidate', download_state: 'none' }),
         book({ book_id: 'b4', status: 'retired' }),
       ],
     )).toBe('下载完成');
@@ -206,7 +212,7 @@ describe('buildDomainDownloadState（领域四态，按序命中）', () => {
         course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' }),
         course({ course_id: 'c2', name: 'C2', exploration_stage: '待确认' }),
       ],
-      [book({ book_id: 'b1', status: 'verified' })],
+      [book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned' })],
     )).toBe('下载中');
   });
 });
@@ -226,21 +232,21 @@ describe('buildDomainDownloadDetail（块二：所选领域大卡·五改格子�
   ];
   const details: Record<string, KnowledgeDetail> = {
     k1: detail(kn({ knowledge_id: 'k1', course_id: 'c2' }), [
-      book({ book_id: 'b1', status: 'verified', holding: 'owned', title: '教材甲' }),
-      book({ book_id: 'b2', status: 'downloaded', title: '教材乙' }),
+      book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned', title: '教材甲' }),
+      book({ book_id: 'b2', status: 'decided', download_state: 'verified', title: '教材乙' }),
     ]),
     k1a: detail(kn({ knowledge_id: 'k1a', course_id: 'c2' }), [
       // 同一 book 被两套教程引用 → 格子按 book_id 去重
-      book({ book_id: 'b1', status: 'verified', title: '教材甲' }),
+      book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned', title: '教材甲' }),
     ]),
     k2: detail(kn({ knowledge_id: 'k2', course_id: 'c3' }), [
-      book({ book_id: 'b3', status: 'decided', holding: 'owned' }),
+      book({ book_id: 'b3', status: 'decided', download_state: 'downloading', holding: 'owned' }),
       book({ book_id: 'b4', status: 'parallel', holding: 'owned' }),
       book({ book_id: 'b5', status: 'retired' }),
-      book({ book_id: 'b6', status: 'failed' }),
+      book({ book_id: 'b6', status: 'decided', download_state: 'failed' }),
     ]),
     k3: detail(kn({ knowledge_id: 'k3', course_id: 'ghost' }), [
-      book({ book_id: 'b9', status: 'verified' }),
+      book({ book_id: 'b9', status: 'decided', download_state: 'downloaded', holding: 'owned' }),
     ]),
   };
   const knowledge: KnowledgeRecord[] = [
@@ -273,10 +279,10 @@ describe('buildDomainDownloadDetail（块二：所选领域大卡·五改格子�
     ]);
   });
 
-  it('探索完成且全部书验证完成 → 完成行', () => {
+  it('探索完成且全部书展示档 completed → 完成行', () => {
     const d = buildDomainDownloadDetail(
       [domain({ domain_id: 'a', name: 'A', courses: [course({ course_id: 'c1', name: 'C1', exploration_stage: '已完成' })] })],
-      { k1: detail(kn({ knowledge_id: 'k1', course_id: 'c1' }), [book({ book_id: 'b1', status: 'verified' })]) },
+      { k1: detail(kn({ knowledge_id: 'k1', course_id: 'c1' }), [book({ book_id: 'b1', status: 'decided', download_state: 'downloaded', holding: 'owned' })]) },
       'a', [],
     )!;
     expect(d.courses[0].state).toBe('完成');
@@ -396,11 +402,11 @@ describe('buildDashboardStats', () => {
     ];
     const details: Record<string, KnowledgeDetail> = {
       k1: detail(kn({ knowledge_id: 'k1', course_id: 'c1' }), [
-        book({ book_id: 'b1', holding: 'owned' }),
-        book({ book_id: 'b2', holding: 'missing' }),
+        book({ book_id: 'b1', holding: 'owned', download_state: 'downloaded' }),
+        book({ book_id: 'b2', holding: 'missing', download_state: 'none' }),
       ]),
       k2: detail(kn({ knowledge_id: 'k2', course_id: 'c2' }), [
-        book({ book_id: 'b3', holding: 'owned' }),
+        book({ book_id: 'b3', holding: 'owned', download_state: 'downloaded' }),
       ]),
     };
     const stats = buildDashboardStats(cs, details);
@@ -408,7 +414,7 @@ describe('buildDashboardStats', () => {
       totalDomains: 2,       // 四改：全部领域（含未开始）
       totalCourses: 3,       // math 2 + cs 1
       totalBooks: 3,         // b1 + b2 + b3
-      verifiedBooks: 2,      // b1 + b3 holding=owned
+      verifiedBooks: 2,      // b1 + b3 holding=owned 且 completed
     });
   });
 

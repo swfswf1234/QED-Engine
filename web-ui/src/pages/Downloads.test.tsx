@@ -318,8 +318,8 @@ describe('文档下载管理 Downloads v2（真实领域课程体系，2026-08-2
     mockApi({
       '/courses': domainsFixture,
       '/knowledge/k7': { ...kpart, books: [
-        book({ book_id: 'bd1', knowledge_id: 'k7', display_title: '已下载册', status: 'downloaded' }),
-        book({ book_id: 'bc1', knowledge_id: 'k7', display_title: '候选册', status: 'candidate' }),
+        book({ book_id: 'bd1', knowledge_id: 'k7', display_title: '已下载册', status: 'decided', download_state: 'downloaded', holding: 'owned' }),
+        book({ book_id: 'bc1', knowledge_id: 'k7', display_title: '候选册', status: 'candidate', download_state: 'none' }),
       ] },
       '/knowledge/': (url: string) => detailsFixture[url.split('/').pop() ?? ''],
       '/knowledge': [k1, k2, k3, kpart],
@@ -604,10 +604,10 @@ describe('文档下载管理 Downloads v2（真实领域课程体系，2026-08-2
       expect(within(dialog).getByRole('button', { name: /上传书籍/ })).toBeInTheDocument();
     });
 
-    it('下载信息显示是否成功与文件地址', async () => {
-      const ownedBook = book({ book_id: 'b_addr', title: '地址书', status: 'downloaded', holding: 'owned', file_path: 'raw/math/math_analysis/x_ab12cd34.pdf' });
+    it('下载信息显示是否成功与文件地址（两列口径：owned+downloaded=已完成）', async () => {
+      const ownedBook = book({ book_id: 'b_addr', title: '地址书', status: 'decided', download_state: 'downloaded', holding: 'owned', file_path: 'raw/math/math_analysis/x_ab12cd34.pdf' });
       const dialog = await openBookDetailModal(ownedBook, []);
-      expect(within(dialog).getByText('下载成功')).toBeInTheDocument();
+      expect(within(dialog).getAllByText('已完成').length).toBeGreaterThanOrEqual(1);
       expect(within(dialog).getByText('raw/math/math_analysis/x_ab12cd34.pdf')).toBeInTheDocument();
     });
 

@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography,
 } from 'antd';
@@ -20,7 +20,7 @@ import {
   exploreCourseKnowledge, verifyBook,
   updateCourse,
 } from '../api/tracker';
-import { STAGE_OPTIONS, bookInStage, sortBooks, tutorialLabel, groupPaperBooks, listDomainPapers, useDownloadsStore } from '../stores/downloads';
+import { STAGE_OPTIONS, bookInStage, bookStage, bookStageBadge, sortBooks, tutorialLabel, groupPaperBooks, listDomainPapers, useDownloadsStore } from '../stores/downloads';
 import { useExploreUiStore } from '../stores/explore';
 import { paperBadgeShowsInSummary, usePaperExploreStore } from '../stores/paperExplore';
 import type { BookRecord, CourseRecord, DomainSystem, KnowledgeDetail, KnowledgeRecord, SourceRecord } from '../stores';
@@ -45,14 +45,8 @@ const BOOK_KIND_LABELS: Record<string, string> = {
   textbook: '教材', exercise: '习题集', supplement: '配套资料', solutions: '题解', paper: '论文', blog: '博客', other: '其他',
 };
 
-const BOOK_STATUS: Record<string, { label: string; color: string }> = {
-  candidate: { label: '待下载', color: 'default' },
-  decided: { label: '待下载', color: 'default' },
-  downloading: { label: '下载中', color: 'orange' },
-  downloaded: { label: '待验证', color: 'cyan' },
-  verified: { label: '已完成', color: 'green' },
-  failed: { label: '失败', color: 'red' },
-};
+// 状态标签统一走 stores/bookStageBadge（QED-076 拆列两列口径：holding × download_state）；
+// 按钮可见性走 bookStage：待下载档（to_download/failed 遗留）可探索，待验证档可确认。
 
 const ROLE_LABELS: Record<string, string> = {
   textbook: '教材', exercise: '习题', exercises: '习题集', solutions: '题解', reference: '参考', supplement: '配套资料',
@@ -447,11 +441,10 @@ function TutorialDetailModal({ knowledge, detail, run, onClose }: {
                 {
                   title: '状态',
                   width: 76,
-                  render: (_: unknown, b: BookRecord) => (
-                    <Tag color={BOOK_STATUS[b.status]?.color} style={{ marginRight: 0 }}>
-                      {BOOK_STATUS[b.status]?.label ?? b.status}
-                    </Tag>
-                  ),
+                  render: (_: unknown, b: BookRecord) => {
+                    const badge = bookStageBadge(b);
+                    return <Tag color={badge.color} style={{ marginRight: 0 }}>{badge.label}</Tag>;
+                  },
                 },
                 {
                   title: '详情',
@@ -472,7 +465,7 @@ function TutorialDetailModal({ knowledge, detail, run, onClose }: {
                   width: 120,
                   render: (_: unknown, b: BookRecord) => (
                     <Space size={4}>
-                      {['candidate', 'decided', 'failed'].includes(b.status) && (
+                      {['to_download', 'failed'].includes(bookStage(b)) && (
                         <Button size="small" type="link" style={{ padding: 0 }}
                           onClick={() => run(fetchBook(b.book_id), '下载任务已提交', knowledge.knowledge_id)}
                         >
@@ -494,7 +487,7 @@ function TutorialDetailModal({ knowledge, detail, run, onClose }: {
                   width: 100,
                   render: (_: unknown, b: BookRecord) => (
                     <Space size={0}>
-                      {b.status === 'downloaded' && (
+                      {bookStage(b) === 'to_verify' && (
                         <Button size="small" type="link" style={{ padding: 0 }}
                           onClick={() => run(verifyBook(b.book_id), '书籍已确认', knowledge.knowledge_id)}
                         >
@@ -598,11 +591,7 @@ function arxivIdOf(sources: SourceRecord[]): string {
 }
 
 function bookDownloadState(b: BookRecord): { label: string; color: string } {
-  if (b.holding === 'owned' && ['downloaded', 'verified'].includes(b.status)) {
-    return { label: '下载成功', color: 'green' };
-  }
-  if (b.status === 'failed') return { label: '下载失败', color: 'red' };
-  return { label: '未下载', color: 'default' };
+  return bookStageBadge(b);
 }
 
 function BookDetailModal({ book, onClose, onMutated }: {
@@ -690,6 +679,7 @@ function BookDetailModal({ book, onClose, onMutated }: {
 
   if (!book || !current) return null;
   const download = bookDownloadState(current);
+  const stage = bookStage(current);
   const address = current.file_path || current.absolute_path || '—';
   const metaRows: Array<[string, string]> = [
     ['书名', current.title || '—'],
@@ -703,8 +693,8 @@ function BookDetailModal({ book, onClose, onMutated }: {
     ['角色', current.roles?.length ? current.roles.join(' / ') : '—'],
     ['页数', current.page_count != null ? String(current.page_count) : '—'],
   ];
-  const canVerify = current.status === 'downloaded';
-  const canAutoDownload = ['candidate', 'decided', 'failed'].includes(current.status);
+  const canVerify = stage === 'to_verify';
+  const canAutoDownload = ['to_download', 'failed'].includes(stage);
 
   return (
     <Modal
@@ -732,7 +722,7 @@ function BookDetailModal({ book, onClose, onMutated }: {
     >
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <Space wrap>
-          <Tag color={BOOK_STATUS[current.status]?.color}>{BOOK_STATUS[current.status]?.label ?? current.status}</Tag>
+          <Tag color={download.color}>{download.label}</Tag>
           <Tag>{roleLabel(current.roles)}</Tag>
         </Space>
 
@@ -815,8 +805,8 @@ function BookCard({ book, onDetail }: {
       <div className="dl-book-title" title={displayName}>{displayName}</div>
       <div>
         <Space wrap size={4}>
-          <Tag color={BOOK_STATUS[book.status]?.color} style={{ marginRight: 0 }}>
-            {BOOK_STATUS[book.status]?.label ?? book.status}
+          <Tag color={bookStageBadge(book).color} style={{ marginRight: 0 }}>
+            {bookStageBadge(book).label}
           </Tag>
           <Tag style={{ marginRight: 0 }}>{roleLabel(book.roles)}</Tag>
         </Space>
@@ -845,9 +835,9 @@ function KnowledgeSection({ knowledge, detail, run }: {
   const [tutorialDetailOpen, setTutorialDetailOpen] = useState(false);
 
   const books = sortBooks(detail?.books ?? []);
-  // 进度（项 2）：下载完成数/总本数（排除已否决/过时；downloaded+verified 计完成）
+  // 进度（项 2）：下载完成数/总本数（排除已否决/过时；两列口径 bookStage completed 计完成）
   const liveBooks = books.filter((b) => b.status !== 'rejected' && b.status !== 'superseded');
-  const downloadedCount = liveBooks.filter((b) => b.status === 'downloaded' || b.status === 'verified').length;
+  const downloadedCount = liveBooks.filter((b) => bookStage(b) === 'completed').length;
   const stage = useDownloadsStore((s) => s.filters.stage);
   const refreshDetail = useDownloadsStore((s) => s.refreshDetail);
   const shownBooks = stage ? liveBooks.filter((b) => bookInStage(b, stage)) : liveBooks;

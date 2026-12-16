@@ -3,11 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QED-Engine 文档下载管理 UI 原型 · 主屏</title>
+<title>QED-Engine 文档下载管理 UI 原型 · 主屏 · 蓝图收敛版</title>
 <!--
-  REQ-193 文档下载管理原型 · 主屏（2026-12-08，功能不变、界面重绘）
-  视觉：蓝图/档案蓝（与控制台/仪表盘同一后台基线）——蓝图纸底、白卡蓝角标、等宽读数、
-        卡头标题与内容左缘齐平、右上角状态徽章。页脊/页顶沿用 HEAD 原版。
+  REQ-193 文档下载管理原型 · 主屏 · 蓝图收敛版（2026-12-15 重绘，功能不变）
+
+  用户裁决（2026-12-14，适用于后台管理面全部原型）：
+  - 视觉方向 B「蓝图收敛版」：蓝色只用于结构线与当前态；数字墨黑大字 + 等宽小单位；
+    状态色只在异常 / 过渡时高亮，正常态退到极轻。
+  - agent 自加的「仪表语汇」全删：DOM-01 代号、/ DOWNLOADS eyebrow、24/120px 蓝图网格、
+    蓝色双角角标、4 DOMAINS 式代号读数、底部 proto-note 说明块。
+  - 首屏＝localStorage 持久化 + 后台重验 → 页头只保留一个「仅在数据陈旧时才出现」的提示（.stale）。
+  - 徽章：胶囊恒中性浅底 #f3f6fb，颜色只由圆点承担；仅 busy / warn / bad 给胶囊上色。
+
   功能面（照 docs/design/frontend/downloads-ui.md，不变）：
     左树＝领域→课程→教程→论文（右键维护/探索，树宽拖拽），右栏＝筛选栏 + 汇总行 +
     领域卡（恒显）+ 课程头 + 教程行（书行卡片横排）+ 论文卡列（论文节点选中）。
@@ -16,183 +23,321 @@
   弹窗见 modals.html；论文探索五段见 paper-explore.html。
 -->
 <style>
-:root{
-  --b-900:#0b2472;--b-800:#0d4a8f;--b-700:#0d5bd4;--b-600:#1677ff;--b-300:#91caff;
-  --b-100:#d6e4ff;--b-050:#eaf3ff;--bp-0:#f7faff;--bp-1:#eef3fb;--bp-2:#e3ecf9;--bp-line:#c9dcf7;
-  --ink:#101820;--ink-2:#33404f;--ink-3:#6b7b8f;--ink-dim:#a8b6c8;
-  --live:#2eb872;--live-ink:#0e6b42;--signal:#e8711f;--signal-ink:#a34700;--idle:#94a3b8;--idle-ink:#475569;--bad:#d63a4f;--bad-ink:#9c1f30;
-  --rail-bg:#fff;--rail-line:#e8e8e8;--rail-ink:#595959;--rail-title:#1677ff;--rail-nav-ink:rgba(0,0,0,.88);--rail-hover:#f5f5f5;--rail-active:#e6f4ff;--rail-strong:#1677ff;
-  --header-bg:linear-gradient(90deg,#0d5bd4 0%,#1677ff 100%);--header-ink:#fff;--header-sub:#d6e4ff;
-  --proto-bg:#e6effd;--proto-ink:#1b3e77;--proto-dim:#456399;--proto-line:#b9d2f5;--proto-btn-bg:#f7faff;--proto-btn-ink:#1b3e77;--proto-accent:#0d5bd4;
-  --r:4px;--corner:12px;
-  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Arial,sans-serif;
-  --cond:'DIN Condensed',Bahnschrift,'Roboto Condensed','Arial Narrow','PingFang SC',sans-serif;
-  --mono:'SF Mono','JetBrains Mono','Cascadia Mono',Menlo,Consolas,monospace;
+/* ============ 设计令牌（与控制台 / 仪表盘原型同套，换肤只改这里） ============ */
+:root {
+  /* 结构色：蓝，只用于线、当前态与主操作 */
+  --line: #e3eaf6;
+  --line-soft: #eef3fb;
+  --blue: #1677ff;
+  --blue-deep: #0d5bd4;
+  --blue-wash: #eef5ff;
+
+  /* 底与卡 */
+  --bg: #f5f8fd;
+  --card: #ffffff;
+
+  /* 墨字 */
+  --ink: #101820;
+  --ink-2: #3b4756;
+  --ink-3: #74839a;
+  --ink-dim: #a9b6c8;
+
+  /* 状态色：跨面一致；正常态只由圆点承担，胶囊保持中性 */
+  --ok: #2eb872;
+  --warn: #e8711f;
+  --warn-ink: #a34700;
+  --bad: #d63a4f;
+  --bad-ink: #9c1f30;
+  --idle: #94a3b8;
+
+  /* 形态 */
+  --r: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 32, .04);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+          'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  --cond: 'DIN Condensed', Bahnschrift, 'Roboto Condensed', 'Arial Narrow',
+          'PingFang SC', sans-serif;
+  --mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --beat: 1.2s;
+
+  /* 页脊 / 页顶：HEAD 原版，不动 */
+  --rail-bg: #ffffff; --rail-line: #e8e8e8; --rail-ink: #595959;
+  --rail-title: #1677ff; --rail-nav-ink: rgba(0, 0, 0, .88);
+  --rail-hover: #f5f5f5; --rail-active: #e6f4ff; --rail-strong: #1677ff;
+  --header-bg: linear-gradient(90deg, #0d5bd4 0%, #1677ff 100%);
+  --header-ink: #ffffff; --header-sub: #d6e4ff;
 }
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{margin:0;padding:0}
-body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bp-1);-webkit-font-smoothing:antialiased}
-.mono{font-family:var(--mono)}
-.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
-.cond{font-family:var(--cond);font-weight:800;letter-spacing:-.01em}
-.bp-grid{background-color:var(--bp-0);background-image:linear-gradient(rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(rgba(13,91,212,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.05) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px}
-.proto-bar{position:sticky;top:0;z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 20px;background:var(--proto-bg);color:var(--proto-ink);border-bottom:1px solid var(--proto-line);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
-.proto-bar .pb-title{color:var(--proto-accent);margin-right:4px;font-weight:700}
-.pb-dim{color:var(--proto-dim)}
-.pb-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.pb-sep{width:1px;height:16px;background:var(--proto-line);margin:0 4px}
-.pb-btn{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid var(--proto-line);background:var(--proto-btn-bg);color:var(--proto-btn-ink)}
-.pb-btn:hover{border-color:var(--proto-accent);color:var(--proto-accent)}
-.pb-btn[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff;font-weight:700}
-.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 36px)}
-.rail{background:var(--rail-bg);color:var(--rail-ink);display:flex;flex-direction:column;padding:0;gap:0;position:relative;border-right:1px solid var(--rail-line)}
-.rail-title{height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;color:var(--rail-title);white-space:nowrap}
-.rail-nav{width:100%;display:flex;flex-direction:column;gap:0;overflow-y:auto}
-.rail-item{width:100%;min-height:40px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:10px;text-decoration:none;color:var(--rail-nav-ink);padding:8px 20px}
-.rail-item:hover{color:var(--rail-strong);background:var(--rail-hover)}
-.rail-item.on{color:var(--rail-strong);background:var(--rail-active);font-weight:700}
-.ri-glyph{font-family:var(--mono);font-size:15px;line-height:1;width:16px;text-align:center}
-.ri-label{font-size:13px;white-space:nowrap}
-.rail-home{position:absolute;bottom:16px;width:100%;text-align:center}
-.rail-home a{color:var(--rail-ink);text-decoration:none;font-size:13px}
-.main{min-width:0;display:flex;flex-direction:column}
-.header{height:56px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--header-bg);color:var(--header-ink)}
-.brand{display:flex;align-items:baseline;gap:8px}
-.brand-name{font-size:18px;font-weight:700;letter-spacing:1px}
-.brand-sub{font-size:13px;color:var(--header-sub)}
-.content{padding:18px 28px 28px;max-width:1920px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:calc(100vh - 92px)}
-.page-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--bp-line);flex-shrink:0}
-.page-title{font-size:26px;line-height:1.1;margin:0;color:var(--b-900)}
-.page-head .eyebrow{color:var(--b-700);font-weight:700;padding-bottom:3px}
-.page-actions{margin-left:auto;display:flex;gap:8px}
-.banner{display:flex;align-items:flex-start;gap:10px;padding:9px 14px;border-radius:var(--r);margin-bottom:10px;font-size:12px;flex-shrink:0}
-.banner .bt{font-weight:700}
-.banner.error{background:rgba(214,58,79,.08);border:1px solid rgba(214,58,79,.3);color:var(--bad-ink)}
-.banner.degraded{background:var(--b-050);border:1px solid var(--b-100);color:var(--b-800)}
-.btn{font-family:var(--font);font-size:12px;padding:5px 12px;cursor:pointer;border:1px solid var(--b-100);background:#fff;color:var(--ink-2);border-radius:var(--r)}
-.btn:hover{border-color:var(--b-600);color:var(--b-700)}
-.btn.primary{background:var(--b-600);border-color:var(--b-600);color:#fff}
-.btn.ghost{background:var(--bp-0);border-color:var(--bp-line);color:var(--ink-3)}
-.btn.sm{padding:2px 9px;font-size:11px}
-.link{font-size:11px;color:var(--b-700);cursor:pointer;text-decoration:none}
-.link:hover{text-decoration:underline}
-/* 主体左右分栏 */
-.dl-layout{flex:1;display:grid;grid-template-columns:var(--tree-w,300px) 8px minmax(0,1fr);gap:0;min-height:520px;overflow:hidden}
-.tree-col{background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden;box-shadow:0 1px 2px rgba(13,36,114,.04)}
-.tree-head{padding:10px 12px;border-bottom:1px solid var(--bp-line);background:var(--bp-0);display:flex;align-items:center;gap:8px;flex-shrink:0}
-.tree-head .th-t{font-weight:700;font-size:13px;color:var(--b-900)}
-.tree-head .th-c{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-left:auto}
-.tree-body{flex:1;min-height:0;overflow-y:auto;padding:8px 6px;font-size:13px}
-.tnode{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:var(--r);cursor:default;min-height:26px}
-.tnode:hover{background:var(--bp-0)}
-.tnode.sel{background:var(--rail-active);color:var(--b-800);font-weight:700}
-.tcaret{width:14px;flex-shrink:0;font-family:var(--mono);font-size:11px;color:var(--ink-3);cursor:pointer;text-align:center}
-.tname{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-.tnode.dom>.tname{font-weight:700;color:var(--b-700)}
-.tnode.paper>.tname{color:var(--signal-ink)}
-.tcnt{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex-shrink:0}
-.kn-name{font-size:11px;color:var(--ink-2)}
-.tchildren{padding-left:16px}
-.tree-foot{padding:8px 10px;border-top:1px solid var(--bp-line);flex-shrink:0}
-.tree-split{cursor:col-resize;background:var(--bp-1);position:relative}
-.tree-split::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--bp-line)}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font); font-size: 14px; line-height: 1.6;
+  color: var(--ink); background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: var(--mono); }
+
+/* ============ 原型切换器（评审用，真实页面没有） ============ */
+.proto-bar {
+  position: sticky; top: 0; z-index: 90;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 20px; background: #1d1c1a; color: #c9c7c1;
+  border-bottom: 1px solid #383632;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+}
+.proto-bar .pb-title { color: #f0893e; margin-right: 4px; font-weight: 700; }
+.pb-dim { color: #8b877f; }
+.pb-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pb-sep { width: 1px; height: 16px; background: #5f5c56; margin: 0 4px; }
+.pb-btn {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .04em;
+  padding: 3px 10px; border-radius: 3px; cursor: pointer; text-decoration: none;
+  border: 1px solid #5f5c56; background: #2a2926; color: #c9c7c1;
+}
+.pb-btn:hover { border-color: #f0893e; color: #fff; }
+.pb-btn[aria-pressed="true"] { background: #e46f24; border-color: #e46f24; color: #141414; font-weight: 700; }
+
+/* ============ 应用骨架：页脊 / 页顶 HEAD 原版 ============ */
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: calc(100vh - 36px); }
+.rail {
+  background: var(--rail-bg); color: var(--rail-ink);
+  display: flex; flex-direction: column; position: relative;
+  border-right: 1px solid var(--rail-line);
+}
+.rail-title {
+  height: 48px; display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 16px; color: var(--rail-title); white-space: nowrap;
+}
+.rail-nav { width: 100%; display: flex; flex-direction: column; overflow-y: auto; }
+.rail-item {
+  width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--rail-nav-ink); padding: 8px 20px;
+}
+.rail-item:hover { color: var(--rail-strong); background: var(--rail-hover); }
+.rail-item.on { color: var(--rail-strong); background: var(--rail-active); font-weight: 700; }
+.ri-glyph { font-family: var(--mono); font-size: 15px; line-height: 1; width: 16px; text-align: center; }
+.ri-label { font-size: 13px; white-space: nowrap; }
+.rail-home { position: absolute; bottom: 16px; width: 100%; text-align: center; }
+.rail-home a { color: var(--rail-ink); text-decoration: none; font-size: 13px; }
+.rail-home a:hover { color: var(--rail-strong); }
+
+.main { min-width: 0; display: flex; flex-direction: column; }
+.header {
+  height: 56px; padding: 0 32px; display: flex; align-items: center;
+  background: var(--header-bg); color: var(--header-ink);
+}
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand-name { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+.brand-sub { font-size: 13px; color: var(--header-sub); }
+
+/* ============ 页面区 ============ */
+.content {
+  padding: 24px 28px 40px; max-width: 1920px; width: 100%; margin: 0 auto;
+  display: flex; flex-direction: column; min-height: calc(100vh - 92px);
+}
+.page-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; flex-shrink: 0; }
+.page-title { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+.page-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+/* 缓存新鲜度：仅在数据陈旧时出现，平时不占位（配合 localStorage 首屏缓存） */
+.stale { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-3); }
+.stale i { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); animation: pulse var(--beat) var(--ease) infinite; }
+
+/* 横幅：白底 + 左侧 3px 状态色条 */
+.banner {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 14px;
+  background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--warn);
+  border-radius: var(--r); font-size: 13px; flex-shrink: 0;
+}
+.banner .bt { font-weight: 700; }
+.banner.error { border-color: rgba(214, 58, 79, .3); border-left-color: var(--bad); color: var(--bad-ink); }
+.banner.degraded { border-color: rgba(232, 113, 31, .32); border-left-color: var(--warn); color: var(--warn-ink); }
+
+/* 按钮与链接 */
+.btn {
+  height: 28px; padding: 0 12px; font-family: var(--font); font-size: 12px; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--ink-2); border-radius: 6px;
+  transition: border-color .15s var(--ease), color .15s var(--ease);
+}
+.btn:hover { border-color: var(--blue); color: var(--blue-deep); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.ghost { color: var(--ink-3); }
+.btn.sm { height: 24px; padding: 0 10px; font-size: 11px; }
+.btn:disabled { color: var(--ink-dim); border-color: var(--line-soft); background: #f7f9fc; cursor: not-allowed; }
+.link { font-size: 12px; color: var(--blue-deep); cursor: pointer; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+
+/* ============ 主体左右分栏 ============ */
+.dl-layout {
+  flex: 1; display: grid; grid-template-columns: var(--tree-w, 300px) 8px minmax(0, 1fr);
+  min-height: 520px; overflow: hidden;
+}
+.tree-col {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+}
+.tree-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.tree-head .th-t { font-weight: 600; font-size: 13px; color: var(--ink); }
+.tree-head .th-c { font-size: 11px; color: var(--ink-3); margin-left: auto; }
+.tree-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 6px; font-size: 13px; }
+.tnode { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; cursor: default; min-height: 28px; }
+.tnode:hover { background: var(--line-soft); }
+.tnode.sel { background: var(--blue-wash); }
+.tnode.sel .tname, .tnode.sel .kn-name { color: var(--blue-deep); font-weight: 600; }
+.tcaret { width: 14px; flex-shrink: 0; font-family: var(--mono); font-size: 11px; color: var(--ink-3); cursor: pointer; text-align: center; }
+.tname { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.tnode.dom > .tname { font-weight: 600; }
+.tnode.paper > .tname { color: var(--ink-2); }
+.tcnt { font-family: var(--mono); font-size: 11px; color: var(--ink-3); flex-shrink: 0; }
+.kn-name { font-size: 12px; color: var(--ink-2); }
+.tchildren { padding-left: 16px; }
+.tree-foot { padding: 10px 12px; border-top: 1px solid var(--line); flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+.tree-foot .hint { font-size: 11px; color: var(--ink-3); }
+.tree-split { cursor: col-resize; position: relative; }
+.tree-split::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+
 /* 右键菜单 */
-.ctx-menu{position:fixed;z-index:200;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);box-shadow:0 6px 18px rgba(13,36,114,.16);padding:4px;min-width:180px;font-size:12px}
-.ctx-item{padding:6px 10px;border-radius:2px;cursor:pointer;white-space:nowrap}
-.ctx-item:hover{background:var(--b-050);color:var(--b-700)}
-.ctx-item.dis{color:var(--ink-dim);cursor:not-allowed}
-.ctx-sep{height:1px;background:var(--bp-line);margin:4px 0}
-/* 右栏 */
-.right-col{min-width:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;padding-right:4px}
-.filter-bar{background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:9px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}
-.filter-bar .fl{font-size:12px;color:var(--ink-3)}
-select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);color:var(--ink-2)}
-.summary{display:flex;align-items:flex-start;gap:12px;flex-shrink:0}
-.summary .s-main{flex:1;display:flex;flex-direction:column;gap:2px;font-size:12px}
-.summary .s-main b{color:var(--b-900)}
-.summary .s-main span{color:var(--ink-3)}
-.summary .s-act{display:flex;gap:8px;align-items:center;flex-shrink:0}
-/* 通用卡片：标题与内容左缘齐平 */
-.card{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:0;min-width:0;box-shadow:0 1px 2px rgba(13,36,114,.04)}
-.card::before,.card::after{content:'';position:absolute;width:var(--corner);height:var(--corner);pointer-events:none}
-.card::before{top:-1px;left:-1px;border-top:2px solid var(--b-600);border-left:2px solid var(--b-600);border-top-left-radius:var(--r)}
-.card::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--b-300);border-right:2px solid var(--b-300);border-bottom-right-radius:var(--r)}
-.card-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bp-line);min-height:42px}
-.card-head .name{font-weight:800;font-size:15px;color:var(--b-900)}
-.card-head .code{font-family:var(--mono);font-size:10px;color:var(--b-700);letter-spacing:.1em}
-.card-head .badge{margin-left:auto}
-.card-body{padding:13px 14px}
-.badge{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-family:var(--mono);font-size:10px;letter-spacing:.03em;padding:3px 9px;border-radius:999px;border:1px solid transparent}
-.badge.green{background:rgba(46,184,114,.16);color:var(--live-ink);border-color:rgba(46,184,114,.36)}
-.badge.blue{background:var(--b-050);color:var(--b-700);border-color:var(--b-100)}
-.badge.orange{background:rgba(232,113,31,.12);color:var(--signal-ink);border-color:rgba(232,113,31,.3)}
-.badge.gray{background:rgba(148,163,184,.16);color:var(--idle-ink);border-color:rgba(148,163,184,.42)}
-.badge.red{background:rgba(214,58,79,.10);color:var(--bad-ink);border-color:rgba(214,58,79,.30)}
-.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor}
+.ctx-menu {
+  position: fixed; z-index: 200; background: #fff; border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: 0 8px 24px rgba(16, 24, 32, .12);
+  padding: 6px; min-width: 180px; font-size: 12px;
+}
+.ctx-item { padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; color: var(--ink-2); }
+.ctx-item:hover { background: var(--blue-wash); color: var(--blue-deep); }
+.ctx-item.dis { color: var(--ink-dim); cursor: not-allowed; }
+.ctx-sep { height: 1px; background: var(--line); margin: 4px 0; }
+
+/* ============ 右栏 ============ */
+.right-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; }
+.filter-bar {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+  padding: 10px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0;
+}
+.filter-bar .fl { font-size: 12px; color: var(--ink-3); }
+.filter-bar .fcount { font-size: 11px; color: var(--ink-3); margin-left: auto; }
+select.fsel {
+  font-family: var(--font); font-size: 12px; height: 28px; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink-2);
+}
+.summary { display: flex; align-items: flex-start; gap: 12px; flex-shrink: 0; padding: 0 2px; }
+.summary .s-main { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.summary .s-main b { color: var(--ink); font-weight: 600; font-size: 13px; }
+.summary .s-main span { color: var(--ink-3); }
+.summary .s-act { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+
+/* 卡：白底 + 细边 + 极轻阴影；无角标、无网格 */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); min-width: 0; }
+.card-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 44px; }
+.card-head .name { font-weight: 600; font-size: 15px; color: var(--ink); }
+.card-head .badge { margin-left: auto; }
+.card-body { padding: 14px 16px; }
+
+/* 状态徽章：胶囊恒为中性浅底；颜色只由圆点承担，过渡 / 失败才给胶囊上色 */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-size: 11px; line-height: 1; padding: 5px 10px; border-radius: 999px;
+  background: #f3f6fb; color: var(--ink-3); border: 1px solid transparent;
+}
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--idle); flex-shrink: 0; }
+.badge.ok .dot { background: var(--ok); }
+.badge.busy { background: var(--blue-wash); color: var(--blue-deep); }
+.badge.busy .dot { background: var(--blue); animation: pulse var(--beat) var(--ease) infinite; }
+.badge.warn { background: rgba(232, 113, 31, .10); color: var(--warn-ink); }
+.badge.warn .dot { background: var(--warn); }
+.badge.bad { background: rgba(214, 58, 79, .08); color: var(--bad-ink); }
+.badge.bad .dot { background: var(--bad); }
+@keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
 /* 领域卡 */
-.domain-card .dc-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
-.dc-desc{font-size:12px;color:var(--ink-2);line-height:1.75;margin:6px 0}
-.dc-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--ink-3)}
-.dc-meta b{font-family:var(--cond);font-size:18px;color:var(--b-800);margin-right:3px}
-.dc-acts{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-.dc-pending{background:rgba(232,113,31,.1);border:1px solid rgba(232,113,31,.3);color:var(--signal-ink);font-size:11px;padding:6px 9px;border-radius:var(--r);margin-top:8px}
+.domain-card .dc-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.dc-desc { font-size: 12px; color: var(--ink-2); line-height: 1.75; margin: 0 0 10px; }
+.dc-meta { display: flex; gap: 20px; flex-wrap: wrap; align-items: baseline; font-size: 11px; color: var(--ink-3); }
+.dc-meta b { font-family: var(--cond); font-size: 20px; font-weight: 700; color: var(--ink); margin-right: 4px; }
+.dc-acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.dc-pending {
+  background: rgba(232, 113, 31, .08); border: 1px solid rgba(232, 113, 31, .28);
+  color: var(--warn-ink); font-size: 12px; padding: 8px 12px; border-radius: 8px; margin-top: 12px;
+}
+
 /* 课程组 */
-.course-group{display:flex;flex-direction:column;gap:8px}
-.course-head{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bp-0);border:1px solid var(--bp-line);border-left:3px solid var(--b-600);border-radius:var(--r);flex-wrap:wrap}
-.course-head .ch-name{font-weight:800;font-size:14px;color:var(--b-900)}
-.course-head .ch-status{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
-.course-head .ch-note{width:100%;font-size:11px;color:var(--ink-3)}
+.course-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.course-head {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.course-head .ch-name { font-weight: 600; font-size: 14px; color: var(--ink); }
+.course-head .ch-status { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.course-head .ch-note { width: 100%; font-size: 12px; color: var(--ink-3); }
+
 /* 教程行 + 书行卡片 */
-.kn-section{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:10px 12px}
-.kn-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.kn-head .kn-name{font-weight:700;font-size:13px;color:var(--b-800)}
-.kn-head .kn-prog{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
-.kn-head .kn-act{margin-left:auto;display:flex;gap:6px}
-.books-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
-.book-card{flex:0 0 178px;min-width:178px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);padding:9px 10px;display:flex;flex-direction:column;gap:5px}
-.book-card .bc-title{font-size:12px;font-weight:700;color:var(--ink);line-height:1.4;min-height:34px}
-.book-card .bc-tags{display:flex;gap:4px;flex-wrap:wrap}
-.bt{font-family:var(--mono);font-size:9px;padding:1px 5px;border:1px solid var(--b-100);background:#fff;color:var(--b-700);border-radius:2px}
-.bt.gray{color:var(--ink-3);border-color:var(--bp-line)}
-.book-card .bc-meta{font-size:10px;color:var(--ink-3)}
-.book-card .bc-act{margin-top:auto;display:flex;justify-content:flex-end}
-/* 书行状态点（五档） */
-.stage{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.kn-section { border: 1px solid var(--line); border-radius: var(--r); background: #fff; padding: 12px 14px; box-shadow: var(--shadow); }
+.kn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.kn-head .kn-name { font-weight: 600; font-size: 13px; color: var(--ink); }
+.kn-head .kn-prog { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.kn-head .kn-act { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.books-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.book-card {
+  flex: 0 0 178px; min-width: 178px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+}
+.book-card .bc-title { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.4; min-height: 34px; }
+.book-card .bc-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.bt { font-size: 11px; line-height: 1; padding: 3px 6px; border: 1px solid var(--line); background: #fff; color: var(--ink-3); border-radius: 4px; }
+.bt.gray { color: var(--ink-dim); border-color: var(--line-soft); }
+.book-card .bc-meta { font-size: 11px; color: var(--ink-3); display: flex; align-items: center; }
+.book-card .bc-act { margin-top: auto; display: flex; justify-content: flex-end; }
+
+/* 书行状态点（书籍状态机 UI 5 档）：待下载=灰 / 下载中=蓝 / 待验证=橙 / 已完成=绿 / 失败=红 */
+.stage { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; flex-shrink: 0; }
+.stage.idle { background: var(--idle); }
+.stage.busy { background: var(--blue); }
+.stage.warn { background: var(--warn); }
+.stage.ok { background: var(--ok); }
+.stage.bad { background: var(--bad); }
+
 /* 论文卡列 */
-.paper-row{display:flex;gap:10px;overflow-x:auto;padding:4px 0}
-.paper-card{flex:0 0 210px;min-width:210px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-.paper-card .pc-title{font-size:12px;font-weight:700;line-height:1.4;min-height:34px}
-.paper-card .pc-meta{font-size:10px;color:var(--ink-3)}
-.placeholder{border:1px dashed var(--bp-line);border-radius:var(--r);padding:36px;text-align:center;color:var(--ink-3);font-size:13px;background:var(--bp-0)}
-.proto-note{margin-top:16px;padding:10px 14px;font-size:11px;color:var(--ink-2);background:var(--bp-0);border-left:3px solid var(--b-600);border-radius:0 var(--r) var(--r) 0;flex-shrink:0}
-.proto-note code{font-family:var(--mono);background:var(--bp-2);padding:1px 5px;border-radius:3px}
-.proto-links{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
-.proto-links a{font-family:var(--mono);font-size:10px;color:var(--proto-accent);text-decoration:none;border:1px solid var(--proto-line);padding:2px 8px;border-radius:3px;background:var(--proto-btn-bg)}
-@media(max-width:1200px){.dl-layout{grid-template-columns:240px 8px minmax(0,1fr)}}
-@media(max-width:760px){.shell{grid-template-columns:1fr}.rail{display:none}.dl-layout{grid-template-columns:1fr}.tree-col{max-height:260px}}
+.paper-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; }
+.paper-card {
+  flex: 0 0 210px; min-width: 210px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;
+}
+.paper-card .pc-title { font-size: 12px; font-weight: 600; line-height: 1.4; min-height: 34px; }
+.paper-card .pc-meta { font-size: 11px; color: var(--ink-3); }
+.paper-card .badge { align-self: flex-start; }
+
+.placeholder { border: 1px dashed var(--line); border-radius: var(--r); padding: 36px; text-align: center; color: var(--ink-3); font-size: 13px; background: #fbfcfe; }
+
+@media (max-width: 1200px) { .dl-layout { grid-template-columns: 240px 8px minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; } .rail { display: none; }
+  .dl-layout { grid-template-columns: 1fr; } .tree-col { max-height: 260px; }
+}
 </style>
 </head>
 <body>
+
+<!-- 原型切换器：评审用，真实页面没有 -->
 <div class="proto-bar">
   <span class="pb-title">QED · DOWNLOADS · PROTOTYPE</span>
-  <span class="pb-dim">蓝图/档案蓝 · 左树 + 右栏 · 功能不变只重绘</span>
+  <span class="pb-dim">蓝图收敛版 · 功能不变只重绘</span>
   <span class="pb-sep"></span>
-  <span class="pb-dim">场景：</span>
+  <span class="pb-dim">评审状态：</span>
   <div class="pb-group" id="stateSwitch">
     <button class="pb-btn" data-state="normal" aria-pressed="true">正常态</button>
     <button class="pb-btn" data-state="degraded" aria-pressed="false">8901 离线降级</button>
     <button class="pb-btn" data-state="error" aria-pressed="false">8900 不可达</button>
     <button class="pb-btn" data-state="exploring" aria-pressed="false">探索中</button>
     <button class="pb-btn" data-state="papers" aria-pressed="false">论文栏</button>
+    <button class="pb-btn" data-state="stale" aria-pressed="false">陈旧缓存</button>
   </div>
-  <span class="proto-links">
-    <a href="modals.html">弹窗合集 →</a>
-    <a href="paper-explore.html">论文探索五段 →</a>
-  </span>
+  <span class="pb-sep"></span>
+  <a class="pb-btn" href="modals.html">弹窗合集 →</a>
+  <a class="pb-btn" href="paper-explore.html">论文探索五段 →</a>
 </div>
 
 <div class="shell">
+  <!-- 左侧浅色侧栏（HEAD 原版，不动） -->
   <aside class="rail">
     <div class="rail-title">QED 管理台</div>
     <nav class="rail-nav" aria-label="后台导航">
@@ -211,38 +356,40 @@ select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px so
       <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
     </header>
 
-    <main class="content bp-grid">
+    <main class="content">
       <div class="page-head">
-        <h1 class="page-title cond">文档下载管理</h1>
-        <span class="eyebrow">/ DOWNLOADS</span>
-        <div class="page-actions"><button class="btn" id="refreshBtn">↻ 刷新</button></div>
+        <h1 class="page-title">文档下载管理</h1>
+        <div class="page-actions">
+          <span class="stale" id="staleHint" hidden><i></i>显示的是 3 分钟前的数据，正在更新</span>
+          <button class="btn" id="refreshBtn">刷新</button>
+        </div>
       </div>
 
       <div class="banner error" id="errBanner" hidden><span class="bt">数据获取失败</span><span id="errMsg">8900 管理服务不可达，请确认服务已启动后刷新。</span></div>
-      <div class="banner degraded" id="degBanner" hidden><span class="bt">降级模式</span><span>QED-Tracker 不可达：领域/课程维护可用，教程与书籍操作禁用。</span></div>
+      <div class="banner degraded" id="degBanner" hidden><span class="bt">降级模式</span><span>QED-Tracker 不可达：领域/课程维护可用，探索与教程/书目操作禁用。</span></div>
 
       <div class="dl-layout" id="dlLayout">
         <!-- 左树 -->
         <div class="tree-col">
-          <div class="tree-head"><span class="th-t">领域体系</span><span class="th-c" id="treeCount">4 DOMAINS</span></div>
+          <div class="tree-head"><span class="th-t">领域体系</span><span class="th-c" id="treeCount">4 个领域</span></div>
           <div class="tree-body" id="treeBody">
-            <div class="tnode dom" data-kind="domain" data-id="math"><span class="tcaret">▾</span><span class="tname">数学</span><span class="tcnt">3c</span></div>
+            <div class="tnode dom" data-kind="domain" data-id="math"><span class="tcaret">▾</span><span class="tname">数学</span><span class="tcnt">3 课程</span></div>
             <div class="tchildren" id="math-kids">
-              <div class="tnode" data-kind="course" data-id="math-analysis"><span class="tcaret">▾</span><span class="tname">数学分析</span><span class="tcnt">2t</span></div>
+              <div class="tnode" data-kind="course" data-id="math-analysis"><span class="tcaret">▾</span><span class="tname">数学分析</span><span class="tcnt">2 教程</span></div>
               <div class="tchildren">
                 <div class="tnode" data-kind="tutorial" data-id="kn-math-1"><span class="tcaret"></span><span class="tname kn-name">教程1：数学分析教程（复旦）</span><span class="tcnt">3/4</span></div>
                 <div class="tnode" data-kind="tutorial" data-id="kn-math-2"><span class="tcaret"></span><span class="tname kn-name">教程2：数学分析讲义</span><span class="tcnt">5/5</span></div>
               </div>
-              <div class="tnode" data-kind="course" data-id="advanced-math"><span class="tcaret">▸</span><span class="tname">高等数学</span><span class="tcnt">2t</span></div>
-              <div class="tnode" data-kind="course" data-id="real-analysis"><span class="tcaret">▸</span><span class="tname">实变函数与泛函分析</span><span class="tcnt">1t</span></div>
+              <div class="tnode" data-kind="course" data-id="advanced-math"><span class="tcaret">▸</span><span class="tname">高等数学</span><span class="tcnt">2 教程</span></div>
+              <div class="tnode" data-kind="course" data-id="real-analysis"><span class="tcaret">▸</span><span class="tname">实变函数与泛函分析</span><span class="tcnt">1 教程</span></div>
               <div class="tnode paper" data-kind="papers" data-id="math"><span class="tcaret"></span><span class="tname">论文</span><span class="tcnt">5</span></div>
             </div>
 
-            <div class="tnode dom" data-kind="domain" data-id="cs"><span class="tcaret">▸</span><span class="tname">计算机科学</span><span class="tcnt">4c</span></div>
-            <div class="tnode dom" data-kind="domain" data-id="physics"><span class="tcaret">▸</span><span class="tname">物理</span><span class="tcnt">6c</span></div>
-            <div class="tnode dom" data-kind="domain" data-id="literature"><span class="tcaret">▸</span><span class="tname">文学</span><span class="tcnt">3c</span></div>
+            <div class="tnode dom" data-kind="domain" data-id="cs"><span class="tcaret">▸</span><span class="tname">计算机科学</span><span class="tcnt">4 课程</span></div>
+            <div class="tnode dom" data-kind="domain" data-id="physics"><span class="tcaret">▸</span><span class="tname">物理</span><span class="tcnt">6 课程</span></div>
+            <div class="tnode dom" data-kind="domain" data-id="literature"><span class="tcaret">▸</span><span class="tname">文学</span><span class="tcnt">3 课程</span></div>
           </div>
-          <div class="tree-foot"><button class="btn sm" id="addDomain">+ 添加领域</button><span class="mono" style="font-size:9px;color:var(--ink-3);margin-left:8px">右键节点可维护/探索</span></div>
+          <div class="tree-foot"><button class="btn sm" id="addDomain">+ 添加领域</button><span class="hint">右键节点可维护 / 探索</span></div>
         </div>
         <div class="tree-split" id="treeSplit"></div>
 
@@ -253,24 +400,24 @@ select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px so
             <select class="fsel"><option>领域：数学</option><option>领域：计算机科学</option></select>
             <select class="fsel"><option>课程：全部</option><option>课程：数学分析</option><option>课程：高等数学</option></select>
             <select class="fsel"><option>阶段：全部</option><option>待下载</option><option>下载中</option><option>待验证</option><option>已完成</option><option>失败</option></select>
-            <span class="mono" style="font-size:10px;color:var(--ink-3);margin-left:auto" id="filterCount">8 教程</span>
+            <span class="fcount" id="filterCount">8 个教程</span>
           </div>
 
           <div class="summary">
             <div class="s-main"><b id="selLabel">当前选择：领域：数学</b><span id="selCount">筛选结果：8 个教程（已排除否定/过时项）</span></div>
-            <div class="s-act"><span class="badge orange" id="paperActivity" hidden>● 探索中</span><button class="btn sm" id="paperExploreBtn">论文探索</button></div>
+            <div class="s-act"><span class="badge busy" id="paperActivity" hidden><i class="dot"></i>探索中</span><button class="btn sm" id="paperExploreBtn">论文探索</button></div>
           </div>
 
           <!-- 领域卡（恒显） -->
           <section class="card domain-card" id="domainCard">
-            <div class="card-head"><span class="code">DOM-01</span><span class="name">数学</span><span class="badge green" id="domainStage"><i class="dot"></i>已完成</span></div>
+            <div class="card-head"><span class="name">数学</span><span class="badge ok" id="domainStage"><i class="dot"></i>已完成</span></div>
             <div class="card-body">
               <div class="dc-grid">
                 <div>
                   <div class="dc-desc">数学领域覆盖基础数学与应用数学主干课程，以中文教材为主、英文原版为辅，沿基础—主干—分支—前沿四阶段推进。</div>
                   <div class="dc-meta"><span><b>3</b>课程</span><span><b>8</b>教程</span><span><b>23</b>书目</span><span><b>18</b>验收</span></div>
                 </div>
-                <div class="dc-acts"><button class="btn sm">探索领域知识</button><button class="btn sm ghost">确认领域</button><button class="btn sm ghost">确认课程</button></div>
+                <div class="dc-acts"><button class="btn sm" id="exploreDomainBtn">探索领域知识</button><button class="btn sm ghost">确认领域</button><button class="btn sm ghost">确认课程</button></div>
               </div>
               <div class="dc-pending" id="pendingBox" hidden>探索待确认：已生成候选报告，等待人工确认领域名称。</div>
             </div>
@@ -279,32 +426,32 @@ select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px so
           <!-- 教程/书行（课程组） -->
           <div id="normalView">
             <div class="course-group">
-              <div class="course-head"><span class="ch-name">数学分析</span><div class="ch-status"><span class="badge blue">已完成</span><a class="link" href="modals.html">详情</a></div><div class="ch-note">以极限理论为起点，构建一元与多元微积分的严格基础。</div></div>
+              <div class="course-head"><span class="ch-name">数学分析</span><div class="ch-status"><span class="badge ok"><i class="dot"></i>已完成</span><a class="link" href="modals.html">详情</a></div><div class="ch-note">以极限理论为起点，构建一元与多元微积分的严格基础。</div></div>
               <div class="kn-section">
                 <div class="kn-head"><span class="kn-name">教程1：数学分析教程（复旦）</span><span class="kn-prog">3/4 已验收</span><div class="kn-act"><button class="btn sm">下载情况</button><a class="link" href="modals.html">详情</a></div></div>
                 <div class="books-row">
-                  <div class="book-card"><div class="bc-title">数学分析教程·第一卷</div><div class="bc-tags"><span class="bt">教材</span><span class="bt gray">中文</span></div><div class="bc-meta"><span class="stage" style="background:#2eb872"></span>已完成 · 312 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
-                  <div class="book-card"><div class="bc-title">数学分析教程·第二卷</div><div class="bc-tags"><span class="bt">教材</span><span class="bt gray">中文</span></div><div class="bc-meta"><span class="stage" style="background:#1677ff"></span>待验证 · 288 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
-                  <div class="book-card"><div class="bc-title">数学分析习题集</div><div class="bc-tags"><span class="bt">习题集</span><span class="bt gray">中文</span></div><div class="bc-meta"><span class="stage" style="background:#e8711f"></span>下载中 · 320 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
-                  <div class="book-card"><div class="bc-title">数学分析原理（ Rudin）</div><div class="bc-tags"><span class="bt">教材</span><span class="bt gray">英文</span></div><div class="bc-meta"><span class="stage" style="background:#d9d9d9"></span>待下载 · 364 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析教程·第一卷</div><div class="bc-tags"><span class="bt">教材</span><span class="bt gray">中文</span></div><div class="bc-meta"><span class="stage ok"></span>已完成 · 312 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析教程·第二卷</div><div class="bc-tags"><span class="bt">教材</span><span class="bt gray">中文</span></div><div class="bc-meta"><span class="stage warn"></span>待验证 · 288 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析习题集</div><div class="bc-tags"><span class="bt">习题集</span><span class="bt gray">中文</span></div><div class="bc-meta"><span class="stage busy"></span>下载中 · 320 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析原理（Rudin）</div><div class="bc-tags"><span class="bt">教材</span><span class="bt gray">英文</span></div><div class="bc-meta"><span class="stage idle"></span>待下载 · 364 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
                 </div>
               </div>
               <div class="kn-section">
                 <div class="kn-head"><span class="kn-name">教程2：数学分析讲义（北大）</span><span class="kn-prog">5/5 已验收</span><div class="kn-act"><button class="btn sm">下载情况</button><a class="link" href="modals.html">详情</a></div></div>
                 <div class="books-row">
-                  <div class="book-card"><div class="bc-title">数学分析讲义·上册</div><div class="bc-tags"><span class="bt">教材</span></div><div class="bc-meta"><span class="stage" style="background:#2eb872"></span>已完成 · 240 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
-                  <div class="book-card"><div class="bc-title">数学分析讲义·下册</div><div class="bc-tags"><span class="bt">教材</span></div><div class="bc-meta"><span class="stage" style="background:#2eb872"></span>已完成 · 256 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
-                  <div class="book-card"><div class="bc-title">数学分析中的典型问题</div><div class="bc-tags"><span class="bt">题解</span></div><div class="bc-meta"><span class="stage" style="background:#2eb872"></span>已完成 · 198 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析讲义·上册</div><div class="bc-tags"><span class="bt">教材</span></div><div class="bc-meta"><span class="stage ok"></span>已完成 · 240 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析讲义·下册</div><div class="bc-tags"><span class="bt">教材</span></div><div class="bc-meta"><span class="stage ok"></span>已完成 · 256 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">数学分析中的典型问题</div><div class="bc-tags"><span class="bt">题解</span></div><div class="bc-meta"><span class="stage ok"></span>已完成 · 198 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
                 </div>
               </div>
             </div>
             <div class="course-group">
-              <div class="course-head"><span class="ch-name">高等数学</span><div class="ch-status"><span class="badge orange">探索中</span><a class="link" href="modals.html">详情</a></div><div class="ch-note">面向工科的通用数学基础，含同济版教材与配套习题。</div></div>
+              <div class="course-head"><span class="ch-name">高等数学</span><div class="ch-status"><span class="badge busy"><i class="dot"></i>探索中</span><a class="link" href="modals.html">详情</a></div><div class="ch-note">面向工科的通用数学基础，含同济版教材与配套习题。</div></div>
               <div class="kn-section">
                 <div class="kn-head"><span class="kn-name">教程1：高等数学（同济）</span><span class="kn-prog">2/5 已验收</span><div class="kn-act"><button class="btn sm">下载情况</button><a class="link" href="modals.html">详情</a></div></div>
                 <div class="books-row">
-                  <div class="book-card"><div class="bc-title">高等数学·第七版</div><div class="bc-tags"><span class="bt">教材</span></div><div class="bc-meta"><span class="stage" style="background:#2eb872"></span>已完成 · 300 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
-                  <div class="book-card"><div class="bc-title">高等数学习题全解</div><div class="bc-tags"><span class="bt">题解</span></div><div class="bc-meta"><span class="stage" style="background:#e8711f"></span>下载中 · 268 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">高等数学·第七版</div><div class="bc-tags"><span class="bt">教材</span></div><div class="bc-meta"><span class="stage ok"></span>已完成 · 300 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
+                  <div class="book-card"><div class="bc-title">高等数学习题全解</div><div class="bc-tags"><span class="bt">题解</span></div><div class="bc-meta"><span class="stage busy"></span>下载中 · 268 页</div><div class="bc-act"><a class="link" href="modals.html">详情 →</a></div></div>
                 </div>
               </div>
             </div>
@@ -315,9 +462,9 @@ select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px so
             <div class="kn-section">
               <div class="kn-head"><span class="kn-name">数学 · 已采纳论文</span><span class="kn-prog">5 篇</span><div class="kn-act"><button class="btn sm" id="paperExploreInView">发起论文探索</button></div></div>
               <div class="paper-row">
-                <div class="paper-card"><div class="pc-title">On the Foundations of Mathematical Analysis</div><div class="pc-meta">2021 · J. Author · 28 页</div><span class="badge green">已完成</span><div class="pc-meta">数学分析</div></div>
-                <div class="paper-card"><div class="pc-title">Convergence in Functional Spaces</div><div class="pc-meta">2022 · A. Writer · 34 页</div><span class="badge blue">待验证</span><div class="pc-meta">实变函数</div></div>
-                <div class="paper-card"><div class="pc-title">A Note on Real Number Systems</div><div class="pc-meta">2019 · R. Scholar · 16 页</div><span class="badge green">已完成</span><div class="pc-meta">数学分析</div></div>
+                <div class="paper-card"><div class="pc-title">On the Foundations of Mathematical Analysis</div><div class="pc-meta">2021 · J. Author · 28 页</div><span class="badge ok"><i class="dot"></i>已完成</span><div class="pc-meta">数学分析</div></div>
+                <div class="paper-card"><div class="pc-title">Convergence in Functional Spaces</div><div class="pc-meta">2022 · A. Writer · 34 页</div><span class="badge warn"><i class="dot"></i>待验证</span><div class="pc-meta">实变函数</div></div>
+                <div class="paper-card"><div class="pc-title">A Note on Real Number Systems</div><div class="pc-meta">2019 · R. Scholar · 16 页</div><span class="badge ok"><i class="dot"></i>已完成</span><div class="pc-meta">数学分析</div></div>
               </div>
             </div>
           </div>
@@ -325,10 +472,6 @@ select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px so
           <!-- 空态 -->
           <div class="placeholder" id="emptyState" hidden>请先选择领域查看内容</div>
         </div>
-      </div>
-
-      <div class="proto-note">
-        功能不变（照 <code>downloads-ui.md</code>）：左树维护/探索、筛选五档、领域卡恒显、教程-书行横排、论文卡列、右键菜单、树宽拖拽、降级横幅。界面重绘：蓝图/档案蓝、卡头与内容左缘齐平、右上角胶囊徽章、28 寸大屏铺开。状态口径：探索状态机 / 书籍状态机（UI 5 档）/ 统计四态互不混用。弹窗与论文探索五段见上方链接。
       </div>
     </main>
   </div>
@@ -347,58 +490,79 @@ select.fsel{font-family:var(--font);font-size:12px;padding:4px 8px;border:1px so
 </div>
 
 <script>
-const $=(id)=>document.getElementById(id);
-function show(id,on){$(id).hidden=!on}
-function applyState(mode){
-  show('errBanner',mode==='error'); show('degBanner',mode==='degraded');
-  show('paperActivity',mode==='exploring');
-  show('pendingBox',mode==='exploring');
-  show('normalView',mode!=='papers'); show('papersView',mode==='papers');
-  if(mode==='exploring'){
-    document.getElementById('selLabel').textContent='当前选择：领域：数学（探索中）';
-  }else if(mode==='papers'){
-    document.getElementById('selLabel').textContent='当前选择：论文：数学';
-    document.getElementById('selCount').textContent='论文：5 篇（领域全量栏）';
-  }else{
-    document.getElementById('selLabel').textContent='当前选择：领域：数学';
-    document.getElementById('selCount').textContent='筛选结果：8 个教程（已排除否定/过时项）';
-  }
-  document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.state===mode)));
+const $ = (id) => document.getElementById(id);
+function show(id, on) { $(id).hidden = !on; }
+function setBadge(id, cls, text) { const el = $(id); el.className = 'badge ' + cls; el.innerHTML = '<i class="dot"></i>' + text; }
+
+// 8901 离线：树 / 领域维护 / 导入可用，探索与教程 / 书目操作禁用（downloads-ui.md §6）；浏览类入口不受牵连
+function setDegraded(on) {
+  ['exploreDomainBtn', 'paperExploreBtn', 'paperExploreInView'].forEach((id) => { $(id).disabled = on; });
+  document.querySelectorAll('.kn-act .btn').forEach((b) => { b.disabled = on; });
 }
-document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>b.addEventListener('click',()=>applyState(b.dataset.state)));
-// 节点选中（切换右栏标题）
-document.querySelectorAll('.tnode').forEach(n=>n.addEventListener('click',()=>{
-  document.querySelectorAll('.tnode').forEach(x=>x.classList.remove('sel'));
+
+function applyState(mode) {
+  show('errBanner', mode === 'error');
+  show('degBanner', mode === 'degraded');
+  show('staleHint', mode === 'stale');
+  show('paperActivity', mode === 'exploring');
+  show('pendingBox', mode === 'exploring');
+  show('normalView', mode !== 'papers');
+  show('papersView', mode === 'papers');
+  setDegraded(mode === 'degraded');
+  // 领域卡徽章跟随探索状态机：探索待确认时不得仍标「已完成」
+  if (mode === 'exploring') setBadge('domainStage', 'warn', '待确认');
+  else setBadge('domainStage', 'ok', '已完成');
+
+  if (mode === 'exploring') {
+    $('selLabel').textContent = '当前选择：领域：数学（探索中）';
+    $('selCount').textContent = '筛选结果：8 个教程（已排除否定/过时项）';
+  } else if (mode === 'papers') {
+    $('selLabel').textContent = '当前选择：论文：数学';
+    $('selCount').textContent = '论文：5 篇（领域全量栏）';
+  } else {
+    $('selLabel').textContent = '当前选择：领域：数学';
+    $('selCount').textContent = '筛选结果：8 个教程（已排除否定/过时项）';
+  }
+  document.querySelectorAll('#stateSwitch .pb-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.state === mode)));
+}
+document.querySelectorAll('#stateSwitch .pb-btn').forEach((b) => b.addEventListener('click', () => applyState(b.dataset.state)));
+
+// 节点选中（切换右栏视图）
+document.querySelectorAll('.tnode').forEach((n) => n.addEventListener('click', () => {
+  document.querySelectorAll('.tnode').forEach((x) => x.classList.remove('sel'));
   n.classList.add('sel');
-  const kind=n.dataset.kind;
-  if(kind==='papers'){ show('normalView',false); show('papersView',true); }
-  else { show('normalView',true); show('papersView',false); }
+  const isPapers = n.dataset.kind === 'papers';
+  show('normalView', !isPapers);
+  show('papersView', isPapers);
 }));
+
 // 右键菜单（领域节点）
-document.querySelectorAll('.tnode.dom').forEach(n=>n.addEventListener('contextmenu',e=>{
+document.querySelectorAll('.tnode.dom').forEach((n) => n.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  const m=$('ctxMenu'); m.hidden=false;
-  m.style.left=Math.min(e.clientX,window.innerWidth-200)+'px';
-  m.style.top=Math.min(e.clientY,window.innerHeight-230)+'px';
+  const m = $('ctxMenu'); m.hidden = false;
+  m.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
+  m.style.top = Math.min(e.clientY, window.innerHeight - 230) + 'px';
 }));
-document.addEventListener('click',()=>{ $('ctxMenu').hidden=true; });
-$('ctxMenu').addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click', () => { $('ctxMenu').hidden = true; });
+$('ctxMenu').addEventListener('click', (e) => e.stopPropagation());
+
 // 树宽拖拽
-(function(){
-  const layout=$('dlLayout'),split=$('treeSplit');
-  let dragging=false;
-  split.addEventListener('mousedown',()=>{dragging=true;document.body.style.cursor='col-resize'});
-  document.addEventListener('mouseup',()=>{dragging=false;document.body.style.cursor=''});
-  document.addEventListener('mousemove',e=>{
-    if(!dragging)return;
-    const r=layout.getBoundingClientRect();
-    const w=Math.max(240,Math.min(640,e.clientX-r.left));
-    layout.style.setProperty('--tree-w',w+'px');
+(function () {
+  const layout = $('dlLayout'), split = $('treeSplit');
+  let dragging = false;
+  split.addEventListener('mousedown', () => { dragging = true; document.body.style.cursor = 'col-resize'; });
+  document.addEventListener('mouseup', () => { dragging = false; document.body.style.cursor = ''; });
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const r = layout.getBoundingClientRect();
+    const w = Math.max(240, Math.min(640, e.clientX - r.left));
+    layout.style.setProperty('--tree-w', w + 'px');
   });
 })();
-$('paperExploreBtn').addEventListener('click',()=>location.href='paper-explore.html');
-$('paperExploreInView').addEventListener('click',()=>location.href='paper-explore.html');
-$('addDomain').addEventListener('click',()=>location.href='modals.html#domain-form');
+
+$('paperExploreBtn').addEventListener('click', () => location.href = 'paper-explore.html');
+$('paperExploreInView').addEventListener('click', () => location.href = 'paper-explore.html');
+$('addDomain').addEventListener('click', () => location.href = 'modals.html#domain-form');
 applyState('normal');
 </script>
 </body>

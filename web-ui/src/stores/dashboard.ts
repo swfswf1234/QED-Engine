@@ -15,6 +15,7 @@ import { ApiError } from '../api/client';
 import { getKnowledge, listCourseSystem, listKnowledge } from '../api/tracker';
 import { listBooks, listParseJobs, type BookMeta, type ParseJob } from '../api/axiom';
 import type { BookRecord, CourseRecord, DomainSystem, KnowledgeDetail, KnowledgeRecord } from './index';
+import { bookStage } from './downloads';
 
 // --- 辅助类型 ---
 
@@ -61,32 +62,41 @@ export interface DomainDownloadDetail {
 const hasEnteredExploration = (c: CourseRecord) =>
   Boolean(c.exploration_stage && c.exploration_stage !== '未开始');
 
-/** 书是否已开始下载（decided 起算；candidate 未开始；parallel/retired 不计） */
-const downloadStarted = (b: BookRecord) =>
-  ['decided', 'downloading', 'downloaded', 'verified', 'failed'].includes(b.status ?? '');
+/** 书是否已开始下载（两列口径：下载态离开 none 起算；遗留空串回退 status decided 起算） */
+const downloadStarted = (b: BookRecord) => {
+  const ds = String(b.download_state ?? '');
+  if (ds) return ds !== 'none';
+  // 遗留回退：download_state 空串 → 旧混装 status 口径
+  return ['decided', 'downloading', 'downloaded', 'verified', 'failed'].includes(b.status ?? '');
+};
 
 /**
- * 领域四态判定（admin-dashboard.md §4.2，按序取首个命中）：
+ * 领域四态判定（admin-dashboard.md §4.2，按序取首个命中；两列口径 bookStage）：
  * 未开始＝无课程进入探索；探索中＝有课程探索但无书开始下载；
- * 下载完成＝全部课程探索完成且已决定书拿齐（status ∈ downloaded/verified）；其余＝下载中。
+ * 下载完成＝全部课程探索完成且已决定书拿齐（展示档 completed/待验证）；其余＝下载中。
  */
 export function buildDomainDownloadState(courses: CourseRecord[], books: BookRecord[]): string {
   if (!courses.some(hasEnteredExploration)) return '未开始';
   if (!books.some(downloadStarted)) return '探索中';
   const allExplored = courses.length > 0 && courses.every((c) => c.exploration_stage === '已完成');
-  // 拿齐＝没有仍在下载生命周期中途的书（decided/downloading/failed 未了结即未完成）
-  const allFetched = books.every((b) => !['decided', 'downloading', 'failed'].includes(b.status ?? ''));
+  // 拿齐＝没有已决定而未了结的书（decided 未取/下载中/失败阻塞；candidate 剩余与 retired 不阻塞，沿旧裁决）
+  const allFetched = books.every(
+    (b) => !(bookStage(b) === 'to_download' && b.status === 'decided')
+      && !['downloading', 'failed'].includes(bookStage(b)),
+  );
   if (allExplored && allFetched) return '下载完成';
   return '下载中';
 }
 
-/** 单书格子着色（四桶口径；parallel/retired 等不画格 → null） */
+/** 单书格子着色（四桶口径；parallel/retired 等不画格 → null；两列口径 bookStage） */
 export function bookDownloadBucket(b: BookRecord): BucketName | null {
-  const status = b.status ?? 'candidate';
-  if (status === 'candidate') return '未开始下载';
-  if (status === 'decided' || status === 'downloading' || status === 'failed') return '下载中';
-  if (status === 'downloaded') return '下载完成';
-  if (status === 'verified') return '验证完成';
+  if (b.status === 'parallel' || b.status === 'retired') return null;
+  const stage = bookStage(b);
+  if (stage === 'to_download') return '未开始下载';
+  if (stage === 'downloading') return '下载中';
+  if (stage === 'to_verify') return '下载完成';
+  if (stage === 'completed') return '验证完成';
+  if (stage === 'failed') return '下载中';
   return null;
 }
 
@@ -101,15 +111,15 @@ const bookCell = (b: BookRecord): BookCell | null => {
 };
 
 /**
- * 课程行状态（五改 F2 口径，按序取首个命中）：
- * 未探索＝exploration_stage 未开始；完成＝探索完成且书目全部验证完成（有书）；
+ * 课程行状态（五改 F2 口径，按序取首个命中；两列口径 bookStage）：
+ * 未探索＝exploration_stage 未开始；完成＝探索完成且书目全部展示档 completed（有书）；
  * 下载中＝有书已开始下载；其余＝探索中。
  */
 export function courseProgressState(course: CourseRecord, books: BookRecord[]): string {
   const st = course.exploration_stage ?? '';
   if (!st || st === '未开始') return '未探索';
   const counted = books.filter((b) => bookDownloadBucket(b) !== null);
-  if (st === '已完成' && counted.length > 0 && counted.every((b) => b.status === 'verified')) return '完成';
+  if (st === '已完成' && counted.length > 0 && counted.every((b) => bookStage(b) === 'completed')) return '完成';
   if (books.some(downloadStarted)) return '下载中';
   return '探索中';
 }
@@ -285,7 +295,7 @@ export function buildParseGroups(
 /**
  * 仪表盘统计数字（四改口径）：
  * - 领域数：全部领域总数；课程数：所有领域课程总数
- * - 书目数：所有教程详情 books 总数（book_id 去重）；验收通过：holding==='owned' 去重数
+ * - 书目数：所有教程详情 books 总数（book_id 去重）；验收通过：holding==='owned' 且展示档 completed 去重数
  */
 export function buildDashboardStats(
   courseSystem: DomainSystem[],
@@ -298,7 +308,7 @@ export function buildDashboardStats(
   for (const d of Object.values(details)) {
     for (const b of d.books ?? []) {
       bookSet.add(b.book_id);
-      if (b.holding === 'owned') verifiedSet.add(b.book_id);
+      if (b.holding === 'owned' && bookStage(b) === 'completed') verifiedSet.add(b.book_id);
     }
   }
 

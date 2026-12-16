@@ -143,13 +143,14 @@ stores/paperExplore.test.ts）、
 - 标题：`书目详情 · {书名（含卷册）}` + 状态 Tag。
 - 区块一「书目信息」：两列网格——书名 / 原版书名 / 卷册 / 版本 / 作者 / 出版社 / 出版年 /
   语言 / 角色 / 页数。
-- 区块二「下载信息」（**只两行**）：下载状态（成功 = `holding=owned` 且 `status ∈
-  {downloaded, verified}` ｜ 失败 = `status=failed` ｜ 未下载）+ 文件地址（`file_path`，
+- 区块二「下载信息」（**只两行**）：下载状态（五档两列口径 `bookStageBadge`，见 §4.2
+  映射表；2026-12-13 QED-076 拆列适配）+ 文件地址（`file_path`，
   无则 `absolute_path`，均无「—」）。
 - 渠道尝试折叠块「查看渠道尝试（N）」，默认收起（排障用）。
 - 操作区（footer）：`上传书籍`（文件选择器，任意状态）｜ `自动下载`
-  （candidate/decided/failed）｜ `验证通过`（downloaded）｜ `关闭`。
-- 行为：操作后以服务端返回为准（禁乐观更新）；上传成功就地更新为 `downloaded`。
+  （待下载/失败档）｜ `验证通过`（待验证档）｜ `关闭`。
+- 行为：操作后以服务端返回为准（禁乐观更新）；上传成功就地更新（8901 `mark_owned`：
+  `holding=owned` + `download_state=downloaded`，展示档＝已完成）。
 
 **统一上传原则**：领域 JSON / 课程 JSON / 书籍 PDF 三类入口一律用
 浏览器文件选择器，界面不出现文件路径输入框。书目卡**不显示 kind 标签**（与 roles 语义重复）。
@@ -164,15 +165,17 @@ stores/paperExplore.test.ts）、
 | 汇总行 | 「当前选择：领域/课程 ×」「筛选结果 N 条教程」两行文字左靠，右端同一排挂**该领域论文活动态徽标 + [论文探索] 按钮**（§4.4.1；rejected/superseded 由数据层隐藏） |
 
 **流程筛选 → 书籍状态映射**（**5 档**；与代码
-`stores/downloads.ts` `bookInStage` 一致）：
+`stores/downloads.ts` `bookStage`/`bookInStage` 一致。QED-076 拆列后展示态由
+`holding × download_state` 两列派生（2026-12-13 用户裁决「全面适配 + downloaded 即
+已完成」），不再读选用态 `status`；`download_state` 为空串的遗留行回退旧 status 口径）：
 
-| 筛选档 | 书籍状态 |
+| 筛选档 | 派生条件（两列口径） |
 | --- | --- |
-| 待下载 | candidate / decided |
-| 下载中 | downloading |
-| 待验证 | downloaded |
-| 已完成 | verified |
-| 失败 | failed |
+| 待下载 | 其余（含 `download_state=none` 未取书行；遗留回退 candidate/decided） |
+| 下载中 | `download_state=downloading` |
+| 待验证 | `download_state=verified` 未持有；遗留回退 downloaded 未持有 |
+| 已完成 | `holding=owned` 且 `download_state ∈ {downloaded, verified}`（downloaded 即已完成）；遗留回退 verified / owned+downloaded |
+| 失败 | `download_state=failed`；遗留回退 failed |
 
 `parallel`（平行读物）不计入筛选，`retired`（退役）留痕隐藏。
 
@@ -340,11 +343,12 @@ stores/paperExplore.test.ts）、
 | 口径 | 层级 | 值域 | 事实源 |
 | --- | --- | --- | --- |
 | 探索状态机（六值） | 领域/课程探索流程 | 未开始/已生成/探索中/待确认/已完成/失败 | [downloads-flow.md](../downloads-flow.md) §3 |
-| 书籍状态机 | 单本书目选用 + 生命周期 | 选用 `candidate/decided/parallel/retired` + 生命周期 `downloading/downloaded/verified/failed`（UI 5 档见 §4.2） | QED-Tracker `architecture/database-private-tables.md`（QED-050-D/QED-060），8901 透传 |
-| 仪表盘统计四态 | 书籍获取进度派生统计 | missing→decided→downloading→owned（holding×status 派生） | [admin-dashboard.md](admin-dashboard.md) |
+| 书籍状态机 | 单本书目选用 + 生命周期 | 选用 `status: candidate/decided/parallel/retired` + 下载态 `download_state: none/downloading/downloaded/verified/failed`（QED-076 拆列两列正交；UI 5 档由两列派生，见 §4.2） | QED-Tracker `architecture/database-private-tables.md`（QED-050-D/QED-060/QED-076），8901 透传 |
+| 仪表盘统计四态 | 书籍获取进度派生统计 | 按两列口径派生（bookStage；遗留行回退旧 status 口径） | [admin-dashboard.md](admin-dashboard.md) |
 
-流程筛选（§4.2）是书籍状态机在 UI 上的**分组视图**；仪表盘四态是 holding×status 的
-**统计派生**。任何 UI 改动不得混用三者的字段来源。
+流程筛选（§4.2）是书籍状态机在 UI 上的**分组视图**；仪表盘四态是两列口径的
+**统计派生**。任何 UI 改动不得混用三者的字段来源；展示/筛选/统计一律走
+`stores/downloads.ts` 的 `bookStage` 唯一派生源（2026-12-13 QED-076 前端适配）。
 
 **论文线不是第四套口径**：左树「论文」节点、领域论文栏卡片与汇总行徽标都是书籍状态机 +
 论文任务/报告态的**派生视图**（派生表唯一事实源 [downloads-flow.md](../downloads-flow.md) §7.2），

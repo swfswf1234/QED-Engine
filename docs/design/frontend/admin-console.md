@@ -2,7 +2,7 @@
 
 设计状态：Accepted
 实现状态：In Progress
-最后更新：2026-11-30
+最后更新：2026-12-16
 确认状态：已确认
 关联代码：`web-ui/src/pages/Console.tsx`、`web-ui/src/pages/LlmCalls.tsx`、`web-ui/src/components/GpuOverview.tsx`、`web-ui/src/components/StatusBadge.tsx`、`web-ui/src/components/AdminLayout.tsx`、`web-ui/src/stores/runtime.ts`、`web-ui/src/stores/llmCalls.ts`、`web-ui/src/api/services.ts`、`web-ui/src/api/llm.ts`（后端控制域路由与资源探测见 [api-contracts](../../architecture/api-contracts.md)，不重复登记）
 关联测试：`web-ui/src/pages/Console.test.tsx`、`web-ui/src/pages/LlmCalls.test.tsx`、`web-ui/src/stores/llmCalls.test.ts`、`web-ui/src/components/GpuOverview.test.tsx`、`web-ui/src/stores/runtime.test.ts`、`tests/test_monitor.py`、`tests/test_llm_endpoints.py`
@@ -107,6 +107,12 @@
 - 显存与利用率两计数器合并为**单次** PowerShell `Get-Counter` 调用（PDH 冷启动 ~1.5s/次，
   合并省一次），实现见 `services/monitor.py` `probe_pdh`。
 - 进程名：`[Insufficient Permissions]` 经 `resolve_process_name`（tasklist CSV）补全真实名。
+
+- **进程 kind 白名单**（`services/monitor.py::MODEL_PROCESS_PATTERNS`，大小写不敏感包含匹配）：
+  命中 `lm studio / lmstudio / llama / qwen / mineru / python / vmmem / ollama / strata` 任一
+  关键词 → `kind=model`（蓝），其余 → `other`（灰）。**strata 于 2026-12-16 补入**：其引擎
+  `strata.exe` 是 Qwen4 第二条本地文字模型路线，漏收录时占着 ~15 GB 显存却全归「其他（灰）」，
+  饼图模型占用（蓝）为 0、只剩长灰条（BUGFIX-073）。
 
 饼图分类：模型占用（蓝）/ 其他（灰）/ 空闲（绿）三片聚合，仅颜色图例；「模型占用」片
 tooltip 追加在跑身份名。刷新：60 秒自动刷新，操作期间暂停。

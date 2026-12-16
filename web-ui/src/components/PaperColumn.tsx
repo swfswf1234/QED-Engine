@@ -46,7 +46,7 @@ export default function PaperColumn({ books, courseNameById, onBookClick, onExpl
               >
                 <div className="dl-paper-card-title" title={b.title}>{b.title}</div>
                 <Space size={4} wrap>
-                  <Tag>{paperStatusBadge(b.status)}</Tag>
+                  <Tag>{paperStatusBadge(b)}</Tag>
                   {courseLabel && <Tag color="blue">{courseLabel}</Tag>}
                 </Space>
                 <div className="dl-book-meta">{b.year != null ? b.year : '—'}</div>

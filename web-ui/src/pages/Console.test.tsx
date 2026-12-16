@@ -63,12 +63,13 @@ const slotTextLocal = {
   description: 'Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）',
   ready: false, availability: '未就绪',
   source_options: SOURCE_OPTIONS,
-  // 2026-12-07 用户裁决：文字槽位取消 Docker 选项、新增 strata（待上线）
+  // 2026-12-07 用户裁决：文字槽位取消 Docker 选项、新增 strata
+  // （2026-12-15 strata 上线：status 由后端派生为 available）
   channel_options: [
     { value: 'default', label: '默认', status: 'available' },
     { value: 'llamacpp', label: 'llama.cpp', status: 'available' },
     { value: 'lmstudio', label: 'LM Studio', status: 'available' },
-    { value: 'strata', label: 'strata', status: 'pending' },
+    { value: 'strata', label: 'strata', status: 'available' },
   ],
   options: [
     { value: 'qwen4-35b-a3b-64k', label: 'qwen4-35b-a3b-64k', description: 'Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（推荐，64K 默认档）' },

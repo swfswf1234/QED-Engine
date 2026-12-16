@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mockFetch } from '../test/setup';
 import {
   buildTreeNodes, tutorialLabel,
-  sortBooks, bookInStage, STAGE_OPTIONS, groupPaperBooks, listDomainPapers, useDownloadsStore,
+  sortBooks, bookInStage, bookStage, bookStageBadge, STAGE_OPTIONS, groupPaperBooks, listDomainPapers, useDownloadsStore,
 } from './downloads';
 import type { BookRecord, CourseRecord, DomainSystem, KnowledgeDetail, KnowledgeRecord } from './index';
 
@@ -105,12 +105,12 @@ describe('文档下载管理左树构建 v2（真实领域课程体系，2026-08
     expect(tree[0].courses[1].tutorials[0]).toMatchObject({ label: '线性代数延展资料', isSet: false });
   });
 
-  it('教程叶子进度：verified 书籍数/总数（来自详情缓存）', () => {
+  it('教程叶子进度：已取到书（两列口径 completed）数/总数（来自详情缓存）', () => {
     const systems = [domain({ domain_id: 'd1', name: '高等数学', courses: [course({ course_id: 'c1', name: '数学分析' })] })];
     const k1 = kn({ knowledge_id: 'k1', domain_id: 'd1', course_id: 'c1', set_no: '1', name: '教程1' });
-    const b1 = book({ book_id: 'b1', knowledge_id: 'k1', status: 'verified', display_title: 'Rudin 中译' });
-    const b2 = book({ book_id: 'b2', knowledge_id: 'k1', status: 'downloaded', display_title: '吉米多维奇' });
-    const b3 = book({ book_id: 'b3', knowledge_id: 'k1', status: 'candidate', display_title: '题解' });
+    const b1 = book({ book_id: 'b1', knowledge_id: 'k1', status: 'decided', download_state: 'downloaded', holding: 'owned', display_title: 'Rudin 中译' });
+    const b2 = book({ book_id: 'b2', knowledge_id: 'k1', status: 'decided', download_state: 'downloading', display_title: '吉米多维奇' });
+    const b3 = book({ book_id: 'b3', knowledge_id: 'k1', status: 'candidate', download_state: 'none', display_title: '题解' });
     const tree = buildTreeNodes(systems, [k1], { k1: detail(k1, [b1, b2, b3]) });
     const t = tree[0].courses[0].tutorials[0];
     expect(t.items.map((b) => b.book_id)).toEqual(['b1', 'b2', 'b3']);
@@ -177,27 +177,40 @@ describe('书籍排序 sortBooks（中文教材 → 中文习题集 → 其余�
   });
 });
 
-describe('状态筛选 bookInStage（书籍生命周期四阶段，2026-08-24 用户裁决）', () => {
-  const knowledgeId = 'k1';
-  const mk = (status: string) => book({ book_id: 'b', knowledge_id: knowledgeId, status });
+describe('书籍展示五档 bookStage / bookInStage（QED-076 拆列两列口径，2026-12-13 用户裁决）', () => {
+  const mk = (partial: Partial<BookRecord>) => book({ book_id: 'b', knowledge_id: 'k1', ...partial });
 
-  it('candidate/decided=待下载；downloading=下载中；downloaded=待验证；verified=已完成；failed=失败', () => {
-    expect(bookInStage(mk('candidate'), 'to_download')).toBe(true);
-    expect(bookInStage(mk('candidate'), 'downloading')).toBe(false);
-    expect(bookInStage(mk('decided'), 'to_download')).toBe(true);
-    expect(bookInStage(mk('decided'), 'downloading')).toBe(false);
-    expect(bookInStage(mk('downloading'), 'downloading')).toBe(true);
-    expect(bookInStage(mk('downloading'), 'to_download')).toBe(false);
-    expect(bookInStage(mk('downloaded'), 'to_verify')).toBe(true);
-    expect(bookInStage(mk('downloaded'), 'downloading')).toBe(false);
-    expect(bookInStage(mk('verified'), 'completed')).toBe(true);
-    expect(bookInStage(mk('verified'), 'to_verify')).toBe(false);
-    expect(bookInStage(mk('failed'), 'failed')).toBe(true);
-    expect(bookInStage(mk('failed'), 'to_download')).toBe(false);
+  it('新口径：holding=owned 且 download_state=downloaded → 已完成（downloaded 即已完成）', () => {
+    const b = mk({ status: 'decided', download_state: 'downloaded', holding: 'owned' });
+    expect(bookStage(b)).toBe('completed');
+    expect(bookStageBadge(b)).toEqual({ label: '已完成', color: 'green' });
+    expect(bookInStage(b, 'completed')).toBe(true);
+    expect(bookInStage(b, 'to_download')).toBe(false);
+  });
+
+  it('新口径：downloading=下载中；failed=失败；verified 未持有=待验证；未取书行=待下载', () => {
+    expect(bookStage(mk({ status: 'decided', download_state: 'downloading' }))).toBe('downloading');
+    expect(bookStage(mk({ status: 'decided', download_state: 'failed' }))).toBe('failed');
+    expect(bookStage(mk({ status: 'decided', download_state: 'verified' }))).toBe('to_verify');
+    expect(bookStage(mk({ status: 'candidate', download_state: 'none' }))).toBe('to_download');
+    expect(bookStage(mk({ status: 'decided', download_state: 'none', holding: 'missing' }))).toBe('to_download');
+    expect(bookInStage(mk({ status: 'decided', download_state: 'downloading' }), 'downloading')).toBe(true);
+  });
+
+  it('遗留回退：download_state 空串 → 旧 status 口径（verified→已完成、failed→失败、owned+downloaded→已完成、downloading→下载中）', () => {
+    expect(bookStage(mk({ status: 'verified', download_state: '' }))).toBe('completed');
+    expect(bookStage(mk({ status: 'failed', download_state: '' }))).toBe('failed');
+    expect(bookStage(mk({ status: 'downloaded', download_state: '', holding: 'owned' }))).toBe('completed');
+    expect(bookStage(mk({ status: 'downloaded', download_state: '', holding: 'missing' }))).toBe('to_verify');
+    expect(bookStage(mk({ status: 'downloading', download_state: '' }))).toBe('downloading');
+    expect(bookStage(mk({ status: 'decided', download_state: '' }))).toBe('to_download');
+    // owned 旧书（status=verified/downloaded 无 download_state 列值）不误显示待下载
+    expect(bookStageBadge(mk({ status: 'verified', download_state: '', holding: 'owned' })).label).toBe('已完成');
+    expect(bookStageBadge(mk({ status: 'downloaded', download_state: '', holding: 'owned' })).label).toBe('已完成');
   });
 
   it('空阶段（全部）不过滤；STAGE_OPTIONS 五选项值与标签', () => {
-    const b = book({ book_id: 'b1', knowledge_id: knowledgeId, status: 'candidate' });
+    const b = book({ book_id: 'b1', knowledge_id: 'k1', status: 'candidate', download_state: 'none' });
     expect(bookInStage(b, '')).toBe(true);
     expect(STAGE_OPTIONS.map((o) => o.label)).toEqual(['待下载', '下载中', '待验证', '已完成', '失败']);
     expect(STAGE_OPTIONS.map((o) => o.value)).toEqual(['to_download', 'downloading', 'to_verify', 'completed', 'failed']);

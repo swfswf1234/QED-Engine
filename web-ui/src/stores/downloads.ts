@@ -8,8 +8,10 @@
  *   （label + 验收进度 verified/total；kind=tutorial 套节点 isSet=true，
  *   kind=other_material 单条目教程）；教程所属课程不在体系中时不进树
  * - 书籍展示顺序 sortBooks：中文教材 → 中文习题集 → 其余；组内册数递增
- * - 状态筛选 bookInStage：待确认=candidate / 下载=decided+downloading+failed /
- *   待验证=downloaded / 已完成=verified（2026-08-24 用户裁决三栏收敛）
+ * - 状态筛选 bookInStage：两列口径（QED-076 拆列适配，2026-12-13 用户裁决）——
+ *   展示态由 holding × download_state 派生（bookStage）：
+ *   已完成=owned 且 downloaded/verified；待验证=verified 未持有；下载中/失败/待下载各归其档；
+ *   遗留行（download_state 空串）回退旧 status 口径
  * - 树宽拖拽：280–640px，localStorage 记忆（DOWNLOADS_TREE_WIDTH_KEY）
  */
 import { create } from 'zustand';
@@ -96,16 +98,52 @@ export const STAGE_OPTIONS = [
   { value: 'failed', label: '失败' },
 ] as const;
 
-/** 书籍是否属于某阶段；stage=''（全部）不过滤 */
-export function bookInStage(b: BookRecord, stage: string): boolean {
-  switch (stage) {
-    case 'to_download': return b.status === 'candidate' || b.status === 'decided';
-    case 'downloading': return b.status === 'downloading';
-    case 'to_verify': return b.status === 'downloaded';
-    case 'completed': return b.status === 'verified';
-    case 'failed': return b.status === 'failed';
-    default: return true;
+/**
+ * 书籍展示五档派生（QED-076 拆列口径，2026-12-13 用户裁决「全面适配 + downloaded 即已完成」）：
+ * 展示态由 holding × download_state 两列派生，不再读选用态 status。
+ * - 已完成：holding=owned 且 download_state ∈ {downloaded, verified}（downloaded 即已完成）；
+ * - 待验证：download_state=verified 且未持有（理论罕见，保守展示）；
+ * - 下载中：download_state=downloading；
+ * - 失败：download_state=failed；
+ * - 待下载：其余（含 status=candidate/decided 的未取书行）。
+ * 遗留回退（QED-076 拆列前 9 月旧数据，download_state 为空串）：download_state 不可判时
+ * 回退旧 status 口径（verified→已完成、failed→失败、downloaded→待验证），避免 owned 旧书误显示「待下载」。
+ */
+export function bookStage(b: BookRecord): 'to_download' | 'downloading' | 'to_verify' | 'completed' | 'failed' {
+  const ds = String(b.download_state ?? '');
+  if (ds) {
+    if (b.holding === 'owned' && (ds === 'downloaded' || ds === 'verified')) return 'completed';
+    if (ds === 'verified') return 'to_verify';
+    if (ds === 'downloading') return 'downloading';
+    if (ds === 'failed') return 'failed';
+    return 'to_download';
   }
+  // 遗留回退：download_state 空串 → 旧混装 status 口径；
+  // owned+downloaded 旧语义＝文件已到手（downloaded 即已完成，2026-12-13 用户裁决）
+  if (b.status === 'verified') return 'completed';
+  if (b.status === 'failed') return 'failed';
+  if (b.status === 'downloaded') return b.holding === 'owned' ? 'completed' : 'to_verify';
+  if (b.status === 'downloading') return 'downloading';
+  return 'to_download';
+}
+
+const STAGE_BADGE: Record<string, { label: string; color: string }> = {
+  to_download: { label: '待下载', color: 'default' },
+  downloading: { label: '下载中', color: 'orange' },
+  to_verify: { label: '待验证', color: 'cyan' },
+  completed: { label: '已完成', color: 'green' },
+  failed: { label: '失败', color: 'red' },
+};
+
+/** 展示五档徽标（label + antd Tag color），唯一派生源 bookStage */
+export function bookStageBadge(b: BookRecord): { label: string; color: string } {
+  return STAGE_BADGE[bookStage(b)];
+}
+
+/** 书籍是否属于某阶段；stage=''（全部）不过滤。两列口径（bookStage） */
+export function bookInStage(b: BookRecord, stage: string): boolean {
+  if (!stage) return true;
+  return bookStage(b) === stage;
 }
 
 // --- 书籍排序（ARCH-015 D3 用户裁决） ---
@@ -190,24 +228,15 @@ export function listDomainPapers(books: BookRecord[], domainId: string): BookRec
     .sort((a, b) => yearOf(b) - yearOf(a) || String(a.book_id).localeCompare(String(b.book_id), 'en'));
 }
 
-/** 论文展示行徽标：书籍五档口径 + 平行读物（§4.4 五档映射照用） */export function paperStatusBadge(status: string): string {
-  switch (status) {
-    case 'candidate':
-    case 'decided':
-      return '待下载';
-    case 'downloading':
-      return '下载中';
-    case 'downloaded':
-      return '待验证';
-    case 'verified':
-      return '已完成';
-    case 'failed':
-      return '失败';
-    case 'parallel':
-      return '平行读物';
-    default:
-      return status;
-  }
+/** 论文展示行徽标：两列五档口径（bookStage）+ 平行读物（§4.4 映射档位不变） */
+export function paperStatusBadge(b: BookRecord): string {
+  const stage = bookStage(b);
+  if (stage === 'completed') return '已完成';
+  if (stage === 'to_verify') return '待验证';
+  if (stage === 'downloading') return '下载中';
+  if (stage === 'failed') return '失败';
+  if (b.status === 'parallel') return '平行读物';
+  return '待下载';
 }
 
 // --- 树结构（v2：领域 → 课程 → 教程，无分类层） ---
@@ -222,7 +251,7 @@ export interface TutorialNode {
   items: BookRecord[];
   /** 是否套节点（kind=tutorial）；other_material 单条目教程为叶子 */
   isSet: boolean;
-  /** 已验收书籍数（status=verified） */
+  /** 已验收书籍数（两列口径：holding=owned 且下载态到位，同 bookStage completed） */
   verified: number;
   /** 书籍总数 */
   total: number;
@@ -255,7 +284,7 @@ function buildTutorials(courseId: string, knowledge: KnowledgeRecord[], details:
       knowledge: k,
       items,
       isSet: k.kind === 'tutorial',
-      verified: items.filter((b) => b.status === 'verified').length,
+      verified: items.filter((b) => bookStage(b) === 'completed').length,
       total: items.length,
     };
   });

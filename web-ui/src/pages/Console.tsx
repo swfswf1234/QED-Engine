@@ -232,7 +232,8 @@ function DependencyCard({
  * - 来源（2026-12-06 用户裁决：API 模式停用「先空着」）：只剩「本地部署」一项，
  *   单选时渲染纯文本而非 Select；模型 Select 按来源 × 渠道过滤（带备注）
  * - 渠道：local 可选（待上线置灰）、api 显示「直连」；选项集合由后端 SLOT_CHANNELS 决定
- *   （2026-12-07 用户裁决：文字 = llama.cpp / LM Studio / strata(待上线)，图像 = 只有 Docker）
+ *   （2026-12-07 用户裁决：文字 = llama.cpp / LM Studio / strata；2026-12-15 strata 上线，
+ *   状态由后端派生为 available，本页无需按渠道特判；图像 = 只有 Docker）
  * - 可用行：探针判定 + 「验证」按钮真实调用（POST /llm/test/{slot}）；备注为身份一句话介绍
  * - local 来源渲染启停/重启；api 来源仅验证
  */

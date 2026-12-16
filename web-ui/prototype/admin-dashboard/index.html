@@ -3,203 +3,260 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QED-Engine 仪表盘 UI 原型 · 服务 / 本地模型 / 知识梳理</title>
+<title>QED-Engine 仪表盘 UI 原型 · 蓝图收敛版</title>
 <!--
-  REQ-193 后台仪表盘原型（2026-12-08 三次优化，面向 28 寸大屏）
-  用户裁决（2026-12-08）：
-   · 顶栏服务条＝管理/前端/知识梳理/知识解析四块（不标 PORT，那是控制台的事）；
-     每块＝短名 + 右上角状态徽章 + 一句角色说明。
-   · 去冗余标题（只留「本地模型」「知识梳理」）、删 01/02/03；卡头标题与内容左缘齐平。
-   · 文字模型：TPS / 调用失败率 / 今日调用量 / 模型显存占用；提示词模板＝本项目真实使用的
-     PROMPT 模板（QED-Tracker prompt_lab 注册表 9 个 + Axiom-Flow kp-merge-chapter），
-     用于验证本项目；思考模式/上下文长度/新对话/对话测试沙盒保留。
-   · 图像模型：解析速率 / 调用失败率 / 今日解析 / 显存占用；「+」上传即解析，为验证书页/
-     图片/文档；解析结果展示书页结构化还原（标题/段落/公式/表格/图示）；整宽双栏。
-   · 知识梳理＝纯展示仪表：按领域划分避免过长；
-       文档归类整理＝按领域查看其课程/书籍状态（只读，无上传、无结构树编辑，上传归文档下载管理）；
-       文档解析详情＝文档解析进度 + 各书的知识梳理进度（不展示知识点结果本身）。
-     仪表盘除本地模型测试沙盒外只读展示进度状态。
-   · 能力边界：原型先画形态，TPS/失败率/思考模式/上下文长度等后端无端点另行立项；
-     只读看板 + 本地模型测试沙盒。
-  页脊/页顶沿用 HEAD 原版；双击即开；不连任何服务；全假数据；零 IP 素材。
+  REQ-193 后台仪表盘原型 · 蓝图收敛版（2026-12-14 用户裁决重做）
+
+  用户裁决（2026-12-14）：
+  - 视觉方向 B「蓝图收敛版」：与控制台原型同一套令牌；蓝色只用于结构线与当前态；
+    数字墨黑大字 + 等宽小单位；状态色只在异常 / 过渡时高亮。
+  - agent 自加的「仪表语汇」全删：MODEL · TEST SANDBOX / DOMAIN · PROGRESS 副标、
+    分区编号、eyebrow、LAST SYNC 常驻读数、蓝图网格底纹、蓝色双角角标。
+  - 首屏 localStorage 缓存 + 后台重验 → 保留一个「仅在数据陈旧时才出现」的时间提示（页头 .stale）。
+
+  保持不变（2026-12-08 用户确认的三块口径，不在本轮重做范围）：
+  - 服务条＝管理 / 前端 / 知识梳理 / 知识解析四块，无 PORT、无编号；每块＝短名 + 右上角徽章 + 角色说明。
+  - 本地模型＝整宽单标题：文字分支四指标 + 项目真实 PROMPT 模板测试沙盒；
+    图像分支四指标 + 「+」上传书页即解析。
+  - 知识梳理＝整宽单标题、两 tab、按领域只读展示；除本地模型沙盒外全页只读。
+  - 页脊 / 页顶＝Git HEAD 原版，不动。
+
+  能力边界：TPS / 失败率 / 调用量 / 显存 / 思考模式 / 上下文长度后端无端点，另行立项接真数据。
+  约束：双击即开；不连任何服务；全假数据；零 IP 素材。
 -->
 <style>
-:root{
-  --b-900:#0b2472;--b-800:#0d4a8f;--b-700:#0d5bd4;--b-600:#1677ff;--b-300:#91caff;
-  --b-100:#d6e4ff;--b-050:#eaf3ff;--bp-0:#f7faff;--bp-1:#eef3fb;--bp-2:#e3ecf9;--bp-line:#c9dcf7;
-  --ink:#101820;--ink-2:#33404f;--ink-3:#6b7b8f;--ink-dim:#a8b6c8;
-  --live:#2eb872;--live-ink:#0e6b42;--signal:#e8711f;--signal-ink:#a34700;--idle:#94a3b8;--idle-ink:#475569;--bad:#d63a4f;--bad-ink:#9c1f30;
-  --rail-bg:#fff;--rail-line:#e8e8e8;--rail-ink:#595959;--rail-title:#1677ff;--rail-nav-ink:rgba(0,0,0,.88);--rail-hover:#f5f5f5;--rail-active:#e6f4ff;--rail-strong:#1677ff;
-  --header-bg:linear-gradient(90deg,#0d5bd4 0%,#1677ff 100%);--header-ink:#fff;--header-sub:#d6e4ff;
-  --proto-bg:#e6effd;--proto-ink:#1b3e77;--proto-dim:#456399;--proto-line:#b9d2f5;--proto-btn-bg:#f7faff;--proto-btn-ink:#1b3e77;--proto-accent:#0d5bd4;
-  --r:4px;--corner:12px;
-  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Arial,sans-serif;
-  --cond:'DIN Condensed',Bahnschrift,'Roboto Condensed','Arial Narrow','PingFang SC',sans-serif;
-  --mono:'SF Mono','JetBrains Mono','Cascadia Mono',Menlo,Consolas,monospace;
+:root {
+  --line: #e3eaf6; --line-soft: #eef3fb;
+  --blue: #1677ff; --blue-deep: #0d5bd4; --blue-wash: #eef5ff;
+  --bg: #f5f8fd; --card: #ffffff;
+  --ink: #101820; --ink-2: #3b4756; --ink-3: #74839a; --ink-dim: #a9b6c8;
+  --ok: #2eb872; --warn: #e8711f; --warn-ink: #a34700; --bad: #d63a4f; --bad-ink: #9c1f30; --idle: #94a3b8;
+  --r: 10px; --shadow: 0 1px 2px rgba(16, 24, 32, .04);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  --cond: 'DIN Condensed', Bahnschrift, 'Roboto Condensed', 'Arial Narrow', 'PingFang SC', sans-serif;
+  --mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1); --beat: 1.2s;
+  --rail-bg: #fff; --rail-line: #e8e8e8; --rail-ink: #595959; --rail-title: #1677ff;
+  --rail-nav-ink: rgba(0, 0, 0, .88); --rail-hover: #f5f5f5; --rail-active: #e6f4ff; --rail-strong: #1677ff;
+  --header-bg: linear-gradient(90deg, #0d5bd4 0%, #1677ff 100%); --header-ink: #fff; --header-sub: #d6e4ff;
 }
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{margin:0;padding:0}
-body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--ink);background:var(--bp-1);-webkit-font-smoothing:antialiased}
-.mono{font-family:var(--mono)}
-.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
-.cond{font-family:var(--cond);font-weight:800;letter-spacing:-.01em}
-.bp-grid{background-color:var(--bp-0);background-image:linear-gradient(rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.025) 1px,transparent 1px),linear-gradient(rgba(13,91,212,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,91,212,.05) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px}
-.proto-bar{position:sticky;top:0;z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 20px;background:var(--proto-bg);color:var(--proto-ink);border-bottom:1px solid var(--proto-line);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
-.proto-bar .pb-title{color:var(--proto-accent);margin-right:4px;font-weight:700}
-.pb-dim{color:var(--proto-dim)}
-.pb-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.pb-sep{width:1px;height:16px;background:var(--proto-line);margin:0 4px}
-.pb-btn{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid var(--proto-line);background:var(--proto-btn-bg);color:var(--proto-btn-ink)}
-.pb-btn:hover{border-color:var(--proto-accent);color:var(--proto-accent)}
-.pb-btn[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff;font-weight:700}
-.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 36px)}
-.rail{background:var(--rail-bg);color:var(--rail-ink);display:flex;flex-direction:column;padding:0;gap:0;position:relative;border-right:1px solid var(--rail-line)}
-.rail-title{height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;color:var(--rail-title);white-space:nowrap}
-.rail-nav{width:100%;display:flex;flex-direction:column;gap:0;overflow-y:auto}
-.rail-item{width:100%;min-height:40px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:10px;text-decoration:none;color:var(--rail-nav-ink);padding:8px 20px}
-.rail-item:hover{color:var(--rail-strong);background:var(--rail-hover)}
-.rail-item.on{color:var(--rail-strong);background:var(--rail-active);font-weight:700}
-.ri-glyph{font-family:var(--mono);font-size:15px;line-height:1;width:16px;text-align:center}
-.ri-label{font-size:13px;white-space:nowrap}
-.rail-home{position:absolute;bottom:16px;width:100%;text-align:center}
-.rail-home a{color:var(--rail-ink);text-decoration:none;font-size:13px}
-.main{min-width:0;display:flex;flex-direction:column}
-.header{height:56px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--header-bg);color:var(--header-ink)}
-.brand{display:flex;align-items:baseline;gap:8px}
-.brand-name{font-size:18px;font-weight:700;letter-spacing:1px}
-.brand-sub{font-size:13px;color:var(--header-sub)}
-.content{padding:22px 32px 40px;max-width:1920px;width:100%;margin:0 auto}
-.page-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--bp-line)}
-.page-title{font-size:28px;line-height:1.1;margin:0;color:var(--b-900)}
-.page-head .eyebrow{align-self:flex-end;padding-bottom:4px;color:var(--b-700);font-weight:700}
-.page-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
-.page-actions .eyebrow{color:var(--ink-3)}
-.card{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:0;min-width:0;box-shadow:0 1px 2px rgba(13,36,114,.04)}
-.card::before,.card::after{content:'';position:absolute;width:var(--corner);height:var(--corner);pointer-events:none}
-.card::before{top:-1px;left:-1px;border-top:2px solid var(--b-600);border-left:2px solid var(--b-600);border-top-left-radius:var(--r)}
-.card::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--b-300);border-right:2px solid var(--b-300);border-bottom-right-radius:var(--r)}
-.card-head{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--bp-line);min-height:46px}
-.card-head .name{font-weight:800;font-size:17px;color:var(--b-900);line-height:1}
-.card-head .sub{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--ink-3)}
-.card-head .badge{margin-left:auto}
-.card-body{padding:16px 18px}
-.badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:var(--mono);font-size:11px;letter-spacing:.03em;padding:3px 9px;border-radius:999px;border:1px solid transparent}
-.badge.online{background:rgba(46,184,114,.16);color:var(--live-ink);border-color:rgba(46,184,114,.36)}
-.badge.offline{background:rgba(148,163,184,.16);color:var(--idle-ink);border-color:rgba(148,163,184,.42)}
-.badge.busy{background:var(--b-050);color:var(--b-700);border-color:var(--b-100)}
-.badge.bad{background:rgba(214,58,79,.10);color:var(--bad-ink);border-color:rgba(214,58,79,.30)}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%}
-.dot.online{background:var(--live)}.dot.offline{background:var(--idle)}.dot.bad{background:var(--bad)}
-.btn{font-family:var(--font);font-size:12px;padding:5px 12px;cursor:pointer;border:1px solid var(--b-100);background:#fff;color:var(--ink-2);border-radius:var(--r)}
-.btn:hover{border-color:var(--b-600);color:var(--b-700)}
-.btn.primary{background:var(--b-600);border-color:var(--b-600);color:#fff}
-.btn.ghost{background:var(--bp-0);border-color:var(--bp-line);color:var(--ink-3)}
-/* ① 服务条 */
-.svc-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
-.svc{position:relative;background:#fff;border:1px solid var(--bp-line);border-radius:var(--r);padding:12px 16px;min-width:0;min-height:78px;box-shadow:0 1px 2px rgba(13,36,114,.04)}
-.svc-top{display:flex;align-items:center;gap:8px;min-height:22px}
-.svc-top .badge{margin-left:auto}
-.svc-short{font-family:var(--cond);font-size:21px;font-weight:800;color:var(--b-800);line-height:1}
-.svc-role{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-/* ② 本地模型 */
-.branches{display:flex;gap:10px;margin-bottom:14px}
-.branch{display:flex;align-items:center;gap:8px;padding:7px 15px;border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);cursor:pointer;font-size:13px;color:var(--ink-2)}
-.branch .lamp{width:10px;height:10px;border-radius:50%;background:var(--bp-line);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
-.branch[aria-selected="true"]{border-color:var(--b-600);background:var(--b-050);color:var(--b-800);font-weight:700}
-.branch[aria-selected="true"] .lamp{background:var(--b-600);box-shadow:0 0 0 3px rgba(22,119,255,.18)}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
-.metric{background:var(--bp-0);border:1px solid var(--bp-2);border-radius:var(--r);padding:12px 14px;min-width:0}
-.metric .m-lbl{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.metric .m-val{font-family:var(--cond);font-size:30px;font-weight:800;color:var(--b-800);line-height:1.2;white-space:nowrap}
-.metric .m-val small{font-family:var(--mono);font-size:12px;color:var(--ink-3);font-weight:400}
-.test-shell{border:1px solid var(--bp-line);border-radius:var(--r);overflow:hidden;background:#fff}
-.test-toolbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:9px 14px;background:var(--bp-1);border-bottom:1px solid var(--bp-line);font-size:12px;color:var(--ink-2)}
-.tool{display:flex;align-items:center;gap:8px}
-.tool .t-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--ink-3)}
-.switch{position:relative;display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
-.switch input{position:absolute;opacity:0;width:0;height:0}
-.switch .track{width:34px;height:18px;border-radius:999px;background:#c9d2de;position:relative;transition:background .15s}
-.switch .track::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
-.switch input:checked + .track{background:var(--b-600)}
-.switch input:checked + .track::after{left:18px}
-.ctx-val{font-family:var(--mono);font-size:11px;color:var(--b-800)}
-.ctx-bar{width:80px;height:5px;border-radius:3px;background:var(--bp-2);overflow:hidden}
-.ctx-bar i{display:block;height:100%;background:var(--b-600);width:16%}
-select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;color:var(--b-800);cursor:pointer;max-width:330px}
-.chat{min-height:210px;max-height:310px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--bp-0)}
-.msg{display:flex;gap:10px;font-size:13px;line-height:1.7}
-.msg .who{font-family:var(--mono);font-size:10px;color:var(--ink-3);width:44px;flex-shrink:0;padding-top:2px}
-.msg .bub{padding:8px 11px;border-radius:var(--r);max-width:86%}
-.msg.user .bub{background:var(--b-050);border:1px solid var(--b-100)}
-.msg.bot .bub{background:#fff;border:1px solid var(--bp-2)}
-.msg.think .bub{background:#fff8ee;border:1px dashed #f0c987;color:#8a5a12;font-size:12px}
-.chat-input{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--bp-line);background:#fff}
-.chat-input input{flex:1;padding:8px 11px;border:1px solid var(--bp-line);border-radius:var(--r);font-family:var(--font);font-size:13px;background:var(--bp-0);color:var(--ink)}
-.vision-wrap{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px}
-.vision-pane{border:1px solid var(--bp-line);border-radius:var(--r);background:var(--bp-0);min-height:260px;position:relative;overflow:hidden}
-.vision-pane .plus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;cursor:pointer;color:var(--b-700);font-size:13px}
-.vision-pane .plus .circle{width:46px;height:46px;border-radius:50%;border:2px dashed var(--b-300);display:flex;align-items:center;justify-content:center;font-size:26px;background:#fff;color:var(--b-600)}
-.vision-pane .plus:hover .circle{border-color:var(--b-600);background:var(--b-050)}
-.vision-pane .preview{display:none;height:100%;min-height:260px;padding:12px}
-.vision-pane.parsed .plus{display:none}
-.vision-pane.parsed .preview{display:block}
-.preview-img{height:120px;border:1px solid var(--bp-line);border-radius:var(--r);background:repeating-linear-gradient(45deg,#f7faff,#f7faff 8px,#eef3fb 8px,#eef3fb 16px);display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-family:var(--mono);font-size:11px;margin-bottom:8px}
-.preview-name{font-family:var(--mono);font-size:11px;color:var(--b-800);display:flex;justify-content:space-between}
-.vision-result{border:1px solid var(--bp-line);border-radius:var(--r);background:#fff;padding:14px 16px;min-height:260px}
-.vision-result .vr-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--b-900)}
-.vision-result .vr-body{font-size:12px;line-height:1.95;color:var(--ink-2);max-height:220px;overflow-y:auto;padding-right:6px}
-.vision-result .vr-body b{color:var(--b-800)}
-/* ③ 知识梳理：两 tab，每 tab 单页（按领域区分，避免过长） */
-.tabs{display:flex;gap:0;border-bottom:1px solid var(--bp-line);margin-bottom:14px}
-.tab{padding:9px 20px;cursor:pointer;font-size:14px;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-1px}
-.tab[aria-selected="true"]{color:var(--b-700);border-bottom-color:var(--b-600);font-weight:700}
-.domain-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.domain{padding:5px 12px;border:1px solid var(--b-100);background:#fff;border-radius:var(--r);font-size:12px;cursor:pointer;color:var(--ink-2);display:flex;align-items:center;gap:6px}
-.domain[aria-pressed="true"]{background:var(--b-600);border-color:var(--b-600);color:#fff}
-.domain[aria-pressed="true"] .d-dot{box-shadow:0 0 0 2px rgba(255,255,255,.6)}
-.domain .d-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0}
-.domain-hint{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin-left:auto;align-self:center}
-.detail-panel{border:1px solid var(--bp-line);border-radius:var(--r);padding:12px 14px;background:#fff}
-.detail-title{font-size:14px;font-weight:700;color:var(--b-900);display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.detail-title .stat{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ink-3)}
-.course-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed var(--bp-line);font-size:12px}
-.course-row .nm{width:220px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.course-row .st{font-family:var(--mono);font-size:10px;color:var(--ink-3);width:52px;text-align:center;flex-shrink:0}
-.cells{display:flex;gap:3px;flex-wrap:wrap;flex:1;min-width:0}
-.cell{width:11px;height:11px;border-radius:2px;display:inline-block;flex-shrink:0}
-.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--ink-3)}
-.legend span{display:inline-flex;align-items:center;gap:5px}
-.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
-/* 解析详情：只显进度 + 知识梳理进度 */
-.parse-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px dashed var(--bp-line);font-size:12px}
-.parse-row .nm{width:220px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.parse-row .tag{font-family:var(--mono);font-size:10px;color:var(--b-700);border:1px solid var(--b-100);background:var(--b-050);padding:1px 6px;border-radius:2px;width:58px;text-align:center;flex-shrink:0}
-.prog-group{display:flex;flex-direction:column;gap:3px;flex:1;min-width:160px}
-.prog-line{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--ink-3)}
-.prog-line .pl{width:30px;flex-shrink:0}
-.pbar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:var(--bp-2);flex:1;min-width:80px}
-.pbar i{display:block;height:100%}
-.prog-line .pv{font-family:var(--mono);width:92px;text-align:right;flex-shrink:0;color:var(--ink-2)}
-.proto-note{margin-top:20px;padding:12px 16px;font-size:12px;color:var(--ink-2);background:var(--bp-0);border-left:3px solid var(--b-600);border-radius:0 var(--r) var(--r) 0}
-.proto-note code{font-family:var(--mono);background:var(--bp-2);padding:1px 5px;border-radius:3px}
-@media(max-width:1200px){.svc-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.vision-wrap{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.shell{grid-template-columns:1fr}.rail{display:none}.content{padding:14px 12px 28px}.svc-strip{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--font); font-size: 14px; line-height: 1.6; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+.mono { font-family: var(--mono); }
+
+/* 原型切换器（评审用，真实页面没有） */
+.proto-bar { position: sticky; top: 0; z-index: 90; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 20px; background: #1d1c1a; color: #c9c7c1; border-bottom: 1px solid #383632; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
+.proto-bar .pb-title { color: #f0893e; margin-right: 4px; font-weight: 700; }
+.pb-dim { color: #8b877f; }
+.pb-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pb-sep { width: 1px; height: 16px; background: #5f5c56; margin: 0 4px; }
+.pb-btn { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; padding: 3px 10px; border-radius: 3px; cursor: pointer; border: 1px solid #5f5c56; background: #2a2926; color: #c9c7c1; }
+.pb-btn:hover { border-color: #f0893e; color: #fff; }
+.pb-btn[aria-pressed="true"] { background: #e46f24; border-color: #e46f24; color: #141414; font-weight: 700; }
+
+/* 页脊 / 页顶：HEAD 原版 */
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: calc(100vh - 36px); }
+.rail { background: var(--rail-bg); color: var(--rail-ink); display: flex; flex-direction: column; position: relative; border-right: 1px solid var(--rail-line); }
+.rail-title { height: 48px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: var(--rail-title); white-space: nowrap; }
+.rail-nav { width: 100%; display: flex; flex-direction: column; overflow-y: auto; }
+.rail-item { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--rail-nav-ink); padding: 8px 20px; }
+.rail-item:hover { color: var(--rail-strong); background: var(--rail-hover); }
+.rail-item.on { color: var(--rail-strong); background: var(--rail-active); font-weight: 700; }
+.ri-glyph { font-family: var(--mono); font-size: 15px; line-height: 1; width: 16px; text-align: center; }
+.ri-label { font-size: 13px; white-space: nowrap; }
+.rail-home { position: absolute; bottom: 16px; width: 100%; text-align: center; }
+.rail-home a { color: var(--rail-ink); text-decoration: none; font-size: 13px; }
+.main { min-width: 0; display: flex; flex-direction: column; }
+.header { height: 56px; padding: 0 32px; display: flex; align-items: center; background: var(--header-bg); color: var(--header-ink); }
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand-name { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+.brand-sub { font-size: 13px; color: var(--header-sub); }
+
+/* 页面区 */
+.content { padding: 28px 32px 48px; max-width: 1920px; width: 100%; margin: 0 auto; }
+.page-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.page-title { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+.stale { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-3); }
+.stale i { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); animation: pulse var(--beat) var(--ease) infinite; }
+
+/* 离线横幅：仅「离线降级」态显示 */
+.banner {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 20px;
+  background: #fff; border: 1px solid rgba(232, 113, 31, .36); border-left: 3px solid var(--warn);
+  border-radius: var(--r); color: var(--warn-ink); font-size: 13px;
+}
+.banner .ico { font-family: var(--mono); font-weight: 700; }
+
+/* 数据未加载空态：离线时替换数据区，不留旧数据 */
+.empty { padding: 44px 16px; text-align: center; color: var(--ink-3); font-size: 13px; border: 1px dashed var(--line); border-radius: 8px; background: #fbfcfe; }
+.empty .e-title { color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
+
+/* 推理等待态：1.2s 扫描条 */
+.msg.wait .bub { background: #fff; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: 12px; }
+.scan { width: 56px; height: 3px; border-radius: 2px; background: var(--line-soft); overflow: hidden; position: relative; }
+.scan::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--blue); animation: scan var(--beat) var(--ease) infinite; }
+@keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); margin-bottom: 20px; }
+.card-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.card-head .name { font-size: 15px; font-weight: 600; }
+.card-head .badge { margin-left: auto; }
+.card-body { padding: 18px 20px; }
+
+.badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 11px; line-height: 1; padding: 5px 10px; border-radius: 999px; background: #f3f6fb; color: var(--ink-3); border: 1px solid transparent; }
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--idle); flex-shrink: 0; }
+.badge.ok .dot { background: var(--ok); }
+.badge.busy { background: var(--blue-wash); color: var(--blue-deep); }
+.badge.busy .dot { background: var(--blue); animation: pulse var(--beat) var(--ease) infinite; }
+.badge.warn { background: rgba(232, 113, 31, .10); color: var(--warn-ink); }
+.badge.warn .dot { background: var(--warn); }
+.badge.bad { background: rgba(214, 58, 79, .08); color: var(--bad-ink); }
+.badge.bad .dot { background: var(--bad); }
+@keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+.btn { height: 28px; padding: 0 12px; font-family: var(--font); font-size: 12px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink-2); border-radius: 6px; transition: border-color .15s var(--ease), color .15s var(--ease); }
+.btn:hover { border-color: var(--blue); color: var(--blue-deep); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
+.btn.ghost { background: transparent; color: var(--ink-3); }
+.btn:disabled { cursor: not-allowed; opacity: .5; }
+.btn:disabled:hover { border-color: var(--line); color: var(--ink-2); }
+.btn.primary:disabled, .btn.primary:disabled:hover { background: var(--ink-dim); border-color: var(--ink-dim); color: #fff; opacity: 1; }
+
+/* ① 服务条：四块，无 PORT、无编号 */
+.svc-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.svc { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 18px; min-width: 0; box-shadow: var(--shadow); }
+.svc-top { display: flex; align-items: center; gap: 8px; }
+.svc-top .badge { margin-left: auto; }
+.svc-short { font-size: 16px; font-weight: 600; }
+.svc-role { font-size: 12px; color: var(--ink-3); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 分支切换（点亮式） */
+.branches { display: inline-flex; gap: 4px; padding: 3px; background: #f3f6fb; border-radius: 8px; margin-bottom: 18px; }
+.branch { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; font-family: var(--font); font-size: 13px; color: var(--ink-3); }
+.branch .lamp { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-dim); }
+.branch[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 32, .06); }
+.branch[aria-selected="true"] .lamp { background: var(--blue); }
+
+/* 指标：数字块无底框 */
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-bottom: 18px; }
+.metric .m-lbl { font-size: 12px; color: var(--ink-3); margin-bottom: 4px; }
+.metric .m-val { font-family: var(--cond); font-size: 32px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.metric .m-val small { font-family: var(--mono); font-size: 12px; color: var(--ink-3); font-weight: 400; margin-left: 5px; }
+
+/* 测试沙盒 */
+.test-shell { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.test-toolbar { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.tool { display: flex; align-items: center; gap: 8px; }
+.tool .t-lbl { font-size: 11px; color: var(--ink-3); }
+.switch { position: relative; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch .track { width: 32px; height: 18px; border-radius: 999px; background: #cfd8e6; position: relative; transition: background .15s; }
+.switch .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: left .15s; }
+.switch input:checked + .track { background: var(--blue); }
+.switch input:checked + .track::after { left: 16px; }
+.ctx-val { font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+.ctx-bar { width: 72px; height: 4px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+.ctx-bar i { display: block; height: 100%; background: var(--blue); width: 16%; }
+select.tpl { font-family: var(--mono); font-size: 11px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink-2); cursor: pointer; max-width: 340px; }
+.chat { min-height: 200px; max-height: 300px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #fbfcfe; }
+.msg { display: flex; gap: 10px; font-size: 13px; line-height: 1.7; }
+.msg .who { font-family: var(--mono); font-size: 10px; color: var(--ink-3); width: 44px; flex-shrink: 0; padding-top: 3px; }
+.msg .bub { padding: 8px 12px; border-radius: 8px; max-width: 86%; }
+.msg.user .bub { background: var(--blue-wash); }
+.msg.bot .bub { background: #fff; border: 1px solid var(--line); }
+.msg.think .bub { background: #fff9f0; border: 1px dashed #f0c987; color: #8a5a12; font-size: 12px; }
+.chat-input { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); background: #fff; }
+.chat-input input { flex: 1; height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 6px; font-family: var(--font); font-size: 13px; color: var(--ink); }
+.chat-input input:focus { outline: none; border-color: var(--blue); }
+.chat-input input:disabled { background: #f6f8fb; color: var(--ink-3); cursor: not-allowed; }
+select.tpl:disabled { background: #f6f8fb; color: var(--ink-3); cursor: not-allowed; }
+.switch input:disabled + .track { opacity: .5; }
+.switch input:disabled ~ .t-lbl { color: var(--ink-dim); }
+
+/* 图像分支 */
+.vision-wrap { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 16px; }
+.vision-pane { border: 1px dashed var(--line); border-radius: 8px; background: #fbfcfe; min-height: 260px; position: relative; overflow: hidden; }
+.vision-pane .plus { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; cursor: pointer; color: var(--ink-3); font-size: 13px; }
+.vision-pane .plus .circle { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 24px; background: #fff; color: var(--ink-2); transition: border-color .15s var(--ease), color .15s var(--ease); }
+.vision-pane .plus:hover .circle { border-color: var(--blue); color: var(--blue); }
+.vision-pane .preview { display: none; height: 100%; min-height: 260px; padding: 14px; }
+.vision-pane.parsed .plus { display: none; }
+.vision-pane.parsed .preview { display: block; }
+.preview-img { height: 120px; border: 1px solid var(--line); border-radius: 6px; background: repeating-linear-gradient(45deg, #fbfcfe, #fbfcfe 8px, #f1f5fb 8px, #f1f5fb 16px); display: flex; align-items: center; justify-content: center; color: var(--ink-3); font-family: var(--mono); font-size: 11px; margin-bottom: 10px; }
+.preview-name { font-family: var(--mono); font-size: 11px; color: var(--ink-2); display: flex; justify-content: space-between; }
+.vision-result { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 14px 16px; min-height: 260px; }
+.vision-result .vr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+.vision-result .vr-head .badge { margin-left: auto; }
+.vision-result .vr-body { font-size: 12px; line-height: 1.95; color: var(--ink-2); max-height: 220px; overflow-y: auto; padding-right: 6px; }
+.vision-result .vr-body b { color: var(--ink); font-weight: 600; }
+
+/* ③ 知识梳理：两 tab，按领域只读 */
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.tab { padding: 0 0 10px; cursor: pointer; font-family: var(--font); font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--ink-3); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--blue); font-weight: 600; }
+.domain-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.domain { height: 28px; padding: 0 12px; border: 1px solid var(--line); background: #fff; border-radius: 999px; font-family: var(--font); font-size: 12px; cursor: pointer; color: var(--ink-2); display: flex; align-items: center; gap: 7px; }
+.domain:hover { border-color: var(--blue); }
+.domain[aria-pressed="true"] { background: var(--blue-wash); border-color: rgba(22, 119, 255, .36); color: var(--blue-deep); font-weight: 600; }
+.domain .d-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.domain-hint { font-size: 11px; color: var(--ink-3); margin-left: auto; }
+.detail-panel { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.detail-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.detail-title .stat { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--ink-3); }
+.course-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 12px; }
+.course-row + .course-row { border-top: 1px solid var(--line-soft); }
+.course-row .nm { width: 220px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.course-row .st { font-size: 11px; color: var(--ink-3); width: 52px; text-align: center; flex-shrink: 0; }
+.cells { display: flex; gap: 3px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.cell { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 11px; color: var(--ink-3); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.parse-row { display: flex; align-items: center; gap: 14px; padding: 9px 0; font-size: 12px; }
+.parse-row + .parse-row { border-top: 1px solid var(--line-soft); }
+.parse-row .nm { width: 220px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.parse-row .tag { font-size: 11px; color: var(--ink-3); width: 56px; text-align: center; flex-shrink: 0; }
+.prog-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 160px; }
+.prog-line { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-3); }
+.prog-line .pl { width: 28px; flex-shrink: 0; }
+.pbar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line-soft); flex: 1; min-width: 80px; }
+.pbar i { display: block; height: 100%; }
+.prog-line .pv { font-family: var(--mono); width: 96px; text-align: right; flex-shrink: 0; color: var(--ink-2); }
+
+@media (max-width: 1200px) {
+  .svc-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vision-wrap { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .rail { display: none; }
+  .content { padding: 20px 16px 32px; }
+  .svc-strip { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
 </style>
 </head>
 <body>
+
 <div class="proto-bar">
   <span class="pb-title">QED · ADMIN DASHBOARD · PROTOTYPE</span>
-  <span class="pb-dim">服务条（管理/前端/知识梳理/知识解析）· 本地模型（真实 PROMPT 模板测试 / 书页上传即解析）· 知识梳理（按领域只读展示进度）</span>
+  <span class="pb-dim">蓝图收敛版 · 服务条 / 本地模型 / 知识梳理</span>
   <span class="pb-sep"></span>
   <span class="pb-dim">评审状态：</span>
   <div class="pb-group" id="stateSwitch">
     <button class="pb-btn" data-state="normal" aria-pressed="true">正常态</button>
     <button class="pb-btn" data-state="busy" aria-pressed="false">推理中</button>
     <button class="pb-btn" data-state="offline" aria-pressed="false">离线降级</button>
+    <button class="pb-btn" data-state="stale" aria-pressed="false">陈旧缓存</button>
   </div>
   <span class="pb-sep"></span>
-  <span class="pb-dim">REQ-193 / 面向 28 寸大屏 · 原型先画形态</span>
+  <span class="pb-dim">REQ-193 · 原型先行，未改 web-ui/src</span>
 </div>
 
 <div class="shell">
@@ -221,39 +278,43 @@ select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px sol
       <div class="brand"><span class="brand-name">QED-Engine</span><span class="brand-sub">从公理到证明</span></div>
     </header>
 
-    <main class="content bp-grid">
+    <main class="content">
       <div class="page-head">
-        <h1 class="page-title cond">仪表盘</h1>
-        <span class="eyebrow">/ DASHBOARD OVERVIEW</span>
-        <div class="page-actions"><span class="eyebrow" id="lastSync">LAST SYNC · 12s AGO</span></div>
+        <h1 class="page-title">仪表盘</h1>
+        <span class="stale" id="staleHint" hidden><i></i>显示的是 3 分钟前的数据，正在更新</span>
+      </div>
+
+      <!-- 离线降级横幅：仅「离线降级」态显示 -->
+      <div class="banner" id="offlineBanner" hidden>
+        <span class="ico">!</span>
+        <span>8900 网关不可达：服务状态为本地判定，模型指标与知识梳理数据未加载，测试沙盒不可用。网关恢复后重新拉取即可。</span>
       </div>
 
       <!-- ============ 服务条：四块，无 PORT、无编号 ============ -->
-      <section class="svc-strip" id="svcStrip" aria-label="服务概览">
+      <section class="svc-strip" aria-label="服务概览">
         <div class="svc">
-          <div class="svc-top"><span class="svc-short">管理</span><span class="badge online" id="svcCfgBadge"><i class="dot online"></i>在线</span></div>
+          <div class="svc-top"><span class="svc-short">管理</span><span class="badge ok" id="svcCfgBadge"><i class="dot"></i>在线</span></div>
           <div class="svc-role">配置中心 · LLM 网关 · 服务托管</div>
         </div>
         <div class="svc">
-          <div class="svc-top"><span class="svc-short">前端</span><span class="badge online" id="svcWebBadge"><i class="dot online"></i>在线</span></div>
+          <div class="svc-top"><span class="svc-short">前端</span><span class="badge ok" id="svcWebBadge"><i class="dot"></i>在线</span></div>
           <div class="svc-role">学习中心 · 管理后台</div>
         </div>
         <div class="svc">
-          <div class="svc-top"><span class="svc-short">知识梳理</span><span class="badge offline" id="svcTrkBadge"><i class="dot offline"></i>离线</span></div>
+          <div class="svc-top"><span class="svc-short">知识梳理</span><span class="badge" id="svcTrkBadge"><i class="dot"></i>离线</span></div>
           <div class="svc-role">领域 · 课程 · 教程结构管理</div>
         </div>
         <div class="svc">
-          <div class="svc-top"><span class="svc-short">知识解析</span><span class="badge online" id="svcAxBadge"><i class="dot online"></i>在线</span></div>
+          <div class="svc-top"><span class="svc-short">知识解析</span><span class="badge ok" id="svcAxBadge"><i class="dot"></i>在线</span></div>
           <div class="svc-role">文档解析 · 知识梳理流水线</div>
         </div>
       </section>
 
-      <!-- ============ 本地模型：整宽，单一标题 ============ -->
-      <section class="card" id="modelCard" style="margin-bottom:18px">
+      <!-- ============ 本地模型：整宽，单标题 ============ -->
+      <section class="card" id="modelCard">
         <div class="card-head">
           <span class="name">本地模型</span>
-          <span class="sub">MODEL · TEST SANDBOX</span>
-          <span class="badge online" id="modelBadge"><i class="dot online"></i>就绪</span>
+          <span class="badge ok" id="modelBadge"><i class="dot"></i>就绪</span>
         </div>
         <div class="card-body">
           <div class="branches" role="tablist" aria-label="本地模型分支">
@@ -264,10 +325,10 @@ select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px sol
           <!-- 文字分支：真实 PROMPT 模板测试 -->
           <div id="branchText">
             <div class="metrics">
-              <div class="metric"><div class="m-lbl">TPS · 生成速率</div><div class="m-val" id="tpsVal">48.6<small> t/s</small></div></div>
-              <div class="metric"><div class="m-lbl">调用失败率</div><div class="m-val" id="failVal">1.2<small> %</small></div></div>
-              <div class="metric"><div class="m-lbl">今日调用量</div><div class="m-val" id="callsVal">1,284<small> 次</small></div></div>
-              <div class="metric"><div class="m-lbl">模型显存占用</div><div class="m-val" id="vramVal">12.9<small> GB</small></div></div>
+              <div class="metric"><div class="m-lbl">生成速率</div><div class="m-val" id="tpsVal">48.6<small>t/s</small></div></div>
+              <div class="metric"><div class="m-lbl">调用失败率</div><div class="m-val" id="failVal">1.2<small>%</small></div></div>
+              <div class="metric"><div class="m-lbl">今日调用量</div><div class="m-val" id="callsVal">1,284<small>次</small></div></div>
+              <div class="metric"><div class="m-lbl">模型显存占用</div><div class="m-val" id="vramVal">12.9<small>GB</small></div></div>
             </div>
             <div class="test-shell">
               <div class="test-toolbar">
@@ -293,34 +354,35 @@ select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px sol
                     </optgroup>
                   </select>
                 </div>
-                <button class="btn ghost" id="newChat" style="margin-left:auto">↻ 新对话</button>
+                <button class="btn ghost" id="newChat" style="margin-left:auto">新对话</button>
               </div>
               <div class="chat" id="chatLog">
                 <div class="msg user"><span class="who">YOU</span><span class="bub">按 domain@v9 输出一份数学领域探索候选报告。</span></div>
-                <div class="msg bot"><span class="bub" style="white-space:pre-wrap;font-family:var(--mono);font-size:11px">{ "domains": [ { "name": "数学", "description": "…", "directions": ["基础数学","应用数学"] }, … ] }</span><span class="who" style="order:-1">MODEL</span></div>
+                <div class="msg bot"><span class="who">MODEL</span><span class="bub" style="white-space:pre-wrap;font-family:var(--mono);font-size:11px">{ "domains": [ { "name": "数学", "description": "…", "directions": ["基础数学","应用数学"] }, … ] }</span></div>
+                <div class="msg wait" id="chatWait" hidden><span class="who">MODEL</span><span class="bub"><span class="scan"></span>推理中 · 首字等待</span></div>
               </div>
-              <div class="chat-input"><input id="chatBox"><button class="btn primary" id="chatSend">发送</button></div>
+              <div class="chat-input"><input id="chatBox" placeholder="输入测试内容"><button class="btn primary" id="chatSend">发送</button></div>
             </div>
           </div>
 
-          <!-- 图像分支：验证书页/文档 -->
+          <!-- 图像分支：验证书页 / 文档 -->
           <div id="branchVision" hidden>
             <div class="metrics">
-              <div class="metric"><div class="m-lbl">解析速率</div><div class="m-val" id="vTpsVal">2.4<small> 页/s</small></div></div>
-              <div class="metric"><div class="m-lbl">调用失败率</div><div class="m-val" id="vFailVal">0.8<small> %</small></div></div>
-              <div class="metric"><div class="m-lbl">今日解析</div><div class="m-val" id="vCallsVal">367<small> 页</small></div></div>
-              <div class="metric"><div class="m-lbl">显存占用</div><div class="m-val" id="vVramVal">3.1<small> GB</small></div></div>
+              <div class="metric"><div class="m-lbl">解析速率</div><div class="m-val" id="vTpsVal">2.4<small>页/s</small></div></div>
+              <div class="metric"><div class="m-lbl">调用失败率</div><div class="m-val" id="vFailVal">0.8<small>%</small></div></div>
+              <div class="metric"><div class="m-lbl">今日解析</div><div class="m-val" id="vCallsVal">367<small>页</small></div></div>
+              <div class="metric"><div class="m-lbl">显存占用</div><div class="m-val" id="vVramVal">3.1<small>GB</small></div></div>
             </div>
             <div class="vision-wrap">
               <div class="vision-pane" id="visionPane">
-                <div class="plus" id="uploadPlus"><span class="circle">+</span><span>上传书页/图片/文档，上传即解析</span></div>
+                <div class="plus" id="uploadPlus"><span class="circle">+</span><span>上传书页 / 图片 / 文档，上传即解析</span></div>
                 <div class="preview">
                   <div class="preview-img">图片预览位 · 已加载示例书页</div>
                   <div class="preview-name"><span>高等数学 第一章.pdf</span><span>12 页</span></div>
                 </div>
               </div>
               <div class="vision-result">
-                <div class="vr-head">书页解析结果 <span class="badge online" id="parseBadge"><i class="dot online"></i>已完成</span></div>
+                <div class="vr-head">书页解析结果<span class="badge ok" id="parseBadge"><i class="dot"></i>已完成</span></div>
                 <div class="vr-body" id="vrBody">
                   <b>标题：</b>高等数学 第一章 实数系<br>
                   <b>段落：</b>设函数 f(x) 在点 x₀ 的某邻域有定义，若当 x 无限接近于 x₀ 时，f(x) 无限接近于一个确定的常数 A，则称 A 为 f(x) 当 x→x₀ 时的极限，记作 lim(x→x₀) f(x) = A。<br>
@@ -335,38 +397,39 @@ select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px sol
         </div>
       </section>
 
-      <!-- ============ 知识梳理：整宽，单标题，两 tab，按领域只读展示 ============ -->
+      <!-- ============ 知识梳理：整宽，两 tab，按领域只读 ============ -->
       <section class="card" id="knowledgeCard">
         <div class="card-head">
           <span class="name">知识梳理</span>
-          <span class="sub">DOMAIN · PROGRESS</span>
-          <span class="badge online" id="docBadge"><i class="dot online"></i>数据就绪</span>
+          <span class="badge ok" id="docBadge"><i class="dot"></i>数据就绪</span>
         </div>
         <div class="card-body">
-          <div class="tabs" role="tablist" aria-label="知识梳理两部分">
+          <div class="tabs" role="tablist" aria-label="知识梳理两部分" id="docTabs">
             <button class="tab" role="tab" data-doc="classify" aria-selected="true">文档归类整理</button>
             <button class="tab" role="tab" data-doc="parse" aria-selected="false">文档解析详情</button>
           </div>
 
-          <!-- 归类整理：按领域查看课程/书籍状态（只读） -->
+          <!-- 离线空态：数据未加载时不留旧数据 -->
+          <div class="empty" id="docEmpty" hidden>
+            <div class="e-title">知识梳理数据未加载</div>
+            <div>8900 网关不可达，无法读取领域 / 课程 / 书目状态。网关恢复后本页自动重新拉取。</div>
+          </div>
+
+          <!-- 归类整理：按领域查看课程 / 书籍状态（只读） -->
           <div id="docClassify">
             <div class="domain-row" id="classifyDomains">
               <button class="domain" aria-pressed="true" data-d="数学"><span class="d-dot" style="background:#2eb872"></span>数学</button>
               <button class="domain" aria-pressed="false" data-d="计算机科学"><span class="d-dot" style="background:#1677ff"></span>计算机科学</button>
-              <button class="domain" aria-pressed="false" data-d="物理"><span class="d-dot" style="background:#fa8c16"></span>物理</button>
-              <button class="domain" aria-pressed="false" data-d="文学"><span class="d-dot" style="background:#bfbfbf"></span>文学</button>
-              <span class="domain-hint">按领域查看 · 只读展示（上传/归类归文档下载管理）</span>
+              <button class="domain" aria-pressed="false" data-d="物理"><span class="d-dot" style="background:#e8711f"></span>物理</button>
+              <button class="domain" aria-pressed="false" data-d="文学"><span class="d-dot" style="background:#b9c4d4"></span>文学</button>
+              <span class="domain-hint">按领域查看 · 只读展示（上传 / 归类归文档下载管理）</span>
             </div>
             <div class="detail-panel">
               <div class="detail-title"><span id="classifyDomainName">数学</span><span class="stat" id="classifyStat">12/12 验收 · 3 门课程</span></div>
-              <div id="classifyCourses">
-                <div class="course-row"><span class="nm">数学分析（上册）</span><span class="st">完成</span><span class="cells"><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#1677ff"></i><i class="cell" style="background:#d9d9d9"></i></span></div>
-                <div class="course-row"><span class="nm">高等数学（同济）</span><span class="st">下载中</span><span class="cells"><i class="cell" style="background:#2eb872"></i><i class="cell" style="background:#fa8c16"></i><i class="cell" style="background:#fa8c16"></i><i class="cell" style="background:#d9d9d9"></i><i class="cell" style="background:#d9d9d9"></i></span></div>
-                <div class="course-row"><span class="nm">实变函数与泛函分析</span><span class="st">探索中</span><span class="cells"><i class="cell" style="background:#d9d9d9"></i><i class="cell" style="background:#d9d9d9"></i><i class="cell" style="background:#d9d9d9"></i></span></div>
-              </div>
+              <div id="classifyCourses"></div>
               <div class="legend">
-                <span><i style="background:#d9d9d9"></i>未开始下载</span>
-                <span><i style="background:#fa8c16"></i>下载中(含失败)</span>
+                <span><i style="background:#dfe7f3"></i>未开始下载</span>
+                <span><i style="background:#e8711f"></i>下载中（含失败）</span>
                 <span><i style="background:#1677ff"></i>下载完成</span>
                 <span><i style="background:#2eb872"></i>验证完成</span>
               </div>
@@ -378,138 +441,191 @@ select.tpl{font-family:var(--mono);font-size:11px;padding:4px 8px;border:1px sol
             <div class="domain-row" id="parseDomains">
               <button class="domain" aria-pressed="true" data-d="数学"><span class="d-dot" style="background:#2eb872"></span>数学</button>
               <button class="domain" aria-pressed="false" data-d="计算机科学"><span class="d-dot" style="background:#1677ff"></span>计算机科学</button>
-              <button class="domain" aria-pressed="false" data-d="物理"><span class="d-dot" style="background:#fa8c16"></span>物理</button>
-              <button class="domain" aria-pressed="false" data-d="文学"><span class="d-dot" style="background:#bfbfbf"></span>文学</button>
+              <button class="domain" aria-pressed="false" data-d="物理"><span class="d-dot" style="background:#e8711f"></span>物理</button>
+              <button class="domain" aria-pressed="false" data-d="文学"><span class="d-dot" style="background:#b9c4d4"></span>文学</button>
               <span class="domain-hint">按领域查看 · 仅进度状态（不展示知识点结果）</span>
             </div>
             <div class="detail-panel">
               <div class="detail-title"><span id="parseDomainName">数学</span><span class="stat" id="parseStat">3 门课程 · 5 书目</span></div>
-              <div id="parseRows">
-                <div class="parse-row"><span class="nm">数学分析教程·第一卷</span><span class="tag">已完成</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:100%;background:#1677ff"></i></span><span class="pv">312/312 页</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:100%;background:#2eb872"></i></span><span class="pv">32 点 · 完成</span></div></div></div>
-                <div class="parse-row"><span class="nm">数学分析习题集</span><span class="tag">解析中</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:46%;background:#1677ff"></i><i style="width:4%;background:#d63a4f"></i></span><span class="pv">146/320 · 失败12</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:22%;background:#2eb872"></i></span><span class="pv">11 点 · 进行中</span></div></div></div>
-                <div class="parse-row"><span class="nm">高等数学·第七版</span><span class="tag">部分生效</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:71%;background:#1677ff"></i><i style="width:9%;background:#d63a4f"></i></span><span class="pv">214/300 · 失败27</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:0%;background:#2eb872"></i></span><span class="pv">0 点 · 未开始</span></div></div></div>
-              </div>
+              <div id="parseRows"></div>
             </div>
           </div>
         </div>
       </section>
-
-      <div class="proto-note">
-        口径：<code>服务条</code>＝管理/前端/知识梳理/知识解析（无 PORT、无编号）·
-        <code>本地模型</code>＝整宽单标题，文字四指标 + 项目真实 PROMPT 模板测试沙盒，图像四指标 + 「+」上传书页即解析 ·
-        <code>知识梳理</code>＝整宽单标题、按领域只读展示；归类＝课程/书籍状态（无上传），解析＝文档解析进度 + 知识梳理进度（无知识点结果）。
-        卡头标题与内容左缘齐平；除本地模型测试沙盒外只读。
-      </div>
     </main>
   </div>
 </div>
 
 <script>
-const $=(id)=>document.getElementById(id);
-function setBadge(el,cls,html){el.className='badge '+cls;el.innerHTML=html}
-function dot(cls){return '<i class="dot '+cls+'"></i>'}
+const $ = (id) => document.getElementById(id);
+function setBadge(el, cls, text) {
+  el.className = 'badge' + (cls ? ' ' + cls : '');
+  el.innerHTML = '<i class="dot"></i>' + text;
+}
 
-document.querySelectorAll('.branch').forEach(b=>b.addEventListener('click',()=>{
-  const v=b.dataset.branch;
-  document.querySelectorAll('.branch').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
-  $('branchText').hidden=v!=='text'; $('branchVision').hidden=v!=='vision';
+document.querySelectorAll('.branch').forEach((b) => b.addEventListener('click', () => {
+  const v = b.dataset.branch;
+  document.querySelectorAll('.branch').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('branchText').hidden = v !== 'text';
+  $('branchVision').hidden = v !== 'vision';
 }));
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
-  const v=b.dataset.doc;
-  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));
-  $('docClassify').hidden=v!=='classify'; $('docParse').hidden=v!=='parse';
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
+  const v = b.dataset.doc;
+  document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('docClassify').hidden = v !== 'classify';
+  $('docParse').hidden = v !== 'parse';
 }));
+
 // 归类：按领域切换（只读数据示意）
-const CLASSIFY={
-  '数学':{stat:'12/12 验收 · 3 门课程',rows:[
-    ['数学分析（上册）','完成',['#2eb872','#2eb872','#2eb872','#1677ff','#d9d9d9']],
-    ['高等数学（同济）','下载中',['#2eb872','#fa8c16','#fa8c16','#d9d9d9','#d9d9d9']],
-    ['实变函数与泛函分析','探索中',['#d9d9d9','#d9d9d9','#d9d9d9']]]},
-  '计算机科学':{stat:'5/9 进行中 · 4 门课程',rows:[
-    ['数据结构与算法','下载中',['#2eb872','#fa8c16','#d9d9d9','#d9d9d9']],
-    ['人工智能导论','探索中',['#d9d9d9','#d9d9d9']]]},
-  '物理':{stat:'0/6 未开始 · 6 门课程',rows:[['力学','未开始',['#d9d9d9','#d9d9d9']]]},
-  '文学':{stat:'0/3 未开始 · 3 门课程',rows:[['文学理论','未开始',['#d9d9d9']]]}
+const CLASSIFY = {
+  '数学': { stat: '12/12 验收 · 3 门课程', rows: [
+    ['数学分析（上册）', '完成', ['#2eb872', '#2eb872', '#2eb872', '#1677ff', '#dfe7f3']],
+    ['高等数学（同济）', '下载中', ['#2eb872', '#e8711f', '#e8711f', '#dfe7f3', '#dfe7f3']],
+    ['实变函数与泛函分析', '探索中', ['#dfe7f3', '#dfe7f3', '#dfe7f3']]] },
+  '计算机科学': { stat: '5/9 进行中 · 4 门课程', rows: [
+    ['数据结构与算法', '下载中', ['#2eb872', '#e8711f', '#dfe7f3', '#dfe7f3']],
+    ['人工智能导论', '探索中', ['#dfe7f3', '#dfe7f3']]] },
+  '物理': { stat: '0/6 未开始 · 6 门课程', rows: [['力学', '未开始', ['#dfe7f3', '#dfe7f3']]] },
+  '文学': { stat: '0/3 未开始 · 3 门课程', rows: [['文学理论', '未开始', ['#dfe7f3']]] },
 };
 // 解析：按领域切换（只进度，不展示知识点结果）
-const PARSE={
-  '数学':{stat:'3 门课程 · 5 书目',rows:[
-    ['数学分析教程·第一卷','已完成',100,0,'312/312 页',100,'32 点 · 完成'],
-    ['数学分析习题集','解析中',46,4,'146/320 · 失败12',22,'11 点 · 进行中'],
-    ['高等数学·第七版','部分生效',71,9,'214/300 · 失败27',0,'0 点 · 未开始']]},
-  '计算机科学':{stat:'2 门课程 · 3 书目',rows:[
-    ['算法导论','解析中',58,0,'189/320 页',35,'9 点 · 进行中'],
-    ['深度学习','未开始',0,0,'0/280 页',0,'0 点 · 未开始']]},
-  '物理':{stat:'1 门课程 · 2 书目',rows:[['力学（上册）','未入库',0,0,'0/— 页',0,'0 点 · 未开始']]},
-  '文学':{stat:'1 门课程 · 1 书目',rows:[['文学理论教程','未开始',0,0,'0/190 页',0,'0 点 · 未开始']]}
+const PARSE = {
+  '数学': { stat: '3 门课程 · 5 书目', rows: [
+    ['数学分析教程·第一卷', '已完成', 100, 0, '312/312 页', 100, '32 点 · 完成'],
+    ['数学分析习题集', '解析中', 46, 4, '146/320 · 失败 12', 22, '11 点 · 进行中'],
+    ['高等数学·第七版', '部分生效', 71, 9, '214/300 · 失败 27', 0, '0 点 · 未开始']] },
+  '计算机科学': { stat: '2 门课程 · 3 书目', rows: [
+    ['算法导论', '解析中', 58, 0, '189/320 页', 35, '9 点 · 进行中'],
+    ['深度学习', '未开始', 0, 0, '0/280 页', 0, '0 点 · 未开始']] },
+  '物理': { stat: '1 门课程 · 2 书目', rows: [['力学（上册）', '未入库', 0, 0, '0/— 页', 0, '0 点 · 未开始']] },
+  '文学': { stat: '1 门课程 · 1 书目', rows: [['文学理论教程', '未开始', 0, 0, '0/190 页', 0, '0 点 · 未开始']] },
 };
-function cellHtml(colors){return colors.map(c=>'<i class="cell" style="background:'+c+'"></i>').join('')}
-function renderClassify(d){
-  const data=CLASSIFY[d]; $('classifyDomainName').textContent=d; $('classifyStat').textContent=data.stat;
-  $('classifyCourses').innerHTML=data.rows.map(r=>'<div class="course-row"><span class="nm">'+r[0]+'</span><span class="st">'+r[1]+'</span><span class="cells">'+cellHtml(r[2])+'</span></div>').join('');
+function cellHtml(colors) { return colors.map((c) => '<i class="cell" style="background:' + c + '"></i>').join(''); }
+function renderClassify(d) {
+  const data = CLASSIFY[d];
+  $('classifyDomainName').textContent = d;
+  $('classifyStat').textContent = data.stat;
+  $('classifyCourses').innerHTML = data.rows.map((r) =>
+    '<div class="course-row"><span class="nm">' + r[0] + '</span><span class="st">' + r[1] + '</span><span class="cells">' + cellHtml(r[2]) + '</span></div>').join('');
 }
-function renderParse(d){
-  const data=PARSE[d]; $('parseDomainName').textContent=d; $('parseStat').textContent=data.stat;
-  $('parseRows').innerHTML=data.rows.map(r=>'<div class="parse-row"><span class="nm">'+r[0]+'</span><span class="tag">'+r[1]+'</span><div class="prog-group"><div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:'+r[2]+'%;background:#1677ff"></i>'+(r[3]?'<i style="width:'+r[3]+'%;background:#d63a4f"></i>':'')+'</span><span class="pv">'+r[4]+'</span></div><div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:'+r[5]+'%;background:#2eb872"></i></span><span class="pv">'+r[6]+'</span></div></div></div>').join('');
+function renderParse(d) {
+  const data = PARSE[d];
+  $('parseDomainName').textContent = d;
+  $('parseStat').textContent = data.stat;
+  $('parseRows').innerHTML = data.rows.map((r) =>
+    '<div class="parse-row"><span class="nm">' + r[0] + '</span><span class="tag">' + r[1] + '</span><div class="prog-group">'
+    + '<div class="prog-line"><span class="pl">解析</span><span class="pbar"><i style="width:' + r[2] + '%;background:var(--blue)"></i>'
+    + (r[3] ? '<i style="width:' + r[3] + '%;background:var(--bad)"></i>' : '') + '</span><span class="pv">' + r[4] + '</span></div>'
+    + '<div class="prog-line"><span class="pl">梳理</span><span class="pbar"><i style="width:' + r[5] + '%;background:var(--ok)"></i></span><span class="pv">' + r[6] + '</span></div>'
+    + '</div></div>').join('');
 }
-document.querySelectorAll('#classifyDomains .domain').forEach(b=>b.addEventListener('click',()=>{
-  document.querySelectorAll('#classifyDomains .domain').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+document.querySelectorAll('#classifyDomains .domain').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#classifyDomains .domain').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   renderClassify(b.dataset.d);
 }));
-document.querySelectorAll('#parseDomains .domain').forEach(b=>b.addEventListener('click',()=>{
-  document.querySelectorAll('#parseDomains .domain').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+document.querySelectorAll('#parseDomains .domain').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#parseDomains .domain').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   renderParse(b.dataset.d);
 }));
 
-$('newChat').addEventListener('click',()=>{
-  $('chatLog').innerHTML='<div class="msg bot"><span class="who">MODEL</span><span class="bub">新对话已开始。选择项目 PROMPT 模板，输入内容即可测试。</span></div>';
-  $('thinkToggle').checked=false;
-  $('ctxVal').textContent='32K · 已用 0K'; $('ctxBar').style.width='2%';
+$('newChat').addEventListener('click', () => {
+  $('chatLog').querySelectorAll('.msg:not(#chatWait)').forEach((n) => n.remove());
+  $('chatLog').insertAdjacentHTML('afterbegin', '<div class="msg bot"><span class="who">MODEL</span><span class="bub">新对话已开始。选择项目 PROMPT 模板，输入内容即可测试。</span></div>');
+  $('thinkToggle').checked = false;
+  $('ctxVal').textContent = '32K · 已用 0K';
+  $('ctxBar').style.width = '2%';
 });
-$('chatSend').addEventListener('click',()=>{
-  const q=$('chatBox').value.trim(); if(!q)return;
-  const tpl=$('tplSel').value.split(' · ')[0];
-  $('chatLog').insertAdjacentHTML('beforeend','<div class="msg user"><span class="who">YOU</span><span class="bub"></span></div>');
-  $('chatLog').lastElementChild.querySelector('.bub').textContent=q;
-  if($('thinkToggle').checked){
-    $('chatLog').insertAdjacentHTML('beforeend','<div class="msg think"><span class="who">THINK</span><span class="bub">（示意）按 '+tpl+' 的输出契约拆解：抽取字段 → 校验枚举 → 组织 JSON。</span></div>');
+$('chatSend').addEventListener('click', () => {
+  const q = $('chatBox').value.trim();
+  if (!q) return;
+  const tpl = $('tplSel').value;
+  $('chatLog').insertAdjacentHTML('beforeend', '<div class="msg user"><span class="who">YOU</span><span class="bub"></span></div>');
+  $('chatLog').lastElementChild.querySelector('.bub').textContent = q;
+  if ($('thinkToggle').checked) {
+    $('chatLog').insertAdjacentHTML('beforeend', '<div class="msg think"><span class="who">THINK</span><span class="bub">（示意）按 ' + tpl + ' 的输出契约拆解：抽取字段 → 校验枚举 → 组织 JSON。</span></div>');
   }
-  $('chatLog').insertAdjacentHTML('beforeend','<div class="msg bot"><span class="who">MODEL</span><span class="bub"></span></div>');
-  $('chatLog').lastElementChild.querySelector('.bub').textContent='（原型示意 · 模板：'+tpl+'）已收到测试输入，此处为真实模型验证位，接口另行接入。';
-  $('chatBox').value='';
-  $('ctxVal').textContent='32K · 已用 '+(5.1+q.length/2000).toFixed(1)+'K';
-  $('chatLog').scrollTop=$('chatLog').scrollHeight;
+  $('chatLog').insertAdjacentHTML('beforeend', '<div class="msg bot"><span class="who">MODEL</span><span class="bub"></span></div>');
+  $('chatLog').lastElementChild.querySelector('.bub').textContent = '（原型示意 · 模板：' + tpl + '）已收到测试输入，此处为真实模型验证位，接口另行接入。';
+  $('chatBox').value = '';
+  $('ctxVal').textContent = '32K · 已用 ' + (5.1 + q.length / 2000).toFixed(1) + 'K';
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
 });
-$('uploadPlus').addEventListener('click',()=>{
+$('uploadPlus').addEventListener('click', () => {
   $('visionPane').classList.add('parsed');
-  setBadge($('parseBadge'),'online',dot('online')+'已完成');
+  setBadge($('parseBadge'), 'ok', '已完成');
 });
 
-function applyState(mode){
-  setBadge($('svcCfgBadge'),'online',dot('online')+'在线');
-  setBadge($('svcWebBadge'),'online',dot('online')+'在线');
-  setBadge($('svcTrkBadge'),'offline',dot('offline')+'离线');
-  setBadge($('svcAxBadge'),'online',dot('online')+'在线');
-  setBadge($('modelBadge'),'online',dot('online')+'就绪');
-  setBadge($('docBadge'),'online',dot('online')+'数据就绪');
-  $('tpsVal').innerHTML='48.6<small> t/s</small>'; $('failVal').innerHTML='1.2<small> %</small>';
-  $('lastSync').textContent='LAST SYNC · 12s AGO';
-  if(mode==='busy'){
-    setBadge($('modelBadge'),'busy',dot('online')+'推理中');
-    $('tpsVal').innerHTML='51.2<small> t/s</small>'; $('lastSync').textContent='LAST SYNC · 推理中暂停';
-  }
-  if(mode==='offline'){
-    setBadge($('svcCfgBadge'),'bad',dot('bad')+'不可达');
-    setBadge($('svcTrkBadge'),'offline',dot('offline')+'离线（本地判定）');
-    setBadge($('svcAxBadge'),'offline',dot('offline')+'离线（本地判定）');
-    setBadge($('modelBadge'),'offline',dot('offline')+'离线（本地判定）');
-    setBadge($('docBadge'),'offline',dot('offline')+'数据未加载');
-    $('tpsVal').innerHTML='—<small> t/s</small>'; $('failVal').innerHTML='—<small> %</small>';
-  }
-  document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>
-    b.setAttribute('aria-pressed',String(b.dataset.state===mode)));
+// 知识梳理区：离线时整体换成空态，不留旧数据；恢复时按当前 tab 还原
+function setDocView(offline) {
+  const tab = document.querySelector('.tab[aria-selected="true"]').dataset.doc;
+  $('docTabs').hidden = offline;
+  $('docEmpty').hidden = !offline;
+  $('docClassify').hidden = offline || tab !== 'classify';
+  $('docParse').hidden = offline || tab !== 'parse';
 }
-document.querySelectorAll('#stateSwitch .pb-btn').forEach(b=>b.addEventListener('click',()=>applyState(b.dataset.state)));
+
+function applyState(mode) {
+  // 复位
+  setBadge($('svcCfgBadge'), 'ok', '在线');
+  setBadge($('svcWebBadge'), 'ok', '在线');
+  setBadge($('svcTrkBadge'), '', '离线');
+  setBadge($('svcAxBadge'), 'ok', '在线');
+  setBadge($('modelBadge'), 'ok', '就绪');
+  setBadge($('docBadge'), 'ok', '数据就绪');
+  $('tpsVal').innerHTML = '48.6<small>t/s</small>';
+  $('failVal').innerHTML = '1.2<small>%</small>';
+  $('callsVal').innerHTML = '1,284<small>次</small>';
+  $('vramVal').innerHTML = '12.9<small>GB</small>';
+  $('vTpsVal').innerHTML = '2.4<small>页/s</small>';
+  $('vFailVal').innerHTML = '0.8<small>%</small>';
+  $('vCallsVal').innerHTML = '367<small>页</small>';
+  $('vVramVal').innerHTML = '3.1<small>GB</small>';
+  $('offlineBanner').hidden = true;
+  $('staleHint').hidden = true;
+  $('chatWait').hidden = true;
+  setDocView(false);
+  ['chatBox', 'chatSend', 'newChat', 'tplSel', 'thinkToggle'].forEach((id) => { $(id).disabled = false; });
+  $('uploadPlus').style.pointerEvents = '';
+  $('uploadPlus').style.opacity = '';
+  $('chatSend').textContent = '发送';
+
+  if (mode === 'busy') {
+    setBadge($('modelBadge'), 'busy', '推理中');
+    $('tpsVal').innerHTML = '51.2<small>t/s</small>';
+    $('chatWait').hidden = false;
+    $('chatBox').disabled = true;
+    $('chatSend').disabled = true;
+    $('chatSend').textContent = '生成中';
+    $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  }
+  if (mode === 'offline') {
+    $('offlineBanner').hidden = false;
+    setBadge($('svcCfgBadge'), 'bad', '不可达');
+    setBadge($('svcTrkBadge'), '', '离线（本地判定）');
+    setBadge($('svcAxBadge'), '', '离线（本地判定）');
+    setBadge($('modelBadge'), '', '离线（本地判定）');
+    setBadge($('docBadge'), '', '数据未加载');
+    [['tpsVal', 't/s'], ['failVal', '%'], ['callsVal', '次'], ['vramVal', 'GB'],
+     ['vTpsVal', '页/s'], ['vFailVal', '%'], ['vCallsVal', '页'], ['vVramVal', 'GB']]
+      .forEach(([id, unit]) => { $(id).innerHTML = '—<small>' + unit + '</small>'; });
+    setDocView(true);
+    $('visionPane').classList.remove('parsed');
+    setBadge($('parseBadge'), '', '数据未加载');
+    ['chatBox', 'chatSend', 'newChat', 'tplSel', 'thinkToggle'].forEach((id) => { $(id).disabled = true; });
+    $('uploadPlus').style.pointerEvents = 'none';
+    $('uploadPlus').style.opacity = '.45';
+  }
+  if (mode === 'stale') {
+    // 首屏缓存命中：旧数据立即可读，页头提示正在后台重验；界面不转圈、不白屏
+    $('staleHint').hidden = false;
+  }
+
+  document.querySelectorAll('#stateSwitch .pb-btn').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.state === mode)));
+}
+document.querySelectorAll('#stateSwitch .pb-btn').forEach((b) =>
+  b.addEventListener('click', () => applyState(b.dataset.state)));
+
 applyState('normal');
 renderClassify('数学');
 renderParse('数学');
