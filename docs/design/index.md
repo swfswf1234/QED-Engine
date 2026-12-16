@@ -95,7 +95,7 @@ REQ-104/110/113/114 四行合一份晋升为
 | --- | --- | --- | --- |
 | [downloads-flow.md](downloads-flow.md) | Accepted | Implemented | 文档下载管理·后台全链路：领域 6 态 / 课程 5 态状态机、8900 五态门面 6 端点、终态写点矩阵、课程收集五阶段规则（原 course-acquisition-flow 并入）、8901 对齐缺口 |
 | [parsing-flow.md](parsing-flow.md) | Accepted | In Progress | 文档解析管理·后端全链路（8900/8902/模型服务三方职责边界 + 全链路数据流（窗口分块/续跑/空白页/版本激活）、统一 blocks schema、产物布局、引擎适配、状态与降级；af_* 列级结构以根数据库总设计为正本、8902 端点契约以 Axiom-Flow 为准，本档 §2 指针表登记去处） |
-| [placement-coverage-screening-contract.md](placement-coverage-screening-contract.md) | Accepted | Not Started | 批量上传三份根侧消费契约（REQ-196 W4）：① 归位——一件资源如何唯一落到领域—课程—教程格位（四步判定、三条硬规则、四种合法结局）；② 覆盖展示——三层覆盖口径与四条展示口径，复用既有 `course_closure`；③ 高价值筛选——四维加权（含新增稀缺性维度），LLM 只给可审阅建议不写资源事实。含三份契约边界与不重叠声明、与既有能力的复用关系 |
+| [placement-coverage-screening-contract.md](placement-coverage-screening-contract.md) | Accepted | Verified | 批量上传三份根侧消费契约（REQ-196 W4，2026-12-16 已确认转正）：① 归位——一件资源如何唯一落到领域—课程—教程格位（四步判定、三条硬规则、四种合法结局）；② 覆盖展示——三层覆盖口径与四条展示口径，复用既有 `course_closure`；③ 高价值筛选——四维加权（含新增稀缺性维度），LLM 只给可审阅建议不写资源事实。含三份契约边界与不重叠声明、与既有能力的复用关系 |
 
 ## 服务目标
 

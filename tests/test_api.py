@@ -541,8 +541,36 @@ def test_book_import_multipart_forwards_file(monkeypatch):
     assert not Path(seen["body"]["file_path"]).exists(), "临时文件应在请求结束后清理"
 
 
-def test_book_import_rejects_non_pdf(monkeypatch):
-    """非 .pdf 上传：8900 直接 400，不请求 8901。"""
+def test_book_import_accepts_four_formats(monkeypatch):
+    """REQ-190：md/txt/pdf/djvu 上传均落临时文件并透传 8901，临时文件名保留原扩展名供识别。"""
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        from pathlib import Path
+
+        body = json.loads(request.content.decode("utf-8"))
+        temp = Path(body["file_path"])
+        assert temp.is_file(), "8900 应先落临时文件再调 8901"
+        seen.append(temp.suffix)
+        return httpx.Response(200, json={"book_id": "bk_abc", "holding": "owned", "status": "downloaded"})
+
+    client = _client(monkeypatch, tracker=_tracker_client(handler))
+    for filename, content, ctype in (
+        ("book.pdf", b"%PDF-1.4", "application/pdf"),
+        ("notes.md", b"# title", "text/markdown"),
+        ("notes.txt", b"hello", "text/plain"),
+        ("book.djvu", b"AT&TFORM", "image/vnd.djvu"),
+    ):
+        response = client.post(
+            "/api/v1/books/bk_abc/import",
+            files={"file": (filename, content, ctype)},
+        )
+        assert response.status_code == 200, response.text
+    assert seen == [".pdf", ".md", ".txt", ".djvu"]
+
+
+def test_book_import_rejects_unknown_extension(monkeypatch):
+    """非四格式后缀上传：8900 直接 400，不请求 8901。"""
 
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("不应请求 8901")
@@ -550,7 +578,7 @@ def test_book_import_rejects_non_pdf(monkeypatch):
     client = _client(monkeypatch, tracker=_tracker_client(handler))
     response = client.post(
         "/api/v1/books/bk_abc/import",
-        files={"file": ("notes.txt", b"hello", "text/plain")},
+        files={"file": ("malware.exe", b"MZ", "application/octet-stream")},
     )
     assert response.status_code == 400
 

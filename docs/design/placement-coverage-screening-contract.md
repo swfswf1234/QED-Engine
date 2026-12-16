@@ -1,15 +1,15 @@
 # 归位、覆盖展示与高价值筛选契约（REQ-196 W4）
 
 设计状态：Accepted
-实现状态：Not Started
-确认状态：暂定
-最后更新：2026-12-03
+实现状态：Verified
+确认状态：已确认
+最后更新：2026-12-16
 关联代码：`QED-Tracker/src/qed_tracker/db/knowledge_repository.py`（`course_closure` 课程级覆盖派生）、`QED-Tracker/src/qed_tracker/models.py`（`PaperAssessment` 三维加权评分）、`QED-Tracker/src/qed_tracker/application/knowledge_import.py`（`validate_domain`/`validate_course` 契约校验）、`QED-Tracker/src/qed_tracker/db/knowledge_repository.py`（`adopt_tutorials` 幂等采纳）
 关联测试：`QED-Tracker/tests/test_knowledge_repository.py`、`QED-Tracker/tests/test_knowledge_import.py`、`QED-Tracker/tests/test_knowledge_api.py`
 关联 ADR：[ADR 0023](../adr/0023-todo-row-carries-scope-and-criteria.md)、[ADR 0036](../adr/0036-five-task-categories-and-local-cross-project-closeout.md)、[ADR 0038](../adr/0038-integrated-task-governance.md)、[ADR 0043](../adr/0043-delegated-cross-project-execution.md)
 关联 Tracker：`docs/trackers/todo.md` REQ-196
 归档判定：Retain
-关联设计：[8901 服务目标](../goals/8901-qed-tracker.md)、[跨项目契约](cross-project-contracts.md)、[REQ-196 承载壳](../plans/2026-11-25-v11-tracker-continuous-optimization.md)、[REQ-202 体系梳理（已关闭）](../history/plans/2026-12/2026-12-02-domain-course-taxonomy-curation.md)
+关联设计：[8901 服务目标](../goals/8901-qed-tracker.md)、[跨项目契约](cross-project-contracts.md)、[REQ-196 承载壳（已关闭）](../history/plans/2026-11/2026-11-25-v11-tracker-continuous-optimization.md)、[REQ-202 体系梳理（已关闭）](../history/plans/2026-12/2026-12-02-domain-course-taxonomy-curation.md)
 
 ## 目标与成功标准
 
@@ -162,6 +162,8 @@
 | W4-3 | 高价值筛选契约（四维加权、稀缺性新增、三条边界） | 已交付 |
 | W4-4 | 三份契约的边界与不重叠声明 | 已交付 |
 
+**确认结论（2026-12-16）**：用户在 REQ-196 收尾裁决中确认本壳三份消费契约（归位／覆盖展示／高价值筛选）为批量整理的最终口径；确认状态由「暂定」转正为「已确认」，实现状态按 REQ-196 全链真机验证与全量门禁结果更新为 `Verified`。REQ-196 本体已按 Achieved 关闭，见 [关闭证据](../trackers/completed.md) 与 [归档壳](../history/plans/2026-11/2026-11-25-v11-tracker-continuous-optimization.md)。本文件作为三份契约的权威根侧事实源继续有效，8901 侧实现以其自身治理与回执为准（跨项目边界不变）。
+
 ## 过程与证据
 
 - **2026-12-03 契约落盘**：本文件新建，登记 REQ-196 W4 三份根侧消费契约。复用关系逐条核对既有实现：`knowledge_repository.course_closure`（课程级覆盖派生，已实现）、`models.PaperAssessment.score`（三维加权评分，已实现）、`application/knowledge_import.py` 的 `validate_domain`/`validate_course`（契约校验，已实现）、`adopt_tutorials`（幂等采纳，已实现）。
@@ -169,6 +171,7 @@
 - **2026-12-03 边界核实**：REQ-196「范围与非目标」明列「根侧零子项目代码改动」与「Tracker 现行模型边界只允许检索计划与可审阅评估；元数据/分类/价值建议属于待对方评审的输出扩边，实施前须由 QED-Tracker 更新自身治理、计划与回执」。据此本壳**只登记根侧契约**，8901 侧实现须由 QED-Tracker 仓库会话推进。
 - **2026-12-03 文档落点说明**：未写入 `QED-Tracker/docs/design/`，原因有二：① 该目录 `REQUIRED_CURRENT_DOCS` 是精确白名单，新增 `.md` 须同批改 Tracker 测试，属子项目代码/测试改动，超出根侧权限；② 按跨项目协作规范，子项目设计文档由其自身会话按自身门禁编写。
 - 零生产代码改动、零库写、零数据根读写、零子项目 git。
+- **2026-12-16 确认转正与实现状态更新**：用户确认 REQ-196 收尾，三份契约作为最终口径随任务关闭一并转正（`确认状态：已确认`）。实现状态据 2026-12-13 两条路径真机验证（路径 B 全链 `synced=1` → 8902 `af_books` 落行；路径 A 前半段领域／课程探索落地）与全量门禁结果（全量 1223 passed、契约 138 passed／4 存量红、ruff clean；5 条存量红与本壳无关）更新为 `Verified`。本文件仍为根侧消费契约事实源，不复制子项目实现状态。
 
 ## 验证与验收
 
@@ -184,5 +187,4 @@
 
 ## 关闭与归档
 
-W4 三份契约经用户确认后，本壳工作项标记完成；REQ-196 整体关闭时随承载壳一并处理。
-归档 Retain，保留三份契约与复用关系记录。
+W4 三份契约已于 2026-12-16 随 REQ-196 收尾获用户确认，工作项完成。REQ-196 整体已按 Achieved 关闭；本文件继续作为 design/ 固定契约文档保留（`归档判定：Retain`，保留三份契约与复用关系记录），不随计划壳归档。

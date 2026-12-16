@@ -481,17 +481,19 @@ def import_book_pdf(
     file: Annotated[UploadFile, File()],
     target_path: Annotated[str | None, Form()] = None,
 ) -> dict:
-    """人工导入书籍 PDF（浏览器 multipart 上传，PLAN-039）。
+    """人工导入资料（浏览器 multipart 上传；REQ-190 四格式 md/txt/pdf/djvu）。
 
-    8900 将上传字节落系统临时文件 → 调 8901 import（完整性校验/sha256/原子落盘/mark_owned）
-    → 无论成败清理临时文件。用户无需提供服务器路径。
+    8900 将上传字节落系统临时文件（保留原后缀供 8901 识别）→ 调 8901 import
+    （格式识别/归一/sha256/原子落盘/mark_owned）→ 无论成败清理临时文件。用户无需提供服务器路径。
     """
     filename = file.filename or ""
-    if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="仅支持上传 .pdf 文件")
+    allowed = (".pdf", ".md", ".txt", ".djvu")
+    suffix = Path(filename).suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(status_code=400, detail="仅支持上传 .pdf/.md/.txt/.djvu 文件")
     tmp_path: str | None = None
     try:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             tmp_path = tmp.name
             tmp.write(file.file.read())
         return _call(

@@ -2,21 +2,21 @@
 
 状态：Accepted
 任务类型：B
-最后更新：2026-11-27
+最后更新：2026-12-15
 关联 ADR：[ADR 0014](../adr/0014-parsing-ownership-and-model-boundary.md)（解析能力归属；本行只跟下载/评估面）、
 [ADR 0007](../history/adr/v0.1/0007-qed-engine-backend-gateway.md)（前端只连 8900）、
 [ADR 0036](../adr/0036-five-task-categories-and-local-cross-project-closeout.md)（跨项目支持身份与本地收口）
 关联设计：[downloads-flow.md](../design/downloads-flow.md)（下载/探索全链路）、
 [downloads-ui.md](../design/frontend/downloads-ui.md)（下载管理界面消费面）、
 [api-contracts.md](../architecture/api-contracts.md)（8900↔8901 契约）
-关联 Tracker：`docs/trackers/todo.md` REQ-182（父任务：REQ-196）
+关联 Tracker：`docs/trackers/todo.md` REQ-182（父任务：REQ-217；原父 REQ-196 已于 2026-12-16 Achieved 关闭，用户裁决改判）
 归档判定：Retain（v1.0 中断项的状态正本与跨项目回执载体）
 
 > 本壳只写目标陈述与过程证据；成功标准正本在 todo 行的 REQ-182 行（ADR 0023，不复制判据）。
 
 ## 目标与成功标准
 
-目标：作为父任务 REQ-196 的**跨项目支持任务（非普通任务）**，承接 QED-Tracker v1.0 卡住的中断任务——
+目标：作为父任务 REQ-217 的**跨项目支持任务（非普通任务）**，承接 QED-Tracker v1.0 卡住的中断任务——
 下载链路评估。把原 ARCH-024 壳线 3 的在册项（BUG-004/BUG-005、QED-069/QED-079、REQ-103 对方尾账、
 DEFECT-024 结论）收拢到本行，逐项判定"完成/阻塞/待裁"并给出去向；对能在根侧消费面落地或发函
 跟进的项做最小推进，对确属对方所有权面且无排期的项如实登记阻塞与重启条件。验收判据正本见
@@ -60,6 +60,7 @@ DEFECT-024 结论）收拢到本行，逐项判定"完成/阻塞/待裁"并给�
   实物 21/缺口 5、BUG-004/005 待分析无排期、DEFECT-024 于 2026-11-23 Achieved 关闭）。
   本行建行不改任何已关闭行的判据（ADR 0023）；S1~S5 固定判据正本在 todo 行。
 - **2026-11-27（ADR 0036）**：FEAT-005 → REQ-196；REQ-182 当前为跨项目支持任务（非普通任务），父任务 REQ-196。本地关闭以根侧评估、授权发函、可跟踪请求与消费验收为边界，不等待 QED-Tracker 全部中断项关闭；2026-11-25 及以前过程证据保留原文与旧编号。
+- **2026-12-15 下载链路可继续确认与对方三分（用户裁决）**：用户确认下载链路可以继续优化，依据＝原判四处缺口中 **3 本已实取登记**——`mathanalysis-b02`（Apostol Vol.1）/`mathanalysis-b03`（Vol.2）/`probability-b05`（Casella）经 QED-085 生产下载器链闭环为 `owned+downloaded`（8901 只读实读复核）；余 `probability-b06` 仍 missing。**权威缺口口径修正**：8901 `GET /api/v1/books` 实读 282 本中 `holding=missing` **6 本**＝`probability-b06` + `ode-b01/b02/b03/b04/b05`（此前「收敛为 4 本」少算 ode-b01/b03，以实读为准）。对方按最新思路拆为三任务：① QED-054 长期行重启＝来源发现与 URL 保鲜；② QED-085 解禁＝缺口书实取与登记；③ 新建 QED-091＝找得率口径与 REQ-020② 回执。**本行仍为根侧唯一跟踪入口**，S1~S5 冻结判据不改写；S1 的「找得率口径/矩阵回填」与 S2 的「REQ-020② 回执」义务由对方 QED-091 承接、S3 检索词规则集仍由 QED-085 承接，对方剩余工作不阻塞本行本地收口。本条为评估与登记，零代码、零 DDL、零库写、零数据根写、零子项目 git。
 
 ## 验证与验收
 
