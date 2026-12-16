@@ -20,7 +20,7 @@
 
 | 能力路 | 承载任务 | 边界 |
 | --- | --- | --- |
-| 检索 | [REQ-175 共享可信术语检索](2026-11-17-implementation-shared-definition-retrieval.md) | 8900 确定性 HTTP 取证；零模型、不产生伪造定义 |
+| 检索 | [REQ-175 共享可信术语检索](../history/plans/2026-11/2026-11-17-implementation-shared-definition-retrieval.md) | 8900 确定性 HTTP 取证；零模型、不产生伪造定义 |
 | 梳理 | [REQ-203 知识梳理模型能力](2026-12-03-capability-knowledge-curation.md) | 只管 8900 侧能力供给、参数预算与质量门；产物生产归 Axiom-Flow |
 | 翻译 | [REQ-204 中文翻译模型能力](2026-12-03-capability-chinese-translation.md) | 原文／译文／差异审阅链；不做整本流水线 |
 | 解析 | [REQ-205 解析能力协作面](2026-12-03-capability-parsing-collaboration.md) | 只管质量五面判据、抽样与 OCR 分工记录；管线实施归 Axiom-Flow |
