@@ -47,6 +47,22 @@ def test_qwen_manifest_exists():
     assert "serve" in data, "manifest 缺少 serve 字段"
 
 
+def test_manifest_serve_matches_64k_profile_no_drift():
+    """裸启（不带 --profile/--ncmoe）读 manifest.serve，必须与 64K 档位预设一致——
+    否则用户裸启会拿到旧 ncmoe（2026-12-16 实测踩坑：manifest 24 / 预设 20）。"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("qed_qwen_service_mod", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    serve = data.get("serve", {})
+    assert data.get("active") == "qwen4-35b-a3b-64k"
+    assert serve.get("ncmoe") == mod._profile_ncmoe("64k") == 20, \
+        "manifest.serve.ncmoe 必须与 64K 档位预设同为 20（裸启不漂移）"
+    assert serve.get("ctx") == mod._profile_ctx("64k") == 65536
+    assert serve.get("mtp") is True, "64K 档 MTP on"
+
+
 def test_qwen_health_probe(monkeypatch):
     """_health_ok：/v1/models 200 即就绪（默认 5001 尊重 QED_MODEL_URL）。"""
     import importlib.util
@@ -222,6 +238,39 @@ def test_resolve_model_path_profile_suffixed_identity(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "QWEN_MODEL_DIR", tmp_path / "qwen")
     for active in ("qwen4-35b-a3b-128k", "qwen4-35b-a3b-64k", "qwen4-35b-a3b"):
         assert mod._resolve_model_path({"active": active}) == shard
+
+
+def test_resolve_model_path_prefers_manifest_llamacpp_ref(tmp_path, monkeypatch):
+    """多模型同居一个目录时：manifest 登记了 llamacpp 模型引用就优先用它，
+    不能按字母序误选到同目录另一套模型的 shard（2026-12-15 清理后复现的 bug）。"""
+    mod = _load_script_mod()
+    model_dir = tmp_path / "model" / "qwen" / "qwen4-35b-a3b"
+    model_dir.mkdir(parents=True)
+    wanted = model_dir / "UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
+    wanted.write_text("")
+    other = model_dir / "A-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf"
+    other.write_text("")
+    monkeypatch.setattr(mod, "QWEN_MODEL_DIR", tmp_path / "model" / "qwen")
+    manifest = {
+        "active": "qwen4-35b-a3b-64k",
+        "backends": {"llamacpp": {"model": "model/qwen/qwen4-35b-a3b/" + wanted.name}},
+    }
+    # 相对路径以仓库根解析；把 ROOT 指到 tmp_path 让引用落在临时目录
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    assert mod._resolve_model_path(manifest) == wanted
+
+
+def test_pick_first_shard_never_selects_heretic(tmp_path):
+    """目录里同时有 Heretic 与正式 UD-IQ4_XS 时，字母序回退也不得选中 Heretic
+    （2026-12-16 终审：fallback 字母序首个恰好是 Heretic，构成误加载风险）。"""
+    mod = _load_script_mod()
+    model_dir = tmp_path / "qwen4-35b-a3b"
+    model_dir.mkdir()
+    heretic = model_dir / "Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf"
+    heretic.write_text("")
+    canonical = model_dir / "UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
+    canonical.write_text("")
+    assert mod._pick_first_shard(model_dir) == canonical
 
 
 def test_resolve_model_path_missing_dir_still_raises(tmp_path, monkeypatch):
@@ -411,6 +460,31 @@ def test_build_server_cmd_w4_mtp_speculative(tmp_path):
         raise AssertionError("MTP + --parallel 2 应被拒绝（#33673）")
 
 
+def test_build_server_cmd_no_mtp_overrides_manifest(tmp_path):
+    """显式 --no-mtp 必须压过 manifest.serve.mtp=true：否则 128K 档关不掉投机解码。"""
+    mod = _load_script_mod()
+    model = tmp_path / "q.gguf"
+    model.write_text("")
+    manifest = {"serve": {"mtp": True, "mtp_depth": 2}}
+    cmd = mod._build_server_cmd(manifest, 5001, model,
+                                cli={"no_mtp": True, "parallel": 1})
+    assert "--spec-type" not in cmd, "--no-mtp 在场时不应生成 draft-mtp"
+    assert "--spec-draft-n-max" not in cmd
+
+
+def test_cli_no_mtp_flag_and_serve_argv_roundtrip():
+    """--no-mtp 旗标可解析且被 _serve_argv 序列化（看门狗重启沿用同一关闭状态）。"""
+    mod = _load_script_mod()
+    args = mod.build_parser().parse_args([
+        "start", "--backend", "llamacpp", "--ctx", "131072", "--ncmoe", "24",
+        "--no-mtp", "--mtp-depth", "2", "--parallel", "1"])
+    assert args.no_mtp is True and args.mtp is None
+    argv = mod._serve_argv(args)
+    assert "--no-mtp" in argv, "看门狗重启必须保留 --no-mtp"
+    again = mod.build_parser().parse_args(["watchdog", *argv])
+    assert again.no_mtp is True
+
+
 def test_ctx_profiles_map_to_resource_budget():
     """上下文档位：64k/128k 对应资源预算档（显存 13.1 / 13.5 GB），且各带 ncmoe 预设。"""
     mod = _load_script_mod()
@@ -418,8 +492,8 @@ def test_ctx_profiles_map_to_resource_budget():
     assert mod._profile_ctx("128k") == 131072
     assert mod._profile_ctx("24k") == 24576
     assert mod._profile_ctx(None) is None
-    assert mod._profile_ncmoe("64k") == 24
-    assert mod._profile_ncmoe("128k") == 28, "128K KV 更大，须多回收 4 层才进 13.5 GB 预算"
+    assert mod._profile_ncmoe("64k") == 20
+    assert mod._profile_ncmoe("128k") == 20, "2026-12-16 用户裁决：两档同为 ncmoe 20（与 8900 身份参数一致）"
     assert mod._profile_ncmoe(None) is None
     for bad in ("256k",):
         for fn in (mod._profile_ctx, mod._profile_ncmoe):

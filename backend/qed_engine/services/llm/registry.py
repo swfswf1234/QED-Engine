@@ -34,10 +34,10 @@ ROOT = Path(__file__).resolve().parents[4]
 MANIFEST_ROOT = ROOT / "model"
 
 SLOTS = ("text", "vision", "embedding")
-# 可写进 manifest.runtime 的本地渠道（= 有 runtime 适配器的形态）。strata 暂不在列：
-# 它已登记为文字槽位的待上线渠道（见 SLOT_CHANNELS），但适配器与生命周期脚本未落地，
-# 允许写入会让 operate_model 取不到 runtime。上线时在此补 "strata" + runtimes/ 适配器。
-LOCAL_RUNTIMES = ("lmstudio", "llamacpp", "docker")
+# 可写进 manifest.runtime 的本地渠道（= 有 runtime 适配器的形态）。
+# 2026-12-15 上线 strata：生命周期脚本 + runtimes/strata.py + 身份 local["strata"] 三件套齐备
+# （引擎侧实测 64K 档 51.8 冷 / 144.7 热 t/s，优于 llamacpp 59.5–63.3）。
+LOCAL_RUNTIMES = ("lmstudio", "llamacpp", "strata", "docker")
 SOURCES = ("api", "local")
 
 # 渠道显示名（控制台下拉文案唯一来源）
@@ -54,12 +54,12 @@ SLOT_CHANNELS = {
     "text": ("llamacpp", "lmstudio", "strata"),
     "vision": ("docker",),
 }
-# strata 上线三件套（缺一不可，全部落地才把 "strata" 加进 LOCAL_RUNTIMES）：
-#   ① 生命周期脚本 scripts/text-model/qed_strata_service.py（start/stop/restart/status，
-#      调 `strata launch --model-path <GGUF 目录> --context 64k --no-tui`）；
-#   ② runtime 适配器 runtimes/strata.py（ScriptRuntime 子类，健康端点复用 /v1/models）；
-#   ③ 身份表补 local["strata"]（同一份 Qwen4 GGUF，与本轮登记的渠道对齐）。
-# 现状：渠道已登记为 pending，前端置灰、不可选、不会写 manifest.runtime。
+# strata 上线三件套（2026-12-15 **已全部落地**）：
+#   ① 生命周期脚本 scripts/text-model/qed_strata_service.py（start/stop/restart/status；
+#      直调 serve/server.py --config，**不调 strata launch**——后者会重跑 setup 并覆盖微调权重）；
+#   ② runtime 适配器 runtimes/strata.py（ScriptRuntime 子类，健康端点校验 service=strata）；
+#   ③ 身份表补 local["strata"]（2026-12-16 起独占 Heretic 微调版，与 llamacpp 官方 GGUF 分工）。
+# 现状：渠道 available，可选、可写 manifest.runtime、可经 8900 启停。
 STRATA_ONLINE_CHECKLIST = ("qed_strata_service.py", "runtimes/strata.py", 'IDENTITIES["qwen4-35b-a3b-64k"].local["strata"]')
 
 # 旧身份名 → 现身份名（2026-12-08 REQ-207 双档改名：64K 身份 qwen4-35b-a3b → qwen4-35b-a3b-64k，
@@ -115,6 +115,18 @@ _QWEN4_LLAMACPP_BASE = {
     "mtp": True, "mtp_depth": 2,
 }
 
+# Qwen4 strata 参数（2026-12-15 W8 真机定谳，见 docs/plans/2026-12-05-qwen4-deployment-tuning.md）。
+# 与 llamacpp 底座语义不同：strata 是自带引擎 + 预处理 pack，参数只有上下文档位；
+# `--ple-io ram` 与 `--kv-resident` 由生命周期脚本硬编码（前者是本机能用的前提：
+# 默认 direct 只有 291 行/s ≈ 1 MB/s，是历史个位数 TPS 的真瓶颈）。
+#
+# BUGFIX-070（2026-12-16）：此处曾有 "threads": 24——照抄 llamacpp 参数组的残留。strata 脚本
+# 与引擎都没有 --threads（引擎的并行度由 --pool-workers/--host-core 决定，默认即「每物理核
+# 一个 worker」，本机 15 workers 自动最优）。该键经 runtimes/strata.py 的 _PARAM_FLAGS 变成
+# argv 后，argparse 直接 rc=2 退出，8900 每次点「启动」都在参数解析阶段失败、引擎从未被拉起。
+# **strata 参数只留脚本 CLI 真正声明过的键**，新增前先看 build_parser()。
+_QWEN4_STRATA_BASE = {"profile": "64k"}
+
 
 # 身份目录（首版静态表；新增部署形态=补 local 引用，新增模型=补条目）
 IDENTITIES: dict[str, Identity] = {
@@ -144,22 +156,36 @@ IDENTITIES: dict[str, Identity] = {
             # 2026-12-08 用户裁决（REQ-207）：64K 身份由 qwen4-35b-a3b 改名 qwen4-35b-a3b-64k
             # ——下拉/显示直接用带档位后缀的身份名（原长 label 在窄下拉里被截断成两档难分），
             # 不再声明 label，display_label 回退身份名；备注仍为能力描述
-            local={"llamacpp": "model/qwen/qwen4-35b-a3b/UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"},
+            local={
+                "llamacpp": "model/qwen/qwen4-35b-a3b/UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+                # 2026-12-16 修正：strata 独占 Heretic 微调版（不再与 llamacpp 共用官方 GGUF）。
+                # strata 的预处理数据（trunk40 / pack / PLE shard2）全部从 Heretic 分片生成，
+                # 官方 GGUF 只在 llamacpp 渠道使用（BUGFIX-072，排除混用）。
+                "strata": "model/qwen/qwen4-35b-a3b/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf",
+            },
             # Qwen4 调优定稿（2026-12-06 真机扫描，4080 16GB / DDR4 29 GB/s 平台）：
             # W3 专家分层 ncmoe 24 + lazy_mode off + override_tensor per_layer_token_embd=CPU
             #   → engram 常驻 RAM，冷页 6.5 t/s → 59.8 t/s；显存 13143 MiB
             # W4 单 slot MTP 投机解码（#33673：depth≥2 仅多 slot 崩溃）→ 再 +36%
             # ctk/ctv q8_0 是 13.1 GB 预算成立的前提（缺则 64K KV 涨 ~2.4 GB 并解码崩溃）
-            params={"llamacpp": {**_QWEN4_LLAMACPP_BASE, "ctx": 65536, "ncmoe": 24}},
+            # strata 侧（2026-12-15 W8）：同一 GGUF，PLE 驻留 RAM 后 51.8 冷 / 144.7 热 t/s
+            params={
+                "llamacpp": {**_QWEN4_LLAMACPP_BASE, "ctx": 65536, "ncmoe": 20},
+                "strata": {**_QWEN4_STRATA_BASE, "ctx": 65536, "profile": "64k"},
+            },
         ),
         Identity(
             "qwen4-35b-a3b-128k",
             "text",
             "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（128K 长上下文档）",
-            # 2026-12-08 用户裁决（REQ-207）：Qwen4 双档部署，同一 GGUF，仅 ctx/ncmoe 不同
-            # （128K 档 ncmoe 28 定稿，13520 MiB / 64.2 t/s 实测）；显示名=身份名，不声明 label
+            # 2026-12-08 用户裁决（REQ-207）：Qwen4 双档部署，同一 GGUF。
+            # 2026-12-16 用户裁决改档：两档 ncmoe 20（追求更高 TPS；64K 实测 62、128K 55 t/s
+            # 后继续下调）；64K MTP on、128K MTP off。两档差异仅 ctx/mtp，ncmoe 同为 20。
+            # 显示名=身份名，不声明 label。
+            # 2026-12-15 strata 上线：**strata 只有 64K 档**（用户裁决）——128K 档仅走 llamacpp，
+            # 故本身份不登记 local["strata"]，strata 渠道下拉里也不会出现 128K 选项。
             local={"llamacpp": "model/qwen/qwen4-35b-a3b/UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"},
-            params={"llamacpp": {**_QWEN4_LLAMACPP_BASE, "ctx": 131072, "ncmoe": 28}},
+            params={"llamacpp": {**_QWEN4_LLAMACPP_BASE, "ctx": 131072, "ncmoe": 20, "mtp": False}},
         ),
         Identity(
             "qwen-vl-plus", "vision", "通义千问 VL Plus，云端视觉模型", api=("qwen", "qwen-vl-plus")

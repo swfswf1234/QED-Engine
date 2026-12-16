@@ -11,10 +11,12 @@ from qed_engine.services.llm.runtimes.base import LocalRuntime, RuntimeResult, S
 from qed_engine.services.llm.runtimes.docker import runtime as _docker_runtime
 from qed_engine.services.llm.runtimes.llamacpp import runtime as _llamacpp_runtime
 from qed_engine.services.llm.runtimes.lmstudio import LmStudioRuntime
+from qed_engine.services.llm.runtimes.strata import runtime as _strata_runtime
 
 RUNTIMES: dict[str, LocalRuntime] = {
     "lmstudio": LmStudioRuntime(),
     "llamacpp": _llamacpp_runtime,
+    "strata": _strata_runtime,
     "docker": _docker_runtime,
 }
 

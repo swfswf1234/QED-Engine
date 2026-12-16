@@ -60,8 +60,12 @@ class LlamaCppRuntime(ScriptRuntime):
             args.append("--fa")
         if params.get("cpu_moe"):
             args.append("--cpu-moe")
-        if params.get("mtp"):
+        if params.get("mtp") is True:
             args.append("--mtp")
+        elif params.get("mtp") is False:
+            # 显式关闭（128K 档 2026-12-16 裁决）：manifest.serve.mtp=true 会回退重开，
+            # 必须传 --no-mtp 让脚本压过该回退。
+            args.append("--no-mtp")
         if params.get("no_mmproj"):
             args.append("--no-mmproj")
         return args

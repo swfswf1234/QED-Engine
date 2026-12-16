@@ -26,7 +26,8 @@ PROBE_TIMEOUT = 5.0
 # 模型进程名关键词白名单（REQ-038 GPU 饼图分类口径，2026-08-21 用户裁决）：
 # 进程名小写包含任一关键词 → kind="model"，否则 "other"（前端饼图高亮非模型占用）。
 # 覆盖：LM Studio（GUI 名含空格）、llama-server、qwen 推理、MinerU（WSL vmmem）、
-# python 通用推理/训练进程、ollama；后续发现漏网之鱼在此追加。
+# python 通用推理/训练进程、ollama、strata（第二条本地文字模型路线，引擎 strata.exe）；
+# 后续发现漏网之鱼在此追加。
 MODEL_PROCESS_PATTERNS = (
     "lm studio",
     "lmstudio",
@@ -36,6 +37,7 @@ MODEL_PROCESS_PATTERNS = (
     "python",
     "vmmem",
     "ollama",
+    "strata",
 )
 
 Runner = Callable[[list[str]], str]

@@ -2,7 +2,7 @@
 
 状态：In Progress
 长期滚动：探索与调优记录（2026-12-05 用户裁决：非一次性计划，豁免 todo 镜像治理；按滚动复核持续，不随单轮关闭）
-最后更新：2026-12-09
+最后更新：2026-12-16
 任务类型：C
 关联 ADR：无（探索中；选型经用户 2026-12-05 裁决确认，稳定后视需要另立 ADR）
 关联设计：[本地模型管理](../design/local-model-management.md)、[LLM 网关](../design/llm-gateway.md)
@@ -143,8 +143,9 @@ todo REQ-174 行（父任务 REQ-194）；各工作项的完成判定见上方�
 | W3 | T1+T2 合并实验（Engram 常驻 + ncmoe 分层扫描） | **已完成 2026-12-06**：冷页消除，59.8 t/s @ 13143 MiB |
 | W4 | T3 MTP 单 slot 实验 | **已完成 2026-12-06**：+36%（56.8 → 77.2 t/s @ ncmoe 20） |
 | W5 | T4 看门狗 + idle 崩溃取证 | **已完成 2026-12-06**：`--watchdog` 心跳保活 + 自动重启落地 |
-| W6 | T5 回归与上下文扩展 | **Strata 路线已判定不可用（2026-12-08）**：128K/256K 两档均守不住 14.5 GiB 且 TPS 8.9（基线 64.16）；llama.cpp 侧 64K/128K 档已测；64K+MTP/2 组合补测局部完成（2026-12-08，桌面 RAM 波动致矩阵不完整，用户裁决采信 12-06 定稿，见 REQ-207 壳）；业务链回归未做 |
+| W6 | T5 回归与上下文扩展 | **Strata 路线原判「不可用」（2026-12-08）已被 W8 推翻**：原判定把瓶颈归给 expert cache 覆盖率，实为 PLE 表 I/O 模式；llama.cpp 侧 64K/128K 档已测；64K+MTP/2 组合补测局部完成（2026-12-08，桌面 RAM 波动致矩阵不完整，用户裁决采信 12-06 定稿，见 REQ-207 壳）；业务链回归未做 |
 | W7 | 结论定稿（必要时 ADR 化）+ 8900 注册切换 B 类任务移交 | **已完成（2026-12-11 定稿，随 REQ-207 收尾）**：双档定稿身份为 `qwen4-35b-a3b-64k`（默认/回退，ncmoe 24 + draft-mtp/2）与 `qwen4-35b-a3b-128k`（同 GGUF，ncmoe 28 + MTP/2），参数档案与调优结论定稿于[本地模型管理](../design/local-model-management.md)「Qwen4 双档定稿参数」节与 [LLM 网关](../design/llm-gateway.md) 身份目录；定稿过程与逐项证据见 [REQ-207 壳](../history/plans/2026-12/2026-12-08-qwen4-dual-profile-consolidation.md)；ADR 化未触发（选型结论由设计文档承载）；8900 注册切换后的 `.env` 默认档位如需变更另立 B 类任务承接；业务链回归经 2026-12-08/12-11 用户裁决豁免；后续档位优化（如 128K ncmoe 28 探索读数）另立任务 |
+| W8 | Strata 路线复核 + 资源分配定谳（2026-12-15） | **已完成 2026-12-15**：定位真瓶颈为 PLE 表 I/O（`direct` 11.7 / `mmap` 10.0 / **`ram` 35.9 冷·106.1 热**）；64K + `--ple-io ram` 实测 **51.8 冷 / 109.6·129.3·144.7 热 t/s**，超 llama.cpp 59.5–63.3；产出显存/内存/磁盘逐项分配分解与四项后续优化方向（见下方「W8 Strata 路线复核与资源分配定谳」）；服务已在 5001 上线，监控端点全表见 W8-5 |
 
 ## W3/W4/W5 实测读数（2026-12-06 真机扫描）
 
@@ -175,7 +176,13 @@ todo REQ-174 行（父任务 REQ-194）；各工作项的完成判定见上方�
 6. **idle 崩溃**：扫描期间两次「加载成功后生成即崩」均发生在显存顶满档（ncmoe 12/20 贴限），
    预算内档（24/28）连续多次生成无异常；W5 看门狗已落地兜底。
 
-## W6 Strata 路线判定（2026-12-08，不可用）
+## W6 Strata 路线判定（2026-12-08，判定已被 W8 推翻）
+
+> **结论更正（2026-12-15，见下方「W8 Strata 路线复核」）**：本节「不可用」判定**已失效**。
+> 根因不是 expert cache 覆盖率，而是 **PLE 表 I/O 模式**——`--ple-io direct`（默认）在本机
+> 只有 291 行/s ≈ 1 MB/s，是当时 8.9 t/s 的真正瓶颈；改用 `--ple-io ram` 后同一硬件
+> 64K 档实测 **51.8（冷）/ 144.7（热）tok/s**，全面超过 llama.cpp 基线。
+> 本节保留为**失败分母与判定过程留档**，不删改原始读数。
 
 **背景**：探索 Strata 作为 llama.cpp 之外的第二条部署路线，目标 128K / 256K 两档，
 硬约束显存 ≤ 14848 MiB，对照基线 llama.cpp 128K 档 64.16 t/s / 13520 MiB。
@@ -207,9 +214,199 @@ todo REQ-174 行（父任务 REQ-194）；各工作项的完成判定见上方�
    增加 PCIe 读取使 TPS 更差。**即使压进 14848，也满足不了「TPS 优于 64.16」这条候选门槛**，
    故未执行回退（未跑的组合不计入分母，已在此显式声明）。
 
-**决策**：本地文字模型继续走 llama.cpp（W3/W4 定稿配置）；Strata 保留为「大显存卡」备选路线，
+**决策（2026-12-08，已被 W8 推翻）**：本地文字模型继续走 llama.cpp（W3/W4 定稿配置）；Strata 保留为「大显存卡」备选路线，
 **不在 16 GB 卡上继续投入调优**。证据全部落 `tmp/lm-bench-1204/strata/`
 （`05-flag-semantics.md`、`07-results.md`、各档 run.log/samples.csv/summary.json、`run-arch.ps1`）。
+
+## W8 Strata 路线复核与资源分配定谳（2026-12-15）
+
+**背景**：用户指出 W6 判定「6.6→11.8 不合理，应 70 甚至 100 以上」，要求实测而非推理。
+复核证实：W6 把 **expert cache 覆盖率**当成瓶颈是误判，真正瓶颈是 **PLE 表的 I/O 模式**。
+
+### W8-1 根因定位：PLE 表 I/O（决定性）
+
+引擎日志在 `--ple-io direct` 下即自报瓶颈：
+
+```
+WARNING: --ple-io direct measures slow here (291 rows/s, about 1 MB/s of random 4 KiB reads)
+```
+
+Qwen4 的 **PLE（Per-Layer Embedding，n-gram 表）** 是 `per_layer_token_embd.weight`，
+形状 `[128, 160003584]`、类型 type=20（IQ4_NL 系）、**10.73 GiB**——shard2 里**只有这一个张量**，
+整个 10.73 GiB 分片就是这张表（`tmp/strata-heretic-1215/gguf_sizes.py` 实测）。
+每个 token 都要查若干行；direct 模式无缓冲直读绕过系统页缓存，每行约 3.4 ms，
+按每 token 数十行计即 70 ms/token 量级——**正好补上 11.7 与 llama.cpp 63 tok/s 的差距**。
+
+**三种 PLE I/O 模式实测（同硬件、同 32K 配置、256 token 生成）**：
+
+| `--ple-io` | 解码 TPS | 判定 |
+| --- | --- | --- |
+| `direct`（默认） | **11.7** | 无缓冲随机 4K 读，291 行/s ≈ 1 MB/s，瓶颈 |
+| `mmap` | **10.0** | 页缓存装不下 10.7 GiB 表，反复换页，反而更慢 |
+| **`ram`（采用）** | **35.9**（冷）/ **106.1**（热） | 整表 VirtualLock 锁入 RAM，解码不再碰 SSD |
+
+结论：**`--ple-io ram` 是 Strata 在本机可用的唯一前提**，不是可选优化项。
+代价是该表独占约 **10.7 GiB RAM**，直接决定了下方所有内存分配。
+
+### W8-2 实测读数（Heretic v3 UD-IQ4_XS，`--ple-io ram`）
+
+| 档位 | ctx | 场景 | 解码 TPS | 显存 |
+| --- | --- | --- | --- | --- |
+| 32K | 32768 | 冷（首请求） | 35.9 | 14563 MiB |
+| 32K | 32768 | 热（连续 3 次） | 97.2 / 117.5 / **130.2** | 14551 MiB |
+| 32K | 32768 | 全新对话冷启动 | 85.4 | — |
+| 32K | 32768 | 3472 token 长上下文 | **107.9** | — |
+| **64K** | **65536** | **冷（首请求）** | **51.8** | 14725 MiB |
+| **64K** | **65536** | **热（连续 3 次）** | **109.6 / 129.3 / 144.7** | 14725 MiB |
+| **64K** | **65536** | **3472 token 长上下文** | **85.7**（draft 接受 34/72） | 15047 MiB |
+
+**对照**：llama.cpp 同模型同机 59.5–63.3 tok/s（`logs/llama-server-5001.log`）。
+**Strata 预热后为 llama.cpp 的 1.7–2.3 倍，冷启动持平或略低。**
+
+关键观察：
+1. **冷热差异极大**（51.8 → 144.7），原因是 expert cache 的**自适应换入**需要跑起来才收敛
+   （日志 `asynchronous adaptive tier: 447 rounds, 999 experts swapped in, 6.4 ms per round`）。
+   生产环境连续对话即稳态，首请求慢属正常预热。
+2. **64K 不比 32K 慢**：64K 热态 144.7 > 32K 热态 130.2。KV 只多占约 1.3 GiB，
+   未挤出专家槽位（5931 vs 6083，差 2.5%）。**64K 应作为生产档**。
+3. **长上下文不衰减**：32K 档 3472 token prompt 仍 107.9 tok/s；64K 档同长度 85.7 tok/s
+   （长上下文时 draft 接受率升到 34/72，投机解码补偿了部分 KV 读取开销）。
+
+### W8-3 资源分配实况（64K 档，稳态实测）
+
+**显存 16 376 MiB 分配**（`/metrics` + 引擎日志 + nvidia-smi 三方对齐）：
+
+| 用途 | 占用 | 证据 |
+| --- | --- | --- |
+| 专家缓存（GPU） | **9 637 MiB**（5 931 / 10 240 slot = 57.9%） | `/metrics` `expert_cache_mib` |
+| native 投影矩阵 | **1 501 MiB**（496 个矩阵） | 日志 `496 native projection matrices, 1500.66 MiB` |
+| Q6_K 输出头 | **398 MiB**（417 177 600 B） | 日志 `experimental native Q6_K head` |
+| Q8_0 超连接投影 | **348 MiB**（0.34 GiB） | 日志 `STRATA_HC_Q8=1` |
+| 设备缓冲（12-token 验证窗口） | **76 MiB** | 日志 `window up to 12 tokens, 76.3 MiB` |
+| 系统保留 | **1 280 MiB** | `--vram-reserve-mib 1280` |
+| 上述可列项小计 | **13 240 MiB** | 逐项相加 |
+| 剩余项（KV 驻留 32K 格 + CUDA context + 激活/工作区 + 碎片） | **约 1 752 MiB** | 差额，未逐项拆解 |
+| **引擎记账合计** | **14 992 MiB**（= 16 376 − 1 384） | `/metrics` `vram_free_mib: 1384` |
+| nvidia-smi 实测 | **15 052 MiB 用 / 1 324 MiB 余** | 比引擎记账多约 60 MiB 桌面基线 |
+
+> 剩余项未逐项拆解是**如实标注的已知缺口**，不臆造明细。KV 部分可交叉验证：
+> `--kv-resident 32768` 令 65 536 格中一半驻 VRAM、一半进 pinned RAM，后者日志明示
+> **0.64 GiB**，故 VRAM 侧 KV 约 0.6–0.7 GiB，剩余约 1.0–1.1 GiB 属 CUDA context、
+> 激活工作区与分配碎片。
+
+**内存 31.69 GiB 分配**（这是当前**最紧的一环**，`ram_used 31.0 GiB` = 97.8%）：
+
+| 用途 | 占用 | 说明 |
+| --- | --- | --- |
+| **PLE 表（锁定 RAM）** | **10.73 GiB** | `--ple-io ram`，VirtualLock，不参与换页 |
+| **专家 arena（RAM 副本）** | **16.25 GiB** | 日志 `loaded 16.25 GiB`，覆盖 4 157 / 10 240 个不在 GPU 的专家 |
+| KV 流式（pinned） | 0.64 GiB | `--kv-resident 32768`，后 32K 格进 pinned RAM |
+| token embedding（映射宿主内存） | 0.33 GiB | 日志 `token embedding Q5_K in mapped host memory (333 MiB)` |
+| 可列项小计 | **27.95 GiB** | 逐项相加 |
+| 进程其余 + 系统 + 桌面 + 4 KB 页表 | **约 3.05 GiB** | 差额（含 OS、驱动、DSH 自身） |
+| **合计** | **31.0 GiB / 31.69 GiB（97.8%）** | `/metrics` `ram_used` / `ram_total` |
+
+> **97.8% 是危险水位**：引擎自己已多次警告 `the expert arena needs 23.25 GiB of RAM but
+> 10.92 GiB is available (12.33 GiB short)` 与 `the whole machine can stall in memory
+> reclaim`。当前能稳定跑，靠的是 PLE 表与 arena 都被 pin 住、不参与换页竞争；
+> 但**任何额外内存需求（新开浏览器、IDE、另一个模型）都会把系统推入换页**。
+
+**磁盘**：模型 2 分片 19.11 + 10.73 = **29.84 GiB**（`model/qwen/qwen4-35b-a3b/`）；
+预处理产物 `tmp/strata-heretic-1215/data/`：trunk40 **18.55 GiB** + pack **0.76 GiB** +
+expert-profile（`expert-profile-40x256.bin`，10 240 ranked pairs）。
+**运行期 SSD 读取约 0**：PLE 表已锁入 RAM、专家 arena 已覆盖 4 157 个非 GPU 专家，
+日志 `resident RAM: ... 0 blob reads from the file`；`/metrics` `disk_read_mb` 亦为 0.x MB 级
+（仅启动期）。这与 W6 时期「每 token 反复读 SSD」的形态完全不同。
+
+**三处存储的分工总结**：
+
+| 存储 | 容量 | 承担什么 | 是否在关键路径上 |
+| --- | --- | --- | --- |
+| **显存 16 GiB** | 15 052 MiB 用 | 专家缓存 57.9% + 全部稠密权重/投影/头 + 半量 KV + 系统保留 | **是**（命中即算） |
+| **内存 31.7 GiB** | 31.0 GiB 用（97.8%） | PLE 表 10.73 + 专家 arena 16.25 + KV 0.64 + 嵌入 0.33 | **是**（全部 pin，不换页） |
+| **SSD** | 模型 29.84 GiB + 预处理 19.3 GiB | 仅启动期读取，运行期不参与 | **否**（运行期零读） |
+
+> 这个分工解释了为什么 `--ple-io direct` 会灾难性变慢：它把 PLE 表**从内存踢回 SSD**，
+> 让原本"运行期零读"的架构重新变成每 token 随机读盘。`--ple-io ram` 的本质是**把 PLE
+> 放回它该在的层**。
+
+### W8-4 当前分配的两个硬约束（后续优化方向）
+
+1. **专家 arena 拿不到全额**：arena 需要 **23.25 GiB**，PLE 占 10.73 GiB 后只剩 10.92 GiB，
+   差 **12.33 GiB**。后果（日志原文）：
+   ```
+   cudaHostRegister of the whole arena FAILED (out of memory); 32 slices pinned (13 GiB)
+   large pages refused for 17450401792 B (VirtualAlloc error 1314); using 4 KB pages
+   ```
+   → 只能 pin 住 13 GiB 分片、退用 4 KB 页（大页被拒），且 Windows commit 仅剩 9.2 GiB。
+   **这是"全专家驻留 RAM"没能实现的真实原因**，与 expert cache 覆盖率无关。
+2. **conversation cache 被迫关闭**：日志 `conversation cache off: not enough free RAM to park
+   conversations`。代价是跨请求上下文复用受限（实测仍有 prompt cache 命中 38/42 token）。
+   CPU prefill share 同样因 RAM 不足未启用（`only 0.3 GiB of RAM is free`）。
+
+**内存优化已定论（2026-12-15 用户裁决）：本机无可行的内存宽松路线，不再优化，只上线 64K 档。**
+
+实测否证的两条候选（本轮真机验证，失败入分母不删）：
+- **`--ram-keep-gib 10`（原以为能缩小 arena）：无效。** 该参数只改「arena 装不下时」的决策门槛
+  （`the expert arena is used only if 10.00 GiB stay available after it`），**不缩小副本本身**：
+  实测仍加载 **16.25 GiB**、剩余可用仅 **1039 MB**，且 arena 需求反而报 26.25 GiB（比默认 7.00 时
+  的 23.25 更高，因为保留门槛抬升），TPS 降到 **45.0 冷 / 91.7 热**（默认 51.8 / 144.7）。
+  结论：**负优化，不采用**。
+- **`--mmap-experts`**：引擎接受该旗标（仅被 `--ple-gguf is required` 的后续校验拦下，说明语法有效），
+  属「退回 MapViewOfFile」路线；但它放弃 pinned arena，与 `--ple-io ram` 抢页缓存，
+  在 31.7 GiB 平台上无收益空间。用户裁决不再实测（2026-12-15）。
+
+**定论**：`--ple-io ram` + 默认 `--ram-keep-gib`（Windows 规则 7 GiB）+ 64K 档为最终配置。
+内存 97.8% 占用是该平台的**结构性事实**（PLE 10.73 + arena 16.25 + 系统），
+**加内存条是唯一结构解**；在现有硬件上不再投入优化。后续若升级内存，按此节「A」路径复测即可。
+
+### W8-5 服务上线与观测入口（64K 档）
+
+**服务地址**：`http://127.0.0.1:5001`（OpenAI 兼容 `/v1/chat/completions`、
+Anthropic 兼容 `/v1/messages`、`/v1/responses`）。
+
+**可直接观测的监控端点**（全部实测 200）：
+
+| 端点 | 内容 | 用途 |
+| --- | --- | --- |
+| `GET /` | 内置聊天网页（含 Monitor / Experts 视图） | 人工观测主入口 |
+| `GET /health` | 就绪、ctx、`service: strata` | 探活 |
+| `GET /v1/status` | 引擎版本、uptime、`machine.gpu`、`machine.ram`、上次 timings | **一屏看硬件** |
+| `GET /metrics` | `engine`（expert_slots/cache_mib/arena_mib/kv）、`live`（tok_s 实时）、`requests`、`totals`、`hardware` | **调优主数据源** |
+| `GET /metrics/prometheus` | 同上，Prometheus 文本格式 | 接 Grafana |
+| `GET /v1/telemetry` | `devices`/`ram`/`topology`/`rates`/`quality` 结构化 | 长周期采集 |
+| `GET /props` | 模型身份、模板能力、`build_info: Strata 0.1.79` | 身份核验 |
+| `GET /slots` | 槽位与 `n_ctx` | 真机读回判据 |
+| `GET /config` | 本次运行的完整参数 | 参数留档 |
+
+> `/api/requests`、`/api/expert-heat`、`/api-monitor` 需额外开启（返回 404），非默认可用。
+
+**启动方式（2026-12-15 起走仓库脚本，不再手工起）**：
+
+```powershell
+$py = "D:\software\anaconda3\envs\QED_env\python.exe"
+& $py scripts\text-model\qed_strata_service.py start --profile 64k   # start / stop / restart / status
+```
+
+脚本按档位生成配置到 `logs/strata-<port>.json`、引擎日志落 `logs/strata-server-<port>.log`，
+pid 记 `logs/strata-server-<port>.pid`；`start` 等待就绪（最长 900s）后才返回 0。
+8900 控制台经 `runtimes/strata.py` 调同一脚本（身份参数注入 `--ctx`/`--profile`）。
+**模型锁定（2026-12-16，BUGFIX-072）**：strata 唯一加载 Heretic 微调版
+`Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-*`，官方 `UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-*`
+只走 llamacpp。`registry.local["strata"]` 与脚本缺省解析均锁定 Heretic，显式传官方则
+`ValueError`；配置元数据（`custom_source`/`own_gguf_files`/`--ple-gguf`）随 Heretic 分片派生，
+与 trunk40/pack 的 Heretic 来源口径一致。裸 CLI 与 8900 启动都走同一模型。
+
+**三条硬前提**：
+1. **`--ple-io ram`**——脚本已硬编码；默认 `direct` 在本机只有 291 行/s ≈ 1 MB/s。
+2. **完整权限运行**——DSH 沙箱拦截 `nvidia-smi` 管道会让引擎误报「no NVIDIA GPU found」，
+   引擎子进程也可能被静默杀掉（曾致 trunk 文件归零）。
+3. **绝不调 `strata launch`**——它会重跑 setup，且 `own_gguf_dir` 指向官方目录会覆盖
+   Heretic 微调权重。脚本只调 `serve/server.py --config`。
+
+**上线状态（2026-12-15）**：三件套落地——脚本 + `runtimes/strata.py` + 身份 `local["strata"]`；
+`strata` 已进 `LOCAL_RUNTIMES`，8900 可启停。**仅 64K 一档**（用户裁决），128K 只走 llamacpp。
+前端无需改动（渠道可用性由注册表派生）。契约测试 `tests/test_qed_strata_service.py` 21 项。
 
 ## 过程与证据
 
@@ -273,6 +470,76 @@ todo REQ-174 行（父任务 REQ-194）；各工作项的完成判定见上方�
 5. 本轮为探索读数，未改注册表／设计文档参数。后续优化方向：64K 显存尚有 ~3 GB 余量，可向下试 ncmoe 24/26 + MTP 找预算内更高 TPS（需桌面 RAM 清闲，以排除 W1 观察的 RAM 隐约束）。
 6. **CLI 直启路径修复（2026-12-09，TDD）**：核验正式 128K 部署时发现 `qed_qwen_service.py::_resolve_model_path` 拿 `manifest.active=qwen4-35b-a3b-128k` 当目录名，但模型实际在 `model/qwen/qwen4-35b-a3b/`，CLI `start --profile 128k`（不带 `--gguf`）会报「模型目录不存在」。已改为对带档位后缀的身份名去 `-<数字>k` 后缀回落规范目录（8900 路径显式传 `--gguf`，本就不受影响；`manifest.serve` 按用户裁决保持 64K 默认不变）。契约 `test_resolve_model_path_profile_suffixed_identity` / `test_resolve_model_path_missing_dir_still_raises` 先红后绿，全套 `test_qed_qwen_service.py` + `test_llm_registry.py` **100 passed**。
 7. **正式 128K 部署真实 TPS（2026-12-09 17:00，用户控制台使用中）**：服务由 8900 于 16:10:38 以本档参数启动（`logs/llama-server-5001.log` 启动行核验：ctx 131072 / ncmoe 28 / q8_0 / draft-mtp/2）。只读解析当前会话日志（脚本 `_parse_live_tps.py`，不干扰用户请求）：14 个实质生成（≥32 tok）**解码 TPS min 48.78 / 中位 53.54 / 均值 54.03 / max 58.47**；其中 43K prompt 的长上下文请求 48.78 t/s，与受控实测稳态 52.66 t/s 同区间（长 KV 与桌面负载略降）。显存 ~14190 MiB（含桌面基线）。
+8. **2026-12-16 用户裁决双档调整（脚本与注册表已改，测试由人类完成）**：64K 维持 `ncmoe 24 + MTP on`；128K 由 `ncmoe 28 + MTP on` 改为 **`ncmoe 24 + MTP off`**。两档差异仅 ctx/mtp（ncmoe 同 24）。实现要点：① registry `qwen4-35b-a3b-128k` params 覆盖为 `ncmoe 24 / mtp False`；② `runtimes/llamacpp.py` 把 `mtp=False` 转 `--no-mtp` 旗标；③ 脚本新增 `--no-mtp`（`_build_server_cmd` 优先压过 `manifest.serve.mtp=true` 回退，`_serve_argv` 序列化供看门狗）。模型锁定：两档 llama-server `--model` 均为 `UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`，非同目录的 Heretic 微调版（BUGFIX-067 的 manifest 引用锁定继续生效）。TDD：4 项新契约 + 档位预设断言先红后绿；`test_qed_qwen_service.py` + `test_llm_registry.py` + `test_llm_model_manager.py` **146 passed**；端到端只读核验脚本 `_verify_profile_adjust_1216.py` 两档全 PASS（用真实 manifest，128K 确认无 `--spec-type`）。本轮不改 `manifest.serve`（保持 64K 默认），未启动服务、未做实测——按用户指示由人类验证。
+9. **2026-12-16 二次调整（人类实测反馈后）**：人类实测上轮档位 64K＝62 t/s、128K＝55 t/s，仍可优化，裁决两档 ncmoe 24→**20**（MTP 口径不变：64K on、128K off）。改动同上一轮三处：registry 两档 `ncmoe 20`、脚本 `PROFILE_NCMOE` 两档 20、设计文档参数档案同步。TDD：4 项断言先红后绿；全套相关 **154 passed**、ruff clean；端到端核验 `_verify_profile_adjust_1216.py`（期望改 ncmoe 20）两档 PASS，模型仍锁定 UD-IQ4_XS 非 Heretic。未启动服务、未做实测——按用户指示由人类验证。显存风险提示（据 W3 旧扫描）：ncmoe 20 + MTP 在 64K 曾 14805 MiB 贴 14.5 GB 上限，本轮 ncmoe 20 的稳定性/显存由人类实测确认。
+
+### 统一基线 TPS 实测（2026-12-16，5 档 × 3 调用含 20k 上下文）
+
+用户反馈：显存实际都在 ~13.6 GB、内存基本 30 GB，但 TPS 越来越好；要求统一基线验证，
+ncmoe 20/24 都测，另加 64K MTP off + ncmoe 12 对照。工具 `_unified_baseline_tps.py`，
+证据 `_unified_baseline_tps.json` / `_unified_baseline_server.log`。
+
+**统一方法**（5 档逐字相同）：W3 参数底座（fa on、ctk/ctv q8_0、load-mode none、ub 2048、
+lazy-mode off、override-tensor per_layer_token_embd=CPU、ple engram、threads 24、np 1），
+每档启动后跑同一组 3 条 prompt（temperature=0、max_tokens=256）：
+`short`（15 tok）/ `medium`（1309 tok）/ `long`（**20471 tok**，/tokenize 实测），
+记 llama-server `timings.predicted_per_second`（decode TPS）与 prompt TPS、显存、RAM。
+模型硬校验：主分片必须含 `UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-`，禁 Heretic/Uncensored——
+本次 5 档全部通过该校验，排除同目录 Heretic 微调版干扰。所有调用 `finish=length` 且存活。
+
+| 配置 | 加载显存 MiB | 峰值显存 MiB | RAM load% | decode short | decode medium | decode long(20k) | prompt TPS long |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 64K ncmoe24 MTP on | 13608 | 13889 | 90 | 65.11 | 76.56 | 69.74 | 3185 |
+| 64K ncmoe20 MTP on | 15267 | 15555 | 85 | 68.12 | 80.93 | 77.25 | 3567 |
+| 128K ncmoe24 MTP off | 13674 | 13843 | 90 | 57.74 | 59.00 | 55.97 | 3196 |
+| 128K ncmoe20 MTP off | 15207 | 15381 | 83 | 62.74 | 64.09 | 60.10 | 3719 |
+| 64K ncmoe12 MTP off | 16018 | 15993 | 77 | 43.79 | 35.04 | 33.81 | 402 |
+
+关键结论：
+
+1. **ncmoe 20 全面优于 24**：64K（MTP on）decode 提升 short +4.6% / medium +5.7% /
+   **long +10.8%**；128K（MTP off）提升 +8.7% / +8.6% / +7.4%。20k 长上下文下 64K ncmoe20
+   达 77.25 t/s、128K ncmoe20 达 60.10 t/s，均显著高于 ncmoe24——印证「TPS 越来越好」。
+2. **显存吻合用户观察**：ncmoe24 峰值 13.6 GiB 级、ncmoe20 峰值 15.2–15.6 GiB（比 24 多
+   ~1.6–1.7 GiB，即 4 层专家×0.27 GB×4 ≈ 1.1 GiB 再加缓冲），均在 16 GB 内未崩；ncmoe12
+   顶到 16018 MiB（距 16376 仅 358 MiB），已贴上限。
+3. **内存不是新瓶颈**：本轮各档 RAM 73–90%（可用 3–8 GiB），ncmoe 越小 RAM 省得越多（12 档
+   仅 77%），20 档仍稳定——与 12-08 W1 桌面 RAM 挤爆场景不同，本轮桌面清闲。
+4. **ncmoe12 是负面对照**：64K MTP off 下仅 33–44 t/s，且 20k prompt TPS 从 3000+ 掉到
+   402（专家几乎全留 CPU、PCIe 读取主导），显存贴顶——**不可用**，不纳入候选。
+5. **当前部署参数（两档 ncmoe 20）经本轮验证是最优方向**：64K ncmoe20+MTP on 在三种上下文
+   下都是全场最高；128K ncmoe20+MTP off 比 ncmoe24 快约 8%。如需再优化只能牺牲显存余量
+   （ncmoe20 已用 ~15.3 GiB，继续下调专家层将贴 16 GB），建议维持现值。
+6. **终审定档（2026-12-16，用户确认两档）**：确认 **64K ncmoe20 MTP on / 128K ncmoe20 MTP off**
+   为正式部署参数。只读终审 `_audit_final_1216.py`：A 两档身份参数、B 8900 路径、C CLI 默认路径
+   的模型均为 `UD-IQ4_XS_Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`（非 Heretic），全 PASS。
+   **新增防线**：终审发现 fallback 路径（manifest ref 缺失时）按字母序首个 shard 恰是 Heretic
+   微调版——虽当前 ref 存在不触发，仍按 TDD 修复 `_pick_first_shard` 显式排除
+   `heretic`/`uncensored`（测试 `test_pick_first_shard_never_selects_heretic` 先红后绿，
+   `test_qed_qwen_service.py` **50 passed**）；修复后终审 D 项实际选中正确模型。E 项：strata
+   脚本里的 `heretic` 仅为数据目录名 `tmp/strata-heretic-1215/data` 与 display_name，与 llama.cpp
+   两档无关，不构成依赖。一致性核验 `_check_consistency_1216.py`：registry 参数 = 脚本
+   `PROFILE_NCMOE` = 设计文档（local-model-management 参数档案表、llm-gateway 双档说明）
+   全 PASS，无遗留「当前定稿 ncmoe 24/28」误导表述；相关套件 **155 passed**、ruff clean。
+7. **裸启参数漂移修正（2026-12-16，用户实测反馈）**：用户裸启 `start --backend llamacpp` 得
+   TPS ~60、显存 10.8 GB，与统一基线的 ncmoe20 读数不符。只读诊断定位：当前 5001 服务启动行
+   为 `--n-cpu-moe 24`（12:45:21），因 `manifest.serve.ncmoe=24` 而 registry/脚本预设已是 20；
+   裸启读 manifest 默认 → 24（下划线：带 `--profile 64k` 或 `--ncmoe 20` 才是 20）。用户裁决把
+   `manifest.serve.ncmoe` 同步为 20 让裸启也走新值。按 TDD 加契约
+   `test_manifest_serve_matches_64k_profile_no_drift`（断言 manifest.serve.ncmoe = 档位预设 = 20，
+   先红后绿），改 manifest ncmoe 24→20 并同步 `_comment` 说明。诊断 `_diag_live_1216.py` 验证
+   裸启/带 profile/带 ncmoe 三种路径现在都得 ncmoe20 MTP on；全套相关 **156 passed**、ruff clean。
+   注：**需重启当前 5001 服务才能生效**（在跑的实例仍是 12:45 起的 ncmoe24）。
+
+- **2026-12-15 W8 Strata 路线复核（推翻 W6）**：用户指出 6.6→11.8 不合理、应达 70–100+，
+  并要求「先做再说、多沟通」。复核路径：① 32K + `--ple-io` 三模式对照（direct 11.7 /
+  mmap 10.0 / ram 35.9 冷·106.1 热）定位 PLE 为真正瓶颈；② 64K + `--ple-io ram` 实测
+  51.8 冷 / 109.6·129.3·144.7 热，超过 llama.cpp 59.5–63.3；③ 从 `/metrics`、`/v1/status`、
+  `/v1/telemetry`、引擎日志三方对齐，产出上方「W8-3 资源分配实况」的显存/内存/磁盘逐项分解。
+  证据落 `tmp/strata-heretic-1215/`（`08/10/13/17/19/21/23/26/27-*.json` 各轮 timings、
+  `heretic-*.engine.log` 引擎日志、`25-metrics/` 各端点快照、`gguf_sizes.py` 张量尺寸解析）。
+  同轮修正 W6 的两处误判：瓶颈归因（expert cache → PLE I/O）与路线结论（不可用 → 优于基线）。
+  **W6 原始读数与失败分母保留不删**，仅在节首加更正指引。
 
 ## 验证与验收
 

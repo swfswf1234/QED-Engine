@@ -182,7 +182,8 @@ QED_EMBEDDING_MODEL=text-embedding-v4   # 向量槽位身份
 > （`SLOT_LOCAL_FALLBACKS`）由 27B 改为 `qwen4-35b-a3b`。llama.cpp 渠道只保留 Qwen4、
 > LM Studio 渠道只保留 9B，共用 5001 互斥。
 > **双档部署（2026-12-08 REQ-207 用户裁决）**：Qwen4 扩为 64K/128K 两枚部署身份——同一份
-> GGUF、同一 llamacpp 渠道，仅加载参数不同（64K：ncmoe 24；128K：ncmoe 28；参数档案见
+> GGUF、同一 llamacpp 渠道，仅加载参数不同（2026-12-16 起：64K＝ncmoe 20 + MTP on，
+> 128K＝ncmoe 20 + MTP off；参数档案见
 > [local-model-management.md](local-model-management.md)「Qwen4 定稿参数」）。默认/回退仍指
 > 64K 档；strata 待上线三前置不变。**同日改名裁决**：64K 身份 `qwen4-35b-a3b` →
 > `qwen4-35b-a3b-64k`（双档均不声明 label，下拉/显示直接用带档位后缀的身份名——原长

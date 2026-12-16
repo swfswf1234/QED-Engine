@@ -124,6 +124,15 @@ def ensure_image_ready(settings: Settings, script_runner: Callable | None = None
 # --- operate_model 统一入口（v2 槽位化）---
 
 
+def _startup_budget(rt) -> float | None:
+    """runtime 声明的冷启动预算（秒）；未声明返回 None = 用全局宽限。
+
+    strata 冷启动实测 213s 才载入专家、再加缓存填充与窗口预热，远超全局 180s 宽限。
+    宽限期满仍拒连即判掉线，恢复派发会 stop 掉正在加载的引擎重来——永远起不来的循环。
+    """
+    return getattr(rt, "startup_budget", None)
+
+
 def operate_model(name: str, op: str, settings: Settings,
                   script_runner: Callable | None = None,
                   log: Callable[[str], None] | None = None) -> None:
@@ -145,7 +154,8 @@ def operate_model(name: str, op: str, settings: Settings,
     model = binding[1] if binding else ""
 
     if op == "start":
-        supervisor.note_starting_active(slot)  # W7：派发即置启动宽限窗口（防冷启动误判掉线）
+        # W7：派发即置启动宽限窗口（防冷启动误判掉线）；慢启动 runtime 申请更长窗口
+        supervisor.note_starting_active(slot, _startup_budget(rt))
         ensure_local_ready(settings, slot, script_runner=script_runner, log=log)
         supervisor.note_desired_active(slot, "running")
         return
@@ -154,7 +164,7 @@ def operate_model(name: str, op: str, settings: Settings,
         supervisor.note_desired_active(slot, "stopped")
         return
     # restart：先停本槽位再走 ensure（单活仲裁）
-    supervisor.note_starting_active(slot)  # W7
+    supervisor.note_starting_active(slot, _startup_budget(rt))  # W7
     rt.stop(settings, model, log=log, script_runner=script_runner)
     ensure_local_ready(settings, slot, script_runner=script_runner, log=log)
     supervisor.note_desired_active(slot, "running")

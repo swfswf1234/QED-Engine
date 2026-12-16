@@ -10,10 +10,19 @@ import threading
 import time
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from qed_engine.api.main import create_app
 from qed_engine.config import Settings
 from qed_engine.services import monitor
+from qed_engine.services.llm import registry
+
+
+@pytest.fixture(autouse=True)
+def _isolate_manifest_root(tmp_path, monkeypatch):
+    """隔离真实运行态：probe_slot 读 manifest.runtime（控制台操作会写真实 manifest），
+    不隔离则本机把渠道切到 strata 后，断言 lmstudio 的用例会读到真实状态而失败。"""
+    monkeypatch.setattr(registry, "MANIFEST_ROOT", tmp_path / "model")
 
 
 def _fake_smi(gpu_out: str, proc_out: str = ""):
@@ -65,6 +74,26 @@ def test_gpu_process_kind_classifies_model_vs_other():
     result = monitor.probe_gpu(runner=runner)
     kinds = {p["pid"]: p["kind"] for p in result["processes"]}
     assert kinds == {100: "model", 101: "model", 102: "model", 103: "model", 200: "other", 201: "other"}
+
+
+def test_gpu_process_kind_classifies_strata_engine_as_model():
+    """strata 引擎进程须归类为 model（2026-12-16，strata 上线后 GPU 饼图蓝框）。
+
+    strata 是 Qwen4 的第二条本地文字模型路线，引擎可执行文件 strata.exe。
+    MODEL_PROCESS_PATTERNS 原先只收 lmstudio/llama/qwen/mineru/python/vmmem/ollama，
+    没有 strata——于是 strata 占着 ~15 GB 显存却全被归到「其他(灰)」，
+    饼图模型占用(蓝)为 0，只剩很长的灰条。补进白名单后蓝框正确显示。
+    """
+    runner = _fake_smi(
+        "NVIDIA GeForce RTX 4080, 16376, 15000, 90",
+        "400, strata.exe, 15000\n"
+        "401, C:\\Users\\x\\Strata\\components\\strata.exe, 100\n"
+        "402, STRATA.EXE, 200\n",
+    )
+    result = monitor.probe_gpu(runner=runner)
+    assert all(p["kind"] == "model" for p in result["processes"]), (
+        f"strata 引擎进程必须归类 model，实际={result['processes']}"
+    )
 
 
 def test_gpu_process_kind_case_insensitive():

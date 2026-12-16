@@ -527,8 +527,9 @@ def test_models_get_status_api_mode(monkeypatch):
     assert body["description"]
     channel_status = {c["value"]: c["status"] for c in body["channel_options"]}
     assert channel_status["lmstudio"] == "available"
-    # 2026-12-07 用户裁决：文字槽位渠道为 llama.cpp / LM Studio / strata（待上线），Docker 已移除
-    assert channel_status["strata"] == "pending"
+    # 2026-12-07 用户裁决：文字槽位渠道为 llama.cpp / LM Studio / strata，Docker 已移除
+    # 2026-12-15 strata 上线：三件套齐备后状态由 pending 转 available
+    assert channel_status["strata"] == "available"
     assert "docker" not in channel_status
 
 

@@ -68,10 +68,13 @@ def probe_http(url: str) -> bool:
 
 
 def run_script(script: Path, command: str, script_runner: Callable | None = None,
-               extra_args: tuple[str, ...] = ()) -> int:
+               extra_args: tuple[str, ...] = (), timeout: float = 600) -> int:
     """执行本地模型生命周期脚本（start/stop）；script_runner 可注入（测试）。
 
     extra_args：加载参数旗标（ARCH-033，8900 由 registry 身份表注入脚本 CLI）。
+    timeout：子进程上限。默认 600s 覆盖 llamacpp/docker；strata 冷启动需更长（见
+    runtimes/strata.py 的 SCRIPT_TIMEOUT_S）——脚本内部等待上限必须**小于**此处，
+    否则脚本还在等健康端点就被父进程杀掉，表现为「超时失败」而引擎其实正在加载。
     """
     runner = script_runner or subprocess.run
     try:
@@ -81,7 +84,7 @@ def run_script(script: Path, command: str, script_runner: Callable | None = None
             text=True,
             encoding=CHILD_OUTPUT_ENCODING,
             errors="replace",
-            timeout=600,
+            timeout=timeout,
         )
         return result.returncode
     except (OSError, subprocess.SubprocessError, subprocess.TimeoutExpired):
@@ -90,6 +93,9 @@ def run_script(script: Path, command: str, script_runner: Callable | None = None
 
 class ScriptRuntime:
     """脚本型 runtime 基类：生命周期复用既有脚本，probe 走各自健康端点。"""
+
+    # 子进程超时（子类可覆写）：须大于脚本内部等待上限，见 run_script 文档
+    script_timeout: float = 600
 
     def __init__(self, script: Path, label: str, health_url: Callable[[Settings], str]):
         self.script = script
@@ -106,7 +112,8 @@ class ScriptRuntime:
         log = log or (lambda _m: None)
         log(f"start {self.label}")
         rc = run_script(self.script, "start", script_runner,
-                        extra_args=tuple(self.extra_start_args(model, params or {})))
+                        extra_args=tuple(self.extra_start_args(model, params or {})),
+                        timeout=self.script_timeout)
         if rc != 0:
             return RuntimeResult(False, f"start {self.label} 失败（rc={rc}）")
         return RuntimeResult(True, f"start {self.label} 完成")

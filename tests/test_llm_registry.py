@@ -425,7 +425,7 @@ def test_slot_source_options_local_only_after_api_retirement():
 def test_slot_channel_options_derived_from_registry():
     """渠道选项按槽位收敛（2026-12-07 用户裁决）：文字取消 Docker、新增 strata（待上线）；图像只留 Docker。
 
-    - 文字：默认 / llama.cpp / LM Studio 可用，strata 待上线（注册表尚无 local["strata"] 引用），
+    - 文字：默认 / llama.cpp / LM Studio / strata **全部可用**（2026-12-15 上线 strata），
       **不再出现 Docker**（Docker 只服务图像槽位）；
     - 图像：默认 / Docker 可用，**不再出现 llama.cpp 与 LM Studio**（从来没有图像身份引用）；
     - embedding 无运行态渠道，恒空。
@@ -434,7 +434,7 @@ def test_slot_channel_options_derived_from_registry():
     text = {o["value"]: o["status"] for o in text_opts}
     assert text["llamacpp"] == "available"
     assert text["lmstudio"] == "available"
-    assert text["strata"] == "pending", "strata 本轮只登记，待上线置灰"
+    assert text["strata"] == "available", "2026-12-15 上线：三件套齐备，strata 可选"
     assert text["default"] == "available"
     assert "docker" not in text, "文字槽位不再提供 Docker 选项"
     assert [o["value"] for o in text_opts] == ["default", "llamacpp", "lmstudio", "strata"]
@@ -475,26 +475,32 @@ def test_legacy_identity_name_maps_to_64k(tmp_path):
     assert registry.configured_identity(settings, "text", tmp_path) == "qwen4-35b-a3b-64k"
 
 
-def test_strata_channel_is_registered_but_not_writable():
-    """strata 登记为文字槽位待上线渠道，但本轮**不可写入**运行态（三件套未齐）。
+def test_strata_channel_is_registered_and_writable(tmp_path):
+    """strata 已上线（2026-12-15）：三件套齐备，渠道可选且运行态可写。
 
-    2026-12-07 用户裁决：strata 作为 Qwen4 的第二个本地渠道登记，同一身份同一份 GGUF；
-    本轮只登记为待上线，不写生命周期脚本、不接 runtime。契约：
-    ① 出现在文字槽位渠道下拉且为 pending；
-    ② 不在 LOCAL_RUNTIMES（manifest.runtime 写不进，operate_model 取不到适配器）；
-    ③ 身份表暂无 local["strata"] 引用（补上即自动转 available，无需改前端）；
-    ④ 上线清单三项在模块内可见，供后续任务对齐。
+    原 2026-12-07 的「只登记待上线」契约已由本用例取代（上线即改判）。契约：
+    ① 出现在文字槽位渠道下拉且为 available；
+    ② 在 LOCAL_RUNTIMES（manifest.runtime 可写，operate_model 取得到适配器）；
+    ③ 身份表有 local["strata"] 引用（Qwen4 单档，独占 Heretic 微调版 GGUF，
+       与 llamacpp 的官方 GGUF 分工——2026-12-16 BUGFIX-072）；
+    ④ 上线清单三项仍可见，供追溯。
     """
-    import pytest
-
     text = {o["value"]: o["status"] for o in registry.slot_channel_options("text")}
-    assert text["strata"] == "pending", "本轮只登记，必须置灰"
-    assert "strata" not in registry.LOCAL_RUNTIMES, "适配器未落地前不得允许写入 runtime"
-    assert "strata" not in (registry.IDENTITIES["qwen4-35b-a3b-64k"].local or {}), \
-        "身份引用一补上渠道就会转 available，本轮不补"
-    assert registry.slot_model_options("text", "local", "strata") == []
-    with pytest.raises(ValueError, match="未知本地渠道"):
-        registry.set_manifest_state("text", runtime="strata")
+    assert text["strata"] == "available", "2026-12-15 上线后必须可选"
+    assert "strata" in registry.LOCAL_RUNTIMES, "适配器与脚本已落地，允许写入 runtime"
+    strata_ref = (registry.IDENTITIES["qwen4-35b-a3b-64k"].local or {}).get("strata", "")
+    assert strata_ref, "64K 身份应登记 strata 引用"
+    assert "Heretic" in strata_ref and "Uncensored" in strata_ref, (
+        f"strata 引用必须独占 Heretic 微调版（BUGFIX-072），实际={strata_ref}"
+    )
+    # 2026-12-15 用户裁决：strata 只有 64K 档，128K 身份不登记 strata 引用
+    assert "strata" not in (registry.IDENTITIES["qwen4-35b-a3b-128k"].local or {}), \
+        "128K 档只走 llamacpp，strata 仅 64K"
+    strata_models = [i.name for i in registry.slot_model_options("text", "local", "strata")]
+    assert strata_models == ["qwen4-35b-a3b-64k"], "strata 渠道只能选 64K 一档"
+    registry.set_manifest_state("text", tmp_path, runtime="strata")
+    manifest = json.loads((tmp_path / "qwen" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["runtime"] == "strata"
     assert len(registry.STRATA_ONLINE_CHECKLIST) == 3
 
 
@@ -585,7 +591,7 @@ def test_qwen4_identity_registered_with_llamacpp_params():
     assert lp["ctx"] == 65536  # 64K 档：显存 13143 MiB（W3 扫描实测）
     assert lp["ngl"] == -1 and lp["fa"] is True
     # W3：专家分层 + engram 常驻（取代 cpu_moe 全留 CPU）
-    assert lp["ncmoe"] == 24
+    assert lp["ncmoe"] == 20, "2026-12-16 用户裁决：两档 ncmoe 20（追求更高 TPS）"
     assert lp["lazy_mode"] == "off"
     assert lp["override_tensor"] == "per_layer_token_embd=CPU"
     assert lp["ctk"] == "q8_0" and lp["ctv"] == "q8_0"
@@ -609,17 +615,22 @@ def test_qwen4_128k_identity_registered_with_llamacpp_params():
     assert ident.label == ""
     assert ident.display_label == "qwen4-35b-a3b-128k"
     assert ident.description == "Qwen4-35B-A3B IQ4_XS模型 性能强大速率快（128K 长上下文档）"
-    # 同一份 GGUF：两档身份 local 引用一致（部署形态同一份模型文件，仅加载参数不同）
-    assert ident.local == registry.IDENTITIES["qwen4-35b-a3b-64k"].local
+    # 同一份 GGUF：llamacpp 引用与 64K 档一致（部署形态同一份模型文件，仅加载参数不同）。
+    # 2026-12-15 用户裁决：strata 只有 64K 档，128K 身份不登记 strata 引用，故只核 llamacpp 一项。
+    assert ident.local["llamacpp"] == registry.IDENTITIES["qwen4-35b-a3b-64k"].local["llamacpp"]
     lp = ident.params.get("llamacpp", {})
     assert lp["ctx"] == 131072
-    assert lp["ncmoe"] == 28
-    # 公共底座与 64K 档一致（仅 ctx/ncmoe 不同）
+    assert lp["ncmoe"] == 20, "2026-12-16 用户裁决：两档 ncmoe 20（追求更高 TPS）"
+    assert lp["mtp"] is False, "2026-12-16 用户裁决：128K 档关 MTP（64K 保持 on）"
+    # 公共底座与 64K 档一致（仅 ctx/mtp 不同；ncmoe 两档同为 20）
     lp64 = registry.IDENTITIES["qwen4-35b-a3b-64k"].params["llamacpp"]
     differing = {k for k in set(lp) | set(lp64) if lp.get(k) != lp64.get(k)}
-    assert differing == {"ctx", "ncmoe"}, f"双档参数差异必须仅 ctx/ncmoe，实际 {differing}"
-    # strata 引用只在 64K 原名身份上核账（STRATA_ONLINE_CHECKLIST 引用不变）
+    assert differing == {"ctx", "mtp"}, f"双档参数差异必须仅 ctx/mtp，实际 {differing}"
+    # 2026-12-15 用户裁决：strata 只有 64K 档，128K 身份不登记 strata 引用与参数
     assert "strata" not in (ident.local or {})
+    assert "strata" not in ident.params
+    sp64 = registry.IDENTITIES["qwen4-35b-a3b-64k"].params["strata"]
+    assert sp64["ctx"] == 65536 and sp64["profile"] == "64k"
 
 
 def test_qwen4_default_and_fallback_stay_64k():
@@ -634,7 +645,7 @@ def test_qwen4_binding_params_resolves_via_manifest(tmp_path):
                                        "runtime": "llamacpp"})
     s = _settings(qed_api_select="local")
     bp = registry.binding_params(s, "text", tmp_path)
-    assert bp["ctx"] == 65536 and bp["ncmoe"] == 24 and bp["load_mode"] == "none"
+    assert bp["ctx"] == 65536 and bp["ncmoe"] == 20 and bp["load_mode"] == "none"
     assert bp["lazy_mode"] == "off" and bp["mtp"] is True
     binding = registry.local_binding(s, "text", tmp_path)
     assert binding is not None

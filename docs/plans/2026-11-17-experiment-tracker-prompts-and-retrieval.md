@@ -4,7 +4,7 @@
 任务类型：C
 最后更新：2026-12-11
 关联 ADR：ADR 0022（范围冻结）、ADR 0036（任务身份）；模型永久选型 ADR 待结果评审
-关联设计：[第一轮模型参数参考](../history/plans/2026-12/2026-11-17-local-model-selection-benchmark.md)、[共享检索实现](2026-11-17-implementation-shared-definition-retrieval.md)、[REQ-194](2026-09-23-local-model-stability-round.md)
+关联设计：[第一轮模型参数参考](../history/plans/2026-12/2026-11-17-local-model-selection-benchmark.md)、[共享检索实现](../history/plans/2026-11/2026-11-17-implementation-shared-definition-retrieval.md)、[REQ-194](2026-09-23-local-model-stability-round.md)
 关联 Tracker：`docs/trackers/todo.md` REQ-176（父任务：REQ-194）
 归档判定：Retain（保留提示词版本、冻结材料、逐项得分与负面结果）
 

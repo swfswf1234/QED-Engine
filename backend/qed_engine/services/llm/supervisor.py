@@ -91,10 +91,16 @@ def note_desired_active(slot: str, desired: str) -> None:
         _ACTIVE.note_desired(slot, desired)
 
 
-def note_starting_active(slot: str) -> None:
-    """外部模块（model_manager 派发 start/restart 时）上报槽位进入启动宽限窗口。"""
+def note_starting_active(slot: str, window: float | None = None) -> None:
+    """外部模块（model_manager 派发 start/restart 时）上报槽位进入启动宽限窗口。
+
+    window：本 runtime 声明的冷启动预算（秒）。None/缺省 = 用配置的全局宽限
+    （qed_model_start_grace_seconds，默认 180s）。慢启动 runtime（strata 冷启动实测
+    213s 才载入专家）必须传入更大值，否则宽限期满即判掉线、恢复派发会把正在加载的
+    引擎 stop 掉并重来，形成永远起不来的循环。
+    """
     if _ACTIVE is not None:
-        _ACTIVE.note_starting(slot)
+        _ACTIVE.note_starting(slot, window)
 
 
 def docker_gpu_visible(runner: Callable = subprocess.run) -> bool:
@@ -257,14 +263,19 @@ class ModelSupervisor:
         # 事件账（结构化行，供日志检索与 W3 恢复决策；吸收 DeepTutor 稳定 reason 形态）
         LOG.info("模型监督事件 slot=%s %s->%s reason=%s", slot, frm or "∅", state, reason or "-")
 
-    def note_starting(self, slot: str) -> None:
-        """W7 启动宽限声明入口（operate_model 派发 start/restart 经 note_starting_active 上报）。"""
+    def note_starting(self, slot: str, window: float | None = None) -> None:
+        """W7 启动宽限声明入口（operate_model 派发 start/restart 经 note_starting_active 上报）。
+
+        window：本 runtime 的冷启动预算（秒）；None = 用全局 _start_grace。
+        取 max(全局, window)：runtime 只能申请更长窗口，不能缩短既有纪律。
+        """
         if slot not in self._states or self._start_grace <= 0:
             return
+        span = self._start_grace if window is None else max(self._start_grace, float(window))
         with self._lock:
-            self._states[slot].starting_until = self._mono() + self._start_grace
+            self._states[slot].starting_until = self._mono() + span
         LOG.info("模型启动宽限 slot=%s 窗口=%ds（窗口内拒连观测不判掉线）",
-                 slot, int(self._start_grace))
+                 slot, int(span))
 
     def note_desired(self, slot: str, desired: str) -> None:
         """W12 在跑期望声明入口（operate_model 经 note_desired_active 上报；测试可直调）。"""

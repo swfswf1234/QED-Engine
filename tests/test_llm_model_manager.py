@@ -390,7 +390,9 @@ def test_text_and_image_script_paths_exist():
 
 def test_runtime_registry_covers_configured_runtimes():
     """runtime 注册表覆盖 QED_LOCAL_RUNTIME 全部合法取值；未知名报错。"""
-    assert set(runtimes.RUNTIMES) == {"lmstudio", "llamacpp", "docker"}
+    # 2026-12-15 strata 上线：注册表须覆盖 LOCAL_RUNTIMES 全部取值
+    assert set(runtimes.RUNTIMES) == set(registry.LOCAL_RUNTIMES)
+    assert {"lmstudio", "llamacpp", "strata", "docker"} <= set(runtimes.RUNTIMES)
     with pytest.raises(ValueError, match="未知本地 runtime"):
         runtimes.get_runtime("bogus")
 
@@ -427,6 +429,17 @@ def test_llamacpp_extra_start_args_maps_qwen4_params():
     assert _val("--ple") == "model/qwen/engram.gguf_file"
     assert _val("--threads") == "24"
     assert _val("--parallel") == "1"
+
+
+def test_llamacpp_extra_start_args_maps_mtp_false_to_no_mtp():
+    """身份表 mtp=False 必须转成 --no-mtp 旗标，让 128K 档显式关闭投机解码。"""
+    from qed_engine.services.llm.runtimes.llamacpp import LlamaCppRuntime
+
+    rt = LlamaCppRuntime(script=__import__("pathlib").Path("x"), label="t",
+                         health_url=lambda _s: "")
+    args = rt.extra_start_args("model/qwen/q4.gguf", {"mtp": False, "mtp_depth": 2})
+    assert "--no-mtp" in args
+    assert "--mtp" not in args
 
 
 # --- W12 operate_model 期望状态上报（ARCH-028 人工停止语义，用户裁决 2026-09-24） ---
@@ -622,19 +635,24 @@ def test_lmstudio_start_clears_llama_server_occupation(monkeypatch):
 
 
 def test_operate_model_start_dispatch_marks_grace(monkeypatch):
-    """start/restart 派发即上报宽限窗口（防冷启动被防抖误判掉线）；stop 不报。"""
+    """start/restart 派发即上报宽限窗口（防冷启动被防抖误判掉线）；stop 不报。
+
+    第二个实参是 runtime 声明的冷启动预算（秒，None=用全局宽限）：慢启动 runtime
+    （strata 冷启动 ~300s）须申请更长窗口，否则宽限期满被判掉线并重启正在加载的引擎。
+    """
     from qed_engine.services.llm import supervisor
 
-    marks: list[str] = []
-    monkeypatch.setattr(supervisor, "note_starting_active", marks.append)
+    marks: list[tuple[str, float | None]] = []
+    monkeypatch.setattr(supervisor, "note_starting_active",
+                        lambda slot, window=None: marks.append((slot, window)))
     calls: list = []
     _recorder_rt(monkeypatch, runtimes.get_runtime("lmstudio"), True, "lmstudio", calls)
     model_manager.operate_model("text", "stop", settings=_settings())
     assert marks == []
     model_manager.operate_model("text", "start", settings=_settings())
-    assert marks == ["text"]
+    assert marks == [("text", None)], "lmstudio 未声明预算 → None（用全局宽限）"
     model_manager.operate_model("vision", "restart", settings=_settings())
-    assert marks == ["text", "vision"]
+    assert marks == [("text", None), ("vision", None)]
 
 
 # --- DEFECT-005 监督器退避重启与单活仲裁竞态（进程级互斥串行化） ---

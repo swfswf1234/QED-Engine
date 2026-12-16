@@ -79,11 +79,11 @@ WARMUP_PROMPT = "请用一句话介绍你自己。"
 BACKEND_CHOICES = ("default", "llamacpp", "lmstudio")
 # 上下文档位 → --ctx-size（资源预算实测，2026-12-06 真机扫描）：
 #   64k  : ctx 65536  → 显存 13143 MiB / 59.8 t/s（ncmoe 24 + MTP）
-#   128k : ctx 131072 → 显存 13520 MiB / 64.2 t/s（ncmoe 28 + MTP）
-#   ncmoe 是 KV 之外的显存主变量（每层专家约 0.27 GB），档位自带预设避免手工配错：
-#   64K 用 ncmoe 24；128K KV 更大，须收到 ncmoe 28 才进 13.5 GB 预算。
+#   128k : ctx 131072 → 显存 13520 MiB / 64.2 t/s（旧 ncmoe 28 + MTP 读数）
+#   2026-12-16 用户裁决：两档统一 ncmoe 20（追求更高 TPS）；64K 保 MTP on，128K 关 MTP。
+#   档位自带 ncmoe 预设仅用于脚本直跑；8900 路径身份 params 直发优先（见 registry）。
 CTX_PROFILES = {"24k": 24576, "64k": 65536, "128k": 131072}
-PROFILE_NCMOE = {"24k": 24, "64k": 24, "128k": 28}
+PROFILE_NCMOE = {"24k": 20, "64k": 20, "128k": 20}
 DEFAULT_PROFILE = "64k"
 
 # W3/W4 调优缺省值（Qwen4 调优计划，2026-12）
@@ -103,7 +103,7 @@ _LISTEN_RE = re.compile(r"^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)", re.M)
 _BUILD_RE = re.compile(r"b(\d{3,})")
 _CLI_KEYS = ("gguf", "ctx", "ngl", "fa", "parallel", "cpu_moe", "ncmoe", "lazy_mode",
              "override_tensor", "load_mode", "batch", "ub", "ple", "no_engram", "threads",
-             "no_mmproj", "mtp", "mtp_depth", "host", "backend", "profile",
+             "no_mmproj", "mtp", "no_mtp", "mtp_depth", "host", "backend", "profile",
              "ctk", "ctv")
 
 
@@ -264,24 +264,49 @@ def _find_engram(model_path: Path) -> Path | None:
 
 
 def _pick_first_shard(model_dir: Path) -> Path:
-    """分片模型取 *-00001-of-*.gguf；单文件模型排除 mmproj-/engram_ 前缀。"""
-    shards = sorted(p for p in model_dir.glob("*.gguf") if "-00001-of-" in p.name)
+    """分片模型取 *-00001-of-*.gguf；单文件模型排除 mmproj-/engram_ 前缀。
+
+    2026-12-16 终审：目录里 Heretic 微调 shard 字母序排在正式 UD-IQ4_XS 之前，
+    fallback（manifest ref 缺失时）按字母序会误选 Heretic——显式排除之。
+    """
+    shards = sorted(p for p in model_dir.glob("*.gguf")
+                    if "-00001-of-" in p.name and not _is_off_target(p.name))
     if shards:
         return shards[0]
     singles = sorted(p for p in model_dir.glob("*.gguf")
-                     if not p.name.startswith(("mmproj-", "engram_")))
+                     if not p.name.startswith(("mmproj-", "engram_"))
+                     and not _is_off_target(p.name))
     if singles:
         return singles[0]
-    raise FileNotFoundError(f"模型目录无 .gguf 文件：{model_dir}")
+    raise FileNotFoundError(f"模型目录无可用 .gguf 文件（已排除 Heretic/Uncensored）：{model_dir}")
+
+
+def _is_off_target(name: str) -> bool:
+    """Heretic/Uncensored 微调模型不是本渠道部署目标，任何自动选择路径都不得命中。"""
+    low = name.lower()
+    return "heretic" in low or "uncensored" in low
 
 
 def _resolve_model_path(manifest: dict, explicit: str | None = None) -> Path:
-    """定位主分片：--gguf 显式路径优先；否则 manifest.active 子目录下取第 1 分片。"""
+    """定位主分片：--gguf 显式路径优先；否则 manifest 的 llamacpp 模型引用；
+    最后才回退到 manifest.active 子目录下按名取第 1 分片。"""
     if explicit:
         path = _resolve_gguf_path(explicit)
         if "-of-" in path.name and "-00001-of-" not in path.name:
             raise ValueError(f"分片模型必须指定第 1 分片（*-00001-of-*.gguf）：{path.name}")
         return path
+    # 2026-12-15：同一模型目录可能并存多套 GGUF（如 Heretic 微调）；manifest 已登记
+    # 本渠道的模型引用时以它为准，否则字母序 _pick_first_shard 会误选另一套。
+    ref = ((manifest.get("backends") or {}).get("llamacpp") or {}).get("model")
+    if ref:
+        try:
+            path = _resolve_gguf_path(str(ref))
+        except FileNotFoundError:
+            path = None
+        if path is not None:
+            if "-of-" in path.name and "-00001-of-" not in path.name:
+                raise ValueError(f"分片模型必须指定第 1 分片（*-00001-of-*.gguf）：{path.name}")
+            return path
     active = manifest.get("active", "")
     if not active:
         raise ValueError("manifest 缺少 active 字段（模型目录名）")
@@ -416,9 +441,11 @@ def _build_server_cmd(manifest: dict, port: int, model_path: Path, cli: dict | N
     threads = pick("threads")
     if threads is not None:
         cmd += ["--threads", str(threads)]
-    if cli.get("mtp"):
-        cmd += ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(mtp_depth)]
-    elif pick("mtp"):
+    # MTP 开关：显式 --no-mtp 优先于一切（含 manifest.serve.mtp=true 回退），
+    # 否则 128K 档关 MTP 会被 manifest 默认值重新打开（2026-12-16 用户裁决）。
+    if cli.get("no_mtp"):
+        pass
+    elif cli.get("mtp") or pick("mtp"):
         cmd += ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(mtp_depth)]
     if cli.get("no_mmproj"):
         cmd += ["--no-mmproj"]
@@ -788,7 +815,7 @@ _SERVE_FLAG_MAP = (
 )
 _SERVE_BOOL_MAP = (
     ("fa", "--fa"), ("cpu_moe", "--cpu-moe"), ("no_engram", "--no-engram"),
-    ("no_mmproj", "--no-mmproj"), ("mtp", "--mtp"),
+    ("no_mmproj", "--no-mmproj"), ("mtp", "--mtp"), ("no_mtp", "--no-mtp"),
 )
 
 
@@ -1078,6 +1105,8 @@ def _add_serve_args(parser: argparse.ArgumentParser) -> None:
     g.add_argument("--no-mmproj", action="store_true", default=None, help="禁用兄弟 mmproj 文件（纯文字实例）")
     g.add_argument("--mtp", action="store_true", default=None,
                    help="开 MTP 投机解码（draft-mtp，W4，预期 +15~30%%；#33673 规避：须 --parallel 1）")
+    g.add_argument("--no-mtp", action="store_true", default=None,
+                   help="显式关 MTP（压过 manifest.serve.mtp=true 回退；128K 档 2026-12-16 裁决用）")
     g.add_argument("--mtp-depth", type=int, default=None,
                    help=f"MTP 草稿深度（缺省 {DEFAULT_MTP_DEPTH}；批量数学任务建议关 MTP 保复现）")
     g.add_argument("--host", default=None, help="绑定地址（缺省 127.0.0.1；局域网访问用 0.0.0.0）")
